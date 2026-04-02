@@ -29,6 +29,9 @@ bin/
 ### Mac OS ###
 .DS_Store
 
+### Claude ###
+.claude/
+
 ### Gradle / Build ###
 build/
 .gradle/
