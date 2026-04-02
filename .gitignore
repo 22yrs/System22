@@ -33,3 +33,7 @@ bin/
 build/
 .gradle/
 run/
+
+### Compiled classes ###
+*.class
+me/
