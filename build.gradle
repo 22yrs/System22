@@ -50,8 +50,8 @@ jar {
 tasks.named('build').configure {
     doLast {
         new ProcessBuilder('cmd', '/c',
-            'git add src build.gradle gradle.properties settings.gradle CLAUDE.md && ' +
-            '(git diff --cached --quiet || (git commit -m "auto: update source" && git push origin main))')
+            'git add src build.gradle gradle.properties settings.gradle && ' +
+            '(git diff --cached --quiet || (git commit -m "Source Update" && git push origin main))')
             .directory(projectDir)
             .inheritIO()
             .start()
