@@ -63,7 +63,7 @@ public class HudEditScreen extends Screen {
         int lc = (drag || hov) ? 0xFFFFFFFF : 0xFF888888;
         g.drawString(mc.font, el.label, el.x, el.y - 12, lc, false);
         String sc = String.format("%.2fx", el.scale);
-        g.drawString(mc.font, sc, el.x + el.w - mc.font.width(sc), el.y - 12,
+        g.drawString(mc.font, sc, el.x, el.y + el.h + 4,
                 (drag || hov) ? 0xFFAAAAAA : 0xFF555555, false);
 
         switch (id) {
