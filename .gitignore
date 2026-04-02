@@ -33,6 +33,17 @@ bin/
 .claude/
 CLAUDE.md
 
+### SkyBlockPv / IDE artifacts ###
+.idea/
+META-INF/
+assets/
+*.iml
+config/
+repo/
+fabric.mod.json
+skyblockpv.accesswidener
+skyblockpv.mixins.json
+
 ### Gradle / Build ###
 build/
 .gradle/
