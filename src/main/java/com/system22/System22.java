@@ -1,0 +1,109 @@
+package com.system22;
+
+import com.system22.client.ModKeybinds;
+import com.system22.command.ComposterCommand;
+import com.system22.command.OpenGuiCommand;
+import com.system22.data.DataStore;
+import com.system22.feature.general.ComposterTracker;
+import com.system22.gui.SettingsScreen;
+import com.system22.feature.general.ClockOverlay;
+import com.system22.feature.dungeon.DungeonSplits;
+import com.system22.feature.dungeon.PuzzleOverlay;
+import com.system22.feature.misc.AutoKick;
+import com.system22.feature.misc.PartyCommands;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.Minecraft;
+
+@SuppressWarnings("unused") // referenced as Fabric client entrypoint in fabric.mod.json
+public class System22 implements ClientModInitializer {
+
+    @Override
+    public void onInitializeClient() {
+        DataStore.load();
+        DungeonSplits.seedDefaults();
+
+        ModKeybinds.register();
+        ComposterTracker.register();
+        PuzzleOverlay.register();
+        ClockOverlay.register();
+        DungeonSplits.register();
+
+        OpenGuiCommand.registerOutgoingCommandIntercept();
+        OpenGuiCommand.registerTickHandler();
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            OpenGuiCommand.register(dispatcher);
+            ComposterCommand.register(dispatcher);
+
+            // /ak <ign>            — add to auto-kick list
+            // /ak remove <ign>     — remove from list
+            // /ak list             — show list
+            // /autokick ...        — alias (case handled via outgoing intercept)
+            for (String alias : new String[]{"ak", "autokick"}) {
+                dispatcher.register(
+                    ClientCommandManager.literal(alias)
+                        .then(ClientCommandManager.literal("add")
+                            .then(ClientCommandManager.argument("ign", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    AutoKick.addPlayer(StringArgumentType.getString(ctx, "ign"));
+                                    return 1;
+                                })))
+                        .then(ClientCommandManager.literal("remove")
+                            .then(ClientCommandManager.argument("ign", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    AutoKick.removePlayer(StringArgumentType.getString(ctx, "ign"));
+                                    return 1;
+                                })))
+                        .then(ClientCommandManager.literal("list")
+                            .executes(ctx -> { AutoKick.listPlayers(); return 1; }))
+                        .then(ClientCommandManager.argument("ign", StringArgumentType.word())
+                            .executes(ctx -> {
+                                AutoKick.addPlayer(StringArgumentType.getString(ctx, "ign"));
+                                return 1;
+                            }))
+                );
+            }
+        });
+
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) {
+                String msg = message.getString();
+                PuzzleOverlay.onChatMessage(msg);
+                DungeonSplits.onChatMessage(msg);
+                PartyCommands.onChatMessage(msg);
+                AutoKick.onChatMessage(msg);
+            }
+        });
+
+        // Some messages get cancelled by other mods (e.g. Blade Addons, Odin) before our
+        // GAME listener fires — GAME_CANCELED catches those so we don't miss anything.
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            if (!overlay) {
+                String msg = message.getString();
+                DungeonSplits.onChatMessage(msg);
+                PartyCommands.onChatMessage(msg);
+                AutoKick.onChatMessage(msg);
+            }
+        });
+
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            PuzzleOverlay.onWorldLoad();
+            DungeonSplits.onWorldLoad();
+            ComposterTracker.onWorldLoad();
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            PuzzleOverlay.onWorldLoad();
+            DungeonSplits.onWorldLoad();
+            ComposterTracker.onWorldLoad();
+            if (Minecraft.getInstance().screen instanceof SettingsScreen) {
+                Minecraft.getInstance().setScreen(null);
+            }
+        });
+    }
+}

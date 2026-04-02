@@ -1,0 +1,76 @@
+package com.system22.data;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class Settings {
+
+    // ── Real features ──────────────────────────────────────────────────────
+    public boolean composterTracker = true;
+    public boolean puzzleOverlay    = true;
+    public boolean clockDisplay     = true;
+    public boolean dungeonSplits    = true;
+
+    // ── Placeholder toggles — General ──────────────────────────────────────
+    public boolean ph_gen_a3 = false;  // Core
+    public boolean ph_gen_b1 = false;  // Misc
+    public boolean ph_gen_b2 = false;
+    public boolean ph_gen_b3 = false;
+    public boolean ph_gen_c1 = false;  // Other
+    public boolean ph_gen_c2 = false;
+    public boolean ph_gen_c3 = false;
+
+    // ── Placeholder toggles — Dungeon ──────────────────────────────────────
+    public boolean ph_dng_a3 = false;  // Puzzle Overlays
+    public boolean ph_dng_b1 = false;  // Dungeon HUD
+    public boolean ph_dng_b2 = false;
+    public boolean ph_dng_b3 = false;
+    public boolean ph_dng_c1 = false;  // Combat
+    public boolean ph_dng_c2 = false;
+    public boolean ph_dng_c3 = false;
+
+    // ── Placeholder toggles — Placeholder tab ─────────────────────────────
+    public boolean ph_plc_a1 = false;  // Section A
+    public boolean ph_plc_a2 = false;
+    public boolean ph_plc_a3 = false;
+    public boolean ph_plc_b1 = false;  // Section B
+    public boolean ph_plc_b2 = false;
+    public boolean ph_plc_b3 = false;
+    public boolean ph_plc_c1 = false;  // Section C
+    public boolean ph_plc_c2 = false;
+    public boolean ph_plc_c3 = false;
+
+    // ── Placeholder toggles — Misc ─────────────────────────────────────────
+    public boolean ph_misc_a1 = false;  // Rendering
+    public boolean ph_misc_a2 = false;
+    public boolean ph_misc_a3 = false;
+    public boolean ph_misc_b1 = false;  // Visual
+    public boolean ph_misc_b2 = false;
+    public boolean ph_misc_b3 = false;
+    public boolean ph_misc_c1 = false;  // Audio
+    public boolean ph_misc_c2 = false;
+    public boolean ph_misc_c3 = false;
+
+    // ── Auto Kick ──────────────────────────────────────────────────────────
+    public boolean autoKick = false;
+    public Map<String, String> kickList = new LinkedHashMap<>(); // lowercase IGN → reason (unused for now)
+
+    // ── Party Commands — Misc tab ──────────────────────────────────────────
+    public boolean partyCommands  = false; // master gate
+    public boolean partyTime      = false; // !time / !clock
+    public boolean partyInstance  = false; // !f0-!f7, !e, !m1-!m7, !t1-!t5
+    public boolean partyAllInvite = false; // !ai / !allinv
+    public boolean partyDisband   = false; // !disband / !d / !dis
+    public boolean partyFps       = false; // !fps
+    public boolean partyInvite    = false; // !inv <names>
+    public boolean partyPb        = false; // !pb [ign] [floor]
+    public boolean partyStats     = false; // !stats [ign]
+    public boolean partyRtca     = false; // !rtca [target] / !rtca <ign> [target]
+    public boolean partyCata     = false; // !cata / !c [ign]
+    public boolean partyRtc      = false; // !rtc <level> / !rtc <ign> <level>
+    public boolean partySecrets  = false; // !secrets / !s / !s/r [ign]
+    public String  hypixelApiKey  = "";    // auto-captured from /api new response
+
+    // ── GUI state ──────────────────────────────────────────────────────────
+    public int activeTab = 0; // 0=General  1=Dungeon  2=Placeholder  3=Misc
+}

@@ -1,0 +1,198 @@
+package com.system22.data;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import com.system22.util.ChatUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.*;
+import java.nio.file.*;
+
+public class DataStore {
+
+    private static final Logger LOG  = LoggerFactory.getLogger("System22/DataStore");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_DIR    = FabricLoader.getInstance().getConfigDir().resolve("System22");
+    private static final Path SETTINGS_FILE = CONFIG_DIR.resolve("settings").resolve("settings.json");
+    private static final Path DATA_FILE     = CONFIG_DIR.resolve("data").resolve("data.json");
+    private static final Path SPLITS_FILE   = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
+
+    public static Settings settings = new Settings();
+
+    // Canonical split order matching dungeon progression
+    private static final java.util.List<String> SPLIT_ORDER = java.util.List.of(
+        "Blood Open", "Blood Clear", "Portal",
+        "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
+        "Terracottas", "Giants", "Sadan",
+        "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons"
+    );
+
+    public static float puzzleX     = 10;
+    public static float puzzleY     = 10;
+    public static float puzzleScale = 1.0f;
+
+    public static float clockX     = 10;
+    public static float clockY     = 30;
+    public static float clockScale = 1.0f;
+
+    public static float splitsX     = 10;
+    public static float splitsY     = 50;
+    public static float splitsScale = 1.0f;
+
+    /** Floor → SplitName → [avgSeconds, count] running averages. */
+    public static final java.util.Map<String, java.util.Map<String, double[]>> splitAverages = new java.util.HashMap<>();
+
+    public static long composterFueledAt = -1;
+    public static long composterFuelAt   = -1;
+
+    public static void load() {
+        try {
+            Files.createDirectories(SETTINGS_FILE.getParent());
+            Files.createDirectories(DATA_FILE.getParent());
+            Files.createDirectories(SPLITS_FILE.getParent());
+        } catch (IOException e) {
+            return;
+        }
+
+        if (Files.exists(SETTINGS_FILE)) {
+            try (Reader r = Files.newBufferedReader(SETTINGS_FILE)) {
+                Settings loaded = GSON.fromJson(r, Settings.class);
+                if (loaded != null) settings = loaded;
+            } catch (Exception e) {
+                settings = new Settings();
+            }
+        }
+
+        // Load splits from splits.json; migrate from data.json if it doesn't exist yet
+        if (Files.exists(SPLITS_FILE)) {
+            try (Reader r = Files.newBufferedReader(SPLITS_FILE)) {
+                loadSplitAverages(JsonParser.parseReader(r).getAsJsonObject());
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits.json: {}", e.getMessage()); }
+        }
+
+        if (Files.exists(DATA_FILE)) {
+            try (Reader r = Files.newBufferedReader(DATA_FILE)) {
+                JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
+                if (json.has("puzzleX"))           puzzleX           = json.get("puzzleX").getAsFloat();
+                if (json.has("puzzleY"))           puzzleY           = json.get("puzzleY").getAsFloat();
+                if (json.has("puzzleScale"))       puzzleScale       = json.get("puzzleScale").getAsFloat();
+                if (json.has("clockX"))            clockX            = json.get("clockX").getAsFloat();
+                if (json.has("clockY"))            clockY            = json.get("clockY").getAsFloat();
+                if (json.has("clockScale"))        clockScale        = json.get("clockScale").getAsFloat();
+                if (json.has("splitsX"))           splitsX           = json.get("splitsX").getAsFloat();
+                if (json.has("splitsY"))           splitsY           = json.get("splitsY").getAsFloat();
+                if (json.has("splitsScale"))       splitsScale       = json.get("splitsScale").getAsFloat();
+                // Migrate splitAvg from data.json if splits.json didn't exist
+                if (json.has("splitAvg") && splitAverages.isEmpty()) {
+                    loadSplitAverages(json.getAsJsonObject("splitAvg"));
+                    saveSplits(); // write to new file immediately
+                }
+                if (json.has("composterFueledAt")) composterFueledAt = json.get("composterFueledAt").getAsLong();
+                if (json.has("composterFuelAt"))   composterFuelAt   = json.get("composterFuelAt").getAsLong();
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load data.json: {}", e.getMessage()); }
+        }
+    }
+
+    private static void loadSplitAverages(JsonObject obj) {
+        splitAverages.clear();
+        for (String floor : obj.keySet()) {
+            java.util.Map<String, double[]> floorMap = new java.util.HashMap<>();
+            JsonObject splits = obj.getAsJsonObject(floor);
+            for (String name : splits.keySet()) {
+                var arr = splits.getAsJsonArray(name);
+                floorMap.put(name, new double[]{arr.get(0).getAsDouble(), arr.get(1).getAsDouble()});
+            }
+            splitAverages.put(floor, floorMap);
+        }
+    }
+
+    public static void saveSettings() {
+        try { Files.createDirectories(SETTINGS_FILE.getParent()); } catch (IOException ignored) {}
+        try (Writer w = Files.newBufferedWriter(SETTINGS_FILE)) {
+            GSON.toJson(settings, w);
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save settings.");
+        }
+    }
+
+    public static void saveSplits() {
+        try {
+            Files.createDirectories(SPLITS_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(SPLITS_FILE)) {
+                StringBuilder sb = new StringBuilder("{\n");
+                var floors = new java.util.ArrayList<>(splitAverages.entrySet());
+                floors.sort(java.util.Map.Entry.comparingByKey());
+                for (int fi = 0; fi < floors.size(); fi++) {
+                    var fe = floors.get(fi);
+                    sb.append("  \"").append(fe.getKey()).append("\": {\n");
+                    var splits = new java.util.ArrayList<>(fe.getValue().entrySet());
+                    splits.sort(java.util.Comparator.comparingInt(e -> {
+                        int idx = SPLIT_ORDER.indexOf(e.getKey());
+                        return idx < 0 ? 999 : idx;
+                    }));
+                    for (int si = 0; si < splits.size(); si++) {
+                        var se = splits.get(si);
+                        String avgStr = String.format("%.2f", se.getValue()[0]);
+                        sb.append("    \"").append(se.getKey()).append("\": [")
+                          .append(avgStr).append(", ").append((int) se.getValue()[1]).append("]");
+                        if (si < splits.size() - 1) sb.append(",");
+                        sb.append("\n");
+                    }
+                    sb.append("  }");
+                    if (fi < floors.size() - 1) sb.append(",");
+                    sb.append("\n");
+                }
+                sb.append("}");
+                w.write(sb.toString());
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save splits.");
+        }
+    }
+
+    public static void saveData() {
+        try {
+            Files.createDirectories(DATA_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(DATA_FILE)) {
+                w.write(
+                    "{\n" +
+                    "  \"puzzleX\": "          + puzzleX            + ",\n" +
+                    "  \"puzzleY\": "          + puzzleY            + ",\n" +
+                    "  \"puzzleScale\": "      + puzzleScale        + ",\n" +
+                    "  \"clockX\": "           + clockX             + ",\n" +
+                    "  \"clockY\": "           + clockY             + ",\n" +
+                    "  \"clockScale\": "       + clockScale         + ",\n" +
+                    "  \"splitsX\": "          + splitsX            + ",\n" +
+                    "  \"splitsY\": "          + splitsY            + ",\n" +
+                    "  \"splitsScale\": "      + splitsScale        + ",\n" +
+                    "  \"composterFueledAt\": " + composterFueledAt + ",\n" +
+                    "  \"composterFuelAt\": "   + composterFuelAt   + "\n" +
+                    "}"
+                );
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save data.");
+        }
+    }
+
+    /** Record a completed split time into the running average (stored as seconds). */
+    public static void addSplitAverage(String floor, String splitName, long ms) {
+        double seconds = ms / 1000.0;
+        splitAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>())
+                .merge(splitName, new double[]{seconds, 1},
+                        (old, v) -> new double[]{(old[0] * old[1] + seconds) / (old[1] + 1), old[1] + 1});
+    }
+
+    /** Get the average ms for a split, or -1 if no data. */
+    public static long getSplitAverage(String floor, String splitName) {
+        var floorMap = splitAverages.get(floor);
+        if (floorMap == null) return -1;
+        double[] data = floorMap.get(splitName);
+        if (data == null || data[1] == 0) return -1;
+        return (long)(data[0] * 1000); // avgSeconds → ms
+    }
+}
