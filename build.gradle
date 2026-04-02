@@ -46,15 +46,3 @@ jar {
     }
 }
 
-// Auto-push source changes to GitHub after every successful build
-tasks.named('build').configure {
-    doLast {
-        new ProcessBuilder('cmd', '/c',
-            'git add src build.gradle gradle.properties settings.gradle && ' +
-            '(git diff --cached --quiet || (git commit -m "Source Update" && git push origin main))')
-            .directory(projectDir)
-            .inheritIO()
-            .start()
-            .waitFor()
-    }
-}
