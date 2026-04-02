@@ -45,3 +45,16 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
+
+// Auto-push source changes to GitHub after every successful build
+tasks.named('build').configure {
+    doLast {
+        new ProcessBuilder('cmd', '/c',
+            'git add src build.gradle gradle.properties settings.gradle CLAUDE.md && ' +
+            '(git diff --cached --quiet || (git commit -m "auto: update source" && git push origin main))')
+            .directory(projectDir)
+            .inheritIO()
+            .start()
+            .waitFor()
+    }
+}
