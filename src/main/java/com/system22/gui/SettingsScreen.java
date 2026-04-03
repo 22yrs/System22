@@ -115,11 +115,11 @@ public class SettingsScreen extends Screen {
         // ── General ──────────────────────────────────────────────────────────
         tabSections[0] = List.of(
             new Section("Composter", List.of(
-                new ToggleEntry("Composter Tracker", "Tracks fuel & alerts when empty",
+                new ToggleEntry("Composter Tracker", "Tracks Composter and Alerts when it needs to be Refueled",
                     () -> DataStore.settings.composterTracker, v -> DataStore.settings.composterTracker = v)
             )),
             new Section("Clock", List.of(
-                new ToggleEntry("Clock Display", "Shows local time on-screen",
+                new ToggleEntry("Clock Display", "Shows Current Time",
                     () -> DataStore.settings.clockDisplay, v -> DataStore.settings.clockDisplay = v)
             )),
             new Section("Placeholder", List.of(
@@ -132,11 +132,11 @@ public class SettingsScreen extends Screen {
         // ── Dungeon ───────────────────────────────────────────────────────────
         tabSections[1] = List.of(
             new Section("Puzzle Overlay", List.of(
-                new ToggleEntry("Puzzle Overlay", "Shows puzzle hints on-screen",
+                new ToggleEntry("Puzzle Overlay", "Shows Puzzles onscreen Until Boss",
                     () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v)
             )),
             new Section("Splits", List.of(
-                new ToggleEntry("Dungeon Splits", "Estimated run time from split averages",
+                new ToggleEntry("Estimated Run Time", "*Required Blade Splits* Shows Estimated Run Time For Each Floor",
                     () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
             )),
             new Section("Placeholder", List.of(
@@ -168,7 +168,7 @@ public class SettingsScreen extends Screen {
         // ── Misc ──────────────────────────────────────────────────────────────
         tabSections[3] = List.of(
             new Section("Auto Kick", List.of(
-                new ToggleEntry("Auto Kick", "Kicks blacklisted players from party finder",
+                new ToggleEntry("Auto Kick", "Kicks Blacklisted Players when Joining Through Party Finder",
                     () -> DataStore.settings.autoKick, v -> DataStore.settings.autoKick = v)
             )),
             new Section("Party Commands", List.of(
@@ -185,31 +185,31 @@ public class SettingsScreen extends Screen {
                 new ToggleEntry("Fps", "!fps",
                     () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Instance Commands", "!e, !f1–7, !m1–7, !t1–5  ·  30s cooldown",
+                new ToggleEntry("Instance Commands", "!e, !f1-7, !m1-7, !t1-5 - 30s Cooldown",
                     () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Invite", "!inv <player(s)>",
+                new ToggleEntry("Invite", "!inv <IGN(s)>",
                     () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Party Time", "!time / !clock",
+                new ToggleEntry("Time/Clock", "!time / !clock",
                     () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Pb", "!pb [ign] [e / f1–f7 / m1–m7] — no ign defaults to sender, M7",
+                new ToggleEntry("Personal Best", "!pb <ign> <e-m7> - Shows Fastest S+ Time",
                     () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Stats", "!stats [ign] — cata level, S/R, MP, M7 S+ PB",
+                new ToggleEntry("Stats", "!stats <ign> - Cata Level, Secrets Per Run, MP, M7 S+ PB",
                     () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("RTCA", "!rtca [target] or !rtca <ign> [target] — runs to class average",
+                new ToggleEntry("Runs Til Class Average", "!rtca <ign> <#> / !rtca <#>",
                     () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Cata", "!cata [ign] — show cata level",
+                new ToggleEntry("Cata", "!cata <ign> - Shows Cata Level",
                     () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Rtc", "!rtc <level> or !rtc <ign> <level> — runs to cata level",
+                new ToggleEntry("Runs Til Cata", "!rtc <ign> <#> / !rtc <#>",
                     () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
                     () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Secrets", "!secrets / !s / !s/r [ign] — total secrets and S/R",
+                new ToggleEntry("Secrets", "!s / !s/r, !secrets <ign> - Shows Total Secrets and Secrets Per Run",
                     () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
                     () -> DataStore.settings.partyCommands)
             )),

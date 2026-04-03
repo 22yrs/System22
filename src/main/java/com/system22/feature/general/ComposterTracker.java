@@ -127,13 +127,19 @@ public class ComposterTracker {
         int boxesNeeded = hasOM   ? (int) Math.floor((OM_MAX       - currentOM)    / SEEDS_PER_BOX) : 0;
         int oilsNeeded  = hasFuel ? (int) Math.floor((fuelLevel[1] - fuelLevel[0]) / FUEL_PER_OIL)  : 0;
 
-        String label = refueled ? "Refueled" : "Opened";
-        if (hasOM)
-            ChatUtil.msg(label + " — §eOrganic Matter§f: " + fmtTime(omLeft)
-                    + (boxesNeeded > 0 ? " (need §e" + boxesNeeded + " boxes of seeds§f)" : ""));
-        if (hasFuel)
-            ChatUtil.msg(label + " — §aFuel§f: " + fmtTime(fuelLeft)
-                    + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
+        if (refueled) {
+            if (hasOM)
+                ChatUtil.msg("Composter Refueled: §eOrganic Matter§f: " + fmtTime(omLeft));
+            if (hasFuel)
+                ChatUtil.msg("Composter Refueled: §aFuel§f: " + fmtTime(fuelLeft));
+        } else {
+            if (hasOM)
+                ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
+                        + (boxesNeeded > 0 ? " (need §e" + boxesNeeded + " boxes of seeds§f)" : ""));
+            if (hasFuel)
+                ChatUtil.msg("§aFuel§f: " + fmtTime(fuelLeft)
+                        + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
+        }
 
         if (!refueled) lastOpenedMsgMs = now;
         shownThisOpen = true;
@@ -198,11 +204,11 @@ public class ComposterTracker {
 
         lastAlertMs = now;
         if (omLeft <= 0 && fuelLeft <= 0)
-            ChatUtil.msg("§eOrganic Matter§f and §aFuel§f are both empty — refill now");
+            ChatUtil.msg("Refuel §eOrganic Matter§f and §aFuel§f");
         else if (omLeft <= 0)
-            ChatUtil.msg("§eOrganic Matter§f is empty — composter stopped");
+            ChatUtil.msg("Refuel §eOrganic Matter§f");
         else
-            ChatUtil.msg("§aFuel§f is empty — composter stopped");
+            ChatUtil.msg("Refuel §aFuel§f");
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────
