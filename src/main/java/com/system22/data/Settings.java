@@ -7,9 +7,13 @@ public class Settings {
 
     // ── Real features ──────────────────────────────────────────────────────
     public boolean composterTracker = true;
-    public boolean puzzleOverlay    = true;
+    public boolean puzzleOverlay          = true;
+    public boolean puzzleOverlayAfterMort = false;
     public boolean clockDisplay     = true;
     public boolean dungeonSplits    = true;
+    public boolean terminalTracker   = false;
+    public boolean explosiveShot     = false;
+    public boolean explosiveShotShowTotal = false;
 
     // ── Placeholder toggles — General ──────────────────────────────────────
     public boolean ph_gen_a3 = false;  // Core
@@ -53,7 +57,7 @@ public class Settings {
 
     // ── Auto Kick ──────────────────────────────────────────────────────────
     public boolean autoKick = false;
-    public Map<String, String> kickList = new LinkedHashMap<>(); // lowercase IGN → reason (unused for now)
+    public Map<String, String> kickList = new LinkedHashMap<>(); // uuid → cached name
 
     // ── Party Commands — Misc tab ──────────────────────────────────────────
     public boolean partyCommands  = false; // master gate
@@ -68,7 +72,8 @@ public class Settings {
     public boolean partyRtca     = false; // !rtca [target] / !rtca <ign> [target]
     public boolean partyCata     = false; // !cata / !c [ign]
     public boolean partyRtc      = false; // !rtc <level> / !rtc <ign> <level>
-    public boolean partySecrets  = false; // !secrets / !s / !s/r [ign]
+    public boolean partySecrets         = false; // !secrets / !s / !s/r [ign]
+    public boolean partyPrivateMessages = false; // reply to whispers
     public String  hypixelApiKey  = "";    // auto-captured from /api new response
 
     // ── GUI state ──────────────────────────────────────────────────────────

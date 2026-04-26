@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class RunsTilCata {
 
     private static final Pattern RTC_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)rtc(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)rtc(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
 
     public static boolean tryHandle(String text) {
         Matcher rc = RTC_CMD.matcher(text);

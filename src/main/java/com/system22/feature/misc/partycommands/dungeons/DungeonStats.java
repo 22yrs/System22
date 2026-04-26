@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class DungeonStats {
 
     private static final Pattern STATS_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)stats(?:\\s+(\\S+))?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)stats(?:\\s+(\\S+))?$");
 
     public static boolean tryHandle(String text) {
         Matcher st = STATS_CMD.matcher(text);

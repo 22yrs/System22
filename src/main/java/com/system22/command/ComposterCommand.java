@@ -16,7 +16,7 @@ public class ComposterCommand {
                             long fuelLeft = ComposterTracker.getTimeLeftFuelMs();
 
                             if (omLeft < 0 && fuelLeft < 0) {
-                                ChatUtil.msg("No data — open your Composter first.");
+                                ChatUtil.msg("Open Composter to start Tracking");
                                 return 1;
                             }
 
@@ -26,14 +26,14 @@ public class ComposterCommand {
 
                             if (fuelEff <= omEff) {
                                 if (fuelLeft <= 0)
-                                    ChatUtil.msg("§aFuel§f is empty — refill now");
+                                    ChatUtil.msg("Refill \u00a7aFuel");
                                 else
-                                    ChatUtil.msg("§aFuel§f runs out in " + ComposterTracker.fmtTime(fuelLeft));
+                                    ChatUtil.msg("\u00a7aFuel\u00a7f runs out in " + ComposterTracker.fmtTime(fuelLeft));
                             } else {
                                 if (omLeft <= 0)
-                                    ChatUtil.msg("§eOrganic Matter§f is empty — refill now");
+                                    ChatUtil.msg("Refill \u00a7eOrganic Matter");
                                 else
-                                    ChatUtil.msg("§eOrganic Matter§f runs out in " + ComposterTracker.fmtTime(omLeft));
+                                    ChatUtil.msg("\u00a7eOrganic Matter\u00a7f runs out in " + ComposterTracker.fmtTime(omLeft));
                             }
                             return 1;
                         })

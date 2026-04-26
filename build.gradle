@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.11-SNAPSHOT'
+    id 'fabric-loom' version '1.13-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -7,7 +7,7 @@ version = project.mod_version
 group = project.maven_group
 
 base {
-    archivesName = project.archives_base_name
+    archivesName = "${project.archives_base_name}-${project.minecraft_version}"
 }
 
 repositories {
@@ -23,11 +23,20 @@ dependencies {
 
     mappings loom.layered() {
         officialMojangMappings()
-        parchment "org.parchmentmc.data:parchment-1.21.10:2025.10.12@zip"
+        def pb = project.findProperty('parchment_build')
+        if (pb) parchment "org.parchmentmc.data:parchment-${project.minecraft_version}:${pb}@zip"
     }
 
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    inputs.property "minecraft_version", project.minecraft_version
+    filteringCharset "UTF-8"
+    filesMatching("fabric.mod.json") {
+        expand "minecraft_version": project.minecraft_version
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {

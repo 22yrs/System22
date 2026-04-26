@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 public class Secrets {
 
     private static final Pattern SECRETS_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)(?:secrets|s/r|s)(?:\\s+(\\S+))?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)(?:secrets|s/r|s)(?:\\s+(\\S+))?$");
 
     public static boolean tryHandle(String text) {
         Matcher sc = SECRETS_CMD.matcher(text);

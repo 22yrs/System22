@@ -41,15 +41,27 @@ public class PuzzleOverlay {
         ")$"
     );
 
+    private static final String MORT_SNIPPET =
+        "Mort: Here, I found this map when I first entered the dungeon.";
+
+    private static final Pattern STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
+
     // ── State ──────────────────────────────────────────────────────────────
     private static final List<Component> puzzleLines = new ArrayList<>();
-    private static String  lastTabHash   = "";
-    private static boolean puzzleStopped = false;
-    private static int     tick          = 0;
+    private static String  lastTabHash    = "";
+    private static boolean puzzleStopped  = false;
+    private static boolean dungeonStarted = false;
+    private static int     tick           = 0;
 
     // ── Public API ─────────────────────────────────────────────────────────
 
-    public static void onChatMessage(String plain) {
+    public static void onChatMessage(String raw) {
+        String plain = STRIP.matcher(raw).replaceAll("");
+        if (plain.contains(MORT_SNIPPET)) {
+            dungeonStarted = true;
+            scanTab(Minecraft.getInstance()); // immediate scan — don't wait for next tick
+            return;
+        }
         if (!plain.startsWith("[BOSS]")) return;
         if (BOSS_PATTERN.matcher(plain).matches()) {
             puzzleLines.clear();
@@ -60,8 +72,9 @@ public class PuzzleOverlay {
 
     public static void onWorldLoad() {
         puzzleLines.clear();
-        lastTabHash   = "";
-        puzzleStopped = false;
+        lastTabHash    = "";
+        puzzleStopped  = false;
+        dungeonStarted = false;
     }
 
     public static int baseHeight(Minecraft mc) {
@@ -76,14 +89,18 @@ public class PuzzleOverlay {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!DataStore.settings.puzzleOverlay || puzzleStopped) return;
+            boolean either = DataStore.settings.puzzleOverlay || DataStore.settings.puzzleOverlayAfterMort;
+            if (!either || puzzleStopped) return;
             if (++tick % 15 != 0) return;
             scanTab(Minecraft.getInstance());
         });
 
         //noinspection deprecation
         HudRenderCallback.EVENT.register((gfx, delta) -> {
-            if (!DataStore.settings.puzzleOverlay || puzzleLines.isEmpty()) return;
+            if (puzzleLines.isEmpty()) return;
+            if (!DataStore.settings.puzzleOverlay && !DataStore.settings.puzzleOverlayAfterMort) return;
+            // AfterMort toggle always gates on dungeonStarted, overrides the normal toggle
+            if (DataStore.settings.puzzleOverlayAfterMort && !dungeonStarted) return;
             renderLines(gfx, Minecraft.getInstance(), puzzleLines);
         });
     }
@@ -93,23 +110,20 @@ public class PuzzleOverlay {
     private static void scanTab(Minecraft mc) {
         if (mc.getConnection() == null) return;
 
-        boolean inDungeon = false;
-        Component header  = null;
+        Component header = null;
         List<Component> found = new ArrayList<>();
 
         for (PlayerInfo entry : mc.getConnection().getListedOnlinePlayers()) {
             Component comp = entry.getTabListDisplayName();
             if (comp == null) continue;
             String text = comp.getString();
-
-            if (!inDungeon && text.contains("Dungeon: Catacombs")) { inDungeon = true; continue; }
-            if (header == null && text.toLowerCase().contains("puzzles:"))  { header = comp; continue; }
+            if (header == null && text.toLowerCase().contains("puzzles:")) { header = comp; continue; }
             if (text.contains("[✦]") || text.contains("[✔]") || text.contains("[✖]") || text.contains("???")) found.add(comp);
         }
 
-        if (!inDungeon) {
+        // Not in a dungeon (or tab hasn't loaded yet)
+        if (header == null && found.isEmpty()) {
             if (!puzzleLines.isEmpty()) { puzzleLines.clear(); lastTabHash = ""; }
-            puzzleStopped = false;
             return;
         }
 

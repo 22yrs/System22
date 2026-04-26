@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class CatacombsLevel {
 
     private static final Pattern CATA_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)(?:cata|c)(?:\\s+(\\S+))?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)(?:cata|c)(?:\\s+(\\S+))?$");
 
     public static boolean tryHandle(String text) {
         Matcher ct = CATA_CMD.matcher(text);

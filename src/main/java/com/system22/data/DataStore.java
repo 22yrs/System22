@@ -23,12 +23,13 @@ public class DataStore {
 
     public static Settings settings = new Settings();
 
-    // Canonical split order matching dungeon progression
+    // Canonical split order matching dungeon progression — Lag always last
     private static final java.util.List<String> SPLIT_ORDER = java.util.List.of(
         "Blood Open", "Blood Clear", "Portal",
         "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
         "Terracottas", "Giants", "Sadan",
-        "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons"
+        "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons",
+        "Lag"
     );
 
     public static float puzzleX     = 10;
@@ -43,7 +44,15 @@ public class DataStore {
     public static float splitsY     = 50;
     public static float splitsScale = 1.0f;
 
-    /** Floor → SplitName → [avgSeconds, count] running averages. */
+    public static float terminalX     = 10;
+    public static float terminalY     = 70;
+    public static float terminalScale = 1.0f;
+
+    public static float exploShotX     = -1f; // -1 = unset, resolved to screen center on first render
+    public static float exploShotY     = -1f;
+    public static float exploShotScale = 1.0f;
+
+    /** Floor → SplitName → [avgSeconds, count] running averages. "Lag" is stored here too. */
     public static final java.util.Map<String, java.util.Map<String, double[]>> splitAverages = new java.util.HashMap<>();
 
     public static long composterFueledAt = -1;
@@ -86,6 +95,12 @@ public class DataStore {
                 if (json.has("splitsX"))           splitsX           = json.get("splitsX").getAsFloat();
                 if (json.has("splitsY"))           splitsY           = json.get("splitsY").getAsFloat();
                 if (json.has("splitsScale"))       splitsScale       = json.get("splitsScale").getAsFloat();
+                if (json.has("terminalX"))         terminalX         = json.get("terminalX").getAsFloat();
+                if (json.has("terminalY"))         terminalY         = json.get("terminalY").getAsFloat();
+                if (json.has("terminalScale"))     terminalScale     = json.get("terminalScale").getAsFloat();
+                if (json.has("exploShotX"))        exploShotX        = json.get("exploShotX").getAsFloat();
+                if (json.has("exploShotY"))        exploShotY        = json.get("exploShotY").getAsFloat();
+                if (json.has("exploShotScale"))    exploShotScale    = json.get("exploShotScale").getAsFloat();
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
@@ -100,6 +115,7 @@ public class DataStore {
     private static void loadSplitAverages(JsonObject obj) {
         splitAverages.clear();
         for (String floor : obj.keySet()) {
+            if (floor.startsWith("_")) continue; // skip legacy meta keys
             java.util.Map<String, double[]> floorMap = new java.util.HashMap<>();
             JsonObject splits = obj.getAsJsonObject(floor);
             for (String name : splits.keySet()) {
@@ -170,7 +186,13 @@ public class DataStore {
                     "  \"splitsY\": "          + splitsY            + ",\n" +
                     "  \"splitsScale\": "      + splitsScale        + ",\n" +
                     "  \"composterFueledAt\": " + composterFueledAt + ",\n" +
-                    "  \"composterFuelAt\": "   + composterFuelAt   + "\n" +
+                    "  \"composterFuelAt\": "   + composterFuelAt   + ",\n" +
+                    "  \"terminalX\": "         + terminalX         + ",\n" +
+                    "  \"terminalY\": "         + terminalY         + ",\n" +
+                    "  \"terminalScale\": "     + terminalScale     + ",\n" +
+                    "  \"exploShotX\": "        + exploShotX        + ",\n" +
+                    "  \"exploShotY\": "        + exploShotY        + ",\n" +
+                    "  \"exploShotScale\": "    + exploShotScale    + "\n" +
                     "}"
                 );
             }

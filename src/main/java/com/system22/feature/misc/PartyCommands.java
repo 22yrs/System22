@@ -10,6 +10,8 @@ public class PartyCommands {
     private static final Pattern STRIP         = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
     private static final Pattern DUNGEON_ENTRY = Pattern.compile("entered (?:MM? )?The Catacombs, Floor");
     private static final Pattern KUUDRA_ENTRY  = Pattern.compile("entered Kuudra's Hollow");
+    // "From [RANK] IGN: message" — incoming whispers only
+    private static final Pattern WHISPER_FROM  = Pattern.compile("^From (?:\\[.*?] )?(\\w+): (.+)$");
 
     public static void onChatMessage(String raw) {
         String text = STRIP.matcher(raw).replaceAll("");
@@ -19,8 +21,28 @@ public class PartyCommands {
             return;
         }
 
-        if (!text.contains("Party > ") || !DataStore.settings.partyCommands) return;
+        // ── Whisper handling (independent of party commands toggle) ──────────
+        if (DataStore.settings.partyPrivateMessages) {
+            java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
+            if (wm.matches()) {
+                String ign = wm.group(1);
+                String msg = wm.group(2);
+                String normalized = "Party > " + ign + ": " + msg;
+                PartyUtil.replyTarget = ign;
+                dispatch(normalized);
+                // replyTarget cleared by fetchProfiles for async; sync handlers already sent before this line
+                PartyUtil.replyTarget = null;
+                return;
+            }
+        }
 
+        // ── Party chat handling ───────────────────────────────────────────
+        if (!DataStore.settings.partyCommands) return;
+        if (!text.contains("Party > ")) return;
+        dispatch(text);
+    }
+
+    private static void dispatch(String text) {
         if (DataStore.settings.partyTime      && Clock.tryHandle(text))               return;
         if (DataStore.settings.partyInstance  && Instances.tryHandle(text))            return;
         if (DataStore.settings.partyAllInvite && AllInvite.tryHandle(text))            return;

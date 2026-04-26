@@ -9,9 +9,10 @@
   "entrypoints": {
     "client": ["com.system22.System22"]
   },
+  "mixins": ["system22.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.4",
     "fabric-api": "*",
-    "minecraft": "1.21.10"
+    "minecraft": "${minecraft_version}"
   }
 }

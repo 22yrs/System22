@@ -25,8 +25,7 @@ public class DungeonSplits {
 
     // Render constants
     private static final int COLOR_LABEL = 0xFF55FFFF;
-    private static final int COLOR_VALUE = 0xFFFFFFFF;
-    private static final int HUD_WIDTH   = 161;
+    private static final int HUD_WIDTH   = 161; // fallback if Blade reflection unavailable
 
     // ── Split descriptor ─────────────────────────────────────────────────────
 
@@ -38,15 +37,27 @@ public class DungeonSplits {
 
     private static Boolean bladeLoaded;
     private static Object  bladeComponent;
-    private static Method  bladeGetX, bladeGetY, bladeGetScale;
+    private static Method  bladeGetX, bladeGetY, bladeGetScale, bladeGetWidth;
     private static Field   phaseSplits;
     private static Field   bladeOnlyActiveField;
+    private static Field   bladeIncludesTotalTimeField;
+    private static Field   bladeParenColorField;
+    private static Field   bladeServerColorField;
+    private static Field   bladeRealTimeColorField;
+    private static Field   splitStartTimeField;
+    private static Field   splitEndTimeField;
+    private static Field   splitTickField;
     private static Method  splitStarted, splitEnded;
-    private static int     lineH           = 10;
-    private static int     bladeLinesCache = 0;
-    private static boolean lastOnlyActive  = true;
+    private static int     lineH                  = 10;
+    private static int     bladeLinesCache        = 0;
+    private static boolean lastOnlyActive         = true;
+    private static boolean bladeIncludesTotalTime = true;
+    private static int     parenColor             = 0xFF555555; // Blade default; updated via reflection
+    private static int     serverTimeColor        = 0xFFAAAAAA; // Blade default; updated via reflection
+    private static int     realTimeColor          = 0xFF55FF55; // Blade default; updated via reflection
 
-    private static String cachedFmt = null;
+    private static String cachedFmt    = null;
+    private static String cachedLagFmt = null;
 
     private static boolean ensureBlade() {
         if (bladeLoaded != null) return bladeLoaded;
@@ -59,14 +70,37 @@ public class DungeonSplits {
             bladeGetX     = hud.getMethod("getScaledX");
             bladeGetY     = hud.getMethod("getScaledY");
             bladeGetScale = hud.getMethod("getScale");
+            bladeGetWidth = hud.getMethod("getWidth");
 
             phaseSplits = phase.getDeclaredField("currentSplits"); phaseSplits.setAccessible(true);
 
             try { bladeOnlyActiveField = phase.getDeclaredField("onlyShowActivatedSplits"); bladeOnlyActiveField.setAccessible(true); } catch (Exception ignored) {}
+            try { bladeIncludesTotalTimeField = phase.getDeclaredField("includeTotalTime"); bladeIncludesTotalTimeField.setAccessible(true); } catch (Exception ignored) {}
 
             Class<?> split = Class.forName("blade.addon.utils.dungeon.Split");
             splitStarted = split.getMethod("started");
             splitEnded   = split.getMethod("ended");
+
+            // Timing fields on Split: startTime/endTime (epoch ms), tick (server ticks @ 20TPS)
+            // lag per split = (endTime - startTime) - tick * 50
+            try { splitStartTimeField = split.getDeclaredField("startTime"); splitStartTimeField.setAccessible(true); } catch (Exception ignored) {}
+            try { splitEndTimeField   = split.getDeclaredField("endTime");   splitEndTimeField.setAccessible(true);   } catch (Exception ignored) {}
+            try { splitTickField      = split.getDeclaredField("tick");      splitTickField.setAccessible(true);      } catch (Exception ignored) {}
+            if (splitStartTimeField == null || splitEndTimeField == null || splitTickField == null)
+                LOG.warn("[DungeonSplits] Could not find Split timing fields — lag computation unavailable");
+
+            try {
+                bladeParenColorField = split.getDeclaredField("parenthesesColorOngoing");
+                bladeParenColorField.setAccessible(true);
+            } catch (Exception ignored) {}
+            try {
+                bladeServerColorField = split.getDeclaredField("serverTimeColorOngoing");
+                bladeServerColorField.setAccessible(true);
+            } catch (Exception ignored) {}
+            try {
+                bladeRealTimeColorField = split.getDeclaredField("realTimeColorOngoing");
+                bladeRealTimeColorField.setAccessible(true);
+            } catch (Exception ignored) {}
 
             try {
                 Class<?> cnst = Class.forName("blade.addon.utils.Constants");
@@ -83,7 +117,8 @@ public class DungeonSplits {
 
     /** Invalidate estimate text and recompute Blade line count. Called on split events and run start. */
     private static void updateCache() {
-        cachedFmt = null;
+        cachedFmt    = null;
+        cachedLagFmt = null;
         try {
             List<?> splits = (List<?>) phaseSplits.get(null);
             if (splits == null) { bladeLinesCache = 0; return; }
@@ -208,6 +243,19 @@ public class DungeonSplits {
             seed(f, "Goldor",       9000); seed(f, "Necron",       33000);
         }
         seed("M7", "Dragons", 57000);
+
+        // Lag seeds — 2s per 90s of estimated run time (formula: totalSecs * 2 / 90)
+        // F1/M1: 113s → 2.51s  F2/M2: 137s → 3.04s  F3/M3: 147s → 3.27s
+        // F4/M4: 174s → 3.87s  F5/M5: 129s → 2.87s  F6/M6: 159s → 3.53s
+        // F7: 248.5s → 5.52s   M7: 305.5s → 6.79s
+        for (String f : new String[]{"F1", "M1"}) seed(f, "Lag", 2511);
+        for (String f : new String[]{"F2", "M2"}) seed(f, "Lag", 3044);
+        for (String f : new String[]{"F3", "M3"}) seed(f, "Lag", 3267);
+        for (String f : new String[]{"F4", "M4"}) seed(f, "Lag", 3867);
+        for (String f : new String[]{"F5", "M5"}) seed(f, "Lag", 2867);
+        for (String f : new String[]{"F6", "M6"}) seed(f, "Lag", 3533);
+        seed("F7", "Lag", 5522);
+        seed("M7", "Lag", 6789);
     }
 
     private static void seedFloor(String num, long bc, long boss) {
@@ -262,6 +310,7 @@ public class DungeonSplits {
         }
 
         if (msg.contains(MORT_KEY)) { startRun(); return; }
+
         if (!runActive) return;
 
         if (RUN_END_PATTERN.matcher(msg).find()) {
@@ -311,7 +360,31 @@ public class DungeonSplits {
                 if (completedTimes[i] > 0)
                     DataStore.addSplitAverage(currentFloor, activeSplits.get(i).name(), completedTimes[i]);
             }
+            // Compute lag = sum((endTime-startTime) - tick*50ms) across all ended Blade splits
+            // tick is server ticks at 20 TPS, so serverMs = tick * 50
+            if (phaseSplits != null && splitStartTimeField != null && splitEndTimeField != null && splitTickField != null) {
+                try {
+                    List<?> bladeSplits = (List<?>) phaseSplits.get(null);
+                    if (bladeSplits != null) {
+                        long lagMs = 0;
+                        for (Object s : bladeSplits) {
+                            if (!(boolean) splitEnded.invoke(s)) continue;
+                            long start    = splitStartTimeField.getLong(s);
+                            long end      = splitEndTimeField.getLong(s);
+                            long ticks    = splitTickField.getInt(s);
+                            long realMs   = end - start;
+                            long serverMs = ticks * 50L;
+                            lagMs += Math.max(0, realMs - serverMs);
+                        }
+                        LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
+                        if (lagMs > 0) DataStore.addSplitAverage(currentFloor, "Lag", lagMs);
+                    }
+                } catch (Exception e) {
+                    LOG.warn("[DungeonSplits] Failed to compute lag: {}", e.getMessage());
+                }
+            }
             DataStore.saveSplits();
+            cachedLagFmt = null;
         }
         LOG.info("[DungeonSplits] Run saved: floor={}", currentFloor);
         runActive = false;
@@ -361,17 +434,48 @@ public class DungeonSplits {
             cachedFmt = est > 0 ? fmt(est) : "";
         }
         if (cachedFmt.isEmpty()) return;
+        if (cachedLagFmt == null) {
+            long est = estimateTotal();
+            long lag = DataStore.getSplitAverage(currentFloor, "Lag");
+            // Inner time only — brackets rendered separately in different color, raw seconds like Blade
+            cachedLagFmt = (est > 0 && lag > 0) ? fmtSeconds(Math.max(0, est - lag)) : "";
+        }
         try {
             float sx    = ((Number) bladeGetX.invoke(bladeComponent)).floatValue();
             float sy    = ((Number) bladeGetY.invoke(bladeComponent)).floatValue();
             float scale = ((Number) bladeGetScale.invoke(bladeComponent)).floatValue();
             var pose = g.pose();
             pose.pushMatrix();
-            pose.translate(sx, sy + bladeLinesCache * lineH * scale);
+            if (bladeIncludesTotalTimeField != null)
+                try { bladeIncludesTotalTime = (boolean) bladeIncludesTotalTimeField.get(null); } catch (Exception ignored) {}
+            int totalLines = bladeLinesCache - (bladeIncludesTotalTime ? 0 : 1);
+            pose.translate(sx, sy + totalLines * lineH * scale);
             pose.scale(scale, scale);
-            int timeW = mc.font.width(cachedFmt);
-            g.drawString(mc.font, "Est Run",  0,              0, COLOR_LABEL, true);
-            g.drawString(mc.font, cachedFmt,  HUD_WIDTH - timeW, 0, COLOR_VALUE, true);
+            // Sync live colors from Blade config (ongoing state — Est Run is always active)
+            if (bladeParenColorField    != null) try { parenColor      = 0xFF000000 | bladeParenColorField.getInt(null);    } catch (Exception ignored) {}
+            if (bladeServerColorField   != null) try { serverTimeColor = 0xFF000000 | bladeServerColorField.getInt(null);   } catch (Exception ignored) {}
+            if (bladeRealTimeColorField != null) try { realTimeColor   = 0xFF000000 | bladeRealTimeColorField.getInt(null); } catch (Exception ignored) {}
+
+            int hudW = ((Number) bladeGetWidth.invoke(bladeComponent)).intValue();
+
+            int tW  = mc.font.width(cachedFmt);
+            int oW  = mc.font.width("(");
+            int iW  = cachedLagFmt.isEmpty() ? 0 : mc.font.width(cachedLagFmt);
+            int cW  = mc.font.width(")");
+
+            // Right-align ) at hudW edge, build left from there
+            int closeX = hudW - cW;
+            int innerX = closeX - iW;
+            int openX  = innerX - oW;
+            int timeX  = openX - 4 - tW; // 4px gap between main time and (
+
+            g.drawString(mc.font, "Est Run",    0,      0, COLOR_LABEL,   true);
+            g.drawString(mc.font, cachedFmt,    timeX,  0, realTimeColor, true);
+            if (!cachedLagFmt.isEmpty()) {
+                g.drawString(mc.font, "(",          openX,  0, parenColor,     true);
+                g.drawString(mc.font, cachedLagFmt, innerX, 0, serverTimeColor, true);
+                g.drawString(mc.font, ")",          closeX, 0, parenColor,     true);
+            }
             pose.popMatrix();
         } catch (Exception ignored) {}
     }
@@ -396,8 +500,11 @@ public class DungeonSplits {
         return min + "m " + sec + "." + (cs < 10 ? "0" : "") + cs + "s";
     }
 
+    private static String fmtSeconds(long ms) {
+        return String.format("%.2fs", ms / 1000.0);
+    }
+
     public static void onWorldLoad() {
-        LOG.info("[DungeonSplits] onWorldLoad: runActive={} pendingFloor={}", runActive, pendingFloor);
         if (runActive) endRun();
         runActive    = false;
         currentFloor = null;

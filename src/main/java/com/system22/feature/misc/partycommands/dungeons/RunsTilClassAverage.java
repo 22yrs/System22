@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class RunsTilClassAverage {
 
     private static final Pattern RTCA_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)rtca(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)rtca(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
 
     public static boolean tryHandle(String text) {
         Matcher rt = RTCA_CMD.matcher(text);

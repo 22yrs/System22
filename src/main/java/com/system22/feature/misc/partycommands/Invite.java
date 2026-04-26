@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 public class Invite {
 
     private static final Pattern INVITE_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)inv (.+)$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)inv (.+)$");
 
     public static boolean tryHandle(String text) {
         Matcher inv = INVITE_CMD.matcher(text);

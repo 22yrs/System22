@@ -1,6 +1,8 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.ExplosiveShot;
+import com.system22.feature.dungeon.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.dungeon.PuzzleOverlay;
 import net.minecraft.client.Minecraft;
@@ -14,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
 public class HudEditScreen extends Screen {
 
     private final Screen parent;
-    private int dragId = -1; // -1=none, 0=puzzle, 1=clock
+    private int dragId = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot
 
     public HudEditScreen(Screen parent) {
         super(Component.literal("HUD Edit"));
@@ -43,7 +45,7 @@ public class HudEditScreen extends Screen {
 
         g.fill(0, 0, width, height, 0x28000000);
 
-        for (int id = 0; id < 2; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        for (int id = 0; id < 4; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
 
         String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
         g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFF555555, false);
@@ -60,15 +62,15 @@ public class HudEditScreen extends Screen {
         g.fill(el.x - 3,       el.y - 1,        el.x - 1,        el.y + el.h + 1,  border);
         g.fill(el.x + el.w + 1, el.y - 1,       el.x + el.w + 3, el.y + el.h + 1,  border);
 
-        int lc = (drag || hov) ? 0xFFFFFFFF : 0xFF888888;
-        g.drawString(mc.font, el.label, el.x, el.y - 12, lc, false);
+        g.drawString(mc.font, el.label, el.x, el.y - 12, 0xFFFFFFFF, false);
         String sc = String.format("%.2fx", el.scale);
-        g.drawString(mc.font, sc, el.x, el.y + el.h + 4,
-                (drag || hov) ? 0xFFAAAAAA : 0xFF555555, false);
+        g.drawString(mc.font, sc, el.x, el.y + el.h + 4, 0xFFFFFFFF, false);
 
         switch (id) {
             case 0 -> PuzzleOverlay.renderForEdit(g, mc);
             case 1 -> ClockOverlay.renderForEdit(g, mc);
+            case 2 -> TerminalTracker.renderForEdit(g, mc);
+            case 3 -> ExplosiveShot.renderForEdit(g, mc);
         }
     }
 
@@ -78,7 +80,7 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true; // swallow non-left clicks
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 2; id++) {
+        for (int id = 0; id < 4; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
                 dragId = id;
                 return true;
@@ -106,7 +108,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 2; id++) {
+        for (int id = 0; id < 4; id++) {
             if (!Elem.isEnabled(id)) continue;
             Elem el = Elem.of(id, mc);
             if (el.hit(mx, my)) {
@@ -126,6 +128,8 @@ public class HudEditScreen extends Screen {
             return switch (id) {
                 case 0 -> DataStore.settings.puzzleOverlay;
                 case 1 -> DataStore.settings.clockDisplay;
+                case 2 -> DataStore.settings.terminalTracker;
+                case 3 -> DataStore.settings.explosiveShot;
                 default -> false;
             };
         }
@@ -144,28 +148,59 @@ public class HudEditScreen extends Screen {
                             (int) DataStore.clockX, (int) DataStore.clockY,
                             (int)(ClockOverlay.baseWidth(mc) * s), (int)(ClockOverlay.baseHeight(mc) * s));
                 }
+                case 2 -> {
+                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.terminalScale));
+                    int previewW = (int)(mc.font.width("Terminal (5/7)") * s);
+                    yield new Elem(2, "Terminal Tracker", s,
+                            (int)(DataStore.terminalX - previewW / 2f), (int) DataStore.terminalY,
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
+                case 3 -> {
+                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.exploShotScale));
+                    String preview = DataStore.settings.explosiveShotShowTotal
+                            ? "13,984,571,544 | 4 Enemies"
+                            : "721,654,186";
+                    int previewW = (int)(mc.font.width(preview) * s);
+                    float ex = DataStore.exploShotX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
+                    float ey = DataStore.exploShotY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
+                    yield new Elem(3, "Explosive Shot", s,
+                            (int)(ex - previewW / 2f), (int) ey,
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
 
         float storeX() {
-            return switch (id) { case 0 -> DataStore.puzzleX; case 1 -> DataStore.clockX; default -> 0; };
+            return switch (id) {
+                case 0 -> DataStore.puzzleX; case 1 -> DataStore.clockX; case 2 -> DataStore.terminalX;
+                case 3 -> DataStore.exploShotX < 0 ? Minecraft.getInstance().getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
+                default -> 0;
+            };
         }
         float storeY() {
-            return switch (id) { case 0 -> DataStore.puzzleY; case 1 -> DataStore.clockY; default -> 0; };
+            return switch (id) {
+                case 0 -> DataStore.puzzleY; case 1 -> DataStore.clockY; case 2 -> DataStore.terminalY;
+                case 3 -> DataStore.exploShotY < 0 ? Minecraft.getInstance().getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
+                default -> 0;
+            };
         }
 
         void setPos(float nx, float ny) {
             switch (id) {
-                case 0 -> { DataStore.puzzleX = nx; DataStore.puzzleY = ny; }
-                case 1 -> { DataStore.clockX  = nx; DataStore.clockY  = ny; }
+                case 0 -> { DataStore.puzzleX    = nx; DataStore.puzzleY    = ny; }
+                case 1 -> { DataStore.clockX     = nx; DataStore.clockY     = ny; }
+                case 2 -> { DataStore.terminalX  = nx; DataStore.terminalY  = ny; }
+                case 3 -> { DataStore.exploShotX = nx; DataStore.exploShotY = ny; }
             }
         }
 
         void setScale(float s) {
             switch (id) {
-                case 0 -> DataStore.puzzleScale = s;
-                case 1 -> DataStore.clockScale  = s;
+                case 0 -> DataStore.puzzleScale    = s;
+                case 1 -> DataStore.clockScale     = s;
+                case 2 -> DataStore.terminalScale  = s;
+                case 3 -> DataStore.exploShotScale = s;
             }
         }
 

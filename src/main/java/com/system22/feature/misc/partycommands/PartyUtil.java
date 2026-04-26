@@ -21,11 +21,14 @@ public class PartyUtil {
     // ── Constants ──────────────────────────────────────────────────────────
 
     public static final String PARTY_PFX  = "^Party > (?:\\[.*?] )?";
+    public static final String SENDER     = "(\\w+)";
     public static final String CMD        = "[!.]";
 
     public static final long   COOLDOWN_MS    = 29_750L;
     public static final long   DELAY_MS       = 200L;
     public static       long   cooldownStart  = 0L;
+    /** When non-null, sendDelayed replies via /msg instead of /pc. */
+    public static       String replyTarget    = null;
 
     public static final String[] PB_FIELDS   = {"fastest_time_s_plus", "fastest_time_s", "fastest_time"};
     public static final String[] TIER_LABELS = {"S+", "S", ""};
@@ -78,24 +81,36 @@ public class PartyUtil {
     }
 
     public static void sendDelayed(String cmd) {
+        // If replying to a whisper, redirect /pc responses to /msg <ign>
+        String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
+                ? "msg " + replyTarget + " " + cmd.substring(3)
+                : cmd;
         SCHEDULER.schedule(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null)
-                mc.execute(() -> mc.getConnection().sendCommand(cmd));
+                mc.execute(() -> mc.getConnection().sendCommand(finalCmd));
         }, DELAY_MS, TimeUnit.MILLISECONDS);
     }
 
     public static void mc(Runnable r) { Minecraft.getInstance().execute(r); }
 
     public static void fetchProfiles(String ign, String apiKey, BiConsumer<String, JsonObject> onMember) {
+        // Capture reply target now (main thread) — it gets cleared before the async callback fires
+        final String capturedTarget = replyTarget;
+
         HttpRequest uuidReq = HttpRequest.newBuilder()
             .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + ign))
             .timeout(Duration.ofSeconds(6)).build();
 
         HTTP.sendAsync(uuidReq, HttpResponse.BodyHandlers.ofString())
             .thenCompose(r -> {
-                if (r.statusCode() == 404) { sendDelayed("pc " + ign + " not found"); throw new RuntimeException("skip"); }
-                if (r.statusCode() != 200)  throw new RuntimeException("Mojang error " + r.statusCode());
+                if (r.statusCode() == 404) {
+                    replyTarget = capturedTarget;
+                    sendDelayed("pc " + ign + " not found");
+                    replyTarget = null;
+                    throw new RuntimeException("skip");
+                }
+                if (r.statusCode() != 200) throw new RuntimeException("Mojang error " + r.statusCode());
                 String uuid = JsonParser.parseString(r.body()).getAsJsonObject().get("id").getAsString();
                 return HTTP.sendAsync(
                     HttpRequest.newBuilder()
@@ -111,7 +126,9 @@ public class PartyUtil {
                 if (code != 200) { mc(() -> ChatUtil.msg("§cHypixel API error " + code)); return; }
                 JsonObject member = getMember(parts[2], parts[0]);
                 if (member == null) { mc(() -> ChatUtil.msg("§c" + ign + " has no SkyBlock data")); return; }
+                replyTarget = capturedTarget;
                 onMember.accept(parts[0], member);
+                replyTarget = null;
             })
             .exceptionally(e -> {
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();

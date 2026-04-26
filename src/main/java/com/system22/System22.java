@@ -9,6 +9,8 @@ import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.dungeon.DungeonSplits;
 import com.system22.feature.dungeon.PuzzleOverlay;
+import com.system22.feature.dungeon.ExplosiveShot;
+import com.system22.feature.dungeon.TerminalTracker;
 import com.system22.feature.misc.AutoKick;
 import com.system22.feature.misc.PartyCommands;
 import net.fabricmc.api.ClientModInitializer;
@@ -27,11 +29,15 @@ public class System22 implements ClientModInitializer {
         DataStore.load();
         DungeonSplits.seedDefaults();
 
+        AutoKick.migrateKickList();
+        AutoKick.scheduleDailySync();
         ModKeybinds.register();
         ComposterTracker.register();
         PuzzleOverlay.register();
         ClockOverlay.register();
         DungeonSplits.register();
+        TerminalTracker.register();
+        ExplosiveShot.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -71,23 +77,28 @@ public class System22 implements ClientModInitializer {
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String msg = message.getString();
+            // Phase detection runs for all messages (including overlay) so boss dialogue is never missed
+            ExplosiveShot.onChatMessage(msg);
             if (!overlay) {
-                String msg = message.getString();
                 PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
                 AutoKick.onChatMessage(msg);
+                TerminalTracker.onChatMessage(msg);
             }
         });
 
         // Some messages get cancelled by other mods (e.g. Blade Addons, Odin) before our
         // GAME listener fires — GAME_CANCELED catches those so we don't miss anything.
         ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            String msg = message.getString();
+            ExplosiveShot.onChatMessage(msg);
             if (!overlay) {
-                String msg = message.getString();
+                PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
-                AutoKick.onChatMessage(msg);
+                TerminalTracker.onChatMessage(msg);
             }
         });
 
@@ -95,12 +106,16 @@ public class System22 implements ClientModInitializer {
             PuzzleOverlay.onWorldLoad();
             DungeonSplits.onWorldLoad();
             ComposterTracker.onWorldLoad();
+            TerminalTracker.onWorldLoad();
+            ExplosiveShot.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             PuzzleOverlay.onWorldLoad();
             DungeonSplits.onWorldLoad();
             ComposterTracker.onWorldLoad();
+            TerminalTracker.onWorldLoad();
+            ExplosiveShot.onWorldLoad();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);
             }

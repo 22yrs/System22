@@ -3,17 +3,22 @@ package com.system22.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.system22.data.DataStore;
 import com.system22.feature.misc.AutoKick;
+import com.system22.gui.AutoKickScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.Minecraft;
 
 public class OpenGuiCommand {
 
     /** Deferred open — avoids race with the chat screen calling setScreen(null). */
-    private static volatile boolean pending = false;
+    private static volatile boolean pending         = false;
+    private static volatile boolean pendingAutoKick = false;
+
+    public static void openAutoKick() { pendingAutoKick = true; }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (String alias : new String[]{"s22", "system22"})
@@ -42,6 +47,8 @@ public class OpenGuiCommand {
                     AutoKick.addPlayer(rest.substring(4).strip().split("\\s+")[0]);
                 } else if (restL.equals("list")) {
                     AutoKick.listPlayers();
+                } else if (restL.equals("gui")) {
+                    pendingAutoKick = true;
                 } else {
                     // treat the whole rest as an IGN (single word)
                     AutoKick.addPlayer(rest.split("\\s+")[0]);
@@ -55,8 +62,10 @@ public class OpenGuiCommand {
 
             // /22 key <value>  —  save Hypixel API key
             if (space >= 0) {
-                String rest = cmd.substring(space + 1).strip();
-                if (rest.toLowerCase().startsWith("key ")) {
+                String rest  = cmd.substring(space + 1).strip();
+                String restL = rest.toLowerCase();
+
+                if (restL.startsWith("key ")) {
                     String key = rest.substring(4).strip();
                     DataStore.settings.hypixelApiKey = key;
                     DataStore.saveSettings();
@@ -73,7 +82,13 @@ public class OpenGuiCommand {
     /** Opens the screen on the next tick, safely after the chat screen has closed. */
     public static void registerTickHandler() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!pending || client.player == null) return;
+            if (client.player == null) return;
+            if (pendingAutoKick) {
+                pendingAutoKick = false;
+                client.setScreen(new AutoKickScreen(client.screen));
+                return;
+            }
+            if (!pending) return;
             pending = false;
             if (client.screen instanceof SettingsScreen) {
                 client.setScreen(null);

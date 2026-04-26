@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.system22.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GuiTitleMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

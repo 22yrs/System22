@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class PersonalBest {
 
     private static final Pattern PB_CMD    = Pattern.compile(
-        PartyUtil.PARTY_PFX + "(.+?): " + PartyUtil.CMD + "(?i)pb(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)pb(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
     private static final Pattern FLOOR_ARG = Pattern.compile("^(?:e|[fm][1-7])$");
 
     public static boolean tryHandle(String text) {

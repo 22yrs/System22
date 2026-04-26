@@ -132,12 +132,27 @@ public class SettingsScreen extends Screen {
         // ── Dungeon ───────────────────────────────────────────────────────────
         tabSections[1] = List.of(
             new Section("Puzzle Overlay", List.of(
-                new ToggleEntry("Puzzle Overlay", "Shows Puzzles onscreen Until Boss",
-                    () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v)
+                new ToggleEntry("Puzzle Overlay", "Shows Puzzles onscreen as soon as dungeon is detected",
+                    () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v),
+                new ToggleEntry("Show Puzzles After Dungeon Starts", "Only shows puzzles after Mort's opening dialogue",
+                    () -> DataStore.settings.puzzleOverlayAfterMort, v -> DataStore.settings.puzzleOverlayAfterMort = v)
             )),
             new Section("Splits", List.of(
                 new ToggleEntry("Estimated Run Time", "*Required Blade Splits* Shows Estimated Run Time For Each Floor",
                     () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
+            )),
+            new Section("Terminal Tracker", List.of(
+                new ToggleEntry("Terminal Tracker", "Tracks Terminals and Suppresses Hypixels Text During Terminals in F7 and M7",
+                    () -> DataStore.settings.terminalTracker, v -> DataStore.settings.terminalTracker = v)
+            )),
+            new Section("Explosive Shot", List.of(
+                new ToggleEntry("Explosive Shot Per Enemy", "Shows Explosive Shots damage per enemy onscreen",
+                    () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
+                new ToggleEntry("Shows All Enemies",
+                    "Replaces damage per enemy with total damage and amount of enemies",
+                    "(12,000,000,000 | 5 Enemies)",
+                    () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
+                    () -> DataStore.settings.explosiveShot)
             )),
             new Section("Placeholder", List.of(
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b1, v -> DataStore.settings.ph_dng_b1 = v),
@@ -175,7 +190,7 @@ public class SettingsScreen extends Screen {
                 // Master toggle — always visible
                 new ToggleEntry("Party Commands", "Master toggle",
                     () -> DataStore.settings.partyCommands, v -> DataStore.settings.partyCommands = v),
-                // Child entries (alphabetical) — only shown when master is on
+                // Child entries — only shown when master is on
                 new ToggleEntry("All Invite", "!ai / !allinv",
                     () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
                     () -> DataStore.settings.partyCommands),
@@ -211,7 +226,9 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.partyCommands),
                 new ToggleEntry("Secrets", "!s / !s/r, !secrets <ign> - Shows Total Secrets and Secrets Per Run",
                     () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
-                    () -> DataStore.settings.partyCommands)
+                    () -> DataStore.settings.partyCommands),
+                new ToggleEntry("Private Messages", "Respond to party commands sent via private message",
+                    () -> DataStore.settings.partyPrivateMessages, v -> DataStore.settings.partyPrivateMessages = v)
             )),
             new Section("Placeholder", List.of(
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_misc_a1, v -> DataStore.settings.ph_misc_a1 = v),
@@ -386,25 +403,30 @@ public class SettingsScreen extends Screen {
                     g.fill(px + 6, ry + 2, px + W - 6, ry + 3, C_BORDER);
                 ry += DIV_H;
             } else if (item instanceof EntryItem(var e)) {
-                if (ry + ROW_H > bodyY && ry < footerY) {
+                int rh = e.rowH();
+                if (ry + rh > bodyY && ry < footerY) {
                     boolean on  = e.get().getAsBoolean();
                     boolean hov = mx >= px + 4 && mx < px + W - 4
                                && my >= Math.max(ry, bodyY)
-                               && my < Math.min(ry + ROW_H - 2, footerY);
-                    if (hov) g.fill(px + 4, ry, px + W - 4, ry + ROW_H - 2, C_HOVER);
-                    int indent = e.isChild() ? 12 : 0; // child entries indented 12px
-                    if (e.isChild()) // subtle left connector line for child entries
-                        g.fill(px + 10, ry + 4, px + 11, ry + ROW_H - 6, C_BORDER);
-                    g.drawString(font, on ? "◆" : "◇", px + 7 + indent, ry + (ROW_H - 8) / 2, on ? C_GREEN : 0xFF555555, false);
-                    g.drawString(font, e.label(),    px + 22 + indent, ry + 5,  C_TEXT);
-                    g.drawString(font, e.sublabel(), px + 22 + indent, ry + 15, C_SUB);
-                    drawTogglePill(g, px + W - 62, ry + ROW_H / 2 - 9, on);
-                    // hairline separator — skip if next item is not also an entry
+                               && my < Math.min(ry + rh - 2, footerY);
+                    if (hov) g.fill(px + 4, ry, px + W - 4, ry + rh - 2, C_HOVER);
+                    int indent = e.isChild() ? 12 : 0;
+                    if (e.isChild())
+                        g.fill(px + 10, ry + 4, px + 11, ry + rh - 6, C_BORDER);
+                    g.drawString(font, on ? "◆" : "◇", px + 7 + indent, ry + (rh - 8) / 2, on ? C_GREEN : 0xFF555555, false);
+                    g.drawString(font, e.label(), px + 22 + indent, ry + 5, C_TEXT);
+                    if (e.hasTwoLines()) {
+                        g.drawString(font, e.sublabel(),  px + 22 + indent, ry + 14, C_SUB);
+                        g.drawString(font, e.sublabel2(), px + 22 + indent, ry + 23, C_SUB);
+                    } else {
+                        g.drawString(font, e.sublabel(), px + 22 + indent, ry + 15, C_SUB);
+                    }
+                    drawTogglePill(g, px + W - 62, ry + rh / 2 - 9, on);
                     boolean nextIsEntry = (idx + 1 < items.size()) && (items.get(idx + 1) instanceof EntryItem);
                     if (nextIsEntry)
-                        g.fill(px + 22, ry + ROW_H - 2, px + W - 14, ry + ROW_H - 1, 0xFF1E1E1E);
+                        g.fill(px + 22, ry + rh - 2, px + W - 14, ry + rh - 1, 0xFF1E1E1E);
                 }
-                ry += ROW_H;
+                ry += rh;
             }
         }
     }
@@ -480,7 +502,7 @@ public class SettingsScreen extends Screen {
             if      (item instanceof LabelItem)     h += LABEL_H;
             else if (item instanceof TabHeaderItem) h += LABEL_H;
             else if (item instanceof DividerItem)   h += DIV_H;
-            else if (item instanceof EntryItem)     h += ROW_H;
+            else if (item instanceof EntryItem(var e)) h += e.rowH();
         }
         return h;
     }
@@ -525,15 +547,16 @@ public class SettingsScreen extends Screen {
             int ry = bodyY - scrollOffset + 2;
             for (BodyItem item : items) {
                 if (item instanceof EntryItem(var e)) {
+                    int rh = e.rowH();
                     if (mx >= px + 4 && mx < px + W - 4
                      && my >= Math.max(ry, (double) bodyY)
-                     && my < Math.min(ry + ROW_H - 2, (double) footerY)) {
+                     && my < Math.min(ry + rh - 2, (double) footerY)) {
                         e.set().accept(!e.get().getAsBoolean());
                         DataStore.saveSettings();
                         invalidateCache();
                         return true;
                     }
-                    ry += ROW_H;
+                    ry += rh;
                 } else if (item instanceof LabelItem)     ry += LABEL_H;
                   else if (item instanceof TabHeaderItem) ry += LABEL_H;
                   else if (item instanceof DividerItem)   ry += DIV_H;
@@ -606,15 +629,20 @@ public class SettingsScreen extends Screen {
     private record TabHeaderItem(String tabName) implements BodyItem { }
 
     private record ToggleEntry(
-            String label, String sublabel,
+            String label, String sublabel, String sublabel2,
             BooleanSupplier get, Consumer<Boolean> set,
             BooleanSupplier showWhen) {
-        /** Normal entry — always visible. */
+        /** Normal entry — always visible, no second line. */
         ToggleEntry(String label, String sublabel, BooleanSupplier get, Consumer<Boolean> set) {
-            this(label, sublabel, get, set, null);
+            this(label, sublabel, null, get, set, null);
         }
-        /** Child entry — only shown when showWhen returns true. */
-        boolean isChild() { return showWhen != null; }
+        /** Child entry — only shown when showWhen returns true, no second line. */
+        ToggleEntry(String label, String sublabel, BooleanSupplier get, Consumer<Boolean> set, BooleanSupplier showWhen) {
+            this(label, sublabel, null, get, set, showWhen);
+        }
+        boolean isChild()    { return showWhen  != null; }
+        boolean hasTwoLines(){ return sublabel2 != null; }
+        int rowH()           { return hasTwoLines() ? ROW_H + 10 : ROW_H; }
     }
 
     private record Section(String name, List<ToggleEntry> entries) { }
