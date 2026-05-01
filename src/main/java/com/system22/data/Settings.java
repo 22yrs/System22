@@ -76,6 +76,10 @@ public class Settings {
     public boolean partyPrivateMessages = false; // reply to whispers
     public String  hypixelApiKey  = "";    // auto-captured from /api new response
 
+    // ── Terminal Splits ────────────────────────────────────────────────────
+    public boolean terminalSplits     = false; // master on/off
+    public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
+
     // ── GUI state ──────────────────────────────────────────────────────────
     public int activeTab = 0; // 0=General  1=Dungeon  2=Placeholder  3=Misc
 }

@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.system22.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["GuiTitleMixin"],
+  "client": ["GuiTitleMixin", "ServerTickMixin"],
   "injectors": { "defaultRequire": 1 }
 }

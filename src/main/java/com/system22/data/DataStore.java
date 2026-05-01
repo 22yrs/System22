@@ -16,10 +16,11 @@ public class DataStore {
 
     private static final Logger LOG  = LoggerFactory.getLogger("System22/DataStore");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_DIR    = FabricLoader.getInstance().getConfigDir().resolve("System22");
-    private static final Path SETTINGS_FILE = CONFIG_DIR.resolve("settings").resolve("settings.json");
-    private static final Path DATA_FILE     = CONFIG_DIR.resolve("data").resolve("data.json");
-    private static final Path SPLITS_FILE   = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
+    private static final Path CONFIG_DIR           = FabricLoader.getInstance().getConfigDir().resolve("System22");
+    private static final Path SETTINGS_FILE        = CONFIG_DIR.resolve("settings").resolve("settings.json");
+    private static final Path DATA_FILE            = CONFIG_DIR.resolve("data").resolve("data.json");
+    private static final Path SPLITS_FILE          = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
+    private static final Path TERMINAL_SPLITS_FILE = CONFIG_DIR.resolve("dungeon").resolve("terminal_splits.json");
 
     public static Settings settings = new Settings();
 
@@ -52,8 +53,18 @@ public class DataStore {
     public static float exploShotY     = -1f;
     public static float exploShotScale = 1.0f;
 
+    public static float termSplitX     = 10;
+    public static float termSplitY     = 90;
+    public static float termSplitScale = 1.0f;
+
     /** Floor → SplitName → [avgSeconds, count] running averages. "Lag" is stored here too. */
     public static final java.util.Map<String, java.util.Map<String, double[]>> splitAverages = new java.util.HashMap<>();
+
+    /**
+     * Floor (F7/M7) → section name (S1–S4) → [avgRealSeconds, avgLagSeconds, count].
+     * Matches the same style as splitAverages. Tick time = real - lag.
+     */
+    public static final java.util.Map<String, java.util.Map<String, double[]>> terminalAverages = new java.util.HashMap<>();
 
     public static long composterFueledAt = -1;
     public static long composterFuelAt   = -1;
@@ -62,7 +73,7 @@ public class DataStore {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
             Files.createDirectories(DATA_FILE.getParent());
-            Files.createDirectories(SPLITS_FILE.getParent());
+            Files.createDirectories(SPLITS_FILE.getParent()); // also covers terminal_splits.json
         } catch (IOException e) {
             return;
         }
@@ -83,6 +94,13 @@ public class DataStore {
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits.json: {}", e.getMessage()); }
         }
 
+        // Load terminal split averages
+        if (Files.exists(TERMINAL_SPLITS_FILE)) {
+            try (Reader r = Files.newBufferedReader(TERMINAL_SPLITS_FILE)) {
+                loadTerminalAverages(JsonParser.parseReader(r).getAsJsonObject());
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load terminal_splits.json: {}", e.getMessage()); }
+        }
+
         if (Files.exists(DATA_FILE)) {
             try (Reader r = Files.newBufferedReader(DATA_FILE)) {
                 JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
@@ -101,6 +119,9 @@ public class DataStore {
                 if (json.has("exploShotX"))        exploShotX        = json.get("exploShotX").getAsFloat();
                 if (json.has("exploShotY"))        exploShotY        = json.get("exploShotY").getAsFloat();
                 if (json.has("exploShotScale"))    exploShotScale    = json.get("exploShotScale").getAsFloat();
+                if (json.has("termSplitX"))        termSplitX        = json.get("termSplitX").getAsFloat();
+                if (json.has("termSplitY"))        termSplitY        = json.get("termSplitY").getAsFloat();
+                if (json.has("termSplitScale"))    termSplitScale    = json.get("termSplitScale").getAsFloat();
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
@@ -192,7 +213,10 @@ public class DataStore {
                     "  \"terminalScale\": "     + terminalScale     + ",\n" +
                     "  \"exploShotX\": "        + exploShotX        + ",\n" +
                     "  \"exploShotY\": "        + exploShotY        + ",\n" +
-                    "  \"exploShotScale\": "    + exploShotScale    + "\n" +
+                    "  \"exploShotScale\": "    + exploShotScale    + ",\n" +
+                    "  \"termSplitX\": "        + termSplitX        + ",\n" +
+                    "  \"termSplitY\": "        + termSplitY        + ",\n" +
+                    "  \"termSplitScale\": "    + termSplitScale    + "\n" +
                     "}"
                 );
             }
@@ -216,5 +240,113 @@ public class DataStore {
         double[] data = floorMap.get(splitName);
         if (data == null || data[1] == 0) return -1;
         return (long)(data[0] * 1000); // avgSeconds → ms
+    }
+
+    // ── Terminal split averages ───────────────────────────────────────────────
+
+    /**
+     * Record a completed terminal section into the running averages.
+     * Stores [avgRealSeconds, avgLagSeconds, count] — same style as splitAverages.
+     */
+    public static void addTerminalAverage(String floor, String section, int ticks, long realMs) {
+        double realSec = realMs / 1000.0;
+        double lagSec  = (realMs - ticks * 50L) / 1000.0;
+        terminalAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>())
+            .merge(section, new double[]{realSec, lagSec, 1},
+                (old, v) -> new double[]{
+                    (old[0] * old[2] + realSec) / (old[2] + 1),  // avgRealSeconds
+                    (old[1] * old[2] + lagSec)  / (old[2] + 1),  // avgLagSeconds
+                    old[2] + 1                                     // count
+                });
+    }
+
+    /** Get the average real-time ms for a terminal section, or -1 if no data. */
+    public static long getTerminalAverageRealMs(String floor, String section) {
+        var floorMap = terminalAverages.get(floor);
+        if (floorMap == null) return -1;
+        double[] data = floorMap.get(section);
+        if (data == null || data[2] == 0) return -1;
+        return (long)(data[0] * 1000);
+    }
+
+    /** Get the average lag ms for a terminal section, or 0 if no data. */
+    public static long getTerminalAverageLagMs(String floor, String section) {
+        var floorMap = terminalAverages.get(floor);
+        if (floorMap == null) return 0;
+        double[] data = floorMap.get(section);
+        if (data == null || data[2] == 0) return 0;
+        return (long)(data[1] * 1000);
+    }
+
+    private static void loadTerminalAverages(JsonObject obj) {
+        terminalAverages.clear();
+        for (String floor : obj.keySet()) {
+            java.util.Map<String, double[]> floorMap = new java.util.HashMap<>();
+            JsonObject secs = obj.getAsJsonObject(floor);
+            for (String name : secs.keySet()) {
+                var arr = secs.getAsJsonArray(name);
+                if (arr.size() >= 3) {
+                    double v0 = arr.get(0).getAsDouble();
+                    double v1 = arr.get(1).getAsDouble();
+                    double v2 = arr.get(2).getAsDouble();
+                    // Detect old format [avgTicks, avgRealMs, count] where avgRealMs >> 1
+                    // (real ms values are in the hundreds/thousands, seconds are small)
+                    if (v1 > 100) {
+                        // Legacy [avgTicks, avgRealMs, count] — convert to seconds
+                        double realSec = v1 / 1000.0;
+                        double lagSec  = (v1 - v0 * 50.0) / 1000.0;
+                        floorMap.put(name, new double[]{realSec, lagSec, v2});
+                    } else {
+                        // New format [avgRealSeconds, avgLagSeconds, count]
+                        floorMap.put(name, new double[]{v0, v1, v2});
+                    }
+                } else if (arr.size() == 2) {
+                    // Oldest format [avgTicks, count] — assume 0 lag
+                    double avgTicks = arr.get(0).getAsDouble();
+                    double count    = arr.get(1).getAsDouble();
+                    floorMap.put(name, new double[]{avgTicks * 0.05, 0.0, count});
+                }
+            }
+            terminalAverages.put(floor, floorMap);
+        }
+    }
+
+    public static void saveTerminalSplits() {
+        try {
+            Files.createDirectories(TERMINAL_SPLITS_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(TERMINAL_SPLITS_FILE)) {
+                StringBuilder sb = new StringBuilder("{\n");
+                var floors = new java.util.ArrayList<>(terminalAverages.entrySet());
+                floors.sort(java.util.Map.Entry.comparingByKey());
+                for (int fi = 0; fi < floors.size(); fi++) {
+                    var fe = floors.get(fi);
+                    sb.append("  \"").append(fe.getKey()).append("\": {\n");
+                    // Always write in S1–S4 order
+                    String[] order = {"S1", "S2", "S3", "S4"};
+                    int written = 0;
+                    java.util.List<String> keys = new java.util.ArrayList<>();
+                    for (String k : order) if (fe.getValue().containsKey(k)) keys.add(k);
+                    for (String k : fe.getValue().keySet()) if (!java.util.Arrays.asList(order).contains(k)) keys.add(k);
+                    for (int si = 0; si < keys.size(); si++) {
+                        String k = keys.get(si);
+                        double[] v = fe.getValue().get(k);
+                        // v = [avgRealSeconds, avgLagSeconds, count]
+                        sb.append("    \"").append(k).append("\": [")
+                          .append(String.format("%.2f", v[0])).append(", ")
+                          .append(String.format("%.2f", v[1])).append(", ")
+                          .append((int) v[2]).append("]");
+                        if (si < keys.size() - 1) sb.append(",");
+                        sb.append("\n");
+                    }
+                    sb.append("  }");
+                    if (fi < floors.size() - 1) sb.append(",");
+                    sb.append("\n");
+                }
+                sb.append("}");
+                w.write(sb.toString());
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save terminal splits.");
+        }
     }
 }

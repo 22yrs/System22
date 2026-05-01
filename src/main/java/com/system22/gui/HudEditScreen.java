@@ -2,6 +2,7 @@ package com.system22.gui;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.ExplosiveShot;
+import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.dungeon.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.dungeon.PuzzleOverlay;
@@ -16,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 public class HudEditScreen extends Screen {
 
     private final Screen parent;
-    private int dragId = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot
+    private int dragId = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot, 4=termSplits
 
     public HudEditScreen(Screen parent) {
         super(Component.literal("HUD Edit"));
@@ -45,7 +46,7 @@ public class HudEditScreen extends Screen {
 
         g.fill(0, 0, width, height, 0x28000000);
 
-        for (int id = 0; id < 4; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        for (int id = 0; id < 5; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
 
         String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
         g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFF555555, false);
@@ -71,6 +72,7 @@ public class HudEditScreen extends Screen {
             case 1 -> ClockOverlay.renderForEdit(g, mc);
             case 2 -> TerminalTracker.renderForEdit(g, mc);
             case 3 -> ExplosiveShot.renderForEdit(g, mc);
+            case 4 -> TerminalSplits.renderForEdit(g, mc);
         }
     }
 
@@ -80,7 +82,7 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true; // swallow non-left clicks
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 4; id++) {
+        for (int id = 0; id < 5; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
                 dragId = id;
                 return true;
@@ -108,7 +110,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 4; id++) {
+        for (int id = 0; id < 5; id++) {
             if (!Elem.isEnabled(id)) continue;
             Elem el = Elem.of(id, mc);
             if (el.hit(mx, my)) {
@@ -130,6 +132,7 @@ public class HudEditScreen extends Screen {
                 case 1 -> DataStore.settings.clockDisplay;
                 case 2 -> DataStore.settings.terminalTracker;
                 case 3 -> DataStore.settings.explosiveShot;
+                case 4 -> DataStore.settings.terminalSplits;
                 default -> false;
             };
         }
@@ -167,6 +170,13 @@ public class HudEditScreen extends Screen {
                             (int)(ex - previewW / 2f), (int) ey,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
+                case 4 -> {
+                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.termSplitScale));
+                    yield new Elem(4, "Terminal Splits", s,
+                            (int) DataStore.termSplitX, (int) DataStore.termSplitY,
+                            (int)(TerminalSplits.previewWidth() * s),
+                            (int)(TerminalSplits.previewHeight() * s));
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
@@ -175,6 +185,7 @@ public class HudEditScreen extends Screen {
             return switch (id) {
                 case 0 -> DataStore.puzzleX; case 1 -> DataStore.clockX; case 2 -> DataStore.terminalX;
                 case 3 -> DataStore.exploShotX < 0 ? Minecraft.getInstance().getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
+                case 4 -> DataStore.termSplitX;
                 default -> 0;
             };
         }
@@ -182,6 +193,7 @@ public class HudEditScreen extends Screen {
             return switch (id) {
                 case 0 -> DataStore.puzzleY; case 1 -> DataStore.clockY; case 2 -> DataStore.terminalY;
                 case 3 -> DataStore.exploShotY < 0 ? Minecraft.getInstance().getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
+                case 4 -> DataStore.termSplitY;
                 default -> 0;
             };
         }
@@ -192,6 +204,7 @@ public class HudEditScreen extends Screen {
                 case 1 -> { DataStore.clockX     = nx; DataStore.clockY     = ny; }
                 case 2 -> { DataStore.terminalX  = nx; DataStore.terminalY  = ny; }
                 case 3 -> { DataStore.exploShotX = nx; DataStore.exploShotY = ny; }
+                case 4 -> { DataStore.termSplitX = nx; DataStore.termSplitY = ny; }
             }
         }
 
@@ -201,6 +214,7 @@ public class HudEditScreen extends Screen {
                 case 1 -> DataStore.clockScale     = s;
                 case 2 -> DataStore.terminalScale  = s;
                 case 3 -> DataStore.exploShotScale = s;
+                case 4 -> DataStore.termSplitScale = s;
             }
         }
 

@@ -3,6 +3,7 @@ package com.system22;
 import com.system22.client.ModKeybinds;
 import com.system22.command.ComposterCommand;
 import com.system22.command.OpenGuiCommand;
+import com.system22.command.TermTestCommand;
 import com.system22.data.DataStore;
 import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
@@ -11,6 +12,7 @@ import com.system22.feature.dungeon.DungeonSplits;
 import com.system22.feature.dungeon.PuzzleOverlay;
 import com.system22.feature.dungeon.ExplosiveShot;
 import com.system22.feature.dungeon.TerminalTracker;
+import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.misc.AutoKick;
 import com.system22.feature.misc.PartyCommands;
 import net.fabricmc.api.ClientModInitializer;
@@ -38,6 +40,7 @@ public class System22 implements ClientModInitializer {
         DungeonSplits.register();
         TerminalTracker.register();
         ExplosiveShot.register();
+        TerminalSplits.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -45,6 +48,7 @@ public class System22 implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             OpenGuiCommand.register(dispatcher);
             ComposterCommand.register(dispatcher);
+            TermTestCommand.register(dispatcher);
 
             // /ak <ign>            — add to auto-kick list
             // /ak remove <ign>     — remove from list
@@ -86,6 +90,7 @@ public class System22 implements ClientModInitializer {
                 PartyCommands.onChatMessage(msg);
                 AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
+                TerminalSplits.onChatMessage(msg);
             }
         });
 
@@ -99,6 +104,7 @@ public class System22 implements ClientModInitializer {
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
+                TerminalSplits.onChatMessage(msg);
             }
         });
 
@@ -108,6 +114,7 @@ public class System22 implements ClientModInitializer {
             ComposterTracker.onWorldLoad();
             TerminalTracker.onWorldLoad();
             ExplosiveShot.onWorldLoad();
+            TerminalSplits.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -116,6 +123,7 @@ public class System22 implements ClientModInitializer {
             ComposterTracker.onWorldLoad();
             TerminalTracker.onWorldLoad();
             ExplosiveShot.onWorldLoad();
+            TerminalSplits.onWorldLoad();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);
             }

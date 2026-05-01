@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.dungeon.TerminalTracker;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
@@ -16,7 +17,9 @@ public class GuiTitleMixin {
     @Inject(method = "setSubtitle", at = @At("HEAD"), cancellable = true)
     private void onSetSubtitle(Component component, CallbackInfo ci) {
         if (TerminalTracker.inGoldorPhase) {
-            TerminalTracker.onSubtitle(component.getString());
+            String text = component.getString();
+            TerminalTracker.onSubtitle(text);
+            TerminalSplits.onSubtitle(text);
             ci.cancel();
         }
     }

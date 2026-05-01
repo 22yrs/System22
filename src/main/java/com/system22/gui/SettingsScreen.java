@@ -145,6 +145,22 @@ public class SettingsScreen extends Screen {
                 new ToggleEntry("Terminal Tracker", "Tracks Terminals and Suppresses Hypixels Text During Terminals in F7 and M7",
                     () -> DataStore.settings.terminalTracker, v -> DataStore.settings.terminalTracker = v)
             )),
+            new Section("Terminal Splits", List.of(
+                new ToggleEntry("Terminal Splits", "Tracks S1-S4 real + tick times and Est Terminal Time in F7/M7",
+                    () -> DataStore.settings.terminalSplits, v -> DataStore.settings.terminalSplits = v),
+                new ToggleEntry("Entire Boss", "Display from Maxor's first line through world load",
+                    () -> DataStore.settings.terminalSplitsMode == 0,
+                    v -> { if (v) DataStore.settings.terminalSplitsMode = 0; },
+                    () -> DataStore.settings.terminalSplits),
+                new ToggleEntry("Terminals Only", "Display only during the terminal phase",
+                    () -> DataStore.settings.terminalSplitsMode == 1,
+                    v -> { if (v) DataStore.settings.terminalSplitsMode = 1; },
+                    () -> DataStore.settings.terminalSplits),
+                new ToggleEntry("Terminals to End", "Display from S1 start through world load",
+                    () -> DataStore.settings.terminalSplitsMode == 2,
+                    v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
+                    () -> DataStore.settings.terminalSplits)
+            )),
             new Section("Explosive Shot", List.of(
                 new ToggleEntry("Explosive Shot Per Enemy", "Shows Explosive Shots damage per enemy onscreen",
                     () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
