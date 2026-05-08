@@ -35,21 +35,15 @@ public class PartyUtil {
 
     // Catacombs XP per level (index 0 = level 0→1, index 49 = level 49→50)
     public static final long[] CATA_XP = {
-        50, 75, 110, 160, 230, 330, 470, 670, 950, 1340,
-        1890, 2665, 3760, 5260, 7380, 10300, 14400, 20000, 27600, 38000,
-        52500, 71500, 97000, 132000, 180000, 243000, 328000, 440000, 590000, 790000,
-        1050000, 1400000, 1870000, 2500000, 3300000, 4400000, 5800000, 7700000, 10000000, 13100000,
-        17200000, 22600000, 29500000, 38600000, 50000000, 65000000, 85000000, 110000000, 142000000, 184000000
+        50, 75, 110, 160, 230, 330, 470, 670, 950, 1_340,
+        1_890, 2_665, 3_760, 5_260, 7_380, 10_300, 14_400, 20_000, 27_600, 38_000,
+        52_500, 71_500, 97_000, 132_000, 180_000, 243_000, 328_000, 445_000, 600_000, 800_000,
+        1_065_000, 1_410_000, 1_900_000, 2_500_000, 3_300_000, 4_300_000, 5_600_000, 7_200_000, 9_200_000, 12_000_000,
+        15_000_000, 19_000_000, 24_000_000, 30_000_000, 38_000_000, 48_000_000, 60_000_000, 75_000_000, 93_000_000, 116_250_000
     };
 
-    public static final long   CATA_LVL50_XP    = 569_809_640L;
-    public static final long   CATA_OVERFLOW_XP  = 200_000_000L;
-    public static final double CATA_XP_SCALE;
-    static {
-        long sum = 0;
-        for (long v : CATA_XP) sum += v;
-        CATA_XP_SCALE = (double) CATA_LVL50_XP / sum;
-    }
+    public static final long CATA_LVL50_XP   = 569_809_640L;
+    public static final long CATA_OVERFLOW_XP = 200_000_000L;
 
     public static final long CATA_XP_PER_RUN = 504_000L;
 
@@ -235,7 +229,7 @@ public class PartyUtil {
             return 50.0 + (xp - CATA_LVL50_XP) / CATA_OVERFLOW_XP;
         double remaining = xp;
         for (int i = 0; i < CATA_XP.length; i++) {
-            double cost = CATA_XP[i] * CATA_XP_SCALE;
+            long cost = CATA_XP[i];
             if (remaining < cost) return i + (remaining / cost);
             remaining -= cost;
         }
@@ -245,16 +239,16 @@ public class PartyUtil {
     public static double cataLevelToXp(int level) {
         if (level <= 0) return 0;
         if (level >= 50) return CATA_LVL50_XP + (level - 50) * (double) CATA_OVERFLOW_XP;
-        double total = 0;
-        for (int i = 0; i < level; i++) total += CATA_XP[i] * CATA_XP_SCALE;
+        long total = 0;
+        for (int i = 0; i < level; i++) total += CATA_XP[i];
         return total;
     }
 
     public static double classLevelToXp(int level) {
         if (level <= 0) return 0;
         if (level >= 50) return CATA_LVL50_XP + (level - 50) * (double) CLASS_OVERFLOW_XP;
-        double total = 0;
-        for (int i = 0; i < level; i++) total += CATA_XP[i] * CATA_XP_SCALE;
+        long total = 0;
+        for (int i = 0; i < level; i++) total += CATA_XP[i];
         return total;
     }
 }

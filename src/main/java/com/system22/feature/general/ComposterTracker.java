@@ -9,6 +9,10 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
 public class ComposterTracker {
 
     // Organic Matter: max 790k, drains over 7h 18m at max upgrades
@@ -24,6 +28,13 @@ public class ComposterTracker {
 
     private static final long  ALERT_INTERVAL     = 60_000L;
     private static final long  OPENED_COOLDOWN_MS = 10 * 60 * 1000L;
+
+    private static final ScheduledExecutorService SCHED =
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "System22-Composter");
+            t.setDaemon(true);
+            return t;
+        });
 
     private static boolean onGarden         = false;
     private static boolean wasComposterOpen = false;
@@ -93,7 +104,7 @@ public class ComposterTracker {
         float   currentOM = readOM(menu);
         float[] fuelLevel = readFuel(menu);
 
-        boolean hasOM   = currentOM >= 1000;
+        boolean hasOM   = currentOM >= 0;    // >= 0 so empty (0) still counts as found
         boolean hasFuel = fuelLevel != null;
 
         if (!hasOM && !hasFuel) return;
@@ -141,8 +152,28 @@ public class ComposterTracker {
                         + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
         }
 
+        // /gfs commands — only on regular open, not after a refuel
+        if (!refueled) {
+            boolean needOil   = oilsNeeded  > 0;
+            boolean needSeeds = boxesNeeded > 0;
+            if (needOil) {
+                int count = oilsNeeded;
+                SCHED.schedule(() -> sendCmd("gfs sunflower_oil " + count), 0, TimeUnit.MILLISECONDS);
+            }
+            if (needSeeds) {
+                int count = boxesNeeded;
+                long delay = needOil ? 2000 : 0;
+                SCHED.schedule(() -> sendCmd("gfs box_of_seeds " + count), delay, TimeUnit.MILLISECONDS);
+            }
+        }
+
         if (!refueled) lastOpenedMsgMs = now;
         shownThisOpen = true;
+    }
+
+    private static void sendCmd(String cmd) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> { if (mc.getConnection() != null) mc.getConnection().sendCommand(cmd); });
     }
 
     // ── Raw parsers ────────────────────────────────────────────────────────
@@ -168,7 +199,7 @@ public class ComposterTracker {
         String text = lorePlainText(stack);
         if (text == null) return null;
         float[] level = ColorUtil.parseFuelLevel(text);
-        return (level != null && level[0] >= 1000 && level[1] > 0) ? level : null;
+        return (level != null && level[1] > 0) ? level : null;
     }
 
     // ── Time-left computation (pause-aware) ───────────────────────────────
