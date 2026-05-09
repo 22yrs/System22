@@ -170,6 +170,10 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
                     () -> DataStore.settings.explosiveShot)
             )),
+            new Section("Auto Kick", List.of(
+                new ToggleEntry("Auto Kick", "Kicks Blacklisted Players when Joining Through Party Finder",
+                    () -> DataStore.settings.autoKick, v -> DataStore.settings.autoKick = v)
+            )),
             new Section("Placeholder", List.of(
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b1, v -> DataStore.settings.ph_dng_b1 = v),
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b2, v -> DataStore.settings.ph_dng_b2 = v),
@@ -198,53 +202,64 @@ public class SettingsScreen extends Screen {
 
         // ── Misc ──────────────────────────────────────────────────────────────
         tabSections[3] = List.of(
-            new Section("Auto Kick", List.of(
-                new ToggleEntry("Auto Kick", "Kicks Blacklisted Players when Joining Through Party Finder",
-                    () -> DataStore.settings.autoKick, v -> DataStore.settings.autoKick = v)
-            )),
-            new Section("Party Commands", List.of(
-                // Master toggle — always visible
-                new ToggleEntry("Party Commands", "Master toggle",
-                    () -> DataStore.settings.partyCommands, v -> DataStore.settings.partyCommands = v),
-                // Child entries — only shown when master is on
+            new Section("Chat Commands", List.of(
+                // Top-level master toggle
+                new ToggleEntry("Chat Commands", "Master toggle for all chat-based commands",
+                    () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
+                // Party Commands sub-toggle
+                new ToggleEntry("Party Commands", "Respond to !commands in party chat",
+                    () -> DataStore.settings.partyCommands, v -> DataStore.settings.partyCommands = v,
+                    () -> DataStore.settings.chatCommands),
+                // Individual party commands — shown when both Chat Commands and Party Commands are on
                 new ToggleEntry("All Invite", "!ai / !allinv",
                     () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Disband", "!disband / !d / !dis",
                     () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
-                    () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Fps", "!fps",
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
+                new ToggleEntry("Fps", "!fps - Current & 5s Average FPS",
                     () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
+                new ToggleEntry("TPS", "!tps - Current & 5s Average Server TPS",
+                    () -> DataStore.settings.partyTps, v -> DataStore.settings.partyTps = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
+                new ToggleEntry("Ping", "!ping - Current & 5s Average Ping",
+                    () -> DataStore.settings.partyPing, v -> DataStore.settings.partyPing = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Instance Commands", "!e, !f1-7, !m1-7, !t1-5 - 30s Cooldown",
                     () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Invite", "!inv <IGN(s)>",
                     () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Time/Clock", "!time / !clock",
                     () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Personal Best", "!pb <ign> <e-m7> - Shows Fastest S+ Time",
                     () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Stats", "!stats <ign> - Cata Level, Secrets Per Run, MP, M7 S+ PB",
                     () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Runs Til Class Average", "!rtca <ign> <#> / !rtca <#>",
                     () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Cata", "!cata <ign> - Shows Cata Level",
                     () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Runs Til Cata", "!rtc <ign> <#> / !rtc <#>",
                     () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
-                    () -> DataStore.settings.partyCommands),
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
                 new ToggleEntry("Secrets", "!s / !s/r, !secrets <ign> - Shows Total Secrets and Secrets Per Run",
                     () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
-                    () -> DataStore.settings.partyCommands),
-                new ToggleEntry("Private Messages", "Respond to party commands sent via private message",
-                    () -> DataStore.settings.partyPrivateMessages, v -> DataStore.settings.partyPrivateMessages = v)
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
+                new ToggleEntry("Magic Power", "!mp <ign> - Shows Current Magic Power",
+                    () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
+                // Private Commands sub-toggle
+                new ToggleEntry("Private Commands", "Respond to !commands sent via private message",
+                    () -> DataStore.settings.partyPrivateMessages, v -> DataStore.settings.partyPrivateMessages = v,
+                    () -> DataStore.settings.chatCommands)
             )),
             new Section("Placeholder", List.of(
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_misc_a1, v -> DataStore.settings.ph_misc_a1 = v),

@@ -160,8 +160,11 @@ public class PartyUtil {
     }
 
     public static String formatTime(long ms) {
-        long s = ms / 1000;
-        return (s / 60) + ":" + String.format("%02d", s % 60);
+        long totalSec = ms / 1000;
+        long cs       = (ms % 1000) / 10; // centiseconds (2 digits)
+        long mins     = totalSec / 60;
+        long secs     = totalSec % 60;
+        return mins + ":" + String.format("%02d", secs) + ":" + String.format("%02d", cs);
     }
 
     public static String tierSuffix(long tierIdx) {
@@ -212,14 +215,20 @@ public class PartyUtil {
 
     public static String formatMagicPower(JsonObject member) {
         try {
-            int best = -1;
+            // Prefer current MP over historical peak
+            for (String path : new String[]{"accessory_bag_storage", "player_data"}) {
+                if (!member.has(path)) continue;
+                JsonObject obj = member.getAsJsonObject(path);
+                if (obj.has("magical_power"))
+                    return String.valueOf(obj.get("magical_power").getAsInt());
+            }
+            // Fall back to highest ever if current field isn't present
             for (String path : new String[]{"accessory_bag_storage", "player_data"}) {
                 if (!member.has(path)) continue;
                 JsonObject obj = member.getAsJsonObject(path);
                 if (obj.has("highest_magical_power"))
-                    best = Math.max(best, obj.get("highest_magical_power").getAsInt());
+                    return String.valueOf(obj.get("highest_magical_power").getAsInt());
             }
-            if (best >= 0) return String.valueOf(best);
         } catch (Exception ignored) {}
         return "?";
     }

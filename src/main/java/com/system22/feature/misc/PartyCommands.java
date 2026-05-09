@@ -14,6 +14,7 @@ public class PartyCommands {
     private static final Pattern WHISPER_FROM  = Pattern.compile("^From (?:\\[.*?] )?(\\w+): (.+)$");
 
     public static void onChatMessage(String raw) {
+        if (!DataStore.settings.chatCommands) return;
         String text = STRIP.matcher(raw).replaceAll("");
 
         if (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find()) {
@@ -21,7 +22,7 @@ public class PartyCommands {
             return;
         }
 
-        // ── Whisper handling (independent of party commands toggle) ──────────
+        // ── Whisper handling ─────────────────────────────────────────────────
         if (DataStore.settings.partyPrivateMessages) {
             java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
             if (wm.matches()) {
@@ -30,13 +31,12 @@ public class PartyCommands {
                 String normalized = "Party > " + ign + ": " + msg;
                 PartyUtil.replyTarget = ign;
                 dispatch(normalized);
-                // replyTarget cleared by fetchProfiles for async; sync handlers already sent before this line
                 PartyUtil.replyTarget = null;
                 return;
             }
         }
 
-        // ── Party chat handling ───────────────────────────────────────────
+        // ── Party chat handling ──────────────────────────────────────────────
         if (!DataStore.settings.partyCommands) return;
         if (!text.contains("Party > ")) return;
         dispatch(text);
@@ -54,6 +54,9 @@ public class PartyCommands {
         if (DataStore.settings.partyRtc       && RunsTilCata.tryHandle(text))          return;
         if (DataStore.settings.partyRtca      && RunsTilClassAverage.tryHandle(text))  return;
         if (DataStore.settings.partySecrets   && Secrets.tryHandle(text))              return;
-        if (DataStore.settings.partyFps       && FPS.tryHandle(text))                  return;
+        if (DataStore.settings.partyMp        && MagicPower.tryHandle(text))           return;
+        if (DataStore.settings.partyFps        && FPS.tryHandle(text))                  return;
+        if (DataStore.settings.partyTps        && TPS.tryHandle(text))                  return;
+        if (DataStore.settings.partyPing       && Ping.tryHandle(text))                 return;
     }
 }

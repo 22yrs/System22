@@ -49,7 +49,7 @@ public class HudEditScreen extends Screen {
         for (int id = 0; id < 5; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
 
         String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
-        g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFF555555, false);
+        g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFFFFFFFF, false);
     }
 
     private void drawElement(GuiGraphics g, Minecraft mc, int mx, int my, int id) {

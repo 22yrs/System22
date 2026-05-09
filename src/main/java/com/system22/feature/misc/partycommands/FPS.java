@@ -1,6 +1,6 @@
 package com.system22.feature.misc.partycommands;
 
-import net.minecraft.client.Minecraft;
+import com.system22.feature.general.ClientStatsTracker;
 
 import java.util.regex.Pattern;
 
@@ -11,7 +11,9 @@ public class FPS {
 
     public static boolean tryHandle(String text) {
         if (!FPS_CMD.matcher(text).matches()) return false;
-        PartyUtil.sendDelayed("pc FPS: " + Minecraft.getInstance().getFps());
+        int cur = ClientStatsTracker.getCurrentFps();
+        int avg = ClientStatsTracker.getAvgFps();
+        PartyUtil.sendDelayed("pc FPS: " + cur + " AVG: " + avg);
         return true;
     }
 }

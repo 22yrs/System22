@@ -19,6 +19,7 @@ public class DataStore {
     private static final Path CONFIG_DIR           = FabricLoader.getInstance().getConfigDir().resolve("System22");
     private static final Path SETTINGS_FILE        = CONFIG_DIR.resolve("settings").resolve("settings.json");
     private static final Path DATA_FILE            = CONFIG_DIR.resolve("data").resolve("data.json");
+    private static final Path COMPOSTER_FILE       = CONFIG_DIR.resolve("data").resolve("composter.json");
     private static final Path SPLITS_FILE          = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
     private static final Path TERMINAL_SPLITS_FILE = CONFIG_DIR.resolve("dungeon").resolve("terminal_splits.json");
 
@@ -66,13 +67,19 @@ public class DataStore {
      */
     public static final java.util.Map<String, java.util.Map<String, double[]>> terminalAverages = new java.util.HashMap<>();
 
-    public static long composterFueledAt = -1;
-    public static long composterFuelAt   = -1;
+    // "empty at" wall-clock timestamps — when OM / fuel will hit 0
+    public static long    composterFueledAt      = -1;
+    public static long    composterFuelAt        = -1;
+    // Persisted upgrade tiers so drain rates survive between sessions
+    public static int     composterSpeedTier     = 0;
+    public static int     composterCostTier      = 0;
+    // Must be true before /gfs auto-sends — set when upgrades screen is scanned
+    public static boolean composterUpgradesScanned = false;
 
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
-            Files.createDirectories(DATA_FILE.getParent());
+            Files.createDirectories(DATA_FILE.getParent()); // also covers composter.json
             Files.createDirectories(SPLITS_FILE.getParent()); // also covers terminal_splits.json
         } catch (IOException e) {
             return;
@@ -127,9 +134,31 @@ public class DataStore {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
                     saveSplits(); // write to new file immediately
                 }
-                if (json.has("composterFueledAt")) composterFueledAt = json.get("composterFueledAt").getAsLong();
-                if (json.has("composterFuelAt"))   composterFuelAt   = json.get("composterFuelAt").getAsLong();
+                // Migrate composter fields out of data.json into composter.json (one-time)
+                long now = System.currentTimeMillis();
+                if (json.has("composterFueledAt") || json.has("composterSpeedTier")) {
+                    if (json.has("composterFueledAt")) { long v = json.get("composterFueledAt").getAsLong(); composterFueledAt = v > now ? v : -1; }
+                    if (json.has("composterFuelAt"))   { long v = json.get("composterFuelAt").getAsLong();   composterFuelAt   = v > now ? v : -1; }
+                    if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
+                    if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
+                    if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
+                    saveComposter(); // write to new file, data.json will no longer include these
+                    LOG.info("[DataStore] Migrated composter data to composter.json");
+                }
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load data.json: {}", e.getMessage()); }
+        }
+
+        // Load composter.json (new dedicated file)
+        if (Files.exists(COMPOSTER_FILE)) {
+            try (Reader r = Files.newBufferedReader(COMPOSTER_FILE)) {
+                JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
+                long now = System.currentTimeMillis();
+                if (json.has("composterFueledAt")) { long v = json.get("composterFueledAt").getAsLong(); composterFueledAt = v > now ? v : -1; }
+                if (json.has("composterFuelAt"))   { long v = json.get("composterFuelAt").getAsLong();   composterFuelAt   = v > now ? v : -1; }
+                if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
+                if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
+                if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load composter.json: {}", e.getMessage()); }
         }
     }
 
@@ -206,22 +235,39 @@ public class DataStore {
                     "  \"splitsX\": "          + splitsX            + ",\n" +
                     "  \"splitsY\": "          + splitsY            + ",\n" +
                     "  \"splitsScale\": "      + splitsScale        + ",\n" +
-                    "  \"composterFueledAt\": " + composterFueledAt + ",\n" +
-                    "  \"composterFuelAt\": "   + composterFuelAt   + ",\n" +
-                    "  \"terminalX\": "         + terminalX         + ",\n" +
-                    "  \"terminalY\": "         + terminalY         + ",\n" +
-                    "  \"terminalScale\": "     + terminalScale     + ",\n" +
-                    "  \"exploShotX\": "        + exploShotX        + ",\n" +
-                    "  \"exploShotY\": "        + exploShotY        + ",\n" +
-                    "  \"exploShotScale\": "    + exploShotScale    + ",\n" +
-                    "  \"termSplitX\": "        + termSplitX        + ",\n" +
-                    "  \"termSplitY\": "        + termSplitY        + ",\n" +
-                    "  \"termSplitScale\": "    + termSplitScale    + "\n" +
+                    "  \"terminalX\": "        + terminalX          + ",\n" +
+                    "  \"terminalY\": "        + terminalY          + ",\n" +
+                    "  \"terminalScale\": "    + terminalScale      + ",\n" +
+                    "  \"exploShotX\": "       + exploShotX         + ",\n" +
+                    "  \"exploShotY\": "       + exploShotY         + ",\n" +
+                    "  \"exploShotScale\": "   + exploShotScale     + ",\n" +
+                    "  \"termSplitX\": "       + termSplitX         + ",\n" +
+                    "  \"termSplitY\": "       + termSplitY         + ",\n" +
+                    "  \"termSplitScale\": "   + termSplitScale     + "\n" +
                     "}"
                 );
             }
         } catch (IOException e) {
             ChatUtil.msg("§cFailed to save data.");
+        }
+    }
+
+    public static void saveComposter() {
+        try {
+            Files.createDirectories(COMPOSTER_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(COMPOSTER_FILE)) {
+                w.write(
+                    "{\n" +
+                    "  \"composterFueledAt\": "        + composterFueledAt        + ",\n" +
+                    "  \"composterFuelAt\": "          + composterFuelAt          + ",\n" +
+                    "  \"composterSpeedTier\": "       + composterSpeedTier       + ",\n" +
+                    "  \"composterCostTier\": "        + composterCostTier        + ",\n" +
+                    "  \"composterUpgradesScanned\": " + composterUpgradesScanned + "\n" +
+                    "}"
+                );
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save composter data.");
         }
     }
 

@@ -24,8 +24,11 @@ public class RunsTilClassAverage {
         if (arg2 == null) {
             ign = sender; targetCa = 50;
         } else if (arg3 != null) {
-            ign = arg2;
-            try { targetCa = Integer.parseInt(arg3); } catch (NumberFormatException e) { return true; }
+            // Accept either order: !rtca <ign> <#> or !rtca <#> <ign>
+            Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
+            if      (n2 == null && n3 != null) { ign = arg2; targetCa = n3; }
+            else if (n2 != null && n3 == null) { ign = arg3; targetCa = n2; }
+            else return true;
         } else {
             try { targetCa = Integer.parseInt(arg2); ign = sender; }
             catch (NumberFormatException e) { ign = arg2; targetCa = 50; }
@@ -41,6 +44,10 @@ public class RunsTilClassAverage {
 
         handleRtca(ign, targetCa, apiKey);
         return true;
+    }
+
+    private static Integer tryParseInt(String s) {
+        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
     }
 
     private static void handleRtca(String ign, int targetCa, String apiKey) {

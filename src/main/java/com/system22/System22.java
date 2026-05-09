@@ -3,8 +3,8 @@ package com.system22;
 import com.system22.client.ModKeybinds;
 import com.system22.command.ComposterCommand;
 import com.system22.command.OpenGuiCommand;
-import com.system22.command.TermTestCommand;
 import com.system22.data.DataStore;
+import com.system22.feature.general.ClientStatsTracker;
 import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
@@ -34,6 +34,7 @@ public class System22 implements ClientModInitializer {
         AutoKick.migrateKickList();
         AutoKick.scheduleDailySync();
         ModKeybinds.register();
+        ClientStatsTracker.register();
         ComposterTracker.register();
         PuzzleOverlay.register();
         ClockOverlay.register();
@@ -48,7 +49,6 @@ public class System22 implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             OpenGuiCommand.register(dispatcher);
             ComposterCommand.register(dispatcher);
-            TermTestCommand.register(dispatcher);
 
             // /ak <ign>            — add to auto-kick list
             // /ak remove <ign>     — remove from list

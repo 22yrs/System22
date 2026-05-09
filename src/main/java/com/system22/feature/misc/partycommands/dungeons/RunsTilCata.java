@@ -24,8 +24,11 @@ public class RunsTilCata {
 
         String ign; int targetLevel;
         if (arg3 != null) {
-            ign = arg2;
-            try { targetLevel = Integer.parseInt(arg3); } catch (NumberFormatException e) { return true; }
+            // Accept either order: !rtc <ign> <#> or !rtc <#> <ign>
+            Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
+            if      (n2 == null && n3 != null) { ign = arg2; targetLevel = n3; }
+            else if (n2 != null && n3 == null) { ign = arg3; targetLevel = n2; }
+            else return true; // both or neither are numbers — invalid
         } else {
             try { targetLevel = Integer.parseInt(arg2); ign = sender; }
             catch (NumberFormatException e) { return true; }
@@ -41,6 +44,10 @@ public class RunsTilCata {
 
         handleRtc(ign, targetLevel, apiKey);
         return true;
+    }
+
+    private static Integer tryParseInt(String s) {
+        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
     }
 
     private static void handleRtc(String ign, int targetLevel, String apiKey) {

@@ -1,6 +1,7 @@
 package com.system22.mixin;
 
 import com.system22.feature.dungeon.TerminalSplits;
+import com.system22.feature.general.TpsTracker;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -24,6 +25,7 @@ public class ServerTickMixin {
     private void onChannelRead(ChannelHandlerContext ctx, Packet<?> packet, CallbackInfo ci) {
         if (packet instanceof ClientboundPingPacket) {
             TerminalSplits.onServerTick();
+            TpsTracker.onServerTick();
         }
     }
 }

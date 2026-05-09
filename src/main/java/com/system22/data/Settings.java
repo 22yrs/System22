@@ -59,13 +59,16 @@ public class Settings {
     public boolean autoKick = false;
     public Map<String, String> kickList = new LinkedHashMap<>(); // uuid → cached name
 
-    // ── Party Commands — Misc tab ──────────────────────────────────────────
-    public boolean partyCommands  = false; // master gate
+    // ── Chat Commands — Misc tab ──────────────────────────────────────────
+    public boolean chatCommands   = false; // top-level master gate
+    public boolean partyCommands  = false; // party chat sub-toggle
     public boolean partyTime      = false; // !time / !clock
     public boolean partyInstance  = false; // !f0-!f7, !e, !m1-!m7, !t1-!t5
     public boolean partyAllInvite = false; // !ai / !allinv
     public boolean partyDisband   = false; // !disband / !d / !dis
     public boolean partyFps       = false; // !fps
+    public boolean partyTps       = false; // !tps
+    public boolean partyPing      = false; // !ping
     public boolean partyInvite    = false; // !inv <names>
     public boolean partyPb        = false; // !pb [ign] [floor]
     public boolean partyStats     = false; // !stats [ign]
@@ -73,6 +76,7 @@ public class Settings {
     public boolean partyCata     = false; // !cata / !c [ign]
     public boolean partyRtc      = false; // !rtc <level> / !rtc <ign> <level>
     public boolean partySecrets         = false; // !secrets / !s / !s/r [ign]
+    public boolean partyMp             = false; // !mp [ign]
     public boolean partyPrivateMessages = false; // reply to whispers
     public String  hypixelApiKey  = "";    // auto-captured from /api new response
 
