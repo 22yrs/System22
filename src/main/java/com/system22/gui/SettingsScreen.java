@@ -168,7 +168,7 @@ public class SettingsScreen extends Screen {
                     "Replaces damage per enemy with total damage and amount of enemies",
                     "(12,000,000,000 | 5 Enemies)",
                     () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
-                    () -> DataStore.settings.explosiveShot)
+                    () -> DataStore.settings.explosiveShot, 1)
             )),
             new Section("Auto Kick", List.of(
                 new ToggleEntry("Auto Kick", "Kicks Blacklisted Players when Joining Through Party Finder",
@@ -210,56 +210,56 @@ public class SettingsScreen extends Screen {
                 new ToggleEntry("Party Commands", "Respond to !commands in party chat",
                     () -> DataStore.settings.partyCommands, v -> DataStore.settings.partyCommands = v,
                     () -> DataStore.settings.chatCommands),
-                // Individual party commands — shown when both Chat Commands and Party Commands are on
-                new ToggleEntry("All Invite", "!ai / !allinv",
-                    () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Disband", "!disband / !d / !dis",
-                    () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Fps", "!fps - Current & 5s Average FPS",
-                    () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("TPS", "!tps - Current & 5s Average Server TPS",
-                    () -> DataStore.settings.partyTps, v -> DataStore.settings.partyTps = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Ping", "!ping - Current & 5s Average Ping",
-                    () -> DataStore.settings.partyPing, v -> DataStore.settings.partyPing = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Instance Commands", "!e, !f1-7, !m1-7, !t1-5 - 30s Cooldown",
-                    () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Invite", "!inv <IGN(s)>",
-                    () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Time/Clock", "!time / !clock",
-                    () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Personal Best", "!pb <ign> <e-m7> - Shows Fastest S+ Time",
-                    () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Stats", "!stats <ign> - Cata Level, Secrets Per Run, MP, M7 S+ PB",
-                    () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Runs Til Class Average", "!rtca <ign> <#> / !rtca <#>",
-                    () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Cata", "!cata <ign> - Shows Cata Level",
-                    () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Runs Til Cata", "!rtc <ign> <#> / !rtc <#>",
-                    () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Secrets", "!s / !s/r, !secrets <ign> - Shows Total Secrets and Secrets Per Run",
-                    () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                new ToggleEntry("Magic Power", "!mp <ign> - Shows Current Magic Power",
-                    () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands),
-                // Private Commands sub-toggle
+                // Private Commands sub-toggle — depth 1 (same level as Party Commands)
                 new ToggleEntry("Private Commands", "Respond to !commands sent via private message",
                     () -> DataStore.settings.partyPrivateMessages, v -> DataStore.settings.partyPrivateMessages = v,
-                    () -> DataStore.settings.chatCommands)
+                    () -> DataStore.settings.chatCommands),
+                // Individual party commands — depth 2 (under Party Commands)
+                new ToggleEntry("All Invite", "!ai / !allinv",
+                    () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Disband", "!disband / !d / !dis",
+                    () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("FPS", "!fps - Current & 5s Average FPS",
+                    () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("TPS", "!tps - Current & 5s Average Server TPS",
+                    () -> DataStore.settings.partyTps, v -> DataStore.settings.partyTps = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Ping", "!ping - Current & 5s Average Ping",
+                    () -> DataStore.settings.partyPing, v -> DataStore.settings.partyPing = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Instance Commands", "!e, !f1-7, !m1-7, !t1-5 - 30s Cooldown",
+                    () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Invite", "!inv <IGN(s)>",
+                    () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Time/Clock", "!time / !clock",
+                    () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Personal Best", "!pb <ign> <e-m7> - Shows Fastest S+ Time",
+                    () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Stats", "!stats <ign> - Cata Level, Secrets Per Run, MP, M7 S+ PB",
+                    () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Runs Til Class Average", "!rtca <ign> <#> / !rtca <#>",
+                    () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Cata", "!cata <ign> - Shows Cata Level",
+                    () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Runs Til Cata", "!rtc <ign> <#> / !rtc <#>",
+                    () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Secrets", "!s / !s/r, !secrets <ign> - Shows Total Secrets and Secrets Per Run",
+                    () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Magic Power", "!mp <ign> - Shows Current Magic Power",
+                    () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
             )),
             new Section("Placeholder", List.of(
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_misc_a1, v -> DataStore.settings.ph_misc_a1 = v),
@@ -441,9 +441,9 @@ public class SettingsScreen extends Screen {
                                && my >= Math.max(ry, bodyY)
                                && my < Math.min(ry + rh - 2, footerY);
                     if (hov) g.fill(px + 4, ry, px + W - 4, ry + rh - 2, C_HOVER);
-                    int indent = e.isChild() ? 12 : 0;
-                    if (e.isChild())
-                        g.fill(px + 10, ry + 4, px + 11, ry + rh - 6, C_BORDER);
+                    int indent = e.depth() * 12;
+                    if (e.depth() > 0)
+                        g.fill(px + 10 + (e.depth() - 1) * 12, ry + 4, px + 11 + (e.depth() - 1) * 12, ry + rh - 6, C_BORDER);
                     g.drawString(font, on ? "◆" : "◇", px + 7 + indent, ry + (rh - 8) / 2, on ? C_GREEN : 0xFF555555, false);
                     g.drawString(font, e.label(), px + 22 + indent, ry + 5, C_TEXT);
                     if (e.hasTwoLines()) {
@@ -662,16 +662,20 @@ public class SettingsScreen extends Screen {
     private record ToggleEntry(
             String label, String sublabel, String sublabel2,
             BooleanSupplier get, Consumer<Boolean> set,
-            BooleanSupplier showWhen) {
+            BooleanSupplier showWhen, int depth) {
         /** Normal entry — always visible, no second line. */
         ToggleEntry(String label, String sublabel, BooleanSupplier get, Consumer<Boolean> set) {
-            this(label, sublabel, null, get, set, null);
+            this(label, sublabel, null, get, set, null, 0);
         }
-        /** Child entry — only shown when showWhen returns true, no second line. */
+        /** Child entry (depth 1) — shown when showWhen returns true, no second line. */
         ToggleEntry(String label, String sublabel, BooleanSupplier get, Consumer<Boolean> set, BooleanSupplier showWhen) {
-            this(label, sublabel, null, get, set, showWhen);
+            this(label, sublabel, null, get, set, showWhen, 1);
         }
-        boolean isChild()    { return showWhen  != null; }
+        /** Explicit-depth entry — shown when showWhen returns true, no second line. */
+        ToggleEntry(String label, String sublabel, BooleanSupplier get, Consumer<Boolean> set, BooleanSupplier showWhen, int depth) {
+            this(label, sublabel, null, get, set, showWhen, depth);
+        }
+        boolean isChild()    { return depth > 0; }
         boolean hasTwoLines(){ return sublabel2 != null; }
         int rowH()           { return hasTwoLines() ? ROW_H + 10 : ROW_H; }
     }
