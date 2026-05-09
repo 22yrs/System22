@@ -1,7 +1,6 @@
 package com.system22.feature.dungeon;
 
 import com.system22.data.DataStore;
-import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,17 +44,10 @@ public class TerminalSplits {
 
     private static final String[] SEC_NAMES = {"S1", "S2", "S3", "S4"};
 
-    /** Set to true to print detection events to chat — flip to false once tracking is confirmed. */
-    public static boolean DEBUG = true;
-
     // ── Chat trigger keys ─────────────────────────────────────────────────────
-    /** Maxor's first line — marks the start of the boss phase for display-mode purposes. */
     private static final String MAXOR_LINE = "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!";
-    /** Core entrance line — ends S4 and saves averages. */
     private static final String CORE_LINE  = "The Core entrance is opening";
 
-    // Mirrors TerminalTracker's patterns exactly — no prefix requirement, case-insensitive,
-    // so they work regardless of rank prefix (e.g. "[MVP+] Name activated a terminal! (1/5)").
     private static final Pattern TERMINAL_PAT = Pattern.compile(
         "activated a terminal.*\\((\\d+)/(\\d+)\\)", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEVICE_PAT   = Pattern.compile(
@@ -64,29 +56,21 @@ public class TerminalSplits {
         "activated a lever.*\\((\\d+)/(\\d+)\\)",    Pattern.CASE_INSENSITIVE);
 
     // ── Run state ─────────────────────────────────────────────────────────────
-    private static String  pendingFloor      = null;
-    private static String  currentFloor      = null;
+    private static String  pendingFloor         = null;
+    private static String  currentFloor         = null;
 
-    /** True once Maxor's line fires for F7/M7 — stays true until world load. */
-    private static boolean bossActive        = false;
-    /** True once the Goldor / terminal phase starts — stays true until world load. */
+    private static boolean bossActive           = false;
     private static boolean terminalPhaseStarted = false;
-    /** True once "Core entrance is opening" fires — prevents double-end. */
-    private static boolean terminalsEnded    = false;
+    private static boolean terminalsEnded       = false;
 
     /**
      * Server-tick counter — incremented by {@link com.system22.mixin.ServerTickMixin} each time
      * a {@code ClientboundPingPacket} arrives (one per Hypixel server tick).
      * Only ticks up while the boss phase is active.
      */
-    private static volatile int globalTick   = 0;
+    private static volatile int globalTick      = 0;
 
-    /** Currently active section index (0–3). -1 = no section started yet. */
-    private static int     currentSection    = -1;
-
-    /** Last terminal/device/lever count seen — tracked per-section for debug only. */
-    private static int lastCompleted = 0;
-    private static int lastTotal     = 0;
+    private static int currentSection           = -1;
 
     // Per-section timing arrays (index 0–3 → S1–S4)
     private static final long[]    secStartMs   = new long[4];
@@ -97,15 +81,10 @@ public class TerminalSplits {
     private static final boolean[] secStarted   = new boolean[4];
 
     // ── Gate state ────────────────────────────────────────────────────────────
-    /** True when c>=t has been reached but the gate subtitle hasn't fired yet. */
     private static boolean awaitingGate   = false;
-    /** True when the gate subtitle fired before c>=t — wait for c>=t to advance. */
     private static boolean gateFiredEarly = false;
 
     // ── Est Term cache ────────────────────────────────────────────────────────
-    // Snapshot computed once per section boundary in startSection().
-    // Completed sections → actual times; active + remaining → stored averages.
-    // Never recalculated mid-section, so the number is static between boundaries.
     private static long    cachedEstRealMs = 0;
     private static int     cachedEstTicks  = 0;
     private static boolean cachedEstValid  = false;
@@ -113,8 +92,6 @@ public class TerminalSplits {
     // ── Registration ──────────────────────────────────────────────────────────
 
     public static void register() {
-        // Server-tick counting is handled by ServerTickMixin — no Fabric event needed here.
-
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.terminalSplits) return;
             if (!shouldDisplay()) return;
@@ -129,26 +106,24 @@ public class TerminalSplits {
 
     private static boolean shouldDisplay() {
         return switch (DataStore.settings.terminalSplitsMode) {
-            case 0 -> bossActive;                          // Entire Boss
-            case 1 -> terminalPhaseStarted;                // Terminals Only (from Goldor phase start)
-            case 2 -> currentSection >= 0;                 // Terminals to End (from first terminal)
+            case 0 -> bossActive;
+            case 1 -> terminalPhaseStarted;
+            case 2 -> currentSection >= 0;
             default -> false;
         };
     }
 
-    // ── Chat handler ─────────────────────────────────────────────────────────
+    // ── Chat handler ──────────────────────────────────────────────────────────
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.terminalSplits) return;
         String msg = raw.trim();
 
-        // ── Floor entrance (F7/M7 only) ───────────────────────────────────────
         if (msg.contains("The Catacombs, Floor")) {
             pendingFloor = parseFloor(msg);
             return;
         }
 
-        // ── Boss start: Maxor's first line ────────────────────────────────────
         if (msg.contains(MAXOR_LINE)) {
             if ("F7".equals(pendingFloor) || "M7".equals(pendingFloor)) {
                 currentFloor = pendingFloor;
@@ -160,104 +135,61 @@ public class TerminalSplits {
 
         if (!bossActive) return;
 
-        // ── Goldor phase start + S1 begin ────────────────────────────────────
-        // Goldor's entrance line starts both the HUD visibility and the S1 clock.
         if (msg.contains("[BOSS] Goldor: Who dares trespass into my domain?")) {
             terminalPhaseStarted = true;
             if (currentSection == -1) startSection(0);
-            if (DEBUG) ChatUtil.msg("§8[TS] §7Goldor entered — S1 started");
             return;
         }
 
-        // ── Core entrance: S4 ends + averages saved ───────────────────────────
         if (msg.contains(CORE_LINE)) {
             if (!terminalsEnded) {
-                String sLabel = currentSection >= 0 ? "S" + (currentSection + 1) : "?";
-                if (currentSection >= 0 && !secDone[currentSection]) {
-                    endSection(currentSection);
-                }
+                if (currentSection >= 0 && !secDone[currentSection]) endSection(currentSection);
                 terminalsEnded = true;
                 saveAverages();
-                if (DEBUG) ChatUtil.msg("§8[TS] §cCore open §7— " + sLabel + " ended, averages saved");
             }
             return;
         }
 
-        // ── Terminal / device / lever progress ────────────────────────────────
-        // Gated on terminalPhaseStarted (Goldor's entrance line).
         if (!terminalPhaseStarted || terminalsEnded) return;
 
-        // Try each pattern in the same order as TerminalTracker, tracking type for debug
-        String type = null;
+        // Match terminal / device / lever — first hit wins
         int c = -1, t = -1;
-        Matcher m;
+        Matcher m = TERMINAL_PAT.matcher(msg);
+        if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
 
-        m = TERMINAL_PAT.matcher(msg);
-        if (m.find()) { type = "Terminal"; c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
-
-        if (type == null) {
+        if (c < 0) {
             m = DEVICE_PAT.matcher(msg);
-            if (m.find()) { type = "Device"; c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
+            if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
         }
 
-        if (type == null) {
+        if (c < 0) {
             m = LEVER_PAT.matcher(msg);
-            if (m.find()) { type = "Lever"; c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
+            if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
         }
 
-        if (type == null) return; // no match
+        if (c < 0) return;
 
-        // ── Section boundary detection ────────────────────────────────────────
         if (currentSection == -1) {
-            // Safety fallback — Goldor's line should have started S1 already
-            startSection(0);
-            if (DEBUG) ChatUtil.msg("§8[TS] §aS1 started via first terminal");
+            startSection(0); // safety fallback — Goldor's line should have started S1
         } else if (!secDone[currentSection] && c >= t && currentSection < 3) {
-            // All tasks in this section complete — advance only once both conditions met:
-            // (a) c >= t  AND  (b) gate subtitle has fired
             if (gateFiredEarly) {
-                // Gate already blew before max count — advance immediately
-                if (DEBUG) ChatUtil.msg("§8[TS] §a" + c + "/" + t
-                        + " reached, gate was early — advancing");
                 advanceSection();
             } else if (!awaitingGate) {
-                // Gate hasn't fired yet — wait for the subtitle
                 awaitingGate = true;
-                if (DEBUG) ChatUtil.msg("§8[TS] §e" + c + "/" + t
-                        + " — waiting for gate");
             }
         }
-
-        // ── Debug: show what was detected and the current progress ────────────
-        if (DEBUG) {
-            String sLabel = "S" + (currentSection + 1);
-            String color  = type.equals("Terminal") ? "§b"
-                          : type.equals("Device")   ? "§f"
-                          :                           "§c"; // Lever
-            String line   = "§8[TS] " + color + type + " §7" + c + "/" + t + " §8(" + sLabel + ")";
-            if (c >= t && currentSection < 3) line += " §e— waiting for gate";
-            ChatUtil.msg(line);
-        }
-
-        lastCompleted = c;
-        lastTotal     = t;
     }
 
     // ── Subtitle handler ──────────────────────────────────────────────────────
-    // Called by GuiTitleMixin.onSetSubtitle when a subtitle fires during the terminal phase.
 
     public static void onSubtitle(String text) {
         if (!terminalPhaseStarted || terminalsEnded) return;
-        if (currentSection < 0 || currentSection >= 3) return; // S4 has no gate
+        if (currentSection < 0 || currentSection >= 3) return;
         if (!text.contains("The gate has been destroyed")) return;
-        if (DEBUG) ChatUtil.msg("§8[TS] §dGate subtitle — awaiting=" + awaitingGate);
         if (awaitingGate) {
-            // Max count already reached — advance now
             advanceSection();
         } else {
-            // Max count not reached yet — remember gate fired early
             gateFiredEarly = true;
-            if (DEBUG) ChatUtil.msg("§8[TS] §dGate early — waiting for max count");
         }
     }
 
@@ -279,16 +211,14 @@ public class TerminalSplits {
     // ── Section lifecycle ─────────────────────────────────────────────────────
 
     private static void startBoss() {
-        globalTick             = 0;
-        bossActive             = true;
-        terminalPhaseStarted   = false;
-        terminalsEnded         = false;
-        currentSection         = -1;
-        lastCompleted          = 0;
-        lastTotal              = 0;
-        awaitingGate           = false;
-        gateFiredEarly         = false;
-        cachedEstValid         = false;
+        globalTick           = 0;
+        bossActive           = true;
+        terminalPhaseStarted = false;
+        terminalsEnded       = false;
+        currentSection       = -1;
+        awaitingGate         = false;
+        gateFiredEarly       = false;
+        cachedEstValid       = false;
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
             secStartTick[i] = secEndTick[i] = -1;
@@ -314,7 +244,6 @@ public class TerminalSplits {
         secDone[idx]    = true;
     }
 
-    /** Ends the current section and starts the next. Resets gate flags. */
     private static void advanceSection() {
         if (currentSection < 0 || currentSection >= 3) return;
         int from = currentSection;
@@ -322,9 +251,6 @@ public class TerminalSplits {
         awaitingGate   = false;
         gateFiredEarly = false;
         startSection(from + 1);
-        lastCompleted  = 0;
-        lastTotal      = 0;
-        if (DEBUG) ChatUtil.msg("§8[TS] §aS" + (from + 1) + " → S" + (from + 2));
     }
 
     private static void saveAverages() {
@@ -339,12 +265,6 @@ public class TerminalSplits {
         DataStore.saveTerminalSplits();
     }
 
-    /**
-     * Recomputes the Est Term snapshot at the start of each section.
-     * Completed sections contribute their actual times; all other sections
-     * contribute their stored averages (or nothing if no average exists yet).
-     * Called from startSection() — never recomputed mid-section.
-     */
     private static void updateEstCache() {
         if (currentFloor == null) { cachedEstValid = false; return; }
         long    estRealMs = 0;
@@ -378,8 +298,6 @@ public class TerminalSplits {
         terminalsEnded       = false;
         currentSection       = -1;
         globalTick           = 0;
-        lastCompleted        = 0;
-        lastTotal            = 0;
         currentFloor         = null;
         awaitingGate         = false;
         gateFiredEarly       = false;
@@ -394,14 +312,6 @@ public class TerminalSplits {
 
     // ── Server tick ───────────────────────────────────────────────────────────
 
-    /**
-     * Called by {@link com.system22.mixin.ServerTickMixin} on every
-     * {@code ClientboundPingPacket} (= one Hypixel server tick).
-     * Increments the global tick counter while the boss phase is active.
-     *
-     * <p>Called from the Netty IO thread — counter is {@code volatile} to ensure
-     * the game thread always reads the latest value.</p>
-     */
     public static void onServerTick() {
         if (bossActive) globalTick++;
     }
@@ -413,7 +323,7 @@ public class TerminalSplits {
     }
 
     public static int previewWidth()  { return HUD_W; }
-    public static int previewHeight() { return 6 * LINE_H; } // S1–S4 + Terminal Time + Est Term
+    public static int previewHeight() { return 6 * LINE_H; }
 
     // ── Rendering ─────────────────────────────────────────────────────────────
 
@@ -425,13 +335,11 @@ public class TerminalSplits {
         pose.translate(x, y);
         pose.scale(s, s);
 
-        // Fake data for the edit-mode preview
         long[] fakeRealMs = {12_500, 9_800, 10_200, 11_100};
         int[]  fakeTicks  = {  238,    196,    204,    222 };
 
         int row = 0;
 
-        // ── S1–S4 rows ───────────────────────────────────────────────────────
         for (int i = 0; i < 4; i++) {
             boolean done    = editMode || secDone[i];
             boolean active  = !editMode && !secDone[i] && currentSection == i && secStarted[i];
@@ -460,7 +368,7 @@ public class TerminalSplits {
             row++;
         }
 
-        // ── Terminal Time — running total of all started/done sections ────────
+        // Terminal Time — running total of all started/done sections
         {
             long sumRealMs = 0;
             long sumTicks  = 0;
@@ -478,7 +386,7 @@ public class TerminalSplits {
                         sumRealMs += System.currentTimeMillis() - secStartMs[i];
                         sumTicks  += globalTick - secStartTick[i];
                         liveSum   = true;
-                        break; // only sum up to (and including) the active section
+                        break;
                     }
                 }
             }
@@ -492,10 +400,8 @@ public class TerminalSplits {
             row++;
         }
 
-        // ── Est Terminal Time — static snapshot from section boundaries ───────
-        // Hidden once the run is finished — Terminal Time already shows the final total.
-        boolean runFinished = !editMode && terminalsEnded;
-        if (!runFinished) {
+        // Est Terminal Time — hidden once the run finishes
+        if (editMode || !terminalsEnded) {
             g.drawString(mc.font, "Est Term", 0, row * LINE_H, COLOR_LABEL, true);
             if (editMode) {
                 drawTime(g, mc, 46_000, 900, HUD_W, row * LINE_H, false);
@@ -507,10 +413,6 @@ public class TerminalSplits {
         pose.popMatrix();
     }
 
-    /**
-     * Draws a time right-aligned within {@code rightEdge} pixels.
-     * Format: {@code 12.50s (11.80s)} — real time then tick time in parens.
-     */
     private static void drawTime(GuiGraphics g, Minecraft mc,
                                   long realMs, int ticks,
                                   int rightEdge, int y, boolean live) {
