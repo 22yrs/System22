@@ -163,8 +163,8 @@ public class ComposterTracker {
         if (hasOM)   lastKnownOM   = currentOM;
         if (hasFuel) lastKnownFuel = currentFuel;
 
-        // Update "empty at" timestamps using actual upgrade tiers — only on first read per open
-        if (!shownThisOpen) {
+        // Update "empty at" timestamps using actual upgrade tiers — on first read per open, and on any refuel
+        if (!shownThisOpen || refueled) {
             int effSpeed = DataStore.composterSpeedTier;
             int effCost  = DataStore.composterCostTier;
             double omDrain   = omDrainPerSec(effSpeed, effCost);
