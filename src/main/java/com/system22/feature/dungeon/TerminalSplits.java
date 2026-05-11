@@ -413,10 +413,18 @@ public class TerminalSplits {
         pose.popMatrix();
     }
 
+    private static String formatRealTime(long ms) {
+        if (ms < 60_000) return String.format("%.2fs", ms / 1000.0);
+        long min = ms / 60_000;
+        long sec = (ms % 60_000) / 1000;
+        long cs  = (ms % 1000) / 10;
+        return min + "m " + sec + "." + (cs < 10 ? "0" : "") + cs + "s";
+    }
+
     private static void drawTime(GuiGraphics g, Minecraft mc,
                                   long realMs, int ticks,
                                   int rightEdge, int y, boolean live) {
-        String realStr = String.format("%.2fs", realMs / 1000.0);
+        String realStr = formatRealTime(realMs);
         String tickStr = String.format("%.2fs", ticks * (double) TICK_MS / 1000.0);
 
         int cW = mc.font.width(")");

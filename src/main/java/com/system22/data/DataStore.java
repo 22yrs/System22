@@ -58,6 +58,28 @@ public class DataStore {
     public static float termSplitY     = 90;
     public static float termSplitScale = 1.0f;
 
+    // Max % above current average before a split time is rejected (value 0.25 = 25% over)
+    private static final java.util.Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = java.util.Map.ofEntries(
+        java.util.Map.entry("Blood Open",  0.75),
+        java.util.Map.entry("Blood Clear", 0.25),
+        java.util.Map.entry("Portal",      5.00),
+        java.util.Map.entry("Terracottas", 0.50),
+        java.util.Map.entry("Giants",      0.50),
+        java.util.Map.entry("Sadan",       0.25),
+        java.util.Map.entry("Maxor",       0.25),
+        java.util.Map.entry("Storm",       0.25),
+        java.util.Map.entry("Terminals",   0.50),
+        java.util.Map.entry("Goldor",      1.00),
+        java.util.Map.entry("Necron",      0.25),
+        java.util.Map.entry("Dragons",     0.25),
+        java.util.Map.entry("Bonzo",       0.75),
+        java.util.Map.entry("Scarf",       0.75),
+        java.util.Map.entry("Professor",   0.75),
+        java.util.Map.entry("Thorn",       0.75),
+        java.util.Map.entry("Livid",       0.75)
+    );
+    private static final double TERMINAL_OUTLIER_THRESHOLD = 0.50;
+
     /** Floor → SplitName → [avgSeconds, count] running averages. "Lag" is stored here too. */
     public static final java.util.Map<String, java.util.Map<String, double[]>> splitAverages = new java.util.HashMap<>();
 
@@ -274,9 +296,14 @@ public class DataStore {
     /** Record a completed split time into the running average (stored as seconds). */
     public static void addSplitAverage(String floor, String splitName, long ms) {
         double seconds = ms / 1000.0;
-        splitAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>())
-                .merge(splitName, new double[]{seconds, 1},
-                        (old, v) -> new double[]{(old[0] * old[1] + seconds) / (old[1] + 1), old[1] + 1});
+        var floorMap = splitAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>());
+        double[] existing = floorMap.get(splitName);
+        if (existing != null && existing[1] > 0) {
+            Double threshold = SPLIT_OUTLIER_THRESHOLDS.get(splitName);
+            if (threshold != null && seconds > existing[0] * (1.0 + threshold)) return;
+        }
+        floorMap.merge(splitName, new double[]{seconds, 1},
+                (old, v) -> new double[]{(old[0] * old[1] + seconds) / (old[1] + 1), old[1] + 1});
     }
 
     /** Get the average ms for a split, or -1 if no data. */
@@ -297,13 +324,15 @@ public class DataStore {
     public static void addTerminalAverage(String floor, String section, int ticks, long realMs) {
         double realSec = realMs / 1000.0;
         double lagSec  = (realMs - ticks * 50L) / 1000.0;
-        terminalAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>())
-            .merge(section, new double[]{realSec, lagSec, 1},
-                (old, v) -> new double[]{
-                    (old[0] * old[2] + realSec) / (old[2] + 1),  // avgRealSeconds
-                    (old[1] * old[2] + lagSec)  / (old[2] + 1),  // avgLagSeconds
-                    old[2] + 1                                     // count
-                });
+        var floorMap = terminalAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>());
+        double[] existing = floorMap.get(section);
+        if (existing != null && existing[2] > 0 && realSec > existing[0] * (1.0 + TERMINAL_OUTLIER_THRESHOLD)) return;
+        floorMap.merge(section, new double[]{realSec, lagSec, 1},
+            (old, v) -> new double[]{
+                (old[0] * old[2] + realSec) / (old[2] + 1),  // avgRealSeconds
+                (old[1] * old[2] + lagSec)  / (old[2] + 1),  // avgLagSeconds
+                old[2] + 1                                     // count
+            });
     }
 
     /** Get the average real-time ms for a terminal section, or -1 if no data. */
