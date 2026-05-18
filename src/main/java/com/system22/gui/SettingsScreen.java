@@ -271,6 +271,9 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
                 new ToggleEntry("Class Average", "!class / !ca / !cl <ign> - Shows Individual Class Levels",
                     () -> DataStore.settings.partyClassAverage, v -> DataStore.settings.partyClassAverage = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Runs", "!runs [floor] [ign] - e.g. !runs m7 22yrs → 22yrs has 100 M7 Runs",
+                    () -> DataStore.settings.partyRuns, v -> DataStore.settings.partyRuns = v,
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
             )),
             new Section("Placeholder", List.of(

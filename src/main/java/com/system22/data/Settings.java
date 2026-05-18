@@ -78,6 +78,7 @@ public class Settings {
     public boolean partySecrets         = false; // !secrets / !s / !s/r [ign]
     public boolean partyMp             = false; // !mp [ign]
     public boolean partyClassAverage   = false; // !class / !classaverage / !ca / !cl [ign]
+    public boolean partyRuns           = false; // !runs [floor] [ign]
     public boolean partyPrivateMessages = false; // reply to whispers
     public String  hypixelApiKey  = "";    // auto-captured from /api new response
 

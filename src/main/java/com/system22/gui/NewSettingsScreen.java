@@ -271,6 +271,9 @@ public class NewSettingsScreen extends Screen {
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
                 te("Magic Power",
                     () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                te("Runs",
+                    () -> DataStore.settings.partyRuns, v -> DataStore.settings.partyRuns = v,
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
             )),
             new Section("placeholder", List.of(
