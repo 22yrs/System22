@@ -77,13 +77,22 @@ public class Settings {
     public boolean partyRtc      = false; // !rtc <level> / !rtc <ign> <level>
     public boolean partySecrets         = false; // !secrets / !s / !s/r [ign]
     public boolean partyMp             = false; // !mp [ign]
+    public boolean partyClassAverage   = false; // !class / !classaverage / !ca / !cl [ign]
     public boolean partyPrivateMessages = false; // reply to whispers
     public String  hypixelApiKey  = "";    // auto-captured from /api new response
+
+    // ── Developer ──────────────────────────────────────────────────────────
+    public boolean devMode = false;        // persists across relogs, UUID-gated at runtime
+
+    // ── Dungeon Breaker (dev only) ─────────────────────────────────────────
+    public boolean dungeonBreaker          = false; // removes attack miss cooldown for instant re-swing
+    public boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
 
     // ── Terminal Splits ────────────────────────────────────────────────────
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
 
     // ── GUI state ──────────────────────────────────────────────────────────
-    public int activeTab = 0; // 0=General  1=Dungeon  2=Placeholder  3=Misc
+    public int     activeTab      = 0;     // 0=General  1=Dungeon  2=Placeholder  3=Misc
+    public boolean timeFormatAmPm = false; // status bar clock format (false = 24h)
 }

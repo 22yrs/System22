@@ -10,6 +10,21 @@ base {
     archivesName = "${project.archives_base_name}-${project.minecraft_version}"
 }
 
+loom {
+    accessWidenerPath = file("src/main/resources/system22.accesswidener")
+}
+
+// WaypointTest uses 1.21.11-only APIs (Gizmos, RenderPipeline, etc.).
+// For 1.21.11: include the real implementation from java-v11 and exclude the stub from java/.
+// For 1.21.10: only the stub in java/ is compiled — no-op but compiles cleanly.
+if (project.findProperty('minecraft_version') == '1.21.11') {
+    sourceSets.main.java.srcDirs += ['src/main/java-v11']
+    sourceSets.main.java.exclude { FileTreeElement e ->
+        def p = e.file.absolutePath
+        p.contains('feature') && p.contains('test') && !p.contains('java-v11')
+    }
+}
+
 repositories {
     mavenCentral()
     maven {

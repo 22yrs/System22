@@ -15,6 +15,7 @@ import com.system22.feature.dungeon.TerminalTracker;
 import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.misc.AutoKick;
 import com.system22.feature.misc.PartyCommands;
+import com.system22.feature.test.WaypointTest;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -33,6 +34,7 @@ public class System22 implements ClientModInitializer {
 
         AutoKick.migrateKickList();
         AutoKick.scheduleDailySync();
+        WaypointTest.register();
         ModKeybinds.register();
         ClientStatsTracker.register();
         ComposterTracker.register();

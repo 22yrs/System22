@@ -1,5 +1,6 @@
 package com.system22.gui;
 
+import com.system22.DevMode;
 import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -178,6 +179,14 @@ public class SettingsScreen extends Screen {
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b1, v -> DataStore.settings.ph_dng_b1 = v),
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b2, v -> DataStore.settings.ph_dng_b2 = v),
                 new ToggleEntry("Placeholder", "Placeholder", () -> DataStore.settings.ph_dng_b3, v -> DataStore.settings.ph_dng_b3 = v)
+            )),
+            new Section("Dungeon Breaker", List.of(
+                new ToggleEntry("0 Ping Breaker", "Removes attack miss cooldown for instant re-swing on blocks",
+                    () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v,
+                    DevMode::isActive),
+                new ToggleEntry("Prevent Mining Secrets", "Blocks attacks on chests, buttons, trapdoors and other interactables",
+                    () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v,
+                    DevMode::isActive)
             ))
         );
 
@@ -259,6 +268,9 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
                 new ToggleEntry("Magic Power", "!mp <ign> - Shows Current Magic Power",
                     () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                new ToggleEntry("Class Average", "!class / !ca / !cl <ign> - Shows Individual Class Levels",
+                    () -> DataStore.settings.partyClassAverage, v -> DataStore.settings.partyClassAverage = v,
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
             )),
             new Section("Placeholder", List.of(
@@ -515,11 +527,17 @@ public class SettingsScreen extends Screen {
         }
         List<BodyItem> items = new ArrayList<>();
         List<Section>  secs  = tabSections[activeTab];
-        for (int i = 0; i < secs.size(); i++) {
-            if (i > 0) items.add(new DividerItem());
-            items.add(new LabelItem(secs.get(i).name()));
-            for (ToggleEntry e : secs.get(i).entries()) {
-                // Skip child entries whose parent is off
+        boolean firstSection = true;
+        for (Section sec : secs) {
+            // Count entries that will actually be visible
+            long visible = sec.entries().stream()
+                .filter(e -> e.showWhen() == null || e.showWhen().getAsBoolean())
+                .count();
+            if (visible == 0) continue; // hide the entire section (header + entries)
+            if (!firstSection) items.add(new DividerItem());
+            firstSection = false;
+            items.add(new LabelItem(sec.name()));
+            for (ToggleEntry e : sec.entries()) {
                 if (e.showWhen() != null && !e.showWhen().getAsBoolean()) continue;
                 items.add(new EntryItem(e));
             }

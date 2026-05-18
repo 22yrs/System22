@@ -54,7 +54,8 @@ public class PartyCommands {
         if (DataStore.settings.partyRtc       && RunsTilCata.tryHandle(text))          return;
         if (DataStore.settings.partyRtca      && RunsTilClassAverage.tryHandle(text))  return;
         if (DataStore.settings.partySecrets   && Secrets.tryHandle(text))              return;
-        if (DataStore.settings.partyMp        && MagicPower.tryHandle(text))           return;
+        if (DataStore.settings.partyMp           && MagicPower.tryHandle(text))          return;
+        if (DataStore.settings.partyClassAverage && ClassAverage.tryHandle(text))       return;
         if (DataStore.settings.partyFps        && FPS.tryHandle(text))                  return;
         if (DataStore.settings.partyTps        && TPS.tryHandle(text))                  return;
         if (DataStore.settings.partyPing       && Ping.tryHandle(text))                 return;

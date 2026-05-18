@@ -9,6 +9,7 @@
   "entrypoints": {
     "client": ["com.system22.System22"]
   },
+  "accessWidener": "system22.accesswidener",
   "mixins": ["system22.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.4",

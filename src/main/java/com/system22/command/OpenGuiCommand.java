@@ -1,9 +1,12 @@
 package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.system22.DevMode;
 import com.system22.data.DataStore;
 import com.system22.feature.misc.AutoKick;
+import com.system22.feature.test.WaypointTest;
 import com.system22.gui.AutoKickScreen;
+import com.system22.gui.NewSettingsScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -15,7 +18,8 @@ import net.minecraft.client.Minecraft;
 public class OpenGuiCommand {
 
     /** Deferred open — avoids race with the chat screen calling setScreen(null). */
-    private static volatile boolean pending         = false;
+    private static volatile boolean pending         = false;  // new UI
+    private static volatile boolean pendingOld      = false;  // old UI
     private static volatile boolean pendingAutoKick = false;
 
     public static void openAutoKick() { pendingAutoKick = true; }
@@ -56,6 +60,22 @@ public class OpenGuiCommand {
                 return false; // never send to server
             }
 
+            // ── /22old ────────────────────────────────────────────────────
+            if (root.equals("22old")) {
+                pendingOld = true;
+                return false;
+            }
+
+            // ── /wptoggle (dev only, invisible) ──────────────────────────
+            if (rootL.equals("wptoggle")) {
+                if (DevMode.isActive()) {
+                    WaypointTest.enabled    = !WaypointTest.enabled;
+                    WaypointTest.espEnabled = WaypointTest.enabled;
+                    ChatUtil.msg("Waypoint test: " + (WaypointTest.enabled ? "§aON" : "§cOFF"));
+                }
+                return false;
+            }
+
             // ── /22 / /s22 / /system22 ────────────────────────────────────
             if (!root.equals("22") && !rootL.equals("s22") && !rootL.equals("system22"))
                 return true; // not our command
@@ -70,6 +90,11 @@ public class OpenGuiCommand {
                     DataStore.settings.hypixelApiKey = key;
                     DataStore.saveSettings();
                     ChatUtil.msg(key.isEmpty() ? "§cAPI key cleared." : "§aAPI key saved.");
+                    return false;
+                }
+
+                if (restL.equals("dev")) {
+                    DevMode.toggle();
                     return false;
                 }
             }
@@ -88,12 +113,21 @@ public class OpenGuiCommand {
                 client.setScreen(new AutoKickScreen(client.screen));
                 return;
             }
+            if (pendingOld) {
+                pendingOld = false;
+                if (client.screen instanceof SettingsScreen) {
+                    client.setScreen(null);
+                } else {
+                    client.setScreen(new SettingsScreen());
+                }
+                return;
+            }
             if (!pending) return;
             pending = false;
-            if (client.screen instanceof SettingsScreen) {
+            if (client.screen instanceof NewSettingsScreen) {
                 client.setScreen(null);
             } else {
-                client.setScreen(new SettingsScreen());
+                client.setScreen(new NewSettingsScreen());
             }
         });
     }

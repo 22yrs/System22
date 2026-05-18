@@ -260,4 +260,16 @@ public class PartyUtil {
         for (int i = 0; i < level; i++) total += CATA_XP[i];
         return total;
     }
+
+    public static double classLevel(double xp) {
+        if (xp >= CATA_LVL50_XP)
+            return 50.0 + (xp - CATA_LVL50_XP) / CLASS_OVERFLOW_XP;
+        double remaining = xp;
+        for (int i = 0; i < CATA_XP.length; i++) {
+            long cost = CATA_XP[i];
+            if (remaining < cost) return i + (remaining / cost);
+            remaining -= cost;
+        }
+        return 50.0;
+    }
 }
