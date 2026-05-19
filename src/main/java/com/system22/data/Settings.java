@@ -90,6 +90,17 @@ public class Settings {
     public boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
 
     // ── Terminal Splits ────────────────────────────────────────────────────
+    public boolean simonSaysProgress     = false; // SS at X/5 HUD overlay (hidden when in range)
+
+    // ── Simon Says chat announce (dev only) ────────────────────────────────
+    public boolean simonSaysChatAnnounce = false; // master gate
+    public boolean simon1Enabled         = false; public String simon1Message   = "SS 1/5";
+    public boolean simon2Enabled         = false; public String simon2Message   = "SS 2/5";
+    public boolean simon3Enabled         = false; public String simon3Message   = "SS 3/5";
+    public boolean simon4Enabled         = false; public String simon4Message   = "SS 4/5";
+    public boolean simon5Enabled         = false; public String simon5Message   = "SS Done!";
+    public boolean simonBreakEnabled     = false; public String simonBreakMessage = "SS Broke!";
+
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
 

@@ -58,6 +58,10 @@ public class DataStore {
     public static float termSplitY     = 90;
     public static float termSplitScale = 1.0f;
 
+    public static float simonProgressX     = 10;
+    public static float simonProgressY     = 110;
+    public static float simonProgressScale = 1.0f;
+
     // Max % above current average before a split time is rejected (value 0.25 = 25% over)
     private static final java.util.Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = java.util.Map.ofEntries(
         java.util.Map.entry("Blood Open",  0.75),
@@ -154,6 +158,9 @@ public class DataStore {
                 if (json.has("termSplitX"))        termSplitX        = json.get("termSplitX").getAsFloat();
                 if (json.has("termSplitY"))        termSplitY        = json.get("termSplitY").getAsFloat();
                 if (json.has("termSplitScale"))    termSplitScale    = json.get("termSplitScale").getAsFloat();
+                if (json.has("simonProgressX"))    simonProgressX    = json.get("simonProgressX").getAsFloat();
+                if (json.has("simonProgressY"))    simonProgressY    = json.get("simonProgressY").getAsFloat();
+                if (json.has("simonProgressScale")) simonProgressScale = json.get("simonProgressScale").getAsFloat();
                 if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
@@ -267,10 +274,13 @@ public class DataStore {
                     "  \"exploShotX\": "       + exploShotX         + ",\n" +
                     "  \"exploShotY\": "       + exploShotY         + ",\n" +
                     "  \"exploShotScale\": "   + exploShotScale     + ",\n" +
-                    "  \"termSplitX\": "       + termSplitX         + ",\n" +
-                    "  \"termSplitY\": "       + termSplitY         + ",\n" +
-                    "  \"termSplitScale\": "   + termSplitScale     + ",\n" +
-                    "  \"simonSaysPB\": "      + simonSaysPB        + "\n" +
+                    "  \"termSplitX\": "          + termSplitX         + ",\n" +
+                    "  \"termSplitY\": "          + termSplitY         + ",\n" +
+                    "  \"termSplitScale\": "      + termSplitScale     + ",\n" +
+                    "  \"simonProgressX\": "      + simonProgressX     + ",\n" +
+                    "  \"simonProgressY\": "      + simonProgressY     + ",\n" +
+                    "  \"simonProgressScale\": "  + simonProgressScale + ",\n" +
+                    "  \"simonSaysPB\": "         + simonSaysPB        + "\n" +
                     "}"
                 );
             }

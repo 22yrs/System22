@@ -7,4 +7,6 @@ package com.system22.feature.dungeon;
 public class PracticeSimonSays {
     public static void register() {}
     public static void toggle() {}
+    public static boolean isActive() { return false; }
+    public static int getStage() { return 0; }
 }

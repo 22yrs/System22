@@ -13,6 +13,8 @@ import com.system22.feature.dungeon.PuzzleOverlay;
 import com.system22.feature.dungeon.ExplosiveShot;
 import com.system22.feature.dungeon.TerminalTracker;
 import com.system22.feature.dungeon.PracticeSimonSays;
+import com.system22.feature.dungeon.SimonSaysProgressDisplay;
+import com.system22.feature.dungeon.SimonSaysTracker;
 import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.misc.AutoKick;
 import com.system22.feature.misc.PartyCommands;
@@ -46,6 +48,8 @@ public class System22 implements ClientModInitializer {
         ExplosiveShot.register();
         TerminalSplits.register();
         PracticeSimonSays.register();
+        SimonSaysTracker.register();
+        SimonSaysProgressDisplay.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -53,6 +57,28 @@ public class System22 implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             OpenGuiCommand.register(dispatcher);
             ComposterCommand.register(dispatcher);
+
+            // /ssmsg <1|2|3|4|5|break> <text> — dev only, sets SS chat announce message text
+            dispatcher.register(
+                ClientCommandManager.literal("ssmsg")
+                    .then(ClientCommandManager.argument("round", StringArgumentType.word())
+                        .then(ClientCommandManager.argument("text", StringArgumentType.greedyString())
+                            .executes(ctx -> {
+                                String round = StringArgumentType.getString(ctx, "round");
+                                String text  = StringArgumentType.getString(ctx, "text");
+                                switch (round) {
+                                    case "1"     -> DataStore.settings.simon1Message     = text;
+                                    case "2"     -> DataStore.settings.simon2Message     = text;
+                                    case "3"     -> DataStore.settings.simon3Message     = text;
+                                    case "4"     -> DataStore.settings.simon4Message     = text;
+                                    case "5"     -> DataStore.settings.simon5Message     = text;
+                                    case "break" -> DataStore.settings.simonBreakMessage = text;
+                                    default      -> { com.system22.util.ChatUtil.msg("§cUnknown round. Use 1–5 or break."); return 0; }
+                                }
+                                DataStore.saveSettings();
+                                com.system22.util.ChatUtil.msg("§aSS " + round + " message set to: §f" + text);
+                                return 1;
+                            }))));
 
             // /ak <ign>            — add to auto-kick list
             // /ak remove <ign>     — remove from list
@@ -95,6 +121,7 @@ public class System22 implements ClientModInitializer {
                 AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
+                SimonSaysTracker.onChatMessage(msg);
             }
         });
 
@@ -109,6 +136,7 @@ public class System22 implements ClientModInitializer {
                 PartyCommands.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
+                SimonSaysTracker.onChatMessage(msg);
             }
         });
 
@@ -119,6 +147,7 @@ public class System22 implements ClientModInitializer {
             TerminalTracker.onWorldLoad();
             ExplosiveShot.onWorldLoad();
             TerminalSplits.onWorldLoad();
+            SimonSaysTracker.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -128,6 +157,7 @@ public class System22 implements ClientModInitializer {
             TerminalTracker.onWorldLoad();
             ExplosiveShot.onWorldLoad();
             TerminalSplits.onWorldLoad();
+            SimonSaysTracker.onWorldLoad();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);
             }

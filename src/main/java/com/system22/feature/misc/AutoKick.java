@@ -14,12 +14,11 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 public class AutoKick {
-
-    private static final long DELAY_MS = 400L;
 
     private static final Pattern JOIN_PATTERN = Pattern.compile("Party Finder > (\\w+) joined the dungeon group!");
     private static final Pattern STRIP        = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
@@ -51,12 +50,13 @@ public class AutoKick {
             String uuid = fetchUuidFromMojang(name);
             if (uuid == null) return;
             if (!DataStore.settings.kickList.containsKey(uuid)) return;
+            long delayMs = ThreadLocalRandom.current().nextLong(150, 501); // 150–500ms
             SCHEDULER.schedule(() ->
                 Minecraft.getInstance().execute(() -> {
                     var conn = Minecraft.getInstance().getConnection();
                     if (conn != null) conn.sendCommand("pc !kick " + name);
                 }),
-            DELAY_MS, TimeUnit.MILLISECONDS);
+            delayMs, TimeUnit.MILLISECONDS);
         });
     }
 

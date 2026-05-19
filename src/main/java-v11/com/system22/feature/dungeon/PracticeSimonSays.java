@@ -146,6 +146,9 @@ public class PracticeSimonSays {
 
     // ── Public API ─────────────────────────────────────────────────────────
 
+    public static boolean isActive() { return active; }
+    public static int getStage() { return stage; }
+
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(PracticeSimonSays::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(PracticeSimonSays::renderBlocks);
