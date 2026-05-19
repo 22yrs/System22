@@ -1,3 +1,6 @@
 {
-  "key.system22.open_settings": "Open System22 settings"
+  "key.categories.system22": "System22",
+  "key.categories.system22.general": "System22",
+  "key.system22.open_settings": "Open Settings",
+  "key.system22.practice_ss": "Practice Simon Says"
 }

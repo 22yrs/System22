@@ -98,6 +98,9 @@ public class DataStore {
     // Must be true before /gfs auto-sends — set when upgrades screen is scanned
     public static boolean composterUpgradesScanned = false;
 
+    // Personal best time (ms) for the practice Simon Says — -1 means none recorded yet.
+    public static long    simonSaysPB              = -1;
+
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
@@ -151,6 +154,7 @@ public class DataStore {
                 if (json.has("termSplitX"))        termSplitX        = json.get("termSplitX").getAsFloat();
                 if (json.has("termSplitY"))        termSplitY        = json.get("termSplitY").getAsFloat();
                 if (json.has("termSplitScale"))    termSplitScale    = json.get("termSplitScale").getAsFloat();
+                if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
@@ -265,7 +269,8 @@ public class DataStore {
                     "  \"exploShotScale\": "   + exploShotScale     + ",\n" +
                     "  \"termSplitX\": "       + termSplitX         + ",\n" +
                     "  \"termSplitY\": "       + termSplitY         + ",\n" +
-                    "  \"termSplitScale\": "   + termSplitScale     + "\n" +
+                    "  \"termSplitScale\": "   + termSplitScale     + ",\n" +
+                    "  \"simonSaysPB\": "      + simonSaysPB        + "\n" +
                     "}"
                 );
             }

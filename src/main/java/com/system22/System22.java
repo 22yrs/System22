@@ -12,6 +12,7 @@ import com.system22.feature.dungeon.DungeonSplits;
 import com.system22.feature.dungeon.PuzzleOverlay;
 import com.system22.feature.dungeon.ExplosiveShot;
 import com.system22.feature.dungeon.TerminalTracker;
+import com.system22.feature.dungeon.PracticeSimonSays;
 import com.system22.feature.dungeon.TerminalSplits;
 import com.system22.feature.misc.AutoKick;
 import com.system22.feature.misc.PartyCommands;
@@ -44,6 +45,7 @@ public class System22 implements ClientModInitializer {
         TerminalTracker.register();
         ExplosiveShot.register();
         TerminalSplits.register();
+        PracticeSimonSays.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
