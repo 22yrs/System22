@@ -1,7 +1,7 @@
 package com.system22.mixin;
 
-import com.system22.feature.dungeon.TerminalSplits;
-import com.system22.feature.dungeon.TerminalTracker;
+import com.system22.feature.dungeon.splits.TerminalSplits;
+import com.system22.feature.dungeon.splits.TerminalTracker;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;

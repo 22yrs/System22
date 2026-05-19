@@ -1,7 +1,6 @@
-package com.system22.feature.misc;
+package com.system22.feature.misc.partycommands;
 
 import com.system22.data.DataStore;
-import com.system22.feature.misc.partycommands.*;
 import com.system22.feature.misc.partycommands.dungeons.*;
 import java.util.regex.Pattern;
 

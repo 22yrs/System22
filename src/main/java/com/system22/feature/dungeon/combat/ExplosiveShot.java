@@ -1,4 +1,4 @@
-package com.system22.feature.dungeon;
+package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;

@@ -1,4 +1,4 @@
-package com.system22.feature.dungeon;
+package com.system22.feature.dungeon.puzzles;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.system22.DevMode;
+import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;

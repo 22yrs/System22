@@ -1,4 +1,4 @@
-package com.system22.feature.misc;
+package com.system22.feature.dungeon;
 
 import com.google.gson.JsonParser;
 import com.system22.data.DataStore;

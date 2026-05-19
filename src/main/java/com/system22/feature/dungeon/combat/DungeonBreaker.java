@@ -1,6 +1,6 @@
-package com.system22.feature.dungeon;
+package com.system22.feature.dungeon.combat;
 
-import com.system22.DevMode;
+import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;

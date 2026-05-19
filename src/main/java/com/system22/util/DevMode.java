@@ -1,7 +1,6 @@
-package com.system22;
+package com.system22.util;
 
 import com.system22.data.DataStore;
-import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
 import java.util.UUID;

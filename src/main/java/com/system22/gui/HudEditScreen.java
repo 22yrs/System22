@@ -1,12 +1,12 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
-import com.system22.feature.dungeon.ExplosiveShot;
-import com.system22.feature.dungeon.SimonSaysProgressDisplay;
-import com.system22.feature.dungeon.TerminalSplits;
-import com.system22.feature.dungeon.TerminalTracker;
+import com.system22.feature.dungeon.combat.ExplosiveShot;
+import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
+import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
+import com.system22.feature.dungeon.splits.TerminalSplits;
+import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
-import com.system22.feature.dungeon.PuzzleOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;

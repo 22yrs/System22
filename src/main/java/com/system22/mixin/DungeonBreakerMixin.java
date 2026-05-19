@@ -1,6 +1,6 @@
 package com.system22.mixin;
 
-import com.system22.feature.dungeon.DungeonBreaker;
+import com.system22.feature.dungeon.combat.DungeonBreaker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;

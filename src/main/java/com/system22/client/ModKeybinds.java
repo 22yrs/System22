@@ -1,7 +1,7 @@
 package com.system22.client;
 
-import com.system22.feature.dungeon.PracticeSimonSays;
-import com.system22.gui.NewSettingsScreen;
+import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
+import com.system22.gui.SettingsScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
@@ -27,7 +27,7 @@ public final class ModKeybinds {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (OPEN_SETTINGS.consumeClick()) {
-                client.setScreen(new NewSettingsScreen());
+                client.setScreen(new SettingsScreen());
             }
             while (PRACTICE_SS.consumeClick()) {
                 PracticeSimonSays.toggle();

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "system22",
-  "version": "0.0.1",
-  "name": "System22-0.0.1",
-  "description": "Dungeon puzzle overlay and composter tracker",
+  "version": "${mod_version}",
+  "name": "System22",
+  "description": "qol + dungeons mod for hypixel skyblock. dungeon splits, terminal timers, puzzle solvers, party commands, auto kick, composter tracker and more.",
   "authors": ["22yrs"],
   "environment": "client",
   "entrypoints": {
