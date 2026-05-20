@@ -20,12 +20,41 @@ import java.util.function.Consumer;
 public class SettingsScreen extends Screen {
 
     // ── Panel geometry ─────────────────────────────────────────────────────
-    private static final int W      = 640;
+    private static final int DEFAULT_W = 640;
     private static final int TH     = 32;   // title bar
     private static final int TAB_H  = 24;   // tab row (taller to match HTML)
-    private static final int BH     = 300;  // body
+    private static final int DEFAULT_BH = 300;  // body
     private static final int SB_H   = 24;   // status bar
-    private static final int H      = TH + TAB_H + BH + SB_H;  // 380
+    private static final int DEFAULT_H = TH + TAB_H + DEFAULT_BH + SB_H;  // 380
+
+    private int W  = DEFAULT_W;
+    private int H  = DEFAULT_H;
+    private int BH = DEFAULT_BH;
+    private boolean fullscreen = DataStore.settings.guiFullscreen;
+
+    private static final int MIN_W = 420;
+    private static final int MIN_H = 240;
+    private static final int EDGE = 4;   // edge resize thickness
+    private static final int CORNER = 8; // corner resize size
+
+    private static final int DRAG_NONE  = 0;
+    private static final int DRAG_MOVE  = 1;
+    private static final int DRAG_RESIZE = 2;
+    // resize edge bitmask
+    private static final int E_L = 1, E_R = 2, E_T = 4, E_B = 8;
+
+    private int dragMode = DRAG_NONE;
+    private int resizeEdges = 0;
+    private int dragOffX, dragOffY;
+    // anchors for resizing
+    private int anchorPx, anchorPy, anchorW, anchorH, anchorMx, anchorMy;
+
+    // Animation state
+    private static final long ANIM_MS = 80;
+    private boolean animating = false;
+    private long    animStart = 0L;
+    private int     animFromW, animFromH, animFromPx, animFromPy;
+    private int     animToW,   animToH,   animToPx,   animToPy;
 
     private static final int TAB_COUNT  = 4;
     private static final String[] TAB_LABELS = { "general", "dungeon", "placeholder", "misc" };
@@ -85,12 +114,15 @@ public class SettingsScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        activeTab = 0;
-        if (!positionSet) {
-            positionSet  = true;
-            px           = (width  - W) / 2;
-            py           = (height - H) / 2;
-            scrollOffset = 0;
+        activeTab = Math.max(0, Math.min(TAB_COUNT - 1, DataStore.settings.activeTab));
+        if (fullscreen) {
+            applyFullscreenImmediate();
+        } else if (!positionSet) {
+            positionSet = true;
+            restoreSavedOrStandard();
+        } else {
+            px = Math.max(0, Math.min(px, width  - W));
+            py = Math.max(0, Math.min(py, height - H));
         }
         recalcPositions();
         invalidateCache();
@@ -103,6 +135,112 @@ public class SettingsScreen extends Screen {
         addWidget(searchBox);
 
         buildTabs();
+    }
+
+    private void applyStandard() {
+        fullscreen = false;
+        DataStore.settings.guiFullscreen = false;
+        int tW = DEFAULT_W, tH = DEFAULT_H;
+        int tPx = (width - tW) / 2, tPy = (height - tH) / 2;
+        animateTo(tW, tH, tPx, tPy);
+        scrollOffset = 0;
+        persistBounds();
+    }
+
+    private void applyStandardImmediate() {
+        fullscreen = false;
+        DataStore.settings.guiFullscreen = false;
+        W = DEFAULT_W; H = DEFAULT_H; BH = DEFAULT_BH;
+        px = (width - W) / 2; py = (height - H) / 2;
+        scrollOffset = 0;
+        animating = false;
+        recalcPositions();
+        invalidateCache();
+        persistBounds();
+    }
+
+    private void restoreSavedOrStandard() {
+        int sW = DataStore.settings.guiW;
+        int sH = DataStore.settings.guiH;
+        int sX = DataStore.settings.guiX;
+        int sY = DataStore.settings.guiY;
+        if (sW > 0 && sH > 0) {
+            W = Math.min(width,  Math.max(MIN_W, sW));
+            H = Math.min(height, Math.max(MIN_H, sH));
+            BH = Math.max(40, H - TH - TAB_H - SB_H);
+            px = (sX >= 0) ? Math.max(0, Math.min(width  - W, sX)) : (width  - W) / 2;
+            py = (sY >= 0) ? Math.max(0, Math.min(height - H, sY)) : (height - H) / 2;
+            scrollOffset = 0;
+            recalcPositions();
+            invalidateCache();
+        } else {
+            applyStandardImmediate();
+        }
+    }
+
+    private void animateTo(int tW, int tH, int tPx, int tPy) {
+        W = tW; H = tH; px = tPx; py = tPy;
+        BH = Math.max(40, H - TH - TAB_H - SB_H);
+        animating = false;
+        recalcPositions();
+        invalidateCache();
+    }
+
+    private void tickAnimation() {
+        if (!animating) return;
+        long now = System.currentTimeMillis();
+        float t = (now - animStart) / (float) ANIM_MS;
+        if (t >= 1f) {
+            W = animToW; H = animToH; px = animToPx; py = animToPy;
+            animating = false;
+        } else {
+            // ease-out cubic
+            float e = 1f - (float) Math.pow(1f - t, 3);
+            W  = Math.round(animFromW  + (animToW  - animFromW)  * e);
+            H  = Math.round(animFromH  + (animToH  - animFromH)  * e);
+            px = Math.round(animFromPx + (animToPx - animFromPx) * e);
+            py = Math.round(animFromPy + (animToPy - animFromPy) * e);
+        }
+        BH = Math.max(40, H - TH - TAB_H - SB_H);
+        recalcPositions();
+    }
+
+    private void persistBounds() {
+        DataStore.settings.guiW = W;
+        DataStore.settings.guiH = H;
+        DataStore.settings.guiX = px;
+        DataStore.settings.guiY = py;
+        DataStore.settings.guiFullscreen = fullscreen;
+        DataStore.saveSettings();
+    }
+
+    private void applyFullscreen() {
+        fullscreen = true;
+        DataStore.settings.guiFullscreen = true;
+        DataStore.saveSettings();
+        animateTo(width, height, 0, 0);
+        scrollOffset = 0;
+    }
+
+    private void applyFullscreenImmediate() {
+        fullscreen = true;
+        DataStore.settings.guiFullscreen = true;
+        DataStore.saveSettings();
+        W = width; H = height; BH = Math.max(40, H - TH - TAB_H - SB_H);
+        px = 0; py = 0;
+        scrollOffset = 0;
+        animating = false;
+        recalcPositions();
+        invalidateCache();
+    }
+
+    private void applyHalfSnap(boolean left) {
+        fullscreen = false;
+        DataStore.settings.guiFullscreen = false;
+        int tW = width / 2, tH = height;
+        int tPx = left ? 0 : width - tW, tPy = 0;
+        animateTo(tW, tH, tPx, tPy);
+        persistBounds();
     }
 
     private void recalcPositions() {
@@ -129,7 +267,10 @@ public class SettingsScreen extends Screen {
             )),
             new Section("clock", List.of(
                 te("Clock Display",
-                    () -> DataStore.settings.clockDisplay, v -> DataStore.settings.clockDisplay = v)
+                    () -> DataStore.settings.clockDisplay, v -> DataStore.settings.clockDisplay = v),
+                te("24 Hour Clock",
+                    () -> DataStore.settings.clock24Hour, v -> DataStore.settings.clock24Hour = v,
+                    () -> DataStore.settings.clockDisplay, 1)
             )),
             new Section("placeholder", List.of(
                 te("Placeholder", () -> DataStore.settings.ph_gen_b1, v -> DataStore.settings.ph_gen_b1 = v),
@@ -320,6 +461,7 @@ public class SettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        tickAnimation();
         recalcPositions();
         super.render(g, mx, my, delta);
 
@@ -506,7 +648,7 @@ public class SettingsScreen extends Screen {
         g.fill(px, statusY, px + W, statusY + 1, 0xFF161616);
 
         int sy = statusY + (SB_H - 8) / 2;
-        g.drawString(font, "v0.0.1", px + 10, sy, 0xFF252525, false);
+        g.enableScissor(px + 1, statusY, px + W - 1, py + H);
 
         Minecraft mc = Minecraft.getInstance();
 
@@ -540,26 +682,38 @@ public class SettingsScreen extends Screen {
         int lblColor  = 0xFFD8D8D8;
         int srvColor  = 0xFFD8D8D8;
 
-        // ── Evenly distribute the 5 stat items across the bar ────────────────
-        String[] labels    = { "time ",   "tps ",   "fps ",  "Ping ",   "server " };
-        String[] values    = { timeStr,   tpsStr,   fpsStr,  pingStr,   server   };
-        int[]    valColors = { 0xFFD8D8D8, tpsColor, fpsColor, pingColor, srvColor };
+        // ── Evenly distribute items; drop trailing ones if they don't fit ────
+        String[] labels    = { "",         "time ",   "tps ",   "fps ",  "Ping ",   "server " };
+        String[] values    = { "v0.0.1",   timeStr,   tpsStr,   fpsStr,  pingStr,   server   };
+        int[]    valColors = { 0xFFFFFFFF, 0xFFD8D8D8, tpsColor, fpsColor, pingColor, srvColor };
+        final int TIME_IDX = 1;
 
-        int leftPad  = px + 10 + font.width("v0.0.1") + 16;
+        int leftPad  = px + 10;
         int rightPad = px + W - 10;
-        int availW   = rightPad - leftPad;
-        int cellW    = availW / labels.length;
+        int availW   = Math.max(0, rightPad - leftPad);
+        int gap      = 10;
 
-        for (int i = 0; i < labels.length; i++) {
+        int[] itemW = new int[labels.length];
+        for (int i = 0; i < labels.length; i++) itemW[i] = font.width(labels[i]) + font.width(values[i]);
+
+        int count = labels.length;
+        while (count > 1) {
+            int sum = 0;
+            for (int i = 0; i < count; i++) sum += itemW[i];
+            if (sum + gap * (count - 1) <= availW) break;
+            count--;
+        }
+
+        int cellW = count > 0 ? availW / count : availW;
+        timeHitX = timeHitX2 = -1;
+        for (int i = 0; i < count; i++) {
             int cellStart = leftPad + i * cellW;
-            int itemW     = font.width(labels[i]) + font.width(values[i]);
-            int itemX     = cellStart + (cellW - itemW) / 2;
+            int itemX     = cellStart + (cellW - itemW[i]) / 2;
 
             int valColor = valColors[i];
-            if (i == 0) {
-                // Time is clickable — track hit area and apply hover color
+            if (i == TIME_IDX) {
                 timeHitX  = itemX;
-                timeHitX2 = itemX + itemW;
+                timeHitX2 = itemX + itemW[i];
                 boolean hov = mx >= timeHitX && mx < timeHitX2
                            && my >= statusY && my < statusY + SB_H;
                 if (hov) valColor = 0xFFFFFFFF;
@@ -568,6 +722,7 @@ public class SettingsScreen extends Screen {
             g.drawString(font, labels[i], itemX, sy, lblColor, false);
             g.drawString(font, values[i], itemX + font.width(labels[i]), sy, valColor, false);
         }
+        g.disableScissor();
     }
 
     // ── Draw helpers ───────────────────────────────────────────────────────
@@ -641,6 +796,58 @@ public class SettingsScreen extends Screen {
         if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
         int mx = (int) event.x(), my = (int) event.y();
 
+        // Traffic light dots (close / fullscreen / standard)
+        int dy = py + TH / 2;
+        if (my >= dy - 4 && my <= dy + 4) {
+            if (mx >= px + 8  && mx <= px + 17) { onClose(); return true; }
+            if (mx >= px + 22 && mx <= px + 31) { applyStandard();   return true; }
+            if (mx >= px + 36 && mx <= px + 45) { applyFullscreen(); return true; }
+        }
+
+        // Resize edges/corners
+        {
+            int edges = hitEdges(mx, my);
+            if (edges != 0) {
+                if (fullscreen) {
+                    fullscreen = false;
+                    DataStore.settings.guiFullscreen = false;
+                }
+                dragMode = DRAG_RESIZE;
+                resizeEdges = edges;
+                anchorPx = px; anchorPy = py;
+                anchorW = W; anchorH = H;
+                anchorMx = mx; anchorMy = my;
+                return true;
+            }
+        }
+
+        // Title-bar drag (empty area, not on dots / search / HUD button)
+        if (my >= py && my < py + TH) {
+            int hudW = 68, hudH = 16;
+            int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
+            boolean onSearch = (mx >= sbX && mx < sbX + SBW && my >= sbY && my < sbY + SBH);
+            boolean onHud    = (mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH);
+            boolean onDots   = (mx >= px + 6 && mx <= px + 47 && my >= dy - 5 && my <= dy + 5);
+            if (!onSearch && !onHud && !onDots) {
+                if (isDoubleClick) {
+                    if (fullscreen) {
+                        fullscreen = false;
+                        DataStore.settings.guiFullscreen = false;
+                        restoreSavedOrStandard();
+                        persistBounds();
+                    } else {
+                        applyFullscreen();
+                    }
+                    return true;
+                }
+                if (fullscreen) return true; // single click in fullscreen does nothing
+                dragOffX = mx - px;
+                dragOffY = my - py;
+                dragMode = DRAG_MOVE;
+                return true;
+            }
+        }
+
         // Tab bar
         int tabBarY = py + TH;
         if (my >= tabBarY && my < tabBarY + TAB_H) {
@@ -698,6 +905,83 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event, double mouseX, double mouseY) {
+        if (event.button() != 0 || dragMode == DRAG_NONE) return super.mouseDragged(event, mouseX, mouseY);
+        int mx = (int) event.x(), my = (int) event.y();
+        if (dragMode == DRAG_MOVE) {
+            px = Math.max(0, Math.min(width  - W, mx - dragOffX));
+            py = Math.max(0, Math.min(height - H, my - dragOffY));
+            recalcPositions();
+        } else if (dragMode == DRAG_RESIZE) {
+            int dx = mx - anchorMx;
+            int dy = my - anchorMy;
+            int newPx = anchorPx, newPy = anchorPy, newW = anchorW, newH = anchorH;
+            if ((resizeEdges & E_R) != 0) newW = anchorW + dx;
+            if ((resizeEdges & E_B) != 0) newH = anchorH + dy;
+            if ((resizeEdges & E_L) != 0) { newPx = anchorPx + dx; newW = anchorW - dx; }
+            if ((resizeEdges & E_T) != 0) { newPy = anchorPy + dy; newH = anchorH - dy; }
+            // Clamp min size (adjust px/py if left/top edge active)
+            if (newW < MIN_W) {
+                if ((resizeEdges & E_L) != 0) newPx -= (MIN_W - newW);
+                newW = MIN_W;
+            }
+            if (newH < MIN_H) {
+                if ((resizeEdges & E_T) != 0) newPy -= (MIN_H - newH);
+                newH = MIN_H;
+            }
+            // Clamp to screen
+            if (newPx < 0) { if ((resizeEdges & E_L) != 0) newW += newPx; newPx = 0; }
+            if (newPy < 0) { if ((resizeEdges & E_T) != 0) newH += newPy; newPy = 0; }
+            if (newPx + newW > width)  newW = width  - newPx;
+            if (newPy + newH > height) newH = height - newPy;
+            newW = Math.max(MIN_W, newW);
+            newH = Math.max(MIN_H, newH);
+            px = newPx; py = newPy; W = newW; H = newH;
+            BH = Math.max(40, H - TH - TAB_H - SB_H);
+            int maxScroll = Math.max(0, cachedTotalH - BH);
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
+            recalcPositions();
+        }
+        return true;
+    }
+
+    private int hitEdges(int mx, int my) {
+        // Outside panel (with edge buffer)
+        if (mx < px - EDGE || mx > px + W + EDGE) return 0;
+        if (my < py - EDGE || my > py + H + EDGE) return 0;
+        int e = 0;
+        if (mx <= px + CORNER) e |= E_L;
+        if (mx >= px + W - CORNER) e |= E_R;
+        if (my <= py + CORNER) e |= E_T;
+        if (my >= py + H - CORNER) e |= E_B;
+        // Pure edge (non-corner) requires being within EDGE band on that side only
+        if (e == E_L && mx > px + EDGE) e = 0;
+        if (e == E_R && mx < px + W - EDGE) e = 0;
+        if (e == E_T && my > py + EDGE) e = 0;
+        if (e == E_B && my < py + H - EDGE) e = 0;
+        return e;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0 && dragMode != DRAG_NONE) {
+            int mx = (int) event.x(), my = (int) event.y();
+            boolean wasMove = (dragMode == DRAG_MOVE);
+            dragMode = DRAG_NONE;
+            resizeEdges = 0;
+            if (wasMove) {
+                if (my <= 4)                  applyFullscreen();
+                else if (mx <= 4)             applyHalfSnap(true);
+                else if (mx >= width - 4)     applyHalfSnap(false);
+                else                          persistBounds();
+            } else {
+                persistBounds();
+            }
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         if (searchBox != null && searchBox.isFocused()) {
             if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
@@ -723,6 +1007,7 @@ public class SettingsScreen extends Screen {
 
     private void switchTab(int idx) {
         activeTab = idx; scrollOffset = 0; invalidateCache();
+        DataStore.settings.activeTab = idx; DataStore.saveSettings();
         if (searchBox != null) { searchBox.setValue(""); searchBox.setFocused(false); }
     }
 

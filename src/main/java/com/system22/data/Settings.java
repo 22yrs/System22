@@ -10,6 +10,7 @@ public class Settings {
     public boolean puzzleOverlay          = true;
     public boolean puzzleOverlayAfterMort = false;
     public boolean clockDisplay     = true;
+    public boolean clock24Hour      = false;
     public boolean dungeonSplits    = true;
     public boolean terminalTracker   = false;
     public boolean explosiveShot     = false;
@@ -107,4 +108,9 @@ public class Settings {
     // ── GUI state ──────────────────────────────────────────────────────────
     public int     activeTab      = 0;     // 0=General  1=Dungeon  2=Placeholder  3=Misc
     public boolean timeFormatAmPm = false; // status bar clock format (false = 24h)
+    public boolean guiFullscreen  = false; // settings panel fullscreen mode
+    public int     guiW           = -1;
+    public int     guiH           = -1;
+    public int     guiX           = -1;
+    public int     guiY           = -1;
 }

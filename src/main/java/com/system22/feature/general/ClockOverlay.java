@@ -10,7 +10,8 @@ import java.time.format.DateTimeFormatter;
 
 public class ClockOverlay {
 
-    private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("h:mm:ss a");
+    private static final DateTimeFormatter FMT_12 = DateTimeFormatter.ofPattern("h:mm:ss a");
+    private static final DateTimeFormatter FMT_24 = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     @SuppressWarnings("deprecation")
     public static void register() {
@@ -37,12 +38,11 @@ public class ClockOverlay {
     }
 
     private static String timeStr() {
-        return LocalTime.now().format(FMT);
+        return LocalTime.now().format(DataStore.settings.clock24Hour ? FMT_24 : FMT_12);
     }
 
     public static int baseWidth(Minecraft mc) {
-        // "12:00:00 PM" is the widest time string
-        return mc.font.width("12:00:00 PM");
+        return mc.font.width(DataStore.settings.clock24Hour ? "00:00:00" : "12:00:00 PM");
     }
 
     public static int baseHeight(Minecraft mc) {
