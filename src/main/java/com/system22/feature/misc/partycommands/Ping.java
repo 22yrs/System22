@@ -14,9 +14,9 @@ public class Ping {
         int cur = ClientStatsTracker.getCurrentPing();
         int avg = ClientStatsTracker.getAvgPing();
         if (cur < 0) {
-            PartyUtil.sendDelayed("pc PING: N/A");
+            PartyUtil.sendDelayed("pc Ping: N/A");
         } else {
-            PartyUtil.sendDelayed("pc PING: " + cur + "ms AVG: " + avg + "ms");
+            PartyUtil.sendDelayed("pc Ping: " + cur + "ms, Avg: " + avg + "ms");
         }
         return true;
     }

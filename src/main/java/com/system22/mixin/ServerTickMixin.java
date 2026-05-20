@@ -1,11 +1,13 @@
 package com.system22.mixin;
 
 import com.system22.feature.dungeon.splits.TerminalSplits;
+import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,6 +28,8 @@ public class ServerTickMixin {
         if (packet instanceof ClientboundPingPacket) {
             TerminalSplits.onServerTick();
             TpsTracker.onServerTick();
+        } else if (packet instanceof ClientboundPongResponsePacket pong) {
+            PingTracker.onPong(pong.time());
         }
     }
 }

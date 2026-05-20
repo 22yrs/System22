@@ -2,11 +2,12 @@ package com.system22.feature.general;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 
 /**
- * Samples FPS and ping once per second and maintains a 5-second rolling
- * average of each.  Call {@link #register()} once during mod init.
+ * Samples FPS once per second and maintains a 5-second rolling average.
+ * Ping is delegated to {@link PingTracker}, which uses the
+ * {@code ServerboundPingRequestPacket} / {@code ClientboundPongResponsePacket}
+ * pair to measure real RTT (Hypixel reports a bogus 1ms via player-info).
  */
 public class ClientStatsTracker {
 
@@ -14,9 +15,6 @@ public class ClientStatsTracker {
 
     private static final int[] fpsSamples  = new int[SAMPLES];
     private static int fpsHead  = 0, fpsCount  = 0;
-
-    private static final int[] pingSamples = new int[SAMPLES];
-    private static int pingHead = 0, pingCount = 0;
 
     private static long lastSampleMs = 0;
 
@@ -26,18 +24,9 @@ public class ClientStatsTracker {
             if (now - lastSampleMs < 1_000) return;
             lastSampleMs = now;
 
-            // FPS
             fpsSamples[fpsHead % SAMPLES] = mc.getFps();
             fpsHead++;
             if (fpsCount < SAMPLES) fpsCount++;
-
-            // Ping
-            int ping = rawPing(mc);
-            if (ping >= 0) {
-                pingSamples[pingHead % SAMPLES] = ping;
-                pingHead++;
-                if (pingCount < SAMPLES) pingCount++;
-            }
         });
     }
 
@@ -55,25 +44,8 @@ public class ClientStatsTracker {
         return sum / fpsCount;
     }
 
-    // ── Ping ─────────────────────────────────────────────────────────────────
+    // ── Ping (delegates to PingTracker) ──────────────────────────────────────
 
-    public static int getCurrentPing() {
-        return rawPing(Minecraft.getInstance());
-    }
-
-    public static int getAvgPing() {
-        if (pingCount == 0) return getCurrentPing();
-        int sum = 0;
-        for (int i = 0; i < pingCount; i++)
-            sum += pingSamples[(pingHead - 1 - i + SAMPLES * 2) % SAMPLES];
-        return sum / pingCount;
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-
-    private static int rawPing(Minecraft mc) {
-        if (mc.getConnection() == null || mc.player == null) return -1;
-        PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-        return info == null ? -1 : info.getLatency();
-    }
+    public static int getCurrentPing() { return PingTracker.getCurrentPing(); }
+    public static int getAvgPing()     { return PingTracker.getAvgPing();     }
 }

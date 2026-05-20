@@ -391,7 +391,7 @@ public class TerminalSplits {
                 }
             }
 
-            g.drawString(mc.font, "Terminal Time", 0, row * LINE_H, COLOR_LABEL, true);
+            g.drawString(mc.font, "Total", 0, row * LINE_H, COLOR_LABEL, true);
             if (editMode) {
                 drawTime(g, mc, 43_600, 860, HUD_W, row * LINE_H, false);
             } else if (anyData) {
@@ -402,7 +402,7 @@ public class TerminalSplits {
 
         // Est Terminal Time — hidden once the run finishes
         if (editMode || !terminalsEnded) {
-            g.drawString(mc.font, "Est Term", 0, row * LINE_H, COLOR_LABEL, true);
+            g.drawString(mc.font, "Est Time", 0, row * LINE_H, COLOR_LABEL, true);
             if (editMode) {
                 drawTime(g, mc, 46_000, 900, HUD_W, row * LINE_H, false);
             } else if (cachedEstValid) {

@@ -182,15 +182,15 @@ public class SettingsScreen extends Screen {
             new Section("terminal splits", List.of(
                 te("Terminal Splits",
                     () -> DataStore.settings.terminalSplits, v -> DataStore.settings.terminalSplits = v),
-                te("Mode — Entire Boss",
+                te("Show for Entire Boss",
                     () -> DataStore.settings.terminalSplitsMode == 0,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 0; },
                     () -> DataStore.settings.terminalSplits, 1),
-                te("Mode — Terminals Only",
+                te("Show for Terminals Only",
                     () -> DataStore.settings.terminalSplitsMode == 1,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 1; },
                     () -> DataStore.settings.terminalSplits, 1),
-                te("Mode — Terminals to End",
+                te("Show for Terminals to End of Run",
                     () -> DataStore.settings.terminalSplitsMode == 2,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
                     () -> DataStore.settings.terminalSplits, 1)
@@ -449,7 +449,7 @@ public class SettingsScreen extends Screen {
                 if (ry + SEC_H > bodyY && ry < statusY) {
                     int ty     = ry + (SEC_H - 8) / 2;
                     String lbl = "// " + s.name();
-                    g.drawString(font, ">",  px + 6,  ty, 0xFF1E1E1E, false);
+                    g.drawString(font, "#",  px + 6,  ty, 0xFF1E1E1E, false);
                     g.drawString(font, lbl,  px + 16, ty, 0xFF2E2E2E, false);
                     int lx = px + 16 + font.width(lbl) + 4;
                     g.fill(lx, ty + 3, px + W - 8, ty + 4, 0xFF141414);
@@ -470,7 +470,7 @@ public class SettingsScreen extends Screen {
                     int caretX   = px + 6 + indent;
                     int textY    = ry + (ROW_H - 8) / 2;
 
-                    g.drawString(font, ">", caretX, textY,
+                    g.drawString(font, "*", caretX, textY,
                         hov ? C_ACCENT[r.tabIdx()] : 0xFF1E1E1E, false);
 
                     int keyX = caretX + 10;
@@ -541,7 +541,7 @@ public class SettingsScreen extends Screen {
         int srvColor  = 0xFFD8D8D8;
 
         // ── Evenly distribute the 5 stat items across the bar ────────────────
-        String[] labels    = { "time ",   "tps ",   "fps ",  "ping ",   "server " };
+        String[] labels    = { "time ",   "tps ",   "fps ",  "Ping ",   "server " };
         String[] values    = { timeStr,   tpsStr,   fpsStr,  pingStr,   server   };
         int[]    valColors = { 0xFFD8D8D8, tpsColor, fpsColor, pingColor, srvColor };
 

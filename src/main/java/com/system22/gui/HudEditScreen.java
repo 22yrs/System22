@@ -18,7 +18,8 @@ import org.lwjgl.glfw.GLFW;
 public class HudEditScreen extends Screen {
 
     private final Screen parent;
-    private int dragId = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot, 4=termSplits, 5=simonProgress
+    private int dragId     = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot, 4=termSplits, 5=simonProgress
+    private int selectedId = -1; // stays green until empty space is clicked
 
     public HudEditScreen(Screen parent) {
         super(Component.literal("HUD Edit"));
@@ -56,17 +57,21 @@ public class HudEditScreen extends Screen {
     private void drawElement(GuiGraphics g, Minecraft mc, int mx, int my, int id) {
         Elem el      = Elem.of(id, mc);
         boolean drag = dragId == id;
+        boolean sel  = selectedId == id;
         boolean hov  = dragId == -1 && el.hit(mx, my);
-        int border   = drag ? 0xCC4CAF50 : hov ? 0xCCCCCCCC : 0x66666666;
+        int border   = (drag || sel) ? 0xCC4CAF50 : hov ? 0xCCCCCCCC : 0x66666666;
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
         g.fill(el.x - 3,       el.y + el.h + 1, el.x + el.w + 3, el.y + el.h + 3,  border);
         g.fill(el.x - 3,       el.y - 1,        el.x - 1,        el.y + el.h + 1,  border);
         g.fill(el.x + el.w + 1, el.y - 1,       el.x + el.w + 3, el.y + el.h + 1,  border);
 
-        g.drawString(mc.font, el.label, el.x, el.y - 12, 0xFFFFFFFF, false);
-        String sc = String.format("%.2fx", el.scale);
-        g.drawString(mc.font, sc, el.x, el.y + el.h + 4, 0xFFFFFFFF, false);
+        if (hov || drag) {
+            int tx = el.x + el.w + 6;
+            g.drawString(mc.font, el.label, tx, el.y, 0xFFFFFFFF, false);
+            String sc = String.format("%.2fx", el.scale);
+            g.drawString(mc.font, sc, tx, el.y + mc.font.lineHeight + 2, 0xFFFFFFFF, false);
+        }
 
         switch (id) {
             case 0 -> PuzzleOverlay.renderForEdit(g, mc);
@@ -86,10 +91,12 @@ public class HudEditScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         for (int id = 0; id < 6; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
-                dragId = id;
+                dragId     = id;
+                selectedId = id;
                 return true;
             }
         }
+        selectedId = -1;
         return true; // swallow clicks that miss elements
     }
 

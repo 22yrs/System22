@@ -50,7 +50,7 @@ public class PartyUtil {
     public static final long   ACTIVE_CLASS_XP  = 420_000L;
     public static final long   PASSIVE_CLASS_XP = 84_000L;
     public static final long   CLASS_XP_DIFF    = ACTIVE_CLASS_XP - PASSIVE_CLASS_XP;
-    public static final long   CLASS_OVERFLOW_XP = 200_000_000L * 420_000L / 504_000L;
+    public static final long   CLASS_OVERFLOW_XP = 200_000_000L;
 
     public static final String[] CLASS_NAMES = {"Healer", "Mage", "Berserk", "Archer", "Tank"};
     public static final String[] CLASS_KEYS  = {"healer", "mage", "berserk", "archer", "tank"};

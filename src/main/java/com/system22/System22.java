@@ -5,6 +5,7 @@ import com.system22.command.ComposterCommand;
 import com.system22.command.OpenGuiCommand;
 import com.system22.data.DataStore;
 import com.system22.feature.general.ClientStatsTracker;
+import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
@@ -40,6 +41,7 @@ public class System22 implements ClientModInitializer {
         WaypointTest.register();
         ModKeybinds.register();
         ClientStatsTracker.register();
+        PingTracker.register();
         ComposterTracker.register();
         PuzzleOverlay.register();
         ClockOverlay.register();
