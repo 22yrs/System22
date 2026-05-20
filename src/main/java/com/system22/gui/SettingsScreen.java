@@ -353,7 +353,7 @@ public class SettingsScreen extends Screen {
                 te("Placeholder", () -> DataStore.settings.ph_dng_b3, v -> DataStore.settings.ph_dng_b3 = v)
             )),
             new Section("dungeon breaker", List.of(
-                te("0 Ping Breaker",
+                te("0 Ping Dungeon Breaker",
                     () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v,
                     DevMode::isActive, 0),
                 te("Prevent Mining Secrets",

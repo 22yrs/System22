@@ -57,9 +57,11 @@ public class SimonSaysTracker {
     private static boolean suppressNextBreak     = false;
 
     private static boolean resetDisplayActive    = false;
+    private static boolean completedDisplayActive = false;
 
     public static int     getSolutionTotal() { return solutionTotal; }
     public static boolean isResetDisplayActive() { return resetDisplayActive; }
+    public static boolean isCompletedDisplayActive() { return completedDisplayActive; }
 
     public static boolean isPlayerInSSRange() {
         Minecraft mc = Minecraft.getInstance();
@@ -74,13 +76,35 @@ public class SimonSaysTracker {
         ClientTickEvents.START_CLIENT_TICK.register(SimonSaysTracker::tick);
     }
 
-    public static void onWorldLoad() { resetState(); resetDisplayActive = false; }
+    public static void onWorldLoad() {
+        resetState();
+        resetDisplayActive = false;
+        completedDisplayActive = false;
+    }
 
     public static void onChatMessage(String msg) {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
-        // Other F7 devices also produce this line; only treat it as ours
-        // if we actually got to 5/5 — otherwise we'd eat real break alerts.
-        if (solutionTotal >= 5) suppressNextBreak = true;
+        // SS was completed by *someone* — suppress the local reset detector
+        // either way (the wall fills back in after a finish, not just a fail).
+        if (solutionTotal >= 5) {
+            suppressNextBreak = true;
+            resetDisplayActive = false;
+        }
+        // Doer is determined by position only: block scans run regardless of
+        // who's at the puzzle, so solutionTotal can hit 5 from a teammate.
+        if (isPlayerInSSRange()) {
+            completedDisplayActive = false;
+        } else {
+            completedDisplayActive = true;
+            resetDisplayActive = false;
+        }
+    }
+
+    public static void onSubtitle(String text) {
+        // Phase 1 ends — clear the completed display.
+        if (text.contains("The gate has been destroyed")) {
+            completedDisplayActive = false;
+        }
     }
 
     private static void tick(Minecraft mc) {
@@ -107,6 +131,7 @@ public class SimonSaysTracker {
             if (newRound != solutionTotal && newRound > 0) {
                 solutionTotal = newRound;
                 resetDisplayActive = false;
+                completedDisplayActive = false;
                 announceRound(mc, newRound);
             }
         } else if (!hasButtons && lastHadButtons) {
@@ -124,10 +149,11 @@ public class SimonSaysTracker {
         if (!canBreak) return;
         if (hasButtons) return;
 
-        if (!suppressNextBreak) fireBreak(mc);
+        boolean suppressed = suppressNextBreak;
+        if (!suppressed) fireBreak(mc);
         boolean wasMidPuzzle = solutionTotal > 0;
         resetState();
-        if (wasMidPuzzle) resetDisplayActive = true;
+        if (wasMidPuzzle && !suppressed) resetDisplayActive = true;
     }
 
     private static int keepFor(int size) {

@@ -15,6 +15,11 @@ public class SimonSaysProgressDisplay {
             if (SimonSaysTracker.isPlayerInSSRange()) return; // doing SS yourself — chat handles it
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
+            if (SimonSaysTracker.isCompletedDisplayActive()) {
+                renderAt(g, mc, "SS Completed",
+                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFF55FF55);
+                return;
+            }
             if (SimonSaysTracker.isResetDisplayActive()) {
                 renderAt(g, mc, "SS RESET!",
                     DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFFFF5555);

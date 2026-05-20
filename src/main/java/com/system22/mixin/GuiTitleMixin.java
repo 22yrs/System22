@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import net.minecraft.client.DeltaTracker;
@@ -20,6 +21,7 @@ public class GuiTitleMixin {
             String text = component.getString();
             TerminalTracker.onSubtitle(text);
             TerminalSplits.onSubtitle(text);
+            SimonSaysTracker.onSubtitle(text);
             ci.cancel();
         }
     }
