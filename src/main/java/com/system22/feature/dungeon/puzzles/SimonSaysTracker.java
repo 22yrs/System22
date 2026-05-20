@@ -56,7 +56,10 @@ public class SimonSaysTracker {
     private static boolean firstAppearAfterReset = true;
     private static boolean suppressNextBreak     = false;
 
+    private static boolean resetDisplayActive    = false;
+
     public static int     getSolutionTotal() { return solutionTotal; }
+    public static boolean isResetDisplayActive() { return resetDisplayActive; }
 
     public static boolean isPlayerInSSRange() {
         Minecraft mc = Minecraft.getInstance();
@@ -71,7 +74,7 @@ public class SimonSaysTracker {
         ClientTickEvents.START_CLIENT_TICK.register(SimonSaysTracker::tick);
     }
 
-    public static void onWorldLoad() { resetState(); }
+    public static void onWorldLoad() { resetState(); resetDisplayActive = false; }
 
     public static void onChatMessage(String msg) {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
@@ -103,6 +106,7 @@ public class SimonSaysTracker {
             int newRound = Math.min(5, solution.size());
             if (newRound != solutionTotal && newRound > 0) {
                 solutionTotal = newRound;
+                resetDisplayActive = false;
                 announceRound(mc, newRound);
             }
         } else if (!hasButtons && lastHadButtons) {
@@ -121,7 +125,9 @@ public class SimonSaysTracker {
         if (hasButtons) return;
 
         if (!suppressNextBreak) fireBreak(mc);
+        boolean wasMidPuzzle = solutionTotal > 0;
         resetState();
+        if (wasMidPuzzle) resetDisplayActive = true;
     }
 
     private static int keepFor(int size) {
