@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.splits.TerminalSplits;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -58,6 +59,7 @@ public class SimonSaysTracker {
 
     private static boolean resetDisplayActive    = false;
     private static boolean completedDisplayActive = false;
+    private static boolean lastInPhase1          = false;
 
     public static int     getSolutionTotal() { return solutionTotal; }
     public static boolean isResetDisplayActive() { return resetDisplayActive; }
@@ -80,6 +82,7 @@ public class SimonSaysTracker {
         resetState();
         resetDisplayActive = false;
         completedDisplayActive = false;
+        lastInPhase1 = false;
     }
 
     public static void onChatMessage(String msg) {
@@ -101,7 +104,7 @@ public class SimonSaysTracker {
     }
 
     public static void onSubtitle(String text) {
-        // Phase 1 ends — clear the completed display.
+        // Phase 1 ends on gate destroyed — clear the completed display.
         if (text.contains("The gate has been destroyed")) {
             completedDisplayActive = false;
         }
@@ -109,6 +112,14 @@ public class SimonSaysTracker {
 
     private static void tick(Minecraft mc) {
         if (mc.level == null) return;
+        boolean inPhase1 = TerminalSplits.isInPhase1();
+        // Phase-1 exit edge — clear tracker state so a re-entry starts fresh.
+        if (lastInPhase1 && !inPhase1) {
+            resetState();
+            completedDisplayActive = false;
+        }
+        lastInPhase1 = inPhase1;
+        if (!inPhase1) return;
         if (!mc.level.getChunkSource().hasChunk(WALL_X >> 4, GRID_Z_MIN >> 4)) return;
 
         // Grow solution list as new lantern positions light up.

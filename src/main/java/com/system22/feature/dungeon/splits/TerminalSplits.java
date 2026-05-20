@@ -91,6 +91,11 @@ public class TerminalSplits {
 
     // ── Registration ──────────────────────────────────────────────────────────
 
+    /** True while the run is inside phase 1 (S1) — terminal/device tracking active, gate not yet broken. */
+    public static boolean isInPhase1() {
+        return currentSection == 0;
+    }
+
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.terminalSplits) return;
