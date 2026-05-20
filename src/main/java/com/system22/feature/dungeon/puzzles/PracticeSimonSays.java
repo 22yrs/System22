@@ -29,6 +29,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
@@ -398,6 +399,7 @@ public class PracticeSimonSays {
             } else if (!waitingForStart && hoveredButton >= 0) {
                 pressedUntil[hoveredButton] = ageTicks + PRESS_TICKS;
                 clientSwing(mc);
+                playClickSound(mc);
                 handleClick(mc, hoveredButton);
             }
         }
@@ -423,6 +425,31 @@ public class PracticeSimonSays {
         mc.player.swingTime   = -1;
     }
 
+    private static SoundEvent customSound   = SoundEvents.EXPERIENCE_ORB_PICKUP;
+    private static String     customSoundId = "entity.experience_orb.pickup";
+    private static float      customPitch   = 1.0f;
+    private static float      customVolume  = 1.0f;
+
+    public static boolean setCustomSound(String id) {
+        try {
+            Identifier res = Identifier.parse(id);
+            customSound   = SoundEvent.createVariableRangeEvent(res);
+            customSoundId = id;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+    public static void   setCustomPitch(float p)  { customPitch  = p; }
+    public static void   setCustomVolume(float v) { customVolume = v; }
+    public static String getCustomSoundId()       { return customSoundId; }
+    public static float  getCustomPitch()         { return customPitch; }
+    public static float  getCustomVolume()        { return customVolume; }
+
+    private static void playClickSound(Minecraft mc) {
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(customSound, customPitch, customVolume));
+    }
+
     private static void handleClick(Minecraft mc, int idx) {
         if (clickIndex >= stageEnd) return;
         int expected = fullSequence.get(clickIndex);
@@ -442,7 +469,7 @@ public class PracticeSimonSays {
                         ? "§fSimon Says Completed In §b" + formatTime(ms) + "! §dPB!"
                         : "§fSimon Says Completed In §b" + formatTime(ms) + "! §f(§d" + formatTime(prevPB) + "§f)";
                     ChatUtil.msg(message);
-                    mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.0f));
+                    playClickSound(mc);
                     resetForNewRound();
                 } else {
                     startStage(stage + 1);
@@ -528,6 +555,8 @@ public class PracticeSimonSays {
         if (clickIndex     < max) highlight(vc, matrix, fullSequence.get(clickIndex),     COL_ACTIVE);
         if (clickIndex + 1 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 1), COL_NEXT);
         if (clickIndex + 2 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 2), COL_AFTER);
+        if (clickIndex + 3 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 3), COL_AFTER);
+        if (clickIndex + 4 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 4), COL_AFTER);
 
         buffers.endBatch(OVERLAY_FILL);
         ps.popPose();

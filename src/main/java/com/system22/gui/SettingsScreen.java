@@ -216,8 +216,7 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v,
                     DevMode::isActive, 0),
                 te("Prevent Mining Secrets",
-                    () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v,
-                    DevMode::isActive, 0)
+                    () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
             ))
         );
 
