@@ -102,6 +102,9 @@ public class Settings {
     public boolean simon5Enabled         = false; public String simon5Message   = "SS Done!";
     public boolean simonBreakEnabled     = false; public String simonBreakMessage = "SS Broke!";
 
+    // ── Core Times ─────────────────────────────────────────────────────────
+    public boolean coreTimes = false; // P3 core entry timer (local chat only)
+
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
 

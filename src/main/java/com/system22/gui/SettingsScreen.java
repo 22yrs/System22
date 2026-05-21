@@ -336,6 +336,10 @@ public class SettingsScreen extends Screen {
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
                     () -> DataStore.settings.terminalSplits, 1)
             )),
+            new Section("core times", List.of(
+                te("Core Entry Times",
+                    () -> DataStore.settings.coreTimes, v -> DataStore.settings.coreTimes = v)
+            )),
             new Section("explosive shot", List.of(
                 te("Explosive Shot Per Enemy",
                     () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),

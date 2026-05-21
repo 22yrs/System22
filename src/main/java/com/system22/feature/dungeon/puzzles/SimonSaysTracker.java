@@ -89,17 +89,17 @@ public class SimonSaysTracker {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
         // SS was completed by *someone* — suppress the local reset detector
         // either way (the wall fills back in after a finish, not just a fail).
-        if (solutionTotal >= 5) {
-            suppressNextBreak = true;
-            resetDisplayActive = false;
-        }
+        // Only treat this device-complete as the SS finish if SS itself was at 5/5.
+        // Otherwise it's a terminal/lever completion and must not trigger our GUI.
+        if (solutionTotal < 5) return;
+        suppressNextBreak = true;
+        resetDisplayActive = false;
         // Doer is determined by position only: block scans run regardless of
         // who's at the puzzle, so solutionTotal can hit 5 from a teammate.
         if (isPlayerInSSRange()) {
             completedDisplayActive = false;
         } else {
             completedDisplayActive = true;
-            resetDisplayActive = false;
         }
     }
 

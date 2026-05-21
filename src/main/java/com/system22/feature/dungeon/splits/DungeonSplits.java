@@ -277,6 +277,7 @@ public class DungeonSplits {
     // ── Run state ────────────────────────────────────────────────────────────
 
     private static String      currentFloor   = null;
+    public static String getCurrentFloor() { return currentFloor; }
     private static String      pendingFloor   = null;
     private static List<Split> activeSplits   = null;
     private static int         splitIdx       = -1;

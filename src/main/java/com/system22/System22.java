@@ -10,6 +10,7 @@ import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.dungeon.AutoKick;
+import com.system22.feature.dungeon.CoreTimes;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
@@ -17,6 +18,7 @@ import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
 import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
+import com.system22.feature.dungeon.render.M7BlockOverlay;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.test.WaypointTest;
@@ -50,8 +52,10 @@ public class System22 implements ClientModInitializer {
         ExplosiveShot.register();
         TerminalSplits.register();
         PracticeSimonSays.register();
+        M7BlockOverlay.register();
         SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
+        CoreTimes.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -124,6 +128,7 @@ public class System22 implements ClientModInitializer {
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
+                CoreTimes.onChatMessage(msg);
             }
         });
 
@@ -139,6 +144,7 @@ public class System22 implements ClientModInitializer {
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
+                CoreTimes.onChatMessage(msg);
             }
         });
 
@@ -150,6 +156,8 @@ public class System22 implements ClientModInitializer {
             ExplosiveShot.onWorldLoad();
             TerminalSplits.onWorldLoad();
             SimonSaysTracker.onWorldLoad();
+            CoreTimes.onWorldLoad();
+            M7BlockOverlay.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -160,6 +168,8 @@ public class System22 implements ClientModInitializer {
             ExplosiveShot.onWorldLoad();
             TerminalSplits.onWorldLoad();
             SimonSaysTracker.onWorldLoad();
+            CoreTimes.onWorldLoad();
+            M7BlockOverlay.onWorldLoad();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);
             }
