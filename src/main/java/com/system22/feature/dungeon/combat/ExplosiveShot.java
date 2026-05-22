@@ -23,6 +23,8 @@ public class ExplosiveShot {
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         inPhase     = false;
         displayText = "";
@@ -54,8 +56,8 @@ public class ExplosiveShot {
 
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {
         String preview = DataStore.settings.explosiveShotShowTotal
-                ? "\u00a7b13,984,571,544 \u00a7f| \u00a7b4 \u00a7fEnemies"
-                : "\u00a7b721,654,186";
+                ? "13,984,571,544 | 4 Enemies"
+                : "721,654,186";
         String saved = displayText;
         displayText = preview;
         renderAt(g, mc, DataStore.exploShotX, DataStore.exploShotY, DataStore.exploShotScale);
@@ -70,7 +72,7 @@ public class ExplosiveShot {
         pose.translate(x, y);
         pose.scale(s, s);
         int textWidth = mc.font.width(Component.literal(displayText));
-        g.drawString(mc.font, Component.literal(displayText), -textWidth / 2, 0, 0xFFFFFFFF, true);
+        g.drawString(mc.font, Component.literal(displayText), -textWidth / 2, 0, DataStore.settings.explosiveShotColor, true);
         pose.popMatrix();
     }
 
@@ -100,10 +102,10 @@ public class ExplosiveShot {
         try { totalDmg = (long) Double.parseDouble(rawStr); } catch (NumberFormatException e) { return; }
 
         if (DataStore.settings.explosiveShotShowTotal) {
-            displayText = "\u00a7b" + formatCommas(totalDmg) + " \u00a7f| \u00a7b" + enemies + " \u00a7fEnemies";
+            displayText = formatCommas(totalDmg) + " | " + enemies + " Enemies";
         } else {
             long perEnemy = enemies > 0 ? totalDmg / enemies : totalDmg;
-            displayText = "\u00a7b" + formatCommas(perEnemy);
+            displayText = formatCommas(perEnemy);
         }
         shownAt = System.currentTimeMillis();
     }

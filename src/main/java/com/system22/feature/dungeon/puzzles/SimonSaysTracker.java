@@ -78,6 +78,8 @@ public class SimonSaysTracker {
         ClientTickEvents.START_CLIENT_TICK.register(SimonSaysTracker::tick);
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         resetState();
         resetDisplayActive = false;
@@ -150,8 +152,9 @@ public class SimonSaysTracker {
         }
         lastHadButtons = hasButtons;
 
-        // Break detection.
-        if (wallHasNonObsidian(mc)) {
+        // Break detection. Use lanterns (not "non-obsidian") to mark active state
+        // so a player punching wall obsidian (1-tick air flicker) doesn't arm canBreak.
+        if (wallHasLantern(mc)) {
             breakTicks = BREAK_DEBOUNCE_TICKS;
             canBreak   = true;
             return;
@@ -223,10 +226,10 @@ public class SimonSaysTracker {
         suppressNextBreak     = false;
     }
 
-    private static boolean wallHasNonObsidian(Minecraft mc) {
+    private static boolean wallHasLantern(Minecraft mc) {
         for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++)
             for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++)
-                if (mc.level.getBlockState(new BlockPos(WALL_X, y, z)).getBlock() != Blocks.OBSIDIAN)
+                if (mc.level.getBlockState(new BlockPos(WALL_X, y, z)).getBlock() == Blocks.SEA_LANTERN)
                     return true;
         return false;
     }
@@ -251,9 +254,15 @@ public class SimonSaysTracker {
     private static void sendPartyChat(Minecraft mc, String message) {
         if (mc.player == null || message.isBlank()) return;
         long delayMs = ThreadLocalRandom.current().nextLong(50, 251);
-        String text = "pc " + message;
-        PARTY_SCHEDULER.schedule(() -> mc.execute(() -> {
-            if (mc.player != null) mc.player.connection.sendCommand(text);
-        }), delayMs, TimeUnit.MILLISECONDS);
+        // Multi-line messages split into separate /pc sends, each with its own jitter.
+        for (String line : message.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) continue;
+            String text = "pc " + trimmed;
+            PARTY_SCHEDULER.schedule(() -> mc.execute(() -> {
+                if (mc.player != null) mc.player.connection.sendCommand(text);
+            }), delayMs, TimeUnit.MILLISECONDS);
+            delayMs += ThreadLocalRandom.current().nextLong(120, 261);
+        }
     }
 }

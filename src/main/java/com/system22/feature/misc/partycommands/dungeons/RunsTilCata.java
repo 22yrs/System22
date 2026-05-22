@@ -1,6 +1,5 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
-import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyUtil;
 import com.system22.util.ChatUtil;
 
@@ -12,7 +11,7 @@ public class RunsTilCata {
     private static final Pattern RTC_CMD = Pattern.compile(
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)rtc(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher rc = RTC_CMD.matcher(text);
         if (!rc.matches()) return false;
 
@@ -36,13 +35,7 @@ public class RunsTilCata {
 
         if (targetLevel >= 1001) return true;
 
-        String apiKey = DataStore.settings.hypixelApiKey;
-        if (apiKey == null || apiKey.isBlank()) {
-            ChatUtil.msg("§cNo API key — run §e/22 key <key> §cto set one.");
-            return true;
-        }
-
-        handleRtc(ign, targetLevel, apiKey);
+        handleRtc(ign, targetLevel, replyTarget);
         return true;
     }
 
@@ -50,8 +43,8 @@ public class RunsTilCata {
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
     }
 
-    private static void handleRtc(String ign, int targetLevel, String apiKey) {
-        PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+    private static void handleRtc(String ign, int targetLevel, String replyTarget) {
+        PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             try {
                 double xp = member.getAsJsonObject("dungeons")
                     .getAsJsonObject("dungeon_types")
@@ -59,11 +52,11 @@ public class RunsTilCata {
                     .get("experience").getAsDouble();
                 double targetXp = PartyUtil.cataLevelToXp(targetLevel);
                 if (xp >= targetXp) {
-                    PartyUtil.sendDelayed("pc " + ign + " is already Cata " + targetLevel);
+                    PartyUtil.sendDelayed("pc " + ign + " is already Cata " + targetLevel, replyTarget);
                     return;
                 }
                 long runs = (long) Math.ceil((targetXp - xp) / PartyUtil.CATA_XP_PER_RUN);
-                PartyUtil.sendDelayed("pc " + runs + " runs until Cata " + targetLevel);
+                PartyUtil.sendDelayed("pc " + runs + " runs until Cata " + targetLevel, replyTarget);
             } catch (Exception ignored) {
                 PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no catacombs data"));
             }

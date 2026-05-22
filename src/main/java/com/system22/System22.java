@@ -1,6 +1,7 @@
 package com.system22;
 
 import com.system22.client.ModKeybinds;
+import com.system22.command.AutoKickCommand;
 import com.system22.command.ComposterCommand;
 import com.system22.command.OpenGuiCommand;
 import com.system22.data.DataStore;
@@ -19,9 +20,10 @@ import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.render.M7BlockOverlay;
+import com.system22.feature.dungeon.render.GyroWandOverlay;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.misc.partycommands.PartyCommands;
-import com.system22.feature.test.WaypointTest;
+import com.system22.feature.dev.WaypointTest;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -35,6 +37,7 @@ public class System22 implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        com.system22.auth.Whitelist.ensureChecked();
         DataStore.load();
         DungeonSplits.seedDefaults();
 
@@ -53,12 +56,14 @@ public class System22 implements ClientModInitializer {
         TerminalSplits.register();
         PracticeSimonSays.register();
         M7BlockOverlay.register();
+        GyroWandOverlay.register();
         SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
         CoreTimes.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
+        AutoKickCommand.registerOutgoingIntercept();
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             OpenGuiCommand.register(dispatcher);
@@ -86,44 +91,20 @@ public class System22 implements ClientModInitializer {
                                 return 1;
                             }))));
 
-            // /ak <ign>            — add to auto-kick list
-            // /ak remove <ign>     — remove from list
-            // /ak list             — show list
-            // /autokick ...        — alias (case handled via outgoing intercept)
-            for (String alias : new String[]{"ak", "autokick"}) {
-                dispatcher.register(
-                    ClientCommandManager.literal(alias)
-                        .then(ClientCommandManager.literal("add")
-                            .then(ClientCommandManager.argument("ign", StringArgumentType.word())
-                                .executes(ctx -> {
-                                    AutoKick.addPlayer(StringArgumentType.getString(ctx, "ign"));
-                                    return 1;
-                                })))
-                        .then(ClientCommandManager.literal("remove")
-                            .then(ClientCommandManager.argument("ign", StringArgumentType.word())
-                                .executes(ctx -> {
-                                    AutoKick.removePlayer(StringArgumentType.getString(ctx, "ign"));
-                                    return 1;
-                                })))
-                        .then(ClientCommandManager.literal("list")
-                            .executes(ctx -> { AutoKick.listPlayers(); return 1; }))
-                        .then(ClientCommandManager.argument("ign", StringArgumentType.word())
-                            .executes(ctx -> {
-                                AutoKick.addPlayer(StringArgumentType.getString(ctx, "ign"));
-                                return 1;
-                            }))
-                );
-            }
+            AutoKickCommand.register(dispatcher);
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String msg = message.getString();
             // Phase detection runs for all messages (including overlay) so boss dialogue is never missed
             ExplosiveShot.onChatMessage(msg);
+            // Gyro Storm mana cost shows on the action bar (overlay=true), so listen everywhere.
+            GyroWandOverlay.onChatMessage(msg);
             if (!overlay) {
                 PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
+                com.system22.feature.misc.partycommands.PartyTracker.onChatMessage(msg);
                 AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
@@ -137,10 +118,13 @@ public class System22 implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
             String msg = message.getString();
             ExplosiveShot.onChatMessage(msg);
+            GyroWandOverlay.onChatMessage(msg);
             if (!overlay) {
                 PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
+                com.system22.feature.misc.partycommands.PartyTracker.onChatMessage(msg);
+                AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
@@ -158,18 +142,22 @@ public class System22 implements ClientModInitializer {
             SimonSaysTracker.onWorldLoad();
             CoreTimes.onWorldLoad();
             M7BlockOverlay.onWorldLoad();
+            GyroWandOverlay.onWorldLoad();
+            com.system22.feature.misc.partycommands.PartyTracker.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            PuzzleOverlay.onWorldLoad();
-            DungeonSplits.onWorldLoad();
-            ComposterTracker.onWorldLoad();
-            TerminalTracker.onWorldLoad();
-            ExplosiveShot.onWorldLoad();
-            TerminalSplits.onWorldLoad();
-            SimonSaysTracker.onWorldLoad();
-            CoreTimes.onWorldLoad();
-            M7BlockOverlay.onWorldLoad();
+            PuzzleOverlay.onDisconnect();
+            DungeonSplits.onDisconnect();
+            ComposterTracker.onDisconnect();
+            TerminalTracker.onDisconnect();
+            ExplosiveShot.onDisconnect();
+            TerminalSplits.onDisconnect();
+            SimonSaysTracker.onDisconnect();
+            CoreTimes.onDisconnect();
+            M7BlockOverlay.onDisconnect();
+            GyroWandOverlay.onDisconnect();
+            com.system22.feature.misc.partycommands.PartyTracker.onDisconnect();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);
             }

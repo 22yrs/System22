@@ -70,6 +70,8 @@ public class PuzzleOverlay {
         }
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         puzzleLines.clear();
         lastTabHash    = "";

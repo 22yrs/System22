@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -72,10 +71,8 @@ public class PracticeSimonSays {
     private static final double CLICK_PAD         = 0.025;
     private static final double HIGHLIGHT_INFLATE = 0.012;
 
-    // ── Solver highlight colors (ARGB) ─ alpha 0x99 ≈ 60 %
-    private static final int COL_ACTIVE = 0x9900FF00;  // green   — next
-    private static final int COL_NEXT   = 0x99FF8000;  // orange  — one after
-    private static final int COL_AFTER  = 0x99FF0000;  // red     — the one after THAT
+    // ── Solver highlight colors (ARGB) — pulled live from settings so the dev
+    //    color picker can override them on the fly. Defaults: green/orange/red.
 
     // ── Highlight pipeline: depth-tested, depth-write ON so subsequent block
     //    geometry can't paint over the colored buttons. Same style as Gizmos
@@ -157,7 +154,7 @@ public class PracticeSimonSays {
     }
 
     public static void toggle() {
-        if (!DevMode.isActive()) return;
+        if (!DataStore.settings.simonSaysPractice) return;
         if (active) deactivate();
         else        activate();
     }
@@ -552,11 +549,14 @@ public class PracticeSimonSays {
         // During the pattern phase the upper bound is the reveal count (sea lanterns
         // flashed so far). After the pattern it caps at stageEnd.
         int max = Math.min(stageEnd, revealedHighlights());
-        if (clickIndex     < max) highlight(vc, matrix, fullSequence.get(clickIndex),     COL_ACTIVE);
-        if (clickIndex + 1 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 1), COL_NEXT);
-        if (clickIndex + 2 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 2), COL_AFTER);
-        if (clickIndex + 3 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 3), COL_AFTER);
-        if (clickIndex + 4 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 4), COL_AFTER);
+        int c1 = DataStore.settings.ssSolverColor1;
+        int c2 = DataStore.settings.ssSolverColor2;
+        int c3 = DataStore.settings.ssSolverColor3;
+        if (clickIndex     < max) highlight(vc, matrix, fullSequence.get(clickIndex),     c1);
+        if (clickIndex + 1 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 1), c2);
+        if (clickIndex + 2 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 2), c3);
+        if (clickIndex + 3 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 3), c3);
+        if (clickIndex + 4 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 4), c3);
 
         buffers.endBatch(OVERLAY_FILL);
         ps.popPose();

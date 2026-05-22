@@ -2,6 +2,7 @@ package com.system22.feature.misc.partycommands;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.system22.auth.Whitelist;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
@@ -27,8 +28,6 @@ public class PartyUtil {
     public static final long   COOLDOWN_MS    = 29_750L;
     public static final long   DELAY_MS       = 200L;
     public static       long   cooldownStart  = 0L;
-    /** When non-null, sendDelayed replies via /msg instead of /pc. */
-    public static       String replyTarget    = null;
 
     public static final String[] PB_FIELDS   = {"fastest_time_s_plus", "fastest_time_s", "fastest_time"};
     public static final String[] TIER_LABELS = {"S+", "S", ""};
@@ -74,7 +73,7 @@ public class PartyUtil {
         return cooldownStart > 0 && System.currentTimeMillis() - cooldownStart < COOLDOWN_MS;
     }
 
-    public static void sendDelayed(String cmd) {
+    public static void sendDelayed(String cmd, String replyTarget) {
         // If replying to a whisper, redirect /pc responses to /msg <ign>
         String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
                 ? "msg " + replyTarget + " " + cmd.substring(3)
@@ -88,9 +87,14 @@ public class PartyUtil {
 
     public static void mc(Runnable r) { Minecraft.getInstance().execute(r); }
 
-    public static void fetchProfiles(String ign, String apiKey, BiConsumer<String, JsonObject> onMember) {
-        // Capture reply target now (main thread) — it gets cleared before the async callback fires
-        final String capturedTarget = replyTarget;
+    private static final String PROXY_URL = "https://system22-auth.22yrs.workers.dev/hypixel/profiles?uuid=";
+
+    public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
+        String token = Whitelist.getTokenB64();
+        if (token == null) {
+            mc(() -> ChatUtil.msg("§cNot whitelisted for API access."));
+            return;
+        }
 
         HttpRequest uuidReq = HttpRequest.newBuilder()
             .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + ign))
@@ -99,30 +103,28 @@ public class PartyUtil {
         HTTP.sendAsync(uuidReq, HttpResponse.BodyHandlers.ofString())
             .thenCompose(r -> {
                 if (r.statusCode() == 404) {
-                    replyTarget = capturedTarget;
-                    sendDelayed("pc " + ign + " not found");
-                    replyTarget = null;
+                    sendDelayed("pc " + ign + " not found", replyTarget);
                     throw new RuntimeException("skip");
                 }
                 if (r.statusCode() != 200) throw new RuntimeException("Mojang error " + r.statusCode());
                 String uuid = JsonParser.parseString(r.body()).getAsJsonObject().get("id").getAsString();
                 return HTTP.sendAsync(
                     HttpRequest.newBuilder()
-                        .uri(URI.create("https://api.hypixel.net/v2/skyblock/profiles?uuid=" + uuid))
-                        .header("API-Key", apiKey).header("User-Agent", "System22-Mod/1.0")
+                        .uri(URI.create(PROXY_URL + uuid))
+                        .header("X-Auth-Token", token)
+                        .header("User-Agent", "System22-Mod/1.0")
                         .timeout(Duration.ofSeconds(6)).build(),
                     HttpResponse.BodyHandlers.ofString()
                 ).thenApply(pr -> new String[]{uuid, String.valueOf(pr.statusCode()), pr.body()});
             })
             .thenAccept(parts -> {
                 int code = Integer.parseInt(parts[1]);
-                if (code == 403) { mc(() -> ChatUtil.msg("§cAPI key invalid/expired — run §e/22 key <key>")); return; }
-                if (code != 200) { mc(() -> ChatUtil.msg("§cHypixel API error " + code)); return; }
+                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected — restart Minecraft.")); return; }
+                if (code == 403) { mc(() -> ChatUtil.msg("§cNot whitelisted for API access.")); return; }
+                if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
                 JsonObject member = getMember(parts[2], parts[0]);
                 if (member == null) { mc(() -> ChatUtil.msg("§c" + ign + " has no SkyBlock data")); return; }
-                replyTarget = capturedTarget;
                 onMember.accept(parts[0], member);
-                replyTarget = null;
             })
             .exceptionally(e -> {
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();

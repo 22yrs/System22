@@ -33,7 +33,7 @@ public class ClockOverlay {
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(s, s);
-        g.drawString(mc.font, timeStr(), 0, 0, 0xFFFFFFFF, true);
+        g.drawString(mc.font, timeStr(), 0, 0, DataStore.settings.clockColor, true);
         pose.popMatrix();
     }
 

@@ -36,24 +36,24 @@ public class Instances {
         "4", "KUUDRA_FIERY",  "5", "KUUDRA_INFERNAL"
     );
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher f = FLOOR_CMD.matcher(text);
-        if (f.matches()) { handleInstance(FLOOR_CMDS.get(f.group(2))); return true; }
-        if (ENTRANCE_CMD.matcher(text).matches()) { handleInstance("CATACOMBS_ENTRANCE"); return true; }
+        if (f.matches()) { handleInstance(FLOOR_CMDS.get(f.group(2)), replyTarget); return true; }
+        if (ENTRANCE_CMD.matcher(text).matches()) { handleInstance("CATACOMBS_ENTRANCE", replyTarget); return true; }
         Matcher m = MASTER_CMD.matcher(text);
-        if (m.matches()) { handleInstance(MASTER_CMDS.get(m.group(2))); return true; }
+        if (m.matches()) { handleInstance(MASTER_CMDS.get(m.group(2)), replyTarget); return true; }
         Matcher k = KUUDRA_CMD.matcher(text);
-        if (k.matches()) { handleInstance(KUUDRA_CMDS.get(k.group(2))); return true; }
+        if (k.matches()) { handleInstance(KUUDRA_CMDS.get(k.group(2)), replyTarget); return true; }
         return false;
     }
 
-    private static void handleInstance(String code) {
+    private static void handleInstance(String code, String replyTarget) {
         if (code == null) return;
         if (PartyUtil.isOnCooldown()) {
             long rem = (PartyUtil.COOLDOWN_MS - (System.currentTimeMillis() - PartyUtil.cooldownStart)) / 1000;
             ChatUtil.msg("§cInstance cooldown active §7(" + rem + "s)");
             return;
         }
-        PartyUtil.sendDelayed("joininstance " + code);
+        PartyUtil.sendDelayed("joininstance " + code, replyTarget);
     }
 }

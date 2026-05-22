@@ -1,6 +1,5 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
-import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyUtil;
 import com.system22.util.ChatUtil;
 
@@ -20,15 +19,9 @@ public class PersonalBest {
     // Tier words to silently ignore: s+, s, a+, a, b, c, d
     private static final Pattern TIER_ARG  = Pattern.compile("^(?:s\\+?|a\\+?|[b-d])$", Pattern.CASE_INSENSITIVE);
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher pb = PB_CMD.matcher(text);
         if (!pb.matches()) return false;
-
-        String apiKey = DataStore.settings.hypixelApiKey;
-        if (apiKey == null || apiKey.isBlank()) {
-            ChatUtil.msg("§cNo API key — run §e/22 key <key> §cto set one.");
-            return true;
-        }
 
         String sender = pb.group(1);
 
@@ -53,12 +46,11 @@ public class PersonalBest {
             else                                     { target = a;   floorArg = null; } // neither is floor
         }
 
-        handlePb(target, floorArg);
+        handlePb(target, floorArg, replyTarget);
         return true;
     }
 
-    private static void handlePb(String ign, String floorArg) {
-        String apiKey = DataStore.settings.hypixelApiKey;
+    private static void handlePb(String ign, String floorArg, String replyTarget) {
         final String dng, fl, lbl;
         if (floorArg == null) {
             dng = "master_catacombs"; fl = "7"; lbl = "M7";
@@ -69,12 +61,12 @@ public class PersonalBest {
             else if (f.length() == 2 && f.charAt(0) == 'm') { dng = "master_catacombs"; fl = String.valueOf(f.charAt(1)); lbl = "M" + fl; }
             else { ChatUtil.msg("§cInvalid floor — use e, f1–f7, or m1–m7"); return; }
         }
-        PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+        PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long[] pb = PartyUtil.extractPb(member, dng, fl);
             String out = pb[0] < 0
                 ? ign + " has no " + lbl + " PB"
                 : ign + ": " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " " + lbl;
-            PartyUtil.sendDelayed("pc " + out);
+            PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }
 }

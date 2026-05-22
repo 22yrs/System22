@@ -1,8 +1,6 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
-import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ChatUtil;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,23 +13,17 @@ public class ClassAverage {
 
     private static final String[] SHORT_NAMES = {"Healer", "Mage", "Bers", "Archer", "Tank"};
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher m = CA_CMD.matcher(text);
         if (!m.matches()) return false;
 
-        String apiKey = DataStore.settings.hypixelApiKey;
-        if (apiKey == null || apiKey.isBlank()) {
-            ChatUtil.msg("§cNo API key — run §e/22 key <key> §cto set one.");
-            return true;
-        }
-
         String ign = m.group(2) != null ? m.group(2) : m.group(1);
-        handle(ign, apiKey);
+        handle(ign, replyTarget);
         return true;
     }
 
-    private static void handle(String ign, String apiKey) {
-        PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+    private static void handle(String ign, String replyTarget) {
+        PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             double[] levels = new double[PartyUtil.CLASS_KEYS.length];
             for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) {
                 double xp = 0;
@@ -55,7 +47,7 @@ public class ClassAverage {
             }
 
             PartyUtil.sendDelayed("pc " + ign + " is Class Average "
-                + String.format("%.2f", avg) + ": " + sb);
+                + String.format("%.2f", avg) + ": " + sb, replyTarget);
         });
     }
 }

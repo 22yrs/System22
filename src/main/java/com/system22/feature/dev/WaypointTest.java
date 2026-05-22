@@ -1,4 +1,4 @@
-package com.system22.feature.test;
+package com.system22.feature.dev;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;

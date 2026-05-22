@@ -1,8 +1,6 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
-import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ChatUtil;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -12,7 +10,7 @@ public class RunsTilClassAverage {
     private static final Pattern RTCA_CMD = Pattern.compile(
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)rtca(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher rt = RTCA_CMD.matcher(text);
         if (!rt.matches()) return false;
 
@@ -36,13 +34,7 @@ public class RunsTilClassAverage {
 
         if (targetCa > 1000) return true;
 
-        String apiKey = DataStore.settings.hypixelApiKey;
-        if (apiKey == null || apiKey.isBlank()) {
-            ChatUtil.msg("§cNo API key — run §e/22 key <key> §cto set one.");
-            return true;
-        }
-
-        handleRtca(ign, targetCa, apiKey);
+        handleRtca(ign, targetCa, replyTarget);
         return true;
     }
 
@@ -50,9 +42,9 @@ public class RunsTilClassAverage {
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
     }
 
-    private static void handleRtca(String ign, int targetCa, String apiKey) {
+    private static void handleRtca(String ign, int targetCa, String replyTarget) {
         final int ca = Math.max(0, targetCa);
-        PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+        PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             double targetXp = PartyUtil.classLevelToXp(ca);
 
             double[] deficits = new double[PartyUtil.CLASS_KEYS.length];
@@ -96,11 +88,11 @@ public class RunsTilClassAverage {
             }
 
             if (totalRuns == 0) {
-                PartyUtil.sendDelayed("pc " + ign + " has Class Average " + ca);
+                PartyUtil.sendDelayed("pc " + ign + " has Class Average " + ca, replyTarget);
                 return;
             }
             PartyUtil.sendDelayed("pc " + ign + " is " + totalRuns + " M7 away from CA " + ca
-                + " (" + parts + ")");
+                + " (" + parts + ")", replyTarget);
         });
     }
 }

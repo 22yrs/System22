@@ -122,6 +122,9 @@ public class DataStore {
                 settings = new Settings();
             }
         }
+        // clamp to valid range after load (tab count changed)
+        int maxTab = 3; // 4 if dev mode, but clamp to non-dev max for safety
+        if (settings.activeTab < 0 || settings.activeTab > maxTab) settings.activeTab = 0;
 
         // Load splits from splits.json; migrate from data.json if it doesn't exist yet
         if (Files.exists(SPLITS_FILE)) {

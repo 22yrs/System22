@@ -3,9 +3,8 @@ package com.system22.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.system22.util.DevMode;
 import com.system22.data.DataStore;
-import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
-import com.system22.feature.test.WaypointTest;
+import com.system22.feature.dev.WaypointTest;
 import com.system22.gui.AutoKickScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.util.ChatUtil;
@@ -39,26 +38,7 @@ public class OpenGuiCommand {
             String root  = space >= 0 ? cmd.substring(0, space) : cmd;
             String rootL = root.toLowerCase();
 
-            // ── /ak / /autokick — case-insensitive alias routing ──────────
-            if (rootL.equals("ak") || rootL.equals("autokick")) {
-                if (space < 0) return true; // no args — let Brigadier show usage
-                String rest  = cmd.substring(space + 1).strip();
-                String restL = rest.toLowerCase();
-                if (restL.startsWith("remove ")) {
-                    AutoKick.removePlayer(rest.substring(7).strip());
-                } else if (restL.startsWith("add ")) {
-                    AutoKick.addPlayer(rest.substring(4).strip().split("\\s+")[0]);
-                } else if (restL.equals("list")) {
-                    AutoKick.listPlayers();
-                } else if (restL.equals("gui")) {
-                    pendingAutoKick = true;
-                } else {
-                    // treat the whole rest as an IGN (single word)
-                    AutoKick.addPlayer(rest.split("\\s+")[0]);
-                }
-                return false; // never send to server
-            }
-
+            // ── Dev chat commands — TODO: remove once Simon Says UI is built ──────────
             // ── /sscustomsound /sspitch /ssvolume (dev only) ─────────────
             if (rootL.equals("sscustomsound") || rootL.equals("sspitch") || rootL.equals("ssvolume")) {
                 if (!DevMode.isActive()) return false;
@@ -103,18 +83,9 @@ public class OpenGuiCommand {
             if (!root.equals("22") && !rootL.equals("s22") && !rootL.equals("system22"))
                 return true; // not our command
 
-            // /22 key <value>  —  save Hypixel API key
             if (space >= 0) {
                 String rest  = cmd.substring(space + 1).strip();
                 String restL = rest.toLowerCase();
-
-                if (restL.startsWith("key ")) {
-                    String key = rest.substring(4).strip();
-                    DataStore.settings.hypixelApiKey = key;
-                    DataStore.saveSettings();
-                    ChatUtil.msg(key.isEmpty() ? "§cAPI key cleared." : "§aAPI key saved.");
-                    return false;
-                }
 
                 if (restL.equals("dev")) {
                     DevMode.toggle();

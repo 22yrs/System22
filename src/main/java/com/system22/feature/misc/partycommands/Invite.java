@@ -8,10 +8,10 @@ public class Invite {
     private static final Pattern INVITE_CMD = Pattern.compile(
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)inv (.+)$");
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher inv = INVITE_CMD.matcher(text);
         if (!inv.matches()) return false;
-        PartyUtil.sendDelayed("p " + inv.group(2));
+        PartyUtil.sendDelayed("p " + inv.group(2), replyTarget);
         return true;
     }
 }

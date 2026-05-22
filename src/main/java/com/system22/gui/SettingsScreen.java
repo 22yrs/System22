@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 
 public class SettingsScreen extends Screen {
 
@@ -56,8 +57,15 @@ public class SettingsScreen extends Screen {
     private int     animFromW, animFromH, animFromPx, animFromPy;
     private int     animToW,   animToH,   animToPx,   animToPy;
 
-    private static final int TAB_COUNT  = 4;
-    private static final String[] TAB_LABELS = { "general", "dungeon", "placeholder", "misc" };
+    // Open animation (scale-in from center, exp smoothed)
+    private float openAnim   = 0.85f;
+    private long  openLastNs = 0L;
+
+    // Tab definitions are built dynamically per render — Dev tab appears
+    // only when DevMode.isActive(). All per-tab visuals are looked up by
+    // index against the active TabDef list, so adding/removing the Dev tab
+    // does not require renumbering anything.
+    private record TabDef(String label, int accent, int dollarDim, int[] depth, List<Section> sections) {}
 
     private static final int ROW_H = 14;
     private static final int SEC_H = 18;
@@ -70,21 +78,18 @@ public class SettingsScreen extends Screen {
     private static final int C_VAL_ON  = 0xFFD8D8D8;
     private static final int C_VAL_OFF = 0xFF3A1818;
 
-    // Tab accent colors [general, dungeon, placeholder, misc]
-    private static final int[] C_ACCENT = {
-        0xFF4AF068, 0xFF8BE9FD, 0xFFFFB86C, 0xFFBD93F9
-    };
-    // Dim dollar-sign colors per tab
-    private static final int[] C_DOLLAR_DIM = {
-        0xFF1E3D26, 0xFF1A3040, 0xFF3D2E14, 0xFF2A1F40
-    };
-    // Depth key colors per tab [tab][d0, d1, d2]
-    private static final int[][] C_DEPTH = {
-        { 0xFF4AF068, 0xFF8BE9FD, 0xFFFFB86C },  // general
-        { 0xFF8BE9FD, 0xFF4AF068, 0xFFFFB86C },  // dungeon
-        { 0xFFFFB86C, 0xFF4AF068, 0xFF8BE9FD },  // placeholder
-        { 0xFFBD93F9, 0xFF8BE9FD, 0xFF4AF068 }   // misc
-    };
+    // Accent palette — picked by tab key
+    private static final int ACC_GREEN  = 0xFF4AF068;
+    private static final int ACC_CYAN   = 0xFF8BE9FD;
+    private static final int ACC_ORANGE = 0xFFFFB86C;
+    private static final int ACC_PURPLE = 0xFFBD93F9;
+    private static final int ACC_PINK   = 0xFFFF79C6;
+
+    private static final int DIM_GREEN  = 0xFF1E3D26;
+    private static final int DIM_CYAN   = 0xFF1A3040;
+    private static final int DIM_ORANGE = 0xFF3D2E14;
+    private static final int DIM_PURPLE = 0xFF2A1F40;
+    private static final int DIM_PINK   = 0xFF3D1E33;
 
     // ── State ──────────────────────────────────────────────────────────────
     private int     activeTab    = 0;
@@ -98,12 +103,14 @@ public class SettingsScreen extends Screen {
     private int               cachedTotalH;
     private int               cacheTab     = -1;
     private String            cacheSearch;
+    private boolean           cacheDev;
     private EditBox           searchBox;
 
     private int px, py, bodyY, statusY, sbX, sbY;
 
-    @SuppressWarnings("unchecked")
-    private List<Section>[] tabSections;
+    // Rebuilt every render via buildTabs() so the Dev tab can appear/disappear
+    // mid-session when the user types /22 dev.
+    private List<TabDef> tabs = java.util.Collections.emptyList();
 
     public SettingsScreen() {
         super(Component.literal("system22"));
@@ -114,7 +121,8 @@ public class SettingsScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        activeTab = Math.max(0, Math.min(TAB_COUNT - 1, DataStore.settings.activeTab));
+        buildTabs();
+        activeTab = Math.max(0, Math.min(tabs.size() - 1, DataStore.settings.activeTab));
         if (fullscreen) {
             applyFullscreenImmediate();
         } else if (!positionSet) {
@@ -127,14 +135,15 @@ public class SettingsScreen extends Screen {
         recalcPositions();
         invalidateCache();
 
+        openAnim = 0.85f;
+        openLastNs = 0L;
+
         searchBox = new EditBox(font, sbX + 14, sbY + (SBH - 8) / 2, SBW - 17, 8, Component.empty());
         searchBox.setHint(Component.literal("search settings..."));
         searchBox.setBordered(false);
         searchBox.setMaxLength(64);
         searchBox.setResponder(s -> { scrollOffset = 0; invalidateCache(); });
         addWidget(searchBox);
-
-        buildTabs();
     }
 
     private void applyStandard() {
@@ -255,12 +264,9 @@ public class SettingsScreen extends Screen {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void buildTabs() {
-        tabSections = new List[TAB_COUNT];
-
         // ── General ──────────────────────────────────────────────────────────
-        tabSections[0] = List.of(
+        List<Section> general = List.of(
             new Section("composter", List.of(
                 te("Composter Tracker",
                     () -> DataStore.settings.composterTracker, v -> DataStore.settings.composterTracker = v)
@@ -270,17 +276,27 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.clockDisplay, v -> DataStore.settings.clockDisplay = v),
                 te("24 Hour Clock",
                     () -> DataStore.settings.clock24Hour, v -> DataStore.settings.clock24Hour = v,
+                    () -> DataStore.settings.clockDisplay, 1),
+                color("Clock Color",
+                    () -> DataStore.settings.clockColor,
+                    () -> openPicker("Clock Color",
+                            () -> DataStore.settings.clockColor,
+                            v -> DataStore.settings.clockColor = v,
+                            0xFFFFFFFF, true),
                     () -> DataStore.settings.clockDisplay, 1)
-            )),
-            new Section("placeholder", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_gen_b1, v -> DataStore.settings.ph_gen_b1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_gen_b2, v -> DataStore.settings.ph_gen_b2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_gen_b3, v -> DataStore.settings.ph_gen_b3 = v)
             ))
         );
 
         // ── Dungeon ───────────────────────────────────────────────────────────
-        tabSections[1] = List.of(
+        List<Section> dungeon = List.of(
+            new Section("gyro wand", List.of(
+                te("Gyro Wand Overlay",
+                    () -> DataStore.settings.gyroWandOverlay, v -> DataStore.settings.gyroWandOverlay = v),
+                te("Configure Gyro Wand",
+                    () -> false,
+                    v -> Minecraft.getInstance().setScreen(new GyroWandConfigScreen(this)),
+                    () -> DataStore.settings.gyroWandOverlay, 1)
+            )),
             new Section("puzzle overlay", List.of(
                 te("Puzzle Overlay",
                     () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v),
@@ -288,37 +304,28 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.puzzleOverlayAfterMort, v -> DataStore.settings.puzzleOverlayAfterMort = v,
                     null, 1)
             )),
+            new Section("auto kick", List.of(
+                te("Auto Kick",
+                    () -> DataStore.settings.autoKick, v -> {
+                        DataStore.settings.autoKick = v;
+                        if (v) com.system22.feature.misc.partycommands.PartyTracker.requestSeed(1);
+                    }),
+                te("Configure Auto Kick List",
+                    () -> false,
+                    v -> Minecraft.getInstance().setScreen(new AutoKickScreen(this)),
+                    null, 1)
+            )),
             new Section("splits", List.of(
                 te("Estimated Run Time",
                     () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
-            )),
+            ))
+        );
+
+        // ── F7/M7 ─────────────────────────────────────────────────────────────
+        List<Section> f7m7 = List.of(
             new Section("terminal tracker", List.of(
                 te("Terminal Tracker",
                     () -> DataStore.settings.terminalTracker, v -> DataStore.settings.terminalTracker = v)
-            )),
-            new Section("simon says", List.of(
-                te("SS Progress Display",
-                    () -> DataStore.settings.simonSaysProgress, v -> DataStore.settings.simonSaysProgress = v),
-                te("SS Chat Announce",
-                    () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
-                te("1/5 Message",
-                    () -> DataStore.settings.simon1Enabled, v -> DataStore.settings.simon1Enabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
-                te("2/5 Message",
-                    () -> DataStore.settings.simon2Enabled, v -> DataStore.settings.simon2Enabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
-                te("3/5 Message",
-                    () -> DataStore.settings.simon3Enabled, v -> DataStore.settings.simon3Enabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
-                te("4/5 Message",
-                    () -> DataStore.settings.simon4Enabled, v -> DataStore.settings.simon4Enabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
-                te("5/5 Message",
-                    () -> DataStore.settings.simon5Enabled, v -> DataStore.settings.simon5Enabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
-                te("Break Message",
-                    () -> DataStore.settings.simonBreakEnabled, v -> DataStore.settings.simonBreakEnabled = v,
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1)
             )),
             new Section("terminal splits", List.of(
                 te("Terminal Splits",
@@ -336,56 +343,83 @@ public class SettingsScreen extends Screen {
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
                     () -> DataStore.settings.terminalSplits, 1)
             )),
-            new Section("core times", List.of(
-                te("Core Entry Times",
-                    () -> DataStore.settings.coreTimes, v -> DataStore.settings.coreTimes = v)
+            new Section("simon says", List.of(
+                te("Simon Says Practice",
+                    () -> DataStore.settings.simonSaysPractice,
+                    v  -> DataStore.settings.simonSaysPractice = v),
+                color("First Color",
+                    () -> DataStore.settings.ssSolverColor1,
+                    () -> openPicker("First Color",
+                            () -> DataStore.settings.ssSolverColor1,
+                            v -> DataStore.settings.ssSolverColor1 = v,
+                            0x9900FF00),
+                    () -> DataStore.settings.simonSaysPractice, 1),
+                color("Second Color",
+                    () -> DataStore.settings.ssSolverColor2,
+                    () -> openPicker("Second Color",
+                            () -> DataStore.settings.ssSolverColor2,
+                            v -> DataStore.settings.ssSolverColor2 = v,
+                            0x99FF8000),
+                    () -> DataStore.settings.simonSaysPractice, 1),
+                color("Third Color",
+                    () -> DataStore.settings.ssSolverColor3,
+                    () -> openPicker("Third Color",
+                            () -> DataStore.settings.ssSolverColor3,
+                            v -> DataStore.settings.ssSolverColor3 = v,
+                            0x99FF0000),
+                    () -> DataStore.settings.simonSaysPractice, 1),
+                te("SS Progress Display",
+                    () -> DataStore.settings.simonSaysProgress, v -> DataStore.settings.simonSaysProgress = v),
+                color("SS Reset Color",
+                    () -> DataStore.settings.ssProgressResetColor,
+                    () -> openPicker("SS Reset Color",
+                            () -> DataStore.settings.ssProgressResetColor,
+                            v -> DataStore.settings.ssProgressResetColor = v,
+                            0xFFFF5555, true),
+                    () -> DataStore.settings.simonSaysProgress, 1),
+                color("SS Progress Color",
+                    () -> DataStore.settings.ssProgressProgressColor,
+                    () -> openPicker("SS Progress Color",
+                            () -> DataStore.settings.ssProgressProgressColor,
+                            v -> DataStore.settings.ssProgressProgressColor = v,
+                            0xFFFFFFFF, true),
+                    () -> DataStore.settings.simonSaysProgress, 1),
+                color("SS Completed Color",
+                    () -> DataStore.settings.ssProgressCompletedColor,
+                    () -> openPicker("SS Completed Color",
+                            () -> DataStore.settings.ssProgressCompletedColor,
+                            v -> DataStore.settings.ssProgressCompletedColor = v,
+                            0xFF55FF55, true),
+                    () -> DataStore.settings.simonSaysProgress, 1),
+                te("SS Chat Announce",
+                    () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
+                te("Config SS Chat Announce",
+                    () -> false,
+                    v -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
+                    () -> DataStore.settings.simonSaysChatAnnounce, 1)
             )),
             new Section("explosive shot", List.of(
                 te("Explosive Shot Per Enemy",
                     () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
                 te("Shows All Enemies",
                     () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
+                    () -> DataStore.settings.explosiveShot, 1),
+                color("Explosive Shot Color",
+                    () -> DataStore.settings.explosiveShotColor,
+                    () -> openPicker("Explosive Shot Color",
+                            () -> DataStore.settings.explosiveShotColor,
+                            v -> DataStore.settings.explosiveShotColor = v,
+                            0xFFFFFFFF, true),
                     () -> DataStore.settings.explosiveShot, 1)
             )),
-            new Section("auto kick", List.of(
-                te("Auto Kick",
-                    () -> DataStore.settings.autoKick, v -> DataStore.settings.autoKick = v)
-            )),
-            new Section("placeholder", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_dng_b1, v -> DataStore.settings.ph_dng_b1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_dng_b2, v -> DataStore.settings.ph_dng_b2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_dng_b3, v -> DataStore.settings.ph_dng_b3 = v)
-            )),
-            new Section("dungeon breaker", List.of(
-                te("0 Ping Dungeon Breaker",
-                    () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v,
-                    DevMode::isActive, 0),
-                te("Prevent Mining Secrets",
-                    () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
-            ))
-        );
-
-        // ── Placeholder ───────────────────────────────────────────────────────
-        tabSections[2] = List.of(
-            new Section("section a", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_plc_a1, v -> DataStore.settings.ph_plc_a1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_a2, v -> DataStore.settings.ph_plc_a2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_a3, v -> DataStore.settings.ph_plc_a3 = v)
-            )),
-            new Section("section b", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_plc_b1, v -> DataStore.settings.ph_plc_b1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_b2, v -> DataStore.settings.ph_plc_b2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_b3, v -> DataStore.settings.ph_plc_b3 = v)
-            )),
-            new Section("section c", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_plc_c1, v -> DataStore.settings.ph_plc_c1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_c2, v -> DataStore.settings.ph_plc_c2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_plc_c3, v -> DataStore.settings.ph_plc_c3 = v)
+            new Section("core times", List.of(
+                te("Core Entry Times",
+                    () -> DataStore.settings.coreTimes, v -> DataStore.settings.coreTimes = v)
             ))
         );
 
         // ── Misc ──────────────────────────────────────────────────────────────
-        tabSections[3] = List.of(
+        List<Section> misc = List.of(
             new Section("chat commands", List.of(
                 te("Chat Commands",
                     () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
@@ -443,33 +477,100 @@ public class SettingsScreen extends Screen {
                 te("Runs",
                     () -> DataStore.settings.partyRuns, v -> DataStore.settings.partyRuns = v,
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
-            )),
-            new Section("placeholder", List.of(
-                te("Placeholder", () -> DataStore.settings.ph_misc_a1, v -> DataStore.settings.ph_misc_a1 = v),
-                te("Placeholder", () -> DataStore.settings.ph_misc_a2, v -> DataStore.settings.ph_misc_a2 = v),
-                te("Placeholder", () -> DataStore.settings.ph_misc_a3, v -> DataStore.settings.ph_misc_a3 = v)
             ))
         );
+
+        // ── Dev (visible only when DevMode is active) ────────────────────────
+        List<Section> dev = List.of(
+            new Section("dungeon breaker", List.of(
+                te("Dungeon Breaker",
+                    () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v),
+                te("Prevent Mining Secrets",
+                    () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
+            )),
+            new Section("M7 block overlay", List.of(
+                te("M7 Block Replace",
+                    () -> DataStore.settings.m7BlockOverlay,
+                    v -> {
+                        DataStore.settings.m7BlockOverlay = v;
+                        com.system22.feature.dungeon.render.M7BlockOverlay.onToggle();
+                    })
+            ))
+        );
+
+        List<TabDef> built = new ArrayList<>();
+        built.add(new TabDef("general", ACC_GREEN,  DIM_GREEN,
+            new int[]{ ACC_GREEN, ACC_CYAN, ACC_ORANGE }, general));
+        built.add(new TabDef("dungeon", ACC_CYAN,   DIM_CYAN,
+            new int[]{ ACC_CYAN, ACC_GREEN, ACC_ORANGE }, dungeon));
+        built.add(new TabDef("F7/M7",   ACC_ORANGE, DIM_ORANGE,
+            new int[]{ ACC_ORANGE, ACC_GREEN, ACC_CYAN }, f7m7));
+        built.add(new TabDef("misc",    ACC_PURPLE, DIM_PURPLE,
+            new int[]{ ACC_PURPLE, ACC_CYAN, ACC_GREEN }, misc));
+        if (DevMode.isActive()) {
+            built.add(new TabDef("dev", ACC_PINK,   DIM_PINK,
+                new int[]{ ACC_PINK, ACC_PURPLE, ACC_CYAN }, dev));
+        }
+        tabs = built;
+        if (activeTab >= tabs.size()) activeTab = 0;
+    }
+
+    private void openPicker(String label, IntSupplier getter,
+                            java.util.function.IntConsumer setter, int defaultColor) {
+        openPicker(label, getter, setter, defaultColor, false);
+    }
+
+    private void openPicker(String label, IntSupplier getter,
+                            java.util.function.IntConsumer setter, int defaultColor, boolean lockAlpha) {
+        Minecraft.getInstance().setScreen(
+            new ColorPickerScreen(this, label, getter, setter, defaultColor, lockAlpha));
     }
 
     private static ToggleEntry te(String label, BooleanSupplier get, Consumer<Boolean> set) {
-        return new ToggleEntry(label, get, set, null, 0);
+        return new ToggleEntry(label, get, set, null, 0, null, null);
     }
 
     private static ToggleEntry te(String label, BooleanSupplier get, Consumer<Boolean> set,
                                   BooleanSupplier showWhen, int depth) {
-        return new ToggleEntry(label, get, set, showWhen, depth);
+        return new ToggleEntry(label, get, set, showWhen, depth, null, null);
+    }
+
+    /** Action entry — clicking invokes onClick instead of toggling. Right side shows a color swatch. */
+    private static ToggleEntry color(String label, IntSupplier swatch, Runnable onClick,
+                                     BooleanSupplier showWhen, int depth) {
+        return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, swatch);
     }
 
     // ── Render ─────────────────────────────────────────────────────────────
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        boolean devNow = DevMode.isActive();
+        if (devNow != cacheDev || tabs.isEmpty()) {
+            buildTabs();
+            cacheDev = devNow;
+            if (activeTab >= tabs.size()) activeTab = 0;
+            invalidateCache();
+        }
         tickAnimation();
         recalcPositions();
         super.render(g, mx, my, delta);
 
         g.fill(0, 0, width, height, 0xAA000000);
+
+        // ── Open animation: exp-smooth scale toward 1.0 from center ──
+        long now = System.nanoTime();
+        float dt = (openLastNs == 0L) ? 0.016f
+                : Math.max(0.001f, Math.min(0.05f, (now - openLastNs) / 1_000_000_000f));
+        openLastNs = now;
+        openAnim += (1.0f - openAnim) * (1.0f - (float) Math.exp(-14.0f * dt));
+        float cx = px + W / 2f, cy = py + H / 2f;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(cx, cy);
+        pose.scale(openAnim, openAnim);
+        pose.translate(-cx, -cy);
+
         g.fill(px, py, px + W, py + H, C_BG);
 
         renderTitleBar(g, mx, my);
@@ -483,6 +584,8 @@ public class SettingsScreen extends Screen {
         g.fill(px,         py + H - 1, px + W,     py + H,     C_BORDER);
         g.fill(px,         py,         px + 1,     py + H,     C_BORDER);
         g.fill(px + W - 1, py,         px + W,     py + H,     C_BORDER);
+
+        pose.popMatrix();
     }
 
     private void renderTitleBar(GuiGraphics g, int mx, int my) {
@@ -536,31 +639,31 @@ public class SettingsScreen extends Screen {
         g.fill(px, tabY + TAB_H - 1, px + W, tabY + TAB_H, 0xFF161616);
 
         int tx = px + 14;
-        for (int i = 0; i < TAB_COUNT; i++) {
+        int n  = tabs.size();
+        if (tabXCache.length < n) { tabXCache = new int[n]; tabWCache = new int[n]; }
+        for (int i = 0; i < n; i++) {
+            TabDef td = tabs.get(i);
             int    lw = tabWidth(i);
             tabXCache[i] = tx;
             tabWCache[i] = lw;
 
-            String  label  = TAB_LABELS[i];
-            int     accent = C_ACCENT[i];
+            String  label  = td.label();
+            int     accent = td.accent();
             boolean act    = (i == activeTab);
             int     textY  = tabY + (TAB_H - 8) / 2;
             boolean tHov   = !act && mx >= tx && mx < tx + lw && my >= tabY && my < tabY + TAB_H;
 
             if (act) {
-                // Active tab background — lighter than panel, with side borders
                 g.fill(tx, tabY + 2,              tx + lw,     tabY + TAB_H - 2, 0xFF111111);
                 g.fill(tx, tabY + 2,              tx + 1,      tabY + TAB_H - 2, 0xFF1E1E1E);
                 g.fill(tx + lw - 1, tabY + 2,     tx + lw,     tabY + TAB_H - 2, 0xFF1E1E1E);
-                // 2px accent underline
                 g.fill(tx, tabY + TAB_H - 2,      tx + lw,     tabY + TAB_H,     accent);
             } else if (tHov) {
                 g.fill(tx, tabY + 2, tx + lw, tabY + TAB_H - 2, 0xFF0A0A0A);
             }
 
-            // Dollar sign + label, with internal padding
             int labelX = tx + 12;
-            g.drawString(font, "$", labelX, textY, act ? accent : C_DOLLAR_DIM[i], false);
+            g.drawString(font, "$", labelX, textY, act ? accent : td.dollarDim(), false);
             g.drawString(font, label, labelX + font.width("$ "), textY,
                 act ? accent : (tHov ? 0xFF555555 : 0xFF2E2E2E), false);
 
@@ -574,13 +677,13 @@ public class SettingsScreen extends Screen {
     }
 
     private int tabWidth(int i) {
-        int base = font.width("$ " + TAB_LABELS[i]) + 24;  // 12px padding on each side
-        if (i == activeTab) base += 8;  // extra space for the active dot
+        int base = font.width("$ " + tabs.get(i).label()) + 24;
+        if (i == activeTab) base += 8;
         return base;
     }
 
-    private final int[] tabXCache = new int[TAB_COUNT];
-    private final int[] tabWCache = new int[TAB_COUNT];
+    private int[] tabXCache = new int[8];
+    private int[] tabWCache = new int[8];
 
     private void renderBody(GuiGraphics g, int mx, int my) {
         List<BodyItem> items     = getItems();
@@ -603,7 +706,7 @@ public class SettingsScreen extends Screen {
                 ry += SEC_H;
             } else if (item instanceof RowItem r) {
                 if (ry + ROW_H > bodyY && ry < statusY) {
-                    int[]   depths   = C_DEPTH[r.tabIdx()];
+                    int[]   depths   = tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).depth();
                     int     keyColor = depths[Math.min(r.entry().depth(), depths.length - 1)];
                     boolean on       = r.entry().get().getAsBoolean();
                     boolean hov      = mx >= px + 2 && mx < px + W - 6
@@ -617,16 +720,27 @@ public class SettingsScreen extends Screen {
                     int textY    = ry + (ROW_H - 8) / 2;
 
                     g.drawString(font, "*", caretX, textY,
-                        hov ? C_ACCENT[r.tabIdx()] : 0xFF1E1E1E, false);
+                        hov ? tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).accent() : 0xFF1E1E1E, false);
 
                     int keyX = caretX + 10;
                     g.drawString(font, r.entry().label(), keyX, textY, keyColor, false);
 
-                    String valStr = on ? "ON" : "OFF";
-                    int    valX   = px + W - 14 - font.width(valStr);
-                    int    keyEnd = keyX + font.width(r.entry().label());
-                    drawDots(g, keyEnd + 3, valX - 3, textY + 4, 0xFF181818);
-                    g.drawString(font, valStr, valX, textY, on ? C_VAL_ON : C_VAL_OFF, false);
+                    int keyEnd = keyX + font.width(r.entry().label());
+                    if (r.entry().swatch() != null) {
+                        // Solid color swatch, alpha composites over the row background.
+                        int argb = r.entry().swatch().getAsInt();
+                        int swW  = 9, swH = 9;
+                        int swX2 = px + W - 14;
+                        int swX1 = swX2 - swW;
+                        int sy   = textY - 1;
+                        drawDots(g, keyEnd + 3, swX1 - 3, textY + 4, 0xFF181818);
+                        g.fill(swX1, sy, swX2, sy + swH, argb);
+                    } else {
+                        String valStr = on ? "ON" : "OFF";
+                        int    valX   = px + W - 14 - font.width(valStr);
+                        drawDots(g, keyEnd + 3, valX - 3, textY + 4, 0xFF181818);
+                        g.drawString(font, valStr, valX, textY, on ? C_VAL_ON : C_VAL_OFF, false);
+                    }
                 }
                 ry += ROW_H;
             }
@@ -765,9 +879,8 @@ public class SettingsScreen extends Screen {
         String         q   = rawQ.toLowerCase().trim();
         List<BodyItem> out = new ArrayList<>();
         if (!q.isEmpty()) {
-            // Search across all tabs
-            for (int t = 0; t < TAB_COUNT; t++) {
-                for (Section sec : tabSections[t]) {
+            for (int t = 0; t < tabs.size(); t++) {
+                for (Section sec : tabs.get(t).sections()) {
                     List<RowItem> hits = new ArrayList<>();
                     for (ToggleEntry e : sec.entries())
                         if (e.label().toLowerCase().contains(q))
@@ -776,7 +889,7 @@ public class SettingsScreen extends Screen {
                 }
             }
         } else {
-            for (Section sec : tabSections[activeTab]) {
+            for (Section sec : tabs.get(activeTab).sections()) {
                 out.add(new SecItem(sec.name()));
                 for (ToggleEntry e : sec.entries()) {
                     if (e.showWhen() != null && !e.showWhen().getAsBoolean()) continue;
@@ -855,7 +968,7 @@ public class SettingsScreen extends Screen {
         // Tab bar
         int tabBarY = py + TH;
         if (my >= tabBarY && my < tabBarY + TAB_H) {
-            for (int i = 0; i < TAB_COUNT; i++) {
+            for (int i = 0; i < tabs.size(); i++) {
                 if (mx >= tabXCache[i] && mx < tabXCache[i] + tabWCache[i]) {
                     if (i != activeTab) switchTab(i);
                     return true;
@@ -893,9 +1006,13 @@ public class SettingsScreen extends Screen {
                 if (item instanceof RowItem r) {
                     if (mx >= px + 2 && mx < px + W - 6
                      && my >= Math.max(ry, bodyY) && my < Math.min(ry + ROW_H, statusY)) {
-                        r.entry().set().accept(!r.entry().get().getAsBoolean());
-                        DataStore.saveSettings();
-                        invalidateCache();
+                        if (r.entry().onClick() != null) {
+                            r.entry().onClick().run();
+                        } else {
+                            r.entry().set().accept(!r.entry().get().getAsBoolean());
+                            DataStore.saveSettings();
+                            invalidateCache();
+                        }
                         return true;
                     }
                     ry += ROW_H;
@@ -1028,6 +1145,7 @@ public class SettingsScreen extends Screen {
     private record SecItem(String name)                      implements BodyItem {}
     private record RowItem(ToggleEntry entry, int tabIdx)    implements BodyItem {}
     private record ToggleEntry(String label, BooleanSupplier get, Consumer<Boolean> set,
-                               BooleanSupplier showWhen, int depth) {}
+                               BooleanSupplier showWhen, int depth,
+                               Runnable onClick, IntSupplier swatch) {}
     private record Section(String name, List<ToggleEntry> entries) {}
 }

@@ -1,69 +1,52 @@
 package com.system22.feature.dungeon.render;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Replaces hardcoded M7 blocks via the LevelSlice mixin in
+ * {@code com.system22.mixin.SodiumLevelSliceMixin}. The mixin reads
+ * {@link #OVERRIDES} when {@link #isActive()} returns true.
+ *
+ * Toggle the setting → call {@link #onToggle()} to flush chunk meshes.
+ */
 public final class M7BlockOverlay {
 
-    private static final Map<BlockPos, BlockState> OVERLAY = new HashMap<>();
+    public static final Map<BlockPos, BlockState> OVERRIDES = new HashMap<>();
 
     static {
-        BlockState pbb = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        BlockState pbb  = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
         BlockState gild = Blocks.GILDED_BLACKSTONE.defaultBlockState();
-        OVERLAY.put(new BlockPos(55, 63, 113), pbb);
-        OVERLAY.put(new BlockPos(55, 63, 114), pbb);
-        OVERLAY.put(new BlockPos(55, 63, 115), pbb);
-        OVERLAY.put(new BlockPos(53, 63, 113), pbb);
-        OVERLAY.put(new BlockPos(53, 63, 114), pbb);
-        OVERLAY.put(new BlockPos(53, 63, 115), pbb);
-        OVERLAY.put(new BlockPos(54, 63, 115), pbb);
-        OVERLAY.put(new BlockPos(54, 63, 114), gild);
-        OVERLAY.put(new BlockPos(54, 63, 113), pbb);
+        OVERRIDES.put(new BlockPos(55, 63, 113), pbb);
+        OVERRIDES.put(new BlockPos(55, 63, 114), pbb);
+        OVERRIDES.put(new BlockPos(55, 63, 115), pbb);
+        OVERRIDES.put(new BlockPos(53, 63, 113), pbb);
+        OVERRIDES.put(new BlockPos(53, 63, 114), pbb);
+        OVERRIDES.put(new BlockPos(53, 63, 115), pbb);
+        OVERRIDES.put(new BlockPos(54, 63, 115), pbb);
+        OVERRIDES.put(new BlockPos(54, 63, 114), gild);
+        OVERRIDES.put(new BlockPos(54, 63, 113), pbb);
     }
 
     private M7BlockOverlay() {}
 
-    public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(M7BlockOverlay::render);
+    public static boolean isActive() {
+        return DataStore.settings.m7BlockOverlay;
     }
 
+    public static void register() {}
     public static void onWorldLoad() {}
+    public static void onDisconnect() {}
 
-    private static void render(WorldRenderContext ctx) {
-        if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
-
+    /** Call after flipping the setting so Sodium re-meshes affected chunks. */
+    public static void onToggle() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-
-        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
-        PoseStack ps = ctx.matrices();
-
-        for (Map.Entry<BlockPos, BlockState> e : OVERLAY.entrySet()) {
-            BlockPos pos = e.getKey();
-            // Only draw where there's a real block — overlay it. Air → unrender.
-            if (mc.level.getBlockState(pos).isAir()) continue;
-            BlockState state = e.getValue();
-            ps.pushPose();
-            // Inflate by 0.002 around the block center so we beat z-fighting
-            // against the real block underneath.
-            ps.translate(pos.getX() - cam.x - 0.0125, pos.getY() - cam.y - 0.0125, pos.getZ() - cam.z - 0.0125);
-            ps.scale(1.025f, 1.025f, 1.025f);
-            dispatcher.renderSingleBlock(state, ps, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            ps.popPose();
-        }
+        if (mc.levelRenderer != null) mc.levelRenderer.allChanged();
     }
 }

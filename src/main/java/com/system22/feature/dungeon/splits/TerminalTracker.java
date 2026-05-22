@@ -136,6 +136,8 @@ public class TerminalTracker {
         handleProgressLine(text);
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         inGoldorPhase = false;
         phase         = 0;

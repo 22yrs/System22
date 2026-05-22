@@ -20,6 +20,11 @@ repositories {
         name = 'ParchmentMC'
         url = 'https://maven.parchmentmc.org'
     }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
@@ -33,6 +38,9 @@ dependencies {
 
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Compile-only so we can use Sodium types in our mixin signatures.
+    modCompileOnly "maven.modrinth:sodium:mc1.21.11-0.8.7-fabric"
 }
 
 processResources {

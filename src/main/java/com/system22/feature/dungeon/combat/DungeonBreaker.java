@@ -58,14 +58,14 @@ public class DungeonBreaker {
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
         if (customData == null) return false;
         CompoundTag tag = customData.copyTag();
-        return tag.getCompound("ExtraAttributes")
-            .flatMap(extra -> extra.getString("id"))
+        return tag.getString("id")
+            .or(() -> tag.getCompound("ExtraAttributes").flatMap(e -> e.getString("id")))
             .map("DUNGEONBREAKER"::equals)
             .orElse(false);
     }
 
     public static boolean isBlacklistActive() {
-        return DevMode.isActive() && DataStore.settings.dungeonBreakerBlacklist;
+        return DevMode.isActive() && DataStore.settings.dungeonBreakerBlacklist && holdsDungeonBreaker();
     }
 
     // Returns true if attacks on this block should be suppressed

@@ -505,6 +505,8 @@ public class DungeonSplits {
         return String.format("%.2fs", ms / 1000.0);
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         if (runActive) endRun();
         runActive    = false;

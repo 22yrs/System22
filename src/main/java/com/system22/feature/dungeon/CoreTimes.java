@@ -13,13 +13,11 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * F7/M7 P3 Core entry timer. Times each party member's arrival into the
- * Core room after the entrance opens. Local chat only — no party chat.
+ * F7/M7 P3 Core entry timer. Ported 1:1 from System22 1.8.9 (CoreTimes.js).
+ * Times each party member's arrival into the Core room after the entrance opens.
  *
  * Trigger: "The Core entrance is opening!"
  * Stop:    Goldor "...." dialogue, Necron intro lines, or world unload.
- *
- * Ported from System22 1.8.9 (CoreTimes.js). AABB and timing model retained.
  */
 public class CoreTimes {
 
@@ -42,6 +40,8 @@ public class CoreTimes {
     private static Long allPlayersInCoreTime = null;
     private static String lastPlayerIn = null;
     private static double lastPlayerTime = 0;
+    private static double delaybetweenscanandstart = 0;
+    private static boolean accountfortpsdifference = false;
     private static final Map<String, Double> playerTimes = new LinkedHashMap<>();
 
     public static void register() {
@@ -52,6 +52,8 @@ public class CoreTimes {
         resetState();
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.coreTimes) return;
 
@@ -59,13 +61,10 @@ public class CoreTimes {
             resetState();
             timesincep3done = System.currentTimeMillis();
             p3done = true;
-            snapshotAlreadyInside();
+            accountfortpsdifference = true;
             return;
         }
         if (msg.contains("[BOSS] Goldor: ....") || NECRON_RESET.matcher(msg).find()) {
-            // Flush any times we got before resetting — if we never reached
-            // EXPECTED_PARTY_SIZE the tick path will never have printed.
-            flushAndPrint();
             resetState();
         }
     }
@@ -76,8 +75,23 @@ public class CoreTimes {
 
         long now = System.currentTimeMillis();
 
+        if (accountfortpsdifference) {
+            accountfortpsdifference = false;
+            delaybetweenscanandstart = ((now - timesincep3done) / 1000.0) + 0.001;
+        }
+
+        ClientPacketListener conn = mc.getConnection();
+
         for (AbstractClientPlayer p : mc.level.players()) {
             if (p.isInvisible()) continue;
+
+            // Filter NPCs / fake entities — Hypixel marks them with ping = 1.
+            // Only drop when we positively confirm latency == 1; if PlayerInfo
+            // is missing, keep the player rather than silently dropping them.
+            if (conn != null) {
+                PlayerInfo info = conn.getPlayerInfo(p.getUUID());
+                if (info != null && info.getLatency() == 1) continue;
+            }
 
             double x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < MIN_X || x >= MAX_X) continue;
@@ -87,7 +101,7 @@ public class CoreTimes {
             String name = p.getGameProfile().name();
             if (playerTimes.containsKey(name)) continue;
 
-            double time = (now - timesincep3done) / 1000.0;
+            double time = ((now - timesincep3done) / 1000.0) - delaybetweenscanandstart;
             if (time < 0) time = 0;
             time = Math.round(time * 1000.0) / 1000.0;
             playerTimes.put(name, time);
@@ -103,45 +117,33 @@ public class CoreTimes {
         if (allPlayersInCoreTime != null && now - allPlayersInCoreTime >= 1000 && !sentmsg) {
             flushAndPrint();
             p3done = false;
-            return;
-        }
-
-        // Failsafe: flush 20s after arming so we never go fully silent if a
-        // player is filtered out / off-mesh / lagging.
-        if (!sentmsg && now - timesincep3done >= 20_000L) {
-            flushAndPrint();
-            p3done = false;
         }
     }
 
     private static void flushAndPrint() {
         if (sentmsg || playerTimes.isEmpty()) return;
         sentmsg = true;
-        playerTimes.entrySet().stream()
-            .filter(e -> !e.getKey().equals(lastPlayerIn)) // last printed separately below
-            .sorted(Map.Entry.comparingByValue())          // quickest → slowest
-            .forEach(e -> {
-                double t = e.getValue();
+
+        // Solo / single-entrant: print just the "entered core" line so we don't
+        // duplicate the same name on both lines.
+        if (playerTimes.size() == 1) {
+            playerTimes.forEach((name, t) -> {
                 String color = t < 1.0 ? "§a" : t < 2.0 ? "§e" : "§c";
                 ChatUtil.msg(String.format("§b%s §fentered core in %s%.3f §fseconds.",
-                    e.getKey(), color, t));
+                    name, color, t));
             });
+            return;
+        }
+
+        playerTimes.forEach((name, t) -> {
+            if (name.equals(lastPlayerIn)) return; // printed separately below
+            String color = t < 1.0 ? "§a" : t < 2.0 ? "§e" : "§c";
+            ChatUtil.msg(String.format("§b%s §fentered core in %s%.3f §fseconds.",
+                name, color, t));
+        });
         if (lastPlayerIn != null) {
             ChatUtil.msg(String.format("§b%s §fwas last to enter core at §c%.3fs§f.",
                 lastPlayerIn, lastPlayerTime));
-        }
-    }
-
-    private static void snapshotAlreadyInside() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        for (AbstractClientPlayer p : mc.level.players()) {
-            if (p.isInvisible()) continue;
-            double x = p.getX(), y = p.getY(), z = p.getZ();
-            if (x < MIN_X || x >= MAX_X) continue;
-            if (y < MIN_Y || y >= MAX_Y) continue;
-            if (z < MIN_Z || z >= MAX_Z) continue;
-            playerTimes.put(p.getGameProfile().name(), 0.0);
         }
     }
 
@@ -168,5 +170,7 @@ public class CoreTimes {
         allPlayersInCoreTime = null;
         lastPlayerIn = null;
         lastPlayerTime = 0;
+        delaybetweenscanandstart = 0;
+        accountfortpsdifference = false;
     }
 }

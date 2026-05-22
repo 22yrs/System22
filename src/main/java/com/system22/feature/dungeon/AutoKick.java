@@ -2,6 +2,7 @@ package com.system22.feature.dungeon;
 
 import com.google.gson.JsonParser;
 import com.system22.data.DataStore;
+import com.system22.feature.misc.partycommands.PartyTracker;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
@@ -34,9 +35,12 @@ public class AutoKick {
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
-    // UUID cache: name (lowercase) → [uuid, timestamp]
-    private static final java.util.Map<String, Object[]> UUID_CACHE = new java.util.HashMap<>();
+    // UUID cache: name (lowercase) → UuidCacheEntry
+    private static final java.util.concurrent.ConcurrentHashMap<String, UuidCacheEntry> UUID_CACHE
+        = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long CACHE_TTL_MS = 10 * 60 * 1000L; // 10 minutes
+
+    private record UuidCacheEntry(String uuid, long timestamp) {}
 
     // ── Entry point ────────────────────────────────────────────────────────
 
@@ -50,11 +54,15 @@ public class AutoKick {
             String uuid = fetchUuidFromMojang(name);
             if (uuid == null) return;
             if (!DataStore.settings.kickList.containsKey(uuid)) return;
-            long delayMs = ThreadLocalRandom.current().nextLong(150, 501); // 150–500ms
+            boolean leader = PartyTracker.isLeader();
+            // No delay needed for direct /p kick; PartyCommands fallback still gets a jitter to avoid rate-limit
+            long delayMs = leader ? 0L : ThreadLocalRandom.current().nextLong(150, 501);
             SCHEDULER.schedule(() ->
                 Minecraft.getInstance().execute(() -> {
                     var conn = Minecraft.getInstance().getConnection();
-                    if (conn != null) conn.sendCommand("pc !kick " + name);
+                    if (conn == null) return;
+                    if (leader) conn.sendCommand("p kick " + name);
+                    else        conn.sendCommand("pc !kick " + name);
                 }),
             delayMs, TimeUnit.MILLISECONDS);
         });
@@ -83,22 +91,28 @@ public class AutoKick {
     }
 
     public static void removePlayer(String ign) {
-        String uuid = null;
-        String storedName = null;
-        for (var entry : DataStore.settings.kickList.entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(ign)) {
-                uuid      = entry.getKey();
-                storedName = entry.getValue();
-                break;
+        SCHEDULER.execute(() -> {
+            String uuid = null;
+            String storedName = null;
+            for (var entry : DataStore.settings.kickList.entrySet()) {
+                if (entry.getValue().equalsIgnoreCase(ign)) {
+                    uuid       = entry.getKey();
+                    storedName = entry.getValue();
+                    break;
+                }
             }
-        }
-        if (uuid == null) {
-            ChatUtil.msg("§e" + ign + " §cwas not in the auto-kick list.");
-            return;
-        }
-        DataStore.settings.kickList.remove(uuid);
-        DataStore.saveSettings();
-        ChatUtil.msg("§aRemoved §e" + storedName + " §afrom auto-kick list.");
+            final String finalStored = storedName;
+            final String finalUuid   = uuid;
+            if (finalUuid == null) {
+                Minecraft.getInstance().execute(() ->
+                    ChatUtil.msg("§e" + ign + " §cwas not in the auto-kick list."));
+                return;
+            }
+            DataStore.settings.kickList.remove(finalUuid);
+            DataStore.saveSettings();
+            Minecraft.getInstance().execute(() ->
+                ChatUtil.msg("§aRemoved §e" + finalStored + " §afrom auto-kick list."));
+        });
     }
 
     public static void listPlayers() {
@@ -159,9 +173,9 @@ public class AutoKick {
 
     private static String fetchUuidFromMojang(String name) {
         String key = name.toLowerCase();
-        Object[] cached = UUID_CACHE.get(key);
-        if (cached != null && System.currentTimeMillis() - (long) cached[1] < CACHE_TTL_MS)
-            return (String) cached[0];
+        UuidCacheEntry cached = UUID_CACHE.get(key);
+        if (cached != null && System.currentTimeMillis() - cached.timestamp() < CACHE_TTL_MS)
+            return cached.uuid();
         try {
             var req  = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + name))
@@ -171,7 +185,7 @@ public class AutoKick {
             if (resp.statusCode() != 200) return null;
             String uuid = JsonParser.parseString(resp.body()).getAsJsonObject()
                     .get("id").getAsString();
-            UUID_CACHE.put(key, new Object[]{uuid, System.currentTimeMillis()});
+            UUID_CACHE.put(key, new UuidCacheEntry(uuid, System.currentTimeMillis()));
             return uuid;
         } catch (Exception e) {
             return null;

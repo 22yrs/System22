@@ -17,24 +17,28 @@ public class SimonSaysProgressDisplay {
             if (mc.options.hideGui) return;
             if (SimonSaysTracker.isCompletedDisplayActive()) {
                 renderAt(g, mc, "SS Completed",
-                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFF55FF55);
+                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                    DataStore.settings.ssProgressCompletedColor);
                 return;
             }
             if (SimonSaysTracker.isResetDisplayActive()) {
                 renderAt(g, mc, "SS RESET!",
-                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFFFF5555);
+                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                    DataStore.settings.ssProgressResetColor);
                 return;
             }
             int total = SimonSaysTracker.getSolutionTotal();
             if (total <= 0) return;
             renderAt(g, mc, "SS at " + total + "/5",
-                DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFFFFFFFF);
+                DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                DataStore.settings.ssProgressProgressColor);
         });
     }
 
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {
         renderAt(g, mc, "SS at 3/5",
-            DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale, 0xFFFFFFFF);
+            DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+            DataStore.settings.ssProgressProgressColor);
     }
 
     public static int previewWidth(Minecraft mc) {

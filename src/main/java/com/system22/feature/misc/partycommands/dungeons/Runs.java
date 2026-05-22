@@ -1,7 +1,6 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
 import com.google.gson.JsonObject;
-import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyUtil;
 import com.system22.util.ChatUtil;
 
@@ -23,15 +22,9 @@ public class Runs {
     private static final String[] KUUDRA_KEYS   = { "none", "hot", "burning", "fiery", "infernal" };
     private static final String[] KUUDRA_LABELS  = { "T1", "T2", "T3", "T4", "T5" };
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         Matcher m = RUNS_CMD.matcher(text);
         if (!m.matches()) return false;
-
-        String apiKey = DataStore.settings.hypixelApiKey;
-        if (apiKey == null || apiKey.isBlank()) {
-            ChatUtil.msg("§cNo API key — run §e/22 key <key> §cto set one.");
-            return true;
-        }
 
         String sender = m.group(1);
 
@@ -55,24 +48,22 @@ public class Runs {
             else               { target = a;   floorArg = null; }
         }
 
-        handleRuns(target, floorArg);
+        handleRuns(target, floorArg, replyTarget);
         return true;
     }
 
-    private static void handleRuns(String ign, String floorArg) {
-        String apiKey = DataStore.settings.hypixelApiKey;
-
+    private static void handleRuns(String ign, String floorArg, String replyTarget) {
         // Kuudra tier
         if (floorArg != null && KUUDRA_ARG.matcher(floorArg).matches()) {
             int tier = Character.getNumericValue(floorArg.charAt(1)) - 1; // t1=0, t5=4
             String key = KUUDRA_KEYS[tier];
             String lbl = KUUDRA_LABELS[tier];
-            PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+            PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
                 long count = extractKuudraRuns(member, key);
                 String out = count < 0
                     ? ign + " has no " + lbl + " Kuudra runs"
                     : ign + " has " + count + " " + lbl + " Kuudra Runs";
-                PartyUtil.sendDelayed("pc " + out);
+                PartyUtil.sendDelayed("pc " + out, replyTarget);
             });
             return;
         }
@@ -89,12 +80,12 @@ public class Runs {
             else { ChatUtil.msg("§cInvalid — use e, f1–f7, m1–m7, or t1–t5"); return; }
         }
 
-        PartyUtil.fetchProfiles(ign, apiKey, (uuid, member) -> {
+        PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long count = extractDungeonRuns(member, dng, fl);
             String out = count < 0
                 ? ign + " has no " + lbl + " runs"
                 : ign + " has " + count + " " + lbl + " Runs";
-            PartyUtil.sendDelayed("pc " + out);
+            PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }
 

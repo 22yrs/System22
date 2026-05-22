@@ -4,130 +4,193 @@ import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Auto-Kick list screen. Styled after GyroWandConfigScreen.
+ */
 public class AutoKickScreen extends Screen {
 
-    private static final int PANEL_W      = 190;
-    private static final int ITEMS_PER_PAGE = 10;
-    private static final int ITEM_H       = 13;
-    private static final int PAD          = 8;
+    private static final int C_BG       = 0xFF0D0D0D;
+    private static final int C_BORDER   = 0xFF1C1C1C;
+    private static final int C_TITLEBAR = 0xFF141414;
+    private static final int C_VAL_ON   = 0xFFD8D8D8;
+
+    private static final int ACC       = 0xFF5DA9FF;
+    private static final int ACC_KEY   = 0xFF4AF068;
+    private static final int ACC_KICK  = 0xFFFF5555;
+    private static final int ACC_KICK_H= 0xFFFF8888;
+    private static final int ACC_KICK_D= 0xFF552222;
+
+    private static final int W              = 520;
+    private static final int TITLE_H        = 22;
+    private static final int PAD            = 10;
+    private static final int ROW_H          = 18;
+    private static final int LABEL_X        = 18;
+    private static final int BTN_H          = 16;
+    private static final int ITEMS_PER_PAGE = 12;
+    private static final int X_BTN_W        = 18;
 
     private final Screen parent;
-    private int page = 0;
-
-    // Recomputed each frame
     private int px, py, panelH;
+    private int page = 0;
     private List<String> pageUuids = new ArrayList<>();
     private int totalPages = 1;
 
     public AutoKickScreen(Screen parent) {
-        super(Component.literal("Auto-Kick List"));
+        super(Component.literal("Auto-Kick"));
         this.parent = parent;
     }
 
     @Override public boolean isPauseScreen()    { return false; }
     @Override public boolean shouldCloseOnEsc() { return false; }
 
-    // ── Render ─────────────────────────────────────────────────────────────
+    @Override
+    protected void init() {
+        recomputeLayout();
+    }
+
+    private void recomputeLayout() {
+        panelH = TITLE_H + PAD + ITEMS_PER_PAGE * ROW_H + PAD + BTN_H + PAD + BTN_H + PAD;
+        px = (width  - W) / 2;
+        py = (height - panelH) / 2;
+    }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
-        super.render(g, mx, my, delta);
-        Minecraft mc = Minecraft.getInstance();
+        recomputeLayout();
 
-        // Snapshot the list so it doesn't change mid-render
-        List<String> allUuids = new ArrayList<>(DataStore.settings.kickList.keySet());
-        totalPages = Math.max(1, (allUuids.size() + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
+        // Snapshot list
+        List<String> all = new ArrayList<>(DataStore.settings.kickList.keySet());
+        totalPages = Math.max(1, (all.size() + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
         page = Math.min(page, totalPages - 1);
-
+        if (page < 0) page = 0;
         int from = page * ITEMS_PER_PAGE;
-        int to   = Math.min(from + ITEMS_PER_PAGE, allUuids.size());
-        pageUuids = allUuids.subList(from, to);
+        int to   = Math.min(from + ITEMS_PER_PAGE, all.size());
+        pageUuids = all.subList(from, to);
 
-        // Panel height: title + items + nav
-        panelH = PAD + 14 + PAD + (pageUuids.size() * ITEM_H) + PAD + 12 + PAD;
-        px = (width  - PANEL_W) / 2;
-        py = (height - panelH) / 2;
+        // Dim + frame
+        g.fill(0, 0, width, height, 0x80000000);
+        g.fill(px - 1, py - 1, px + W + 1, py + panelH + 1, C_BORDER);
+        g.fill(px, py, px + W, py + panelH, C_BG);
 
-        // Background
-        g.fill(px, py, px + PANEL_W, py + panelH, 0xFF000000);
+        // Title bar
+        g.fill(px, py, px + W, py + TITLE_H, C_TITLEBAR);
+        int dy = py + TITLE_H / 2;
+        drawCircle(g, px + 12, dy, 0xFFFF5F56);
+        drawCircle(g, px + 26, dy, 0xFFFFBD2E);
+        drawCircle(g, px + 40, dy, 0xFF27C93F);
+        String title = "// auto-kick (" + all.size() + ")";
+        g.drawString(font, title, px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
-        // Border
-        g.fill(px,              py,              px + PANEL_W, py + 1,           0xFF2D2D2D);
-        g.fill(px,              py + panelH - 1, px + PANEL_W, py + panelH,      0xFF2D2D2D);
-        g.fill(px,              py,              px + 1,        py + panelH,      0xFF2D2D2D);
-        g.fill(px + PANEL_W - 1, py,             px + PANEL_W, py + panelH,      0xFF2D2D2D);
+        // Rows
+        int listTop = py + TITLE_H + PAD;
+        for (int i = 0; i < ITEMS_PER_PAGE; i++) {
+            int ry = listTop + i * ROW_H;
+            int textY = ry + (ROW_H - 8) / 2;
 
-        // Title
-        String title = "Auto-Kick List (" + allUuids.size() + ")";
-        g.drawString(mc.font, title, px + PAD, py + PAD, 0xFFFFFFFF, false);
+            if (i < pageUuids.size()) {
+                String uuid = pageUuids.get(i);
+                String name = DataStore.settings.kickList.getOrDefault(uuid, uuid);
 
-        // Divider under title
-        g.fill(px + PAD, py + PAD + 12, px + PANEL_W - PAD, py + PAD + 13, 0xFF2D2D2D);
+                boolean rowHov = mx >= px + 2 && mx < px + W - 2 && my >= ry && my < ry + ROW_H;
+                if (rowHov) g.fill(px + 2, ry, px + W - 2, ry + ROW_H, 0xFF111111);
 
-        // Names + [x] buttons
-        int namesY = py + PAD + 14 + PAD;
-        for (int i = 0; i < pageUuids.size(); i++) {
-            String uuid = pageUuids.get(i);
-            String name = DataStore.settings.kickList.getOrDefault(uuid, uuid);
-            int iy = namesY + i * ITEM_H;
+                g.drawString(font, "*",  px + PAD,     textY, ACC,     false);
+                g.drawString(font, name, px + LABEL_X, textY, ACC_KEY, false);
 
-            g.drawString(mc.font, name, px + PAD, iy + 2, 0xFFFF5555, false);
-
-            // [x] hover highlight
-            boolean xHov = mx >= px + PANEL_W - PAD - 12 && mx < px + PANEL_W - PAD
-                        && my >= iy && my < iy + ITEM_H;
-            g.drawString(mc.font, "[x]", px + PANEL_W - PAD - 12, iy + 2,
-                    xHov ? 0xFFFF3333 : 0xFF882222, false);
+                // [x] button on right
+                int bx = px + W - PAD - X_BTN_W;
+                int by = ry + (ROW_H - 10) / 2;
+                boolean xHov = mx >= bx && mx < bx + X_BTN_W && my >= ry && my < ry + ROW_H;
+                g.renderOutline(bx, by, X_BTN_W, 10, xHov ? ACC_KICK_H : ACC_KICK_D);
+                int tw = font.width("x");
+                g.drawString(font, "x", bx + (X_BTN_W - tw) / 2, by + 1,
+                        xHov ? ACC_KICK_H : ACC_KICK, false);
+            }
         }
 
-        // Navigation arrows + page indicator
-        int navY = py + panelH - PAD - 12;
+        // Empty-state hint
+        if (all.isEmpty()) {
+            String hint = "list is empty — use /system22 autokick add <ign>";
+            int hw = font.width(hint);
+            g.drawString(font, hint, px + (W - hw) / 2,
+                    listTop + (ITEMS_PER_PAGE * ROW_H - 8) / 2, 0xFF555555, false);
+        }
+
+        // Page nav row
+        int navY = py + panelH - PAD - BTN_H - PAD - BTN_H;
         String pageStr = (page + 1) + " / " + totalPages;
-        int pageStrW = mc.font.width(pageStr);
+        int psw = font.width(pageStr);
 
         boolean prevHov = page > 0
-                && mx >= px + PAD && mx < px + PAD + 8
-                && my >= navY && my < navY + 12;
+                && mx >= px + PAD && mx < px + PAD + 40
+                && my >= navY && my < navY + BTN_H;
         boolean nextHov = page < totalPages - 1
-                && mx >= px + PANEL_W - PAD - 8 && mx < px + PANEL_W - PAD
-                && my >= navY && my < navY + 12;
+                && mx >= px + W - PAD - 40 && mx < px + W - PAD
+                && my >= navY && my < navY + BTN_H;
 
-        g.drawString(mc.font, "<", px + PAD, navY,
-                page > 0 ? (prevHov ? 0xFFFFFFFF : 0xFF888888) : 0xFF333333, false);
-        g.drawString(mc.font, pageStr, (width - pageStrW) / 2, navY, 0xFF666666, false);
-        g.drawString(mc.font, ">", px + PANEL_W - PAD - mc.font.width(">"), navY,
-                page < totalPages - 1 ? (nextHov ? 0xFFFFFFFF : 0xFF888888) : 0xFF333333, false);
+        drawNavButton(g, px + PAD,          navY, 40, BTN_H, "< prev", prevHov, page > 0);
+        drawNavButton(g, px + W - PAD - 40, navY, 40, BTN_H, "next >", nextHov, page < totalPages - 1);
+        g.drawString(font, pageStr, px + (W - psw) / 2, navY + (BTN_H - 8) / 2, C_VAL_ON, false);
+
+        // Done button
+        int btnY = py + panelH - PAD - BTN_H;
+        drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
+
+        super.render(g, mx, my, delta);
     }
 
-    // ── Input ──────────────────────────────────────────────────────────────
+    private void drawButton(GuiGraphics g, int x, int y, int w, int h, String txt, int mx, int my) {
+        boolean hov = mx >= x && mx < x + w && my >= y && my < y + h;
+        g.fill(x, y, x + w, y + h, hov ? 0xFF1A1A1A : 0xFF111111);
+        g.renderOutline(x, y, w, h, hov ? ACC : C_BORDER);
+        int tw = font.width(txt);
+        g.drawString(font, txt, x + (w - tw) / 2, y + (h - 8) / 2, hov ? ACC : C_VAL_ON, false);
+    }
+
+    private void drawNavButton(GuiGraphics g, int x, int y, int w, int h, String txt, boolean hov, boolean enabled) {
+        g.fill(x, y, x + w, y + h, enabled && hov ? 0xFF1A1A1A : 0xFF111111);
+        g.renderOutline(x, y, w, h, enabled ? (hov ? ACC : C_BORDER) : 0xFF222222);
+        int tw = font.width(txt);
+        int col = enabled ? (hov ? ACC : C_VAL_ON) : 0xFF444444;
+        g.drawString(font, txt, x + (w - tw) / 2, y + (h - 8) / 2, col, false);
+    }
+
+    private static void drawCircle(GuiGraphics g, int cx, int cy, int color) {
+        g.fill(cx - 2, cy - 1, cx + 3, cy + 2, color);
+        g.fill(cx - 1, cy - 2, cx + 2, cy + 3, color);
+    }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        double mx = event.x();
-        double my = event.y();
-        Minecraft mc = Minecraft.getInstance();
+        int mx = (int) event.x(), my = (int) event.y();
+        if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
 
-        // Click outside panel → close
-        if (mx < px || mx >= px + PANEL_W || my < py || my >= py + panelH) {
-            DataStore.saveSettings();
-            mc.setScreen(parent);
-            return true;
+        // Traffic-light close (red circle)
+        int dy = py + TITLE_H / 2;
+        if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) {
+            onClose(); return true;
+        }
+        // Click outside → close
+        if (mx < px || mx >= px + W || my < py || my >= py + panelH) {
+            onClose(); return true;
         }
 
-        int namesY = py + PAD + 14 + PAD;
+        // Row [x] hits
+        int listTop = py + TITLE_H + PAD;
         for (int i = 0; i < pageUuids.size(); i++) {
-            int iy = namesY + i * ITEM_H;
-            if (mx >= px + PANEL_W - PAD - 12 && mx < px + PANEL_W - PAD
-                    && my >= iy && my < iy + ITEM_H) {
+            int ry = listTop + i * ROW_H;
+            int bx = px + W - PAD - X_BTN_W;
+            if (mx >= bx && mx < bx + X_BTN_W && my >= ry && my < ry + ROW_H) {
                 DataStore.settings.kickList.remove(pageUuids.get(i));
                 DataStore.saveSettings();
-                // clamp page if last item on last page removed
                 int remaining = DataStore.settings.kickList.size();
                 int newTotal  = Math.max(1, (remaining + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
                 page = Math.min(page, newTotal - 1);
@@ -135,29 +198,39 @@ public class AutoKickScreen extends Screen {
             }
         }
 
-        // Arrow navigation
-        int navY = py + panelH - PAD - 12;
-        if (my >= navY && my < navY + 12) {
-            if (mx >= px + PAD && mx < px + PAD + 8 && page > 0) {
-                page--;
-                return true;
+        // Page nav
+        int navY = py + panelH - PAD - BTN_H - PAD - BTN_H;
+        if (my >= navY && my < navY + BTN_H) {
+            if (mx >= px + PAD && mx < px + PAD + 40 && page > 0) {
+                page--; return true;
             }
-            if (mx >= px + PANEL_W - PAD - 8 && mx < px + PANEL_W - PAD && page < totalPages - 1) {
-                page++;
-                return true;
+            if (mx >= px + W - PAD - 40 && mx < px + W - PAD && page < totalPages - 1) {
+                page++; return true;
             }
+        }
+
+        // Done
+        int btnY = py + panelH - PAD - BTN_H;
+        if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
+            onClose(); return true;
         }
 
         return true;
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-            DataStore.saveSettings();
-            Minecraft.getInstance().setScreen(parent);
-            return true;
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_ENTER) {
+            onClose(); return true;
         }
-        return true;
+        if (event.key() == GLFW.GLFW_KEY_LEFT  && page > 0)                { page--; return true; }
+        if (event.key() == GLFW.GLFW_KEY_RIGHT && page < totalPages - 1)   { page++; return true; }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        DataStore.saveSettings();
+        Minecraft.getInstance().setScreen(parent);
     }
 }

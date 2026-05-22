@@ -28,9 +28,7 @@ public class PartyCommands {
                 String ign = wm.group(1);
                 String msg = wm.group(2);
                 String normalized = "Party > " + ign + ": " + msg;
-                PartyUtil.replyTarget = ign;
-                dispatch(normalized);
-                PartyUtil.replyTarget = null;
+                dispatch(normalized, ign);
                 return;
             }
         }
@@ -38,26 +36,26 @@ public class PartyCommands {
         // ── Party chat handling ──────────────────────────────────────────────
         if (!DataStore.settings.partyCommands) return;
         if (!text.contains("Party > ")) return;
-        dispatch(text);
+        dispatch(text, null);
     }
 
-    private static void dispatch(String text) {
-        if (DataStore.settings.partyTime      && Clock.tryHandle(text))               return;
-        if (DataStore.settings.partyInstance  && Instances.tryHandle(text))            return;
-        if (DataStore.settings.partyAllInvite && AllInvite.tryHandle(text))            return;
-        if (DataStore.settings.partyDisband   && Disband.tryHandle(text))              return;
-        if (DataStore.settings.partyInvite    && Invite.tryHandle(text))               return;
-        if (DataStore.settings.partyPb        && PersonalBest.tryHandle(text))         return;
-        if (DataStore.settings.partyStats     && DungeonStats.tryHandle(text))         return;
-        if (DataStore.settings.partyCata      && CatacombsLevel.tryHandle(text))       return;
-        if (DataStore.settings.partyRtc       && RunsTilCata.tryHandle(text))          return;
-        if (DataStore.settings.partyRtca      && RunsTilClassAverage.tryHandle(text))  return;
-        if (DataStore.settings.partySecrets   && Secrets.tryHandle(text))              return;
-        if (DataStore.settings.partyMp           && MagicPower.tryHandle(text))          return;
-        if (DataStore.settings.partyClassAverage && ClassAverage.tryHandle(text))       return;
-        if (DataStore.settings.partyRuns         && Runs.tryHandle(text))               return;
-        if (DataStore.settings.partyFps        && FPS.tryHandle(text))                  return;
-        if (DataStore.settings.partyTps        && TPS.tryHandle(text))                  return;
-        if (DataStore.settings.partyPing       && Ping.tryHandle(text))                 return;
+    private static void dispatch(String text, String replyTarget) {
+        if (DataStore.settings.partyTime      && Clock.tryHandle(text, replyTarget))               return;
+        if (DataStore.settings.partyInstance  && Instances.tryHandle(text, replyTarget))            return;
+        if (DataStore.settings.partyAllInvite && AllInvite.tryHandle(text, replyTarget))            return;
+        if (DataStore.settings.partyDisband   && Disband.tryHandle(text, replyTarget))              return;
+        if (DataStore.settings.partyInvite    && Invite.tryHandle(text, replyTarget))               return;
+        if (DataStore.settings.partyPb        && PersonalBest.tryHandle(text, replyTarget))         return;
+        if (DataStore.settings.partyStats     && DungeonStats.tryHandle(text, replyTarget))         return;
+        if (DataStore.settings.partyCata      && CatacombsLevel.tryHandle(text, replyTarget))       return;
+        if (DataStore.settings.partyRtc       && RunsTilCata.tryHandle(text, replyTarget))          return;
+        if (DataStore.settings.partyRtca      && RunsTilClassAverage.tryHandle(text, replyTarget))  return;
+        if (DataStore.settings.partySecrets   && Secrets.tryHandle(text, replyTarget))              return;
+        if (DataStore.settings.partyMp           && MagicPower.tryHandle(text, replyTarget))          return;
+        if (DataStore.settings.partyClassAverage && ClassAverage.tryHandle(text, replyTarget))       return;
+        if (DataStore.settings.partyRuns         && Runs.tryHandle(text, replyTarget))               return;
+        if (DataStore.settings.partyFps        && FPS.tryHandle(text, replyTarget))                  return;
+        if (DataStore.settings.partyTps        && TPS.tryHandle(text, replyTarget))                  return;
+        if (DataStore.settings.partyPing       && Ping.tryHandle(text, replyTarget))                 return;
     }
 }

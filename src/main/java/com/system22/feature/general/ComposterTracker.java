@@ -70,6 +70,8 @@ public class ComposterTracker {
         });
     }
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         wasComposterOpen = false;
         shownThisOpen    = false;

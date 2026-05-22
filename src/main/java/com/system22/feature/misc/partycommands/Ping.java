@@ -9,14 +9,14 @@ public class Ping {
     private static final Pattern PING_CMD = Pattern.compile(
         PartyUtil.PARTY_PFX + "\\S+: " + PartyUtil.CMD + "(?i)ping$");
 
-    public static boolean tryHandle(String text) {
+    public static boolean tryHandle(String text, String replyTarget) {
         if (!PING_CMD.matcher(text).matches()) return false;
         int cur = ClientStatsTracker.getCurrentPing();
         int avg = ClientStatsTracker.getAvgPing();
         if (cur < 0) {
-            PartyUtil.sendDelayed("pc Ping: N/A");
+            PartyUtil.sendDelayed("pc Ping: N/A", replyTarget);
         } else {
-            PartyUtil.sendDelayed("pc Ping: " + cur + "ms, Avg: " + avg + "ms");
+            PartyUtil.sendDelayed("pc Ping: " + cur + "ms, Avg: " + avg + "ms", replyTarget);
         }
         return true;
     }

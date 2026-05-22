@@ -16,45 +16,9 @@ public class Settings {
     public boolean explosiveShot     = false;
     public boolean explosiveShotShowTotal = false;
 
-    // ── Placeholder toggles — General ──────────────────────────────────────
-    public boolean ph_gen_a3 = false;  // Core
-    public boolean ph_gen_b1 = false;  // Misc
-    public boolean ph_gen_b2 = false;
-    public boolean ph_gen_b3 = false;
-    public boolean ph_gen_c1 = false;  // Other
-    public boolean ph_gen_c2 = false;
-    public boolean ph_gen_c3 = false;
-
-    // ── Placeholder toggles — Dungeon ──────────────────────────────────────
-    public boolean ph_dng_a3 = false;  // Puzzle Overlays
-    public boolean ph_dng_b1 = false;  // Dungeon HUD
-    public boolean ph_dng_b2 = false;
-    public boolean ph_dng_b3 = false;
-    public boolean ph_dng_c1 = false;  // Combat
-    public boolean ph_dng_c2 = false;
-    public boolean ph_dng_c3 = false;
-
-    // ── Placeholder toggles — Placeholder tab ─────────────────────────────
-    public boolean ph_plc_a1 = false;  // Section A
-    public boolean ph_plc_a2 = false;
-    public boolean ph_plc_a3 = false;
-    public boolean ph_plc_b1 = false;  // Section B
-    public boolean ph_plc_b2 = false;
-    public boolean ph_plc_b3 = false;
-    public boolean ph_plc_c1 = false;  // Section C
-    public boolean ph_plc_c2 = false;
-    public boolean ph_plc_c3 = false;
-
-    // ── Placeholder toggles — Misc ─────────────────────────────────────────
-    public boolean ph_misc_a1 = false;  // Rendering
-    public boolean ph_misc_a2 = false;
-    public boolean ph_misc_a3 = false;
-    public boolean ph_misc_b1 = false;  // Visual
-    public boolean ph_misc_b2 = false;
-    public boolean ph_misc_b3 = false;
-    public boolean ph_misc_c1 = false;  // Audio
-    public boolean ph_misc_c2 = false;
-    public boolean ph_misc_c3 = false;
+    // ── HUD colors (ARGB, alpha = opacity) ────────────────────────────────
+    public int clockColor          = 0xFFFFFFFF;
+    public int explosiveShotColor  = 0xFFFFFFFF;
 
     // ── Auto Kick ──────────────────────────────────────────────────────────
     public boolean autoKick = false;
@@ -81,19 +45,28 @@ public class Settings {
     public boolean partyClassAverage   = false; // !class / !classaverage / !ca / !cl [ign]
     public boolean partyRuns           = false; // !runs [floor] [ign]
     public boolean partyPrivateMessages = false; // reply to whispers
-    public String  hypixelApiKey  = "";    // auto-captured from /api new response
 
     // ── Developer ──────────────────────────────────────────────────────────
     public boolean devMode = false;        // persists across relogs, UUID-gated at runtime
 
     // ── Dungeon Breaker (dev only) ─────────────────────────────────────────
-    public boolean dungeonBreaker          = false; // removes attack miss cooldown for instant re-swing
-    public boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
+    public transient boolean dungeonBreaker          = false; // removes attack miss cooldown for instant re-swing
+    public transient boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
+
+    // ── Simon Says Practice (dev only) ────────────────────────────────────
+    // Master gate for the practice feature + its color subcategories.
+    public boolean simonSaysPractice = false;
+    public int ssSolverColor1 = 0x9900FF00; // first  (active)        — default green
+    public int ssSolverColor2 = 0x99FF8000; // second (one after)     — default orange
+    public int ssSolverColor3 = 0x99FF0000; // third  (slots 3, 4, 5) — default red
 
     // ── Terminal Splits ────────────────────────────────────────────────────
     public boolean simonSaysProgress     = false; // SS at X/5 HUD overlay (hidden when in range)
+    public int ssProgressResetColor      = 0xFFFF5555; // "SS RESET!"
+    public int ssProgressProgressColor   = 0xFFFFFFFF; // "SS at X/5"
+    public int ssProgressCompletedColor  = 0xFF55FF55; // "SS Completed"
 
-    // ── Simon Says chat announce (dev only) ────────────────────────────────
+    // ── Simon Says chat announce ───────────────────────────────────────────
     public boolean simonSaysChatAnnounce = false; // master gate
     public boolean simon1Enabled         = false; public String simon1Message   = "SS 1/5";
     public boolean simon2Enabled         = false; public String simon2Message   = "SS 2/5";
@@ -105,11 +78,29 @@ public class Settings {
     // ── Core Times ─────────────────────────────────────────────────────────
     public boolean coreTimes = false; // P3 core entry timer (local chat only)
 
+    // ── M7 Block Overlay ──────────────────────────────────────────────────
+    public boolean m7BlockOverlay = true;
+
+    // ── Gyrokinetic Wand Overlay ──────────────────────────────────────────
+    public boolean gyroWandOverlay = false;
+    public boolean gyroWandShowCd  = true;
+    public boolean gyroWandDepth   = true;
+    // gyroWandColor doubles as "Gyro Range Color" (when Show Cooldown OFF)
+    // and "Active Gyro Range Color" (when Show Cooldown ON). Default green.
+    public int     gyroWandColor      = 0x8055FF55; // green ~50%
+    public int     gyroWandCdColor    = 0x80FF5555; // red ~50%
+    public boolean gyroWandBlock      = true;
+    public boolean gyroWandBlockDepth = false;       // off = ESP cube, on = flat decal on face
+    public int     gyroWandBlockColor = 0x1A55FF55;  // green @ 10% alpha
+    public float   gyroWandLineThick  = 0.1f;        // slider step 1/10 = 0.1 blocks
+    public float   gyroWandRingHeight = 0.1f;        // slider step 1/10 = 0.1 blocks tall
+    public boolean gyroWandFillArea   = false;
+
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
 
     // ── GUI state ──────────────────────────────────────────────────────────
-    public int     activeTab      = 0;     // 0=General  1=Dungeon  2=Placeholder  3=Misc
+    public int     activeTab      = 0;     // 0=General  1=Dungeon  2=F7/M7  3=Misc  (4=Dev when active)
     public boolean timeFormatAmPm = false; // status bar clock format (false = 24h)
     public boolean guiFullscreen  = false; // settings panel fullscreen mode
     public int     guiW           = -1;

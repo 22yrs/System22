@@ -297,6 +297,8 @@ public class TerminalSplits {
 
     // ── World load reset ──────────────────────────────────────────────────────
 
+    public static void onDisconnect() { onWorldLoad(); }
+
     public static void onWorldLoad() {
         bossActive           = false;
         terminalPhaseStarted = false;
