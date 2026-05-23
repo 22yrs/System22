@@ -44,6 +44,7 @@ public class PartyCommands {
         if (DataStore.settings.partyInstance  && Instances.tryHandle(text, replyTarget))            return;
         if (DataStore.settings.partyAllInvite && AllInvite.tryHandle(text, replyTarget))            return;
         if (DataStore.settings.partyDisband   && Disband.tryHandle(text, replyTarget))              return;
+        if (DataStore.settings.partyKick      && Kick.tryHandle(text, replyTarget))                 return;
         if (DataStore.settings.partyInvite    && Invite.tryHandle(text, replyTarget))               return;
         if (DataStore.settings.partyPb        && PersonalBest.tryHandle(text, replyTarget))         return;
         if (DataStore.settings.partyStats     && DungeonStats.tryHandle(text, replyTarget))         return;

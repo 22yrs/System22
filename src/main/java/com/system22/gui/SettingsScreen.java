@@ -284,6 +284,13 @@ public class SettingsScreen extends Screen {
                             v -> DataStore.settings.clockColor = v,
                             0xFFFFFFFF, true),
                     () -> DataStore.settings.clockDisplay, 1)
+            )),
+            new Section("pet swap", List.of(
+                te("Pet Swap Title",
+                    () -> DataStore.settings.petSwapTitle, v -> DataStore.settings.petSwapTitle = v),
+                action("Configure Pet Swap Title",
+                    () -> Minecraft.getInstance().setScreen(new PetSwapTitleConfigScreen(this)),
+                    () -> DataStore.settings.petSwapTitle, 1)
             ))
         );
 
@@ -292,9 +299,8 @@ public class SettingsScreen extends Screen {
             new Section("gyro wand", List.of(
                 te("Gyro Wand Overlay",
                     () -> DataStore.settings.gyroWandOverlay, v -> DataStore.settings.gyroWandOverlay = v),
-                te("Configure Gyro Wand",
-                    () -> false,
-                    v -> Minecraft.getInstance().setScreen(new GyroWandConfigScreen(this)),
+                action("Configure Gyro Wand",
+                    () -> Minecraft.getInstance().setScreen(new GyroWandConfigScreen(this)),
                     () -> DataStore.settings.gyroWandOverlay, 1)
             )),
             new Section("puzzle overlay", List.of(
@@ -302,7 +308,7 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v),
                 te("Show Puzzles After Dungeon Starts",
                     () -> DataStore.settings.puzzleOverlayAfterMort, v -> DataStore.settings.puzzleOverlayAfterMort = v,
-                    null, 1)
+                    () -> DataStore.settings.puzzleOverlay, 1)
             )),
             new Section("auto kick", List.of(
                 te("Auto Kick",
@@ -310,9 +316,8 @@ public class SettingsScreen extends Screen {
                         DataStore.settings.autoKick = v;
                         if (v) com.system22.feature.misc.partycommands.PartyTracker.requestSeed(1);
                     }),
-                te("Configure Auto Kick List",
-                    () -> false,
-                    v -> Minecraft.getInstance().setScreen(new AutoKickScreen(this)),
+                action("Configure Auto Kick List",
+                    () -> Minecraft.getInstance().setScreen(new AutoKickScreen(this)),
                     null, 1)
             )),
             new Section("splits", List.of(
@@ -341,32 +346,18 @@ public class SettingsScreen extends Screen {
                 te("Show for Terminals to End of Run",
                     () -> DataStore.settings.terminalSplitsMode == 2,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
+                    () -> DataStore.settings.terminalSplits, 1),
+                te("Show Est Term Time",
+                    () -> DataStore.settings.terminalSplitsShowEst,
+                    v -> DataStore.settings.terminalSplitsShowEst = v,
                     () -> DataStore.settings.terminalSplits, 1)
             )),
             new Section("simon says", List.of(
                 te("Simon Says Practice",
                     () -> DataStore.settings.simonSaysPractice,
                     v  -> DataStore.settings.simonSaysPractice = v),
-                color("First Color",
-                    () -> DataStore.settings.ssSolverColor1,
-                    () -> openPicker("First Color",
-                            () -> DataStore.settings.ssSolverColor1,
-                            v -> DataStore.settings.ssSolverColor1 = v,
-                            0x9900FF00),
-                    () -> DataStore.settings.simonSaysPractice, 1),
-                color("Second Color",
-                    () -> DataStore.settings.ssSolverColor2,
-                    () -> openPicker("Second Color",
-                            () -> DataStore.settings.ssSolverColor2,
-                            v -> DataStore.settings.ssSolverColor2 = v,
-                            0x99FF8000),
-                    () -> DataStore.settings.simonSaysPractice, 1),
-                color("Third Color",
-                    () -> DataStore.settings.ssSolverColor3,
-                    () -> openPicker("Third Color",
-                            () -> DataStore.settings.ssSolverColor3,
-                            v -> DataStore.settings.ssSolverColor3 = v,
-                            0x99FF0000),
+                action("Configure Simon Says Practice",
+                    () -> Minecraft.getInstance().setScreen(new SimonSaysPracticeConfigScreen(this)),
                     () -> DataStore.settings.simonSaysPractice, 1),
                 te("SS Progress Display",
                     () -> DataStore.settings.simonSaysProgress, v -> DataStore.settings.simonSaysProgress = v),
@@ -393,9 +384,8 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.simonSaysProgress, 1),
                 te("SS Chat Announce",
                     () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
-                te("Config SS Chat Announce",
-                    () -> false,
-                    v -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
+                action("Config SS Chat Announce",
+                    () -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
                     () -> DataStore.settings.simonSaysChatAnnounce, 1)
             )),
             new Section("explosive shot", List.of(
@@ -434,6 +424,9 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
                 te("Disband",
                     () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
+                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                te("Kick",
+                    () -> DataStore.settings.partyKick, v -> DataStore.settings.partyKick = v,
                     () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
                 te("FPS",
                     () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
@@ -539,6 +532,12 @@ public class SettingsScreen extends Screen {
     private static ToggleEntry color(String label, IntSupplier swatch, Runnable onClick,
                                      BooleanSupplier showWhen, int depth) {
         return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, swatch);
+    }
+
+    /** Action entry — right side shows "CLICK" instead of ON/OFF. */
+    private static ToggleEntry action(String label, Runnable onClick,
+                                       BooleanSupplier showWhen, int depth) {
+        return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, null);
     }
 
     // ── Render ─────────────────────────────────────────────────────────────
@@ -735,6 +734,11 @@ public class SettingsScreen extends Screen {
                         int sy   = textY - 1;
                         drawDots(g, keyEnd + 3, swX1 - 3, textY + 4, 0xFF181818);
                         g.fill(swX1, sy, swX2, sy + swH, argb);
+                    } else if (r.entry().onClick() != null) {
+                        String valStr = "Click";
+                        int    valX   = px + W - 14 - font.width(valStr);
+                        drawDots(g, keyEnd + 3, valX - 3, textY + 4, 0xFF181818);
+                        g.drawString(font, valStr, valX, textY, hov ? tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).accent() : C_VAL_ON, false);
                     } else {
                         String valStr = on ? "ON" : "OFF";
                         int    valX   = px + W - 14 - font.width(valStr);

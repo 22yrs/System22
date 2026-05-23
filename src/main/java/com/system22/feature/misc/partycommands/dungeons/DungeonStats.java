@@ -25,8 +25,8 @@ public class DungeonStats {
             String spr   = PartyUtil.formatSecretsPerRun(member);
             String mp    = PartyUtil.formatMagicPower(member);
             long[] pb    = PartyUtil.extractPb(member, "master_catacombs", "7");
-            String pbStr = pb[0] < 0 ? "No M7 PB" : PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " M7";
-            PartyUtil.sendDelayed("pc " + cata + ", " + spr + " S/R, " + mp + " MP, " + pbStr, replyTarget);
+            String pbStr = pb[0] < 0 ? "no M7 PB" : "a PB of " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]);
+            PartyUtil.sendDelayed("pc " + ign + " is " + cata + " with " + spr + " S/R, " + mp + " MP, with " + pbStr, replyTarget);
         });
     }
 }

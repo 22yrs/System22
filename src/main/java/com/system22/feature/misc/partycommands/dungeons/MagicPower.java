@@ -22,7 +22,7 @@ public class MagicPower {
     private static void handleMp(String ign, String replyTarget) {
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             String mp = PartyUtil.formatMagicPower(member);
-            PartyUtil.sendDelayed("pc " + ign + " has " + mp + " highest mp", replyTarget);
+            PartyUtil.sendDelayed("pc " + ign + " has " + mp + " MP", replyTarget);
         });
     }
 }

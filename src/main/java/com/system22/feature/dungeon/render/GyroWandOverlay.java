@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 public final class GyroWandOverlay {
 
     private static final Pattern GRAVITY_STORM = Pattern.compile("-\\d+ Mana \\(Gravity Storm\\)");
-    private static final Pattern MAGE_LEVEL    = Pattern.compile("\\[Mage (\\d+)]");
+    private static final Pattern MAGE_LEVEL    = Pattern.compile("\\(Mage ([IVXLCDM]+)\\)");
     private static final long    BASE_CD_MS    = 30_000L;
     private static final float   RADIUS        = 10f;
     private static final int     SEGMENTS      = 96;
@@ -63,36 +63,17 @@ public final class GyroWandOverlay {
         );
     }
 
-    private static RenderPipeline buildLinesPipeline(String name, DepthTestFunction depth) {
-        return RenderPipelines.register(
-            RenderPipeline.builder()
-                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
-                .withVertexShader("core/position_color")
-                .withFragmentShader("core/position_color")
-                .withBlend(BlendFunction.TRANSLUCENT)
-                .withDepthTestFunction(depth)
-                .withDepthWrite(false)
-                .withCull(false)
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.DEBUG_LINES)
-                .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/" + name))
-                .build()
-        );
-    }
-
     private static RenderType makeType(String name, RenderPipeline pipeline) {
         return RenderType.create("system22:" + name,
             RenderSetup.builder(pipeline).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
     }
 
     // Both-sides versions for ring fence + disc.
-    private static final RenderType GYRO_FILL_DEPTH    = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DepthTestFunction.LEQUAL_DEPTH_TEST, false));
-    private static final RenderType GYRO_FILL_NODEPTH  = makeType("gyro_fill_nd",   buildFillPipeline("gyro_fill_nd",   DepthTestFunction.NO_DEPTH_TEST,     false));
+    private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DepthTestFunction.LEQUAL_DEPTH_TEST, false));
+    private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   buildFillPipeline("gyro_fill_nd",   DepthTestFunction.NO_DEPTH_TEST,     false));
     // Backface-culled versions for the block highlight — prevents overdraw chaos through walls.
-    private static final RenderType GYRO_FILL_DEPTH_CULL    = makeType("gyro_fill_dc",  buildFillPipeline("gyro_fill_dc",  DepthTestFunction.LEQUAL_DEPTH_TEST, true));
-    private static final RenderType GYRO_FILL_NODEPTH_CULL  = makeType("gyro_fill_ndc", buildFillPipeline("gyro_fill_ndc", DepthTestFunction.NO_DEPTH_TEST,     true));
-    private static final RenderType GYRO_LINES_DEPTH   = makeType("gyro_lines_d",   buildLinesPipeline("gyro_lines_d",  DepthTestFunction.LEQUAL_DEPTH_TEST));
-    private static final RenderType GYRO_LINES_NODEPTH = makeType("gyro_lines_nd",  buildLinesPipeline("gyro_lines_nd", DepthTestFunction.NO_DEPTH_TEST));
+    private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DepthTestFunction.LEQUAL_DEPTH_TEST, true));
+    private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  DepthTestFunction.NO_DEPTH_TEST,     true));
 
     // ── Registration ────────────────────────────────────────────────────────
     public static void register() {
@@ -127,25 +108,45 @@ public final class GyroWandOverlay {
     private static int getMageLevel() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.connection == null) return 0;
-        String myName = mc.player.getGameProfile().name();
         for (PlayerInfo info : mc.player.connection.getOnlinePlayers()) {
-            if (!myName.equals(info.getProfile().name())) continue;
             String display = info.getTabListDisplayName() != null
                     ? info.getTabListDisplayName().getString()
                     : info.getProfile().name();
             Matcher m = MAGE_LEVEL.matcher(stripColors(display));
             if (m.find()) {
-                try { return Integer.parseInt(m.group(1)); } catch (NumberFormatException ignored) {}
+                int lvl = romanToInt(m.group(1));
+                if (lvl > 0) return lvl;
             }
-            break;
         }
         return 0;
     }
 
+    private static int romanToInt(String s) {
+        int total = 0, prev = 0;
+        for (int i = s.length() - 1; i >= 0; i--) {
+            int v = switch (s.charAt(i)) {
+                case 'I' -> 1;
+                case 'V' -> 5;
+                case 'X' -> 10;
+                case 'L' -> 50;
+                case 'C' -> 100;
+                case 'D' -> 500;
+                case 'M' -> 1000;
+                default  -> 0;
+            };
+            if (v == 0) return 0;
+            if (v < prev) total -= v; else total += v;
+            prev = v;
+        }
+        return total;
+    }
+
     private static long currentCooldownMs() {
         int level = getMageLevel();
-        double reduction = 1.0 - 0.5 * (level / 100.0);
-        return (long) (BASE_CD_MS * reduction);
+        // +1% CDR every other Mage level (floor(level/2)), +25% bonus at level 50.
+        int reductionPct = Math.min(level, 50) / 2 + (level >= 50 ? 25 : 0);
+        double mult = 1.0 - (reductionPct / 100.0);
+        return (long) (BASE_CD_MS * mult);
     }
 
     private static BlockHitResult raycastBlock(double maxDist) {

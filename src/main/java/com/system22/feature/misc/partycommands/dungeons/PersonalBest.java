@@ -14,8 +14,8 @@ public class PersonalBest {
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD +
         "(?i)pb(?:\\s+(\\S+)(?:\\s+(\\S+)(?:\\s+(\\S+))?)?)?$");
 
-    // Valid floor identifiers: e, f1–f7, m1–m7
-    private static final Pattern FLOOR_ARG = Pattern.compile("^(?:e|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
+    // Valid floor identifiers: e/entrance, f1–f7, m1–m7
+    private static final Pattern FLOOR_ARG = Pattern.compile("^(?:e|entrance|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
     // Tier words to silently ignore: s+, s, a+, a, b, c, d
     private static final Pattern TIER_ARG  = Pattern.compile("^(?:s\\+?|a\\+?|[b-d])$", Pattern.CASE_INSENSITIVE);
 
@@ -56,16 +56,16 @@ public class PersonalBest {
             dng = "master_catacombs"; fl = "7"; lbl = "M7";
         } else {
             String f = floorArg.toLowerCase();
-            if      (f.equals("e"))                          { dng = "catacombs";        fl = "0"; lbl = "E";  }
+            if      (f.equals("e") || f.equals("entrance")) { dng = "catacombs";        fl = "0"; lbl = "Entrance";  }
             else if (f.length() == 2 && f.charAt(0) == 'f') { dng = "catacombs";        fl = String.valueOf(f.charAt(1)); lbl = "F" + fl; }
             else if (f.length() == 2 && f.charAt(0) == 'm') { dng = "master_catacombs"; fl = String.valueOf(f.charAt(1)); lbl = "M" + fl; }
-            else { ChatUtil.msg("§cInvalid floor — use e, f1–f7, or m1–m7"); return; }
+            else { ChatUtil.msg("§cInvalid floor — use e/entrance, f1–f7, or m1–m7"); return; }
         }
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long[] pb = PartyUtil.extractPb(member, dng, fl);
             String out = pb[0] < 0
                 ? ign + " has no " + lbl + " PB"
-                : ign + ": " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " " + lbl;
+                : ign + " has a " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " " + lbl + " PB";
             PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }

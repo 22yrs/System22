@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.splits.TerminalSplits;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,6 +13,7 @@ public class SimonSaysProgressDisplay {
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.simonSaysProgress) return;
+            if (!TerminalSplits.isInPhase1()) return; // only during S1
             if (SimonSaysTracker.isPlayerInSSRange()) return; // doing SS yourself — chat handles it
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;

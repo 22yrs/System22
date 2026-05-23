@@ -31,6 +31,7 @@ public class Settings {
     public boolean partyInstance  = false; // !f0-!f7, !e, !m1-!m7, !t1-!t5
     public boolean partyAllInvite = false; // !ai / !allinv
     public boolean partyDisband   = false; // !disband / !d / !dis
+    public boolean partyKick      = false; // !kick / !k / .kick / .k  (force-on when autoKick is on)
     public boolean partyFps       = false; // !fps
     public boolean partyTps       = false; // !tps
     public boolean partyPing      = false; // !ping
@@ -50,8 +51,8 @@ public class Settings {
     public boolean devMode = false;        // persists across relogs, UUID-gated at runtime
 
     // ── Dungeon Breaker (dev only) ─────────────────────────────────────────
-    public transient boolean dungeonBreaker          = false; // removes attack miss cooldown for instant re-swing
-    public transient boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
+    public boolean dungeonBreaker          = false; // removes attack miss cooldown for instant re-swing
+    public boolean dungeonBreakerBlacklist = false; // skip common non-secret blocks
 
     // ── Simon Says Practice (dev only) ────────────────────────────────────
     // Master gate for the practice feature + its color subcategories.
@@ -59,6 +60,16 @@ public class Settings {
     public int ssSolverColor1 = 0x9900FF00; // first  (active)        — default green
     public int ssSolverColor2 = 0x99FF8000; // second (one after)     — default orange
     public int ssSolverColor3 = 0x99FF0000; // third  (slots 3, 4, 5) — default red
+    // Solver sound (plays on correct click)
+    public boolean ssPracticeSolverSound      = true;
+    public String  ssPracticeSolverSoundId    = "minecraft:entity.experience_orb.pickup";
+    public float   ssPracticeSolverVolume     = 1.0f;
+    public float   ssPracticeSolverPitch      = 1.0f;
+    // Completion sound (plays on 5/5 finish)
+    public boolean ssPracticeCompletionSound   = true;
+    public String  ssPracticeCompletionSoundId = "minecraft:entity.experience_orb.pickup";
+    public float   ssPracticeCompletionVolume  = 1.0f;
+    public float   ssPracticeCompletionPitch   = 1.0f;
 
     // ── Terminal Splits ────────────────────────────────────────────────────
     public boolean simonSaysProgress     = false; // SS at X/5 HUD overlay (hidden when in range)
@@ -77,6 +88,16 @@ public class Settings {
 
     // ── Core Times ─────────────────────────────────────────────────────────
     public boolean coreTimes = false; // P3 core entry timer (local chat only)
+
+    // ── Pet Swap Title ─────────────────────────────────────────────────────
+    public boolean petSwapTitle           = false;
+    public float   petSwapTitleTime       = 1.0f;   // seconds, 0.1–2.0 step 0.1
+    public boolean petSwapTitleUseRarity  = true;   // when true, color comes from pet rarity
+    public int     petSwapTitleColor      = 0xFFFFFFFF; // custom color when rarity off
+    public boolean petSwapTitleSound      = false;      // play sound on pet swap
+    public String  petSwapTitleSoundId    = "minecraft:block.note_block.bit";
+    public float   petSwapTitleVolume     = 1.0f;       // 0.0–1.0
+    public float   petSwapTitlePitch      = 1.0f;       // 0.0–1.0
 
     // ── M7 Block Overlay ──────────────────────────────────────────────────
     public boolean m7BlockOverlay = true;
@@ -98,6 +119,7 @@ public class Settings {
 
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
+    public boolean terminalSplitsShowEst = true; // show "Est Time" row
 
     // ── GUI state ──────────────────────────────────────────────────────────
     public int     activeTab      = 0;     // 0=General  1=Dungeon  2=F7/M7  3=Misc  (4=Dev when active)

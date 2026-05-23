@@ -2,10 +2,10 @@ package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.splits.TerminalSplits;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  */
 public class SimonSaysTracker {
 
-    // World-space coords
+    // ── World-space coords ────────────────────────────────────────────────────
     private static final int WALL_X = 111;
     private static final int BTN_X  = 110;
     private static final int GRID_Y_MIN = 120, GRID_Y_MAX = 123;
@@ -49,7 +49,11 @@ public class SimonSaysTracker {
     private static final Pattern DEVICE_COMPLETE = Pattern.compile(
             "completed a device.*\\(\\d+/\\d+\\)", Pattern.CASE_INSENSITIVE);
 
-    private static final List<BlockPos> solution = new ArrayList<>();
+    // Reusable mutable position — block scans run every tick.
+    private static final BlockPos.MutableBlockPos SCAN_POS = new BlockPos.MutableBlockPos();
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    private static final List<BlockPos> solution = new ArrayList<>(8);
     private static int     solutionTotal         = 0;
     private static int     breakTicks            = 0;
     private static boolean canBreak              = false;
@@ -57,12 +61,13 @@ public class SimonSaysTracker {
     private static boolean firstAppearAfterReset = true;
     private static boolean suppressNextBreak     = false;
 
-    private static boolean resetDisplayActive    = false;
+    private static boolean resetDisplayActive     = false;
     private static boolean completedDisplayActive = false;
-    private static boolean lastInPhase1          = false;
+    private static boolean lastInPhase1           = false;
 
-    public static int     getSolutionTotal() { return solutionTotal; }
-    public static boolean isResetDisplayActive() { return resetDisplayActive; }
+    // ── Accessors ─────────────────────────────────────────────────────────────
+    public static int     getSolutionTotal()         { return solutionTotal; }
+    public static boolean isResetDisplayActive()     { return resetDisplayActive; }
     public static boolean isCompletedDisplayActive() { return completedDisplayActive; }
 
     public static boolean isPlayerInSSRange() {
@@ -74,19 +79,27 @@ public class SimonSaysTracker {
             && z >= RANGE_MIN_Z && z <= RANGE_MAX_Z;
     }
 
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(SimonSaysTracker::tick);
+        // Ticked from ServerTickMixin on ClientboundPingPacket (same source as
+        // TerminalSplits). Marshalled to the client thread so block lookups are safe.
+    }
+
+    /** Called from {@link com.system22.mixin.ServerTickMixin} on every Hypixel server tick. */
+    public static void onServerTick() {
+        Minecraft.getInstance().execute(() -> tick(Minecraft.getInstance()));
     }
 
     public static void onDisconnect() { onWorldLoad(); }
 
     public static void onWorldLoad() {
         resetState();
-        resetDisplayActive = false;
+        resetDisplayActive     = false;
         completedDisplayActive = false;
-        lastInPhase1 = false;
+        lastInPhase1           = false;
     }
 
+    // ── Chat / subtitle hooks ─────────────────────────────────────────────────
     public static void onChatMessage(String msg) {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
         // SS was completed by *someone* — suppress the local reset detector
@@ -94,15 +107,11 @@ public class SimonSaysTracker {
         // Only treat this device-complete as the SS finish if SS itself was at 5/5.
         // Otherwise it's a terminal/lever completion and must not trigger our GUI.
         if (solutionTotal < 5) return;
-        suppressNextBreak = true;
+        suppressNextBreak  = true;
         resetDisplayActive = false;
         // Doer is determined by position only: block scans run regardless of
         // who's at the puzzle, so solutionTotal can hit 5 from a teammate.
-        if (isPlayerInSSRange()) {
-            completedDisplayActive = false;
-        } else {
-            completedDisplayActive = true;
-        }
+        completedDisplayActive = !isPlayerInSSRange();
     }
 
     public static void onSubtitle(String text) {
@@ -112,8 +121,10 @@ public class SimonSaysTracker {
         }
     }
 
+    // ── Main tick ─────────────────────────────────────────────────────────────
     private static void tick(Minecraft mc) {
         if (mc.level == null) return;
+
         boolean inPhase1 = TerminalSplits.isInPhase1();
         // Phase-1 exit edge — clear tracker state so a re-entry starts fresh.
         if (lastInPhase1 && !inPhase1) {
@@ -127,8 +138,9 @@ public class SimonSaysTracker {
         // Grow solution list as new lantern positions light up.
         for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++) {
             for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++) {
-                BlockPos pos = new BlockPos(WALL_X, y, z);
-                if (mc.level.getBlockState(pos).getBlock() != Blocks.SEA_LANTERN) continue;
+                SCAN_POS.set(WALL_X, y, z);
+                if (mc.level.getBlockState(SCAN_POS).getBlock() != Blocks.SEA_LANTERN) continue;
+                BlockPos pos = SCAN_POS.immutable();
                 if (!solution.contains(pos)) solution.add(pos);
             }
         }
@@ -142,8 +154,8 @@ public class SimonSaysTracker {
             }
             int newRound = Math.min(5, solution.size());
             if (newRound != solutionTotal && newRound > 0) {
-                solutionTotal = newRound;
-                resetDisplayActive = false;
+                solutionTotal          = newRound;
+                resetDisplayActive     = false;
                 completedDisplayActive = false;
                 announceRound(mc, newRound);
             }
@@ -163,13 +175,14 @@ public class SimonSaysTracker {
         if (!canBreak) return;
         if (hasButtons) return;
 
-        boolean suppressed = suppressNextBreak;
-        if (!suppressed) fireBreak(mc);
+        boolean suppressed   = suppressNextBreak;
         boolean wasMidPuzzle = solutionTotal > 0;
+        if (!suppressed) fireBreak(mc);
         resetState();
         if (wasMidPuzzle && !suppressed) resetDisplayActive = true;
     }
 
+    // ── Skip / keep-table ─────────────────────────────────────────────────────
     private static int keepFor(int size) {
         if (size <= 0) return 0;
         if (size == 1) return 1;
@@ -184,38 +197,33 @@ public class SimonSaysTracker {
         while (list.size() > kept) list.remove(0);
     }
 
+    // ── Announcements ─────────────────────────────────────────────────────────
     private static void announceRound(Minecraft mc, int round) {
         if (!DataStore.settings.simonSaysChatAnnounce) return;
         if (!isPlayerInSSRange()) return;
 
-        boolean enabled = switch (round) {
-            case 1 -> DataStore.settings.simon1Enabled;
-            case 2 -> DataStore.settings.simon2Enabled;
-            case 3 -> DataStore.settings.simon3Enabled;
-            case 4 -> DataStore.settings.simon4Enabled;
-            case 5 -> DataStore.settings.simon5Enabled;
-            default -> false;
-        };
+        boolean enabled;
+        String  message;
+        switch (round) {
+            case 1 -> { enabled = DataStore.settings.simon1Enabled; message = DataStore.settings.simon1Message; }
+            case 2 -> { enabled = DataStore.settings.simon2Enabled; message = DataStore.settings.simon2Message; }
+            case 3 -> { enabled = DataStore.settings.simon3Enabled; message = DataStore.settings.simon3Message; }
+            case 4 -> { enabled = DataStore.settings.simon4Enabled; message = DataStore.settings.simon4Message; }
+            case 5 -> { enabled = DataStore.settings.simon5Enabled; message = DataStore.settings.simon5Message; }
+            default -> { return; }
+        }
         if (!enabled) return;
-
-        String message = switch (round) {
-            case 1 -> DataStore.settings.simon1Message;
-            case 2 -> DataStore.settings.simon2Message;
-            case 3 -> DataStore.settings.simon3Message;
-            case 4 -> DataStore.settings.simon4Message;
-            case 5 -> DataStore.settings.simon5Message;
-            default -> "";
-        };
         sendPartyChat(mc, message);
     }
 
     private static void fireBreak(Minecraft mc) {
         if (!DataStore.settings.simonSaysChatAnnounce) return;
-        if (!isPlayerInSSRange()) return;
-        if (!DataStore.settings.simonBreakEnabled) return;
+        if (!isPlayerInSSRange())                       return;
+        if (!DataStore.settings.simonBreakEnabled)      return;
         sendPartyChat(mc, DataStore.settings.simonBreakMessage);
     }
 
+    // ── State helpers ─────────────────────────────────────────────────────────
     private static void resetState() {
         solution.clear();
         solutionTotal         = 0;
@@ -227,21 +235,27 @@ public class SimonSaysTracker {
     }
 
     private static boolean wallHasLantern(Minecraft mc) {
-        for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++)
-            for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++)
-                if (mc.level.getBlockState(new BlockPos(WALL_X, y, z)).getBlock() == Blocks.SEA_LANTERN)
-                    return true;
+        for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++) {
+            for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++) {
+                SCAN_POS.set(WALL_X, y, z);
+                if (mc.level.getBlockState(SCAN_POS).getBlock() == Blocks.SEA_LANTERN) return true;
+            }
+        }
         return false;
     }
 
     private static boolean allButtonsAir(Minecraft mc) {
-        for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++)
-            for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++)
-                if (mc.level.getBlockState(new BlockPos(BTN_X, y, z)).getBlock() != Blocks.AIR)
-                    return false;
+        for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++) {
+            for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++) {
+                SCAN_POS.set(BTN_X, y, z);
+                BlockState s = mc.level.getBlockState(SCAN_POS);
+                if (s.getBlock() != Blocks.AIR) return false;
+            }
+        }
         return true;
     }
 
+    // ── Outgoing chat (jittered) ──────────────────────────────────────────────
     // Stagger outgoing party-chat sends with 50–250 ms jitter so consecutive
     // announcements don't look bot-perfect to anti-spam.
     private static final ScheduledExecutorService PARTY_SCHEDULER =

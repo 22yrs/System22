@@ -10,6 +10,7 @@ import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
+import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.dungeon.CoreTimes;
 import com.system22.feature.dungeon.splits.DungeonSplits;
@@ -60,6 +61,7 @@ public class System22 implements ClientModInitializer {
         SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
         CoreTimes.register();
+        PetSwapTitle.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -100,6 +102,7 @@ public class System22 implements ClientModInitializer {
             ExplosiveShot.onChatMessage(msg);
             // Gyro Storm mana cost shows on the action bar (overlay=true), so listen everywhere.
             GyroWandOverlay.onChatMessage(msg);
+            PetSwapTitle.onChatMessage(message);
             if (!overlay) {
                 PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);
@@ -119,6 +122,7 @@ public class System22 implements ClientModInitializer {
             String msg = message.getString();
             ExplosiveShot.onChatMessage(msg);
             GyroWandOverlay.onChatMessage(msg);
+            PetSwapTitle.onChatMessage(message);
             if (!overlay) {
                 PuzzleOverlay.onChatMessage(msg);
                 DungeonSplits.onChatMessage(msg);

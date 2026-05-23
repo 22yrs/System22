@@ -62,6 +62,10 @@ public class DataStore {
     public static float simonProgressY     = 110;
     public static float simonProgressScale = 1.0f;
 
+    public static float petSwapX     = -1f; // -1 = unset, resolved to screen-center on first render
+    public static float petSwapY     = -1f;
+    public static float petSwapScale = 1.0f;
+
     // Max % above current average before a split time is rejected (value 0.25 = 25% over)
     private static final java.util.Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = java.util.Map.ofEntries(
         java.util.Map.entry("Blood Open",  0.75),
@@ -164,6 +168,9 @@ public class DataStore {
                 if (json.has("simonProgressX"))    simonProgressX    = json.get("simonProgressX").getAsFloat();
                 if (json.has("simonProgressY"))    simonProgressY    = json.get("simonProgressY").getAsFloat();
                 if (json.has("simonProgressScale")) simonProgressScale = json.get("simonProgressScale").getAsFloat();
+                if (json.has("petSwapX"))          petSwapX          = json.get("petSwapX").getAsFloat();
+                if (json.has("petSwapY"))          petSwapY          = json.get("petSwapY").getAsFloat();
+                if (json.has("petSwapScale"))      petSwapScale      = json.get("petSwapScale").getAsFloat();
                 if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
@@ -283,6 +290,9 @@ public class DataStore {
                     "  \"simonProgressX\": "      + simonProgressX     + ",\n" +
                     "  \"simonProgressY\": "      + simonProgressY     + ",\n" +
                     "  \"simonProgressScale\": "  + simonProgressScale + ",\n" +
+                    "  \"petSwapX\": "            + petSwapX           + ",\n" +
+                    "  \"petSwapY\": "            + petSwapY           + ",\n" +
+                    "  \"petSwapScale\": "        + petSwapScale       + ",\n" +
                     "  \"simonSaysPB\": "         + simonSaysPB        + "\n" +
                     "}"
                 );

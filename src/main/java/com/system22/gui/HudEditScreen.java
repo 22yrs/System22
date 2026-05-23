@@ -7,6 +7,7 @@ import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
+import com.system22.feature.general.PetSwapTitle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -48,7 +49,7 @@ public class HudEditScreen extends Screen {
 
         g.fill(0, 0, width, height, 0x28000000);
 
-        for (int id = 0; id < 6; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        for (int id = 0; id < 7; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
 
         String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
         g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFFFFFFFF, false);
@@ -80,6 +81,7 @@ public class HudEditScreen extends Screen {
             case 3 -> ExplosiveShot.renderForEdit(g, mc);
             case 4 -> TerminalSplits.renderForEdit(g, mc);
             case 5 -> SimonSaysProgressDisplay.renderForEdit(g, mc);
+            case 6 -> PetSwapTitle.renderForEdit(g, mc);
         }
     }
 
@@ -89,7 +91,7 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true; // swallow non-left clicks
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 6; id++) {
+        for (int id = 0; id < 7; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
                 dragId     = id;
                 selectedId = id;
@@ -119,7 +121,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 6; id++) {
+        for (int id = 0; id < 7; id++) {
             if (!Elem.isEnabled(id)) continue;
             Elem el = Elem.of(id, mc);
             if (el.hit(mx, my)) {
@@ -143,6 +145,7 @@ public class HudEditScreen extends Screen {
                 case 3 -> DataStore.settings.explosiveShot;
                 case 4 -> DataStore.settings.terminalSplits;
                 case 5 -> DataStore.settings.simonSaysProgress;
+                case 6 -> DataStore.settings.petSwapTitle;
                 default -> false;
             };
         }
@@ -193,6 +196,13 @@ public class HudEditScreen extends Screen {
                             (int) DataStore.simonProgressX, (int) DataStore.simonProgressY,
                             (int)(SimonSaysProgressDisplay.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
+                case 6 -> {
+                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.petSwapScale));
+                    int previewW = (int)(PetSwapTitle.previewWidth(mc) * s);
+                    yield new Elem(6, "Pet Swap Title", s,
+                            (int)(PetSwapTitle.resolvedX(mc) - previewW / 2f), (int) PetSwapTitle.resolvedY(mc),
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
@@ -202,6 +212,7 @@ public class HudEditScreen extends Screen {
                 case 0 -> DataStore.puzzleX; case 1 -> DataStore.clockX; case 2 -> DataStore.terminalX;
                 case 3 -> DataStore.exploShotX < 0 ? Minecraft.getInstance().getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
                 case 4 -> DataStore.termSplitX; case 5 -> DataStore.simonProgressX;
+                case 6 -> PetSwapTitle.resolvedX(Minecraft.getInstance());
                 default -> 0;
             };
         }
@@ -210,6 +221,7 @@ public class HudEditScreen extends Screen {
                 case 0 -> DataStore.puzzleY; case 1 -> DataStore.clockY; case 2 -> DataStore.terminalY;
                 case 3 -> DataStore.exploShotY < 0 ? Minecraft.getInstance().getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
                 case 4 -> DataStore.termSplitY; case 5 -> DataStore.simonProgressY;
+                case 6 -> PetSwapTitle.resolvedY(Minecraft.getInstance());
                 default -> 0;
             };
         }
@@ -222,6 +234,7 @@ public class HudEditScreen extends Screen {
                 case 3 -> { DataStore.exploShotX      = nx; DataStore.exploShotY      = ny; }
                 case 4 -> { DataStore.termSplitX      = nx; DataStore.termSplitY      = ny; }
                 case 5 -> { DataStore.simonProgressX  = nx; DataStore.simonProgressY  = ny; }
+                case 6 -> { DataStore.petSwapX = nx; DataStore.petSwapY = ny; }
             }
         }
 
@@ -233,6 +246,7 @@ public class HudEditScreen extends Screen {
                 case 3 -> DataStore.exploShotScale    = s;
                 case 4 -> DataStore.termSplitScale    = s;
                 case 5 -> DataStore.simonProgressScale = s;
+                case 6 -> DataStore.petSwapScale      = s;
             }
         }
 

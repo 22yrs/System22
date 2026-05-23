@@ -121,7 +121,9 @@ public class TerminalSplits {
     // ── Chat handler ──────────────────────────────────────────────────────────
 
     public static void onChatMessage(String raw) {
-        if (!DataStore.settings.terminalSplits) return;
+        // Phase tracking runs regardless of the HUD setting — other features
+        // (e.g. SimonSaysTracker) depend on isInPhase1(). The HUD render is
+        // already gated by the setting in its own callback.
         String msg = raw.trim();
 
         if (msg.contains("The Catacombs, Floor")) {
@@ -408,7 +410,7 @@ public class TerminalSplits {
         }
 
         // Est Terminal Time — hidden once the run finishes
-        if (editMode || !terminalsEnded) {
+        if ((editMode || !terminalsEnded) && DataStore.settings.terminalSplitsShowEst) {
             g.drawString(mc.font, "Est Time", 0, row * LINE_H, COLOR_LABEL, true);
             if (editMode) {
                 drawTime(g, mc, 46_000, 900, HUD_W, row * LINE_H, false);

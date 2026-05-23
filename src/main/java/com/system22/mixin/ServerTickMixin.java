@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
@@ -28,6 +29,7 @@ public class ServerTickMixin {
         if (packet instanceof ClientboundPingPacket) {
             TerminalSplits.onServerTick();
             TpsTracker.onServerTick();
+            SimonSaysTracker.onServerTick();
         } else if (packet instanceof ClientboundPongResponsePacket pong) {
             PingTracker.onPong(pong.time());
         }

@@ -103,7 +103,6 @@ public class PartyUtil {
         HTTP.sendAsync(uuidReq, HttpResponse.BodyHandlers.ofString())
             .thenCompose(r -> {
                 if (r.statusCode() == 404) {
-                    sendDelayed("pc " + ign + " not found", replyTarget);
                     throw new RuntimeException("skip");
                 }
                 if (r.statusCode() != 200) throw new RuntimeException("Mojang error " + r.statusCode());
@@ -119,7 +118,7 @@ public class PartyUtil {
             })
             .thenAccept(parts -> {
                 int code = Integer.parseInt(parts[1]);
-                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected — restart Minecraft.")); return; }
+                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft")); return; }
                 if (code == 403) { mc(() -> ChatUtil.msg("§cNot whitelisted for API access.")); return; }
                 if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
                 JsonObject member = getMember(parts[2], parts[0]);

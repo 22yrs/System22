@@ -27,6 +27,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -396,7 +397,6 @@ public class PracticeSimonSays {
             } else if (!waitingForStart && hoveredButton >= 0) {
                 pressedUntil[hoveredButton] = ageTicks + PRESS_TICKS;
                 clientSwing(mc);
-                playClickSound(mc);
                 handleClick(mc, hoveredButton);
             }
         }
@@ -422,29 +422,54 @@ public class PracticeSimonSays {
         mc.player.swingTime   = -1;
     }
 
-    private static SoundEvent customSound   = SoundEvents.EXPERIENCE_ORB_PICKUP;
-    private static String     customSoundId = "entity.experience_orb.pickup";
-    private static float      customPitch   = 1.0f;
-    private static float      customVolume  = 1.0f;
-
+    // Legacy chat-command helpers — now write to DataStore.settings so the
+    // chat command and the in-game config screen stay in sync.
     public static boolean setCustomSound(String id) {
         try {
-            Identifier res = Identifier.parse(id);
-            customSound   = SoundEvent.createVariableRangeEvent(res);
-            customSoundId = id;
+            Identifier.parse(id);
+            DataStore.settings.ssPracticeSolverSoundId = id;
+            DataStore.saveSettings();
             return true;
         } catch (Exception e) {
             return false;
         }
     }
-    public static void   setCustomPitch(float p)  { customPitch  = p; }
-    public static void   setCustomVolume(float v) { customVolume = v; }
-    public static String getCustomSoundId()       { return customSoundId; }
-    public static float  getCustomPitch()         { return customPitch; }
-    public static float  getCustomVolume()        { return customVolume; }
+    public static void   setCustomPitch(float p)  { DataStore.settings.ssPracticeSolverPitch  = p; DataStore.saveSettings(); }
+    public static void   setCustomVolume(float v) { DataStore.settings.ssPracticeSolverVolume = v; DataStore.saveSettings(); }
+    public static String getCustomSoundId()       { return DataStore.settings.ssPracticeSolverSoundId; }
+    public static float  getCustomPitch()         { return DataStore.settings.ssPracticeSolverPitch; }
+    public static float  getCustomVolume()        { return DataStore.settings.ssPracticeSolverVolume; }
 
-    private static void playClickSound(Minecraft mc) {
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(customSound, customPitch, customVolume));
+    private static SoundEvent resolveSound(String id) {
+        try {
+            Identifier loc = Identifier.tryParse(id);
+            if (loc == null) return null;
+            return BuiltInRegistries.SOUND_EVENT.getOptional(loc).orElse(null);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void playSound(Minecraft mc, String id, float vol, float pitch) {
+        SoundEvent sound = resolveSound(id);
+        if (sound == null) sound = SoundEvents.EXPERIENCE_ORB_PICKUP;
+        float v = Math.max(0f, Math.min(1f, vol));
+        float p = Math.max(0.1f, Math.min(1f, pitch)); // MC mutes very low pitches
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, p, v));
+    }
+
+    public static void playSolverSound() {
+        playSound(Minecraft.getInstance(),
+                DataStore.settings.ssPracticeSolverSoundId,
+                DataStore.settings.ssPracticeSolverVolume,
+                DataStore.settings.ssPracticeSolverPitch);
+    }
+
+    public static void playCompletionSound() {
+        playSound(Minecraft.getInstance(),
+                DataStore.settings.ssPracticeCompletionSoundId,
+                DataStore.settings.ssPracticeCompletionVolume,
+                DataStore.settings.ssPracticeCompletionPitch);
     }
 
     private static void handleClick(Minecraft mc, int idx) {
@@ -453,6 +478,7 @@ public class PracticeSimonSays {
 
         if (idx == expected) {
             clickIndex++;
+            if (DataStore.settings.ssPracticeSolverSound) playSolverSound();
             if (clickIndex >= stageEnd) {
                 if (stage >= 5) {
                     long ms = System.currentTimeMillis() - startTime;
@@ -466,7 +492,7 @@ public class PracticeSimonSays {
                         ? "§fSimon Says Completed In §b" + formatTime(ms) + "! §dPB!"
                         : "§fSimon Says Completed In §b" + formatTime(ms) + "! §f(§d" + formatTime(prevPB) + "§f)";
                     ChatUtil.msg(message);
-                    playClickSound(mc);
+                    if (DataStore.settings.ssPracticeCompletionSound) playCompletionSound();
                     resetForNewRound();
                 } else {
                     startStage(stage + 1);
