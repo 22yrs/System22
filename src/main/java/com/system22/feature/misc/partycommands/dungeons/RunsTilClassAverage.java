@@ -84,14 +84,14 @@ public class RunsTilClassAverage {
                 long n = (long) Math.ceil((deficits[i] - PartyUtil.PASSIVE_CLASS_XP * T) / PartyUtil.CLASS_XP_DIFF);
                 totalRuns += n;
                 if (parts.length() > 0) parts.append(" | ");
-                parts.append(PartyUtil.CLASS_NAMES[i]).append(' ').append(n);
+                parts.append(PartyUtil.CLASS_NAMES[i]).append(' ').append(String.format("%,d", n));
             }
 
             if (totalRuns == 0) {
                 PartyUtil.sendDelayed("pc " + ign + " has Class Average " + ca, replyTarget);
                 return;
             }
-            PartyUtil.sendDelayed("pc " + ign + " is " + totalRuns + " M7 away from CA " + ca
+            PartyUtil.sendDelayed("pc " + ign + " is " + String.format("%,d", totalRuns) + " M7 away from CA " + ca
                 + " (" + parts + ")", replyTarget);
         });
     }

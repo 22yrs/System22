@@ -37,7 +37,7 @@ public class Secrets {
                             runs += e.getValue().getAsLong();
                 }
                 String spr = runs == 0 ? "0" : String.format("%.1f", (double) secrets / runs);
-                PartyUtil.sendDelayed("pc " + ign + " has " + secrets + " secrets. " + spr + " S/R", replyTarget);
+                PartyUtil.sendDelayed("pc " + ign + " has " + String.format("%,d", secrets) + " secrets. " + spr + " S/R", replyTarget);
             } catch (Exception ignored) {
                 PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no dungeon data"));
             }

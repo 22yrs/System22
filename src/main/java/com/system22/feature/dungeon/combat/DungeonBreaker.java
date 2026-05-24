@@ -3,6 +3,7 @@ package com.system22.feature.dungeon.combat;
 import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -47,7 +48,7 @@ public class DungeonBreaker {
     private static boolean holding = false;
 
     public static boolean isActive() {
-        return DevMode.isActive() && DataStore.settings.dungeonBreaker && holdsDungeonBreaker();
+        return DevMode.isActive() && DataStore.settings.dungeonBreaker && isInDungeon() && holdsDungeonBreaker();
     }
 
     // Mirrors LCM's item check — only activates when holding the Dungeon Breaker item.
@@ -65,7 +66,19 @@ public class DungeonBreaker {
     }
 
     public static boolean isBlacklistActive() {
-        return DevMode.isActive() && DataStore.settings.dungeonBreakerBlacklist && holdsDungeonBreaker();
+        return DevMode.isActive() && DataStore.settings.dungeonBreakerBlacklist && isInDungeon() && holdsDungeonBreaker();
+    }
+
+    private static boolean isInDungeon() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.player.connection == null) return false;
+        for (PlayerInfo info : mc.player.connection.getOnlinePlayers()) {
+            String display = info.getTabListDisplayName() != null
+                    ? info.getTabListDisplayName().getString()
+                    : info.getProfile().name();
+            if (display.replaceAll("§.", "").contains("Dungeon: Catacombs")) return true;
+        }
+        return false;
     }
 
     // Returns true if attacks on this block should be suppressed

@@ -2,6 +2,7 @@ package com.system22.mixin;
 
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
+import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
@@ -36,7 +37,9 @@ public class ServerTickMixin {
         } else if (packet instanceof ClientboundPongResponsePacket pong) {
             PingTracker.onPong(pong.time());
         } else if (packet instanceof ClientboundSoundPacket sp) {
-            TacticalInsertionTimer.onSound(sp.getSound().value().location().toString(), sp.getPitch());
+            String soundId = sp.getSound().value().location().toString();
+            TacticalInsertionTimer.onSound(soundId, sp.getPitch());
+            DungeonSplits.onSound(soundId);
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
+import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -27,6 +29,8 @@ public class CosmeticNameScreen extends Screen {
     private static final int LABEL_W = 64;
     private static final int BTN_H   = 16;
     private static final int LEGEND_ROW_H = 11;
+    private static final int PREVIEW_H    = 12;
+    private static final int GRADIENT_BOX_H = 11 * 9; // header + solid hex + gradient header + 6 presets + tip
 
     // Vanilla §-code → ARGB (matches ChatFormatting). Used to render each legend entry
     // in the color it produces, so users can pick by eye.
@@ -70,7 +74,8 @@ public class CosmeticNameScreen extends Screen {
         int formatRows = (FORMAT_CODES.length + 1) / 2;
         int legendH    = (colorRows + formatRows + 1) * LEGEND_ROW_H + PAD; // +1 for header
 
-        panelH = TITLE_H + PAD + FIELD_H + PAD + legendH + PAD + BTN_H + PAD + BTN_H + PAD;
+        panelH = TITLE_H + PAD + FIELD_H + PAD + PREVIEW_H + PAD + legendH + PAD
+               + GRADIENT_BOX_H + PAD + BTN_H + PAD + BTN_H + PAD;
         px = (width  - W) / 2;
         py = (height - panelH) / 2;
 
@@ -81,20 +86,32 @@ public class CosmeticNameScreen extends Screen {
         box = new EditBox(font, fieldX, fy, fieldW, FIELD_H, Component.empty());
         box.setMaxLength(64);
         box.setBordered(true);
-        box.setHint(Component.literal("e.g. &l&c22yrs"));
+        box.setHint(Component.literal("e.g. &l&#90e0ef,&#2234a822yrs"));
         box.setValue(DataStore.settings.cosmeticNameText == null ? "" : DataStore.settings.cosmeticNameText);
         box.setResponder(s -> DataStore.settings.cosmeticNameText = s);
         addRenderableWidget(box);
     }
 
+    private final OpenAnim openAnim = new OpenAnim();
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
+        com.system22.util.CosmeticTextReplacer.setSuppressed(true);
+        try {
+            renderInner(g, mx, my, delta);
+        } finally {
+            com.system22.util.CosmeticTextReplacer.setSuppressed(false);
+        }
+    }
+
+    private void renderInner(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x80000000);
+        openAnim.push(g, px + W / 2f, py + panelH / 2f);
 
-        g.fill(px - 1, py - 1, px + W + 1, py + panelH + 1, C_BORDER);
-        g.fill(px, py, px + W, py + panelH, C_BG);
+        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
+        GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
-        g.fill(px, py, px + W, py + TITLE_H, C_TITLEBAR);
+        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
@@ -105,8 +122,20 @@ public class CosmeticNameScreen extends Screen {
         g.drawString(font, "*",    px + PAD,      fy + (FIELD_H - 8) / 2, ACC,     false);
         g.drawString(font, "Name", px + PAD + 10, fy + (FIELD_H - 8) / 2, ACC_KEY, false);
 
+        // ── Preview ──────────────────────────────────────────────────────────
+        int previewY = fy + FIELD_H + PAD;
+        g.drawString(font, "Preview:", px + PAD, previewY + (PREVIEW_H - 8) / 2, C_HINT, false);
+        String raw = DataStore.settings.cosmeticNameText == null ? "" : DataStore.settings.cosmeticNameText;
+        Component rendered = com.system22.util.CosmeticTextReplacer.buildComponent(raw);
+        com.system22.util.CosmeticTextReplacer.setSuppressed(true);
+        try {
+            g.drawString(font, rendered, px + PAD + LABEL_W, previewY + (PREVIEW_H - 8) / 2, 0xFFFFFFFF, false);
+        } finally {
+            com.system22.util.CosmeticTextReplacer.setSuppressed(false);
+        }
+
         // ── Color code legend ────────────────────────────────────────────────
-        int legendY = fy + FIELD_H + PAD;
+        int legendY = previewY + PREVIEW_H + PAD;
         g.drawString(font, "& codes:", px + PAD, legendY, C_HINT, false);
         legendY += LEGEND_ROW_H;
 
@@ -130,6 +159,39 @@ public class CosmeticNameScreen extends Screen {
             }
         }
 
+        // ── How-to block (dummy-proof) ───────────────────────────────────────
+        int gradY = formatStartY + fRows * LEGEND_ROW_H + PAD;
+
+        g.drawString(font, "§lHow to use hex colors:", px + PAD, gradY, 0xFFE0E0E0, false);
+
+        String[][] rules = {
+            {"1 color",   "&#90e0ef22yrs",                       "(solid)"},
+            {"2 colors",  "&#90e0ef,&#2234a822yrs",              "(fading from A to B)"},
+            {"3+ colors", "&#90e0ef,&#7a6fd0,&#2234a822yrs",     "(smoother)"},
+            {"+ bold",    "&l&#90e0ef,&#2234a822yrs",            "put &l in front"},
+            {"+ italic",  "&o&#90e0ef,&#2234a822yrs",            "put &o in front (also &n underline, &m strike)"},
+        };
+        com.system22.util.CosmeticTextReplacer.setSuppressed(true);
+        try {
+            for (int i = 0; i < rules.length; i++) {
+                String tag = rules[i][0];
+                String rRaw = rules[i][1];
+                String note = rules[i][2];
+                Component rOut = com.system22.util.CosmeticTextReplacer.buildComponent(rRaw);
+                Component line = Component.literal("§7" + tag + "§r  " + rRaw + "  §8→§r  ")
+                    .append(rOut)
+                    .append(Component.literal("  §8" + note));
+                g.drawString(font, line, px + PAD, gradY + LEGEND_ROW_H * (i + 1), C_VAL_ON, false);
+            }
+        } finally {
+            com.system22.util.CosmeticTextReplacer.setSuppressed(false);
+        }
+
+        g.drawString(font, "§7Rule: §r&#hex§7 = one color.  §r&#hex,&#hex,...§7 = gradient.",
+            px + PAD, gradY + LEGEND_ROW_H * (rules.length + 1), C_HINT, false);
+        g.drawString(font, "§c§lDo Not Add Spaces!",
+            px + PAD, gradY + LEGEND_ROW_H * (rules.length + 2), C_HINT, false);
+
         // ── Buttons ──────────────────────────────────────────────────────────
         int btnW   = W - 2 * PAD;
         int resetY = py + panelH - PAD - BTN_H * 2 - PAD;
@@ -137,6 +199,7 @@ public class CosmeticNameScreen extends Screen {
         int doneY = resetY + BTN_H + PAD;
         drawButton(g, px + PAD, doneY, btnW, BTN_H, "Done", mx, my);
 
+        openAnim.pop(g);
         super.render(g, mx, my, delta);
     }
 

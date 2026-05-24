@@ -1,7 +1,9 @@
 package com.system22.mixin;
 
 import com.mojang.authlib.GameProfile;
+import com.system22.data.DataStore;
 import com.system22.util.CosmeticName;
+import com.system22.util.CosmeticTextReplacer;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +20,7 @@ public class PlayerInfoMixin {
     @Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
     private void system22$cosmeticTabName(CallbackInfoReturnable<Component> cir) {
         if (CosmeticName.isOwner(getProfile().id()) && CosmeticName.isActive()) {
-            cir.setReturnValue(CosmeticName.formatted());
+            cir.setReturnValue(CosmeticTextReplacer.buildComponent(DataStore.settings.cosmeticNameText));
         }
     }
 }

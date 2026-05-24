@@ -1,6 +1,8 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
+import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -97,6 +99,8 @@ public class SimonSaysAnnounceScreen extends Screen {
         }
     }
 
+    private final OpenAnim openAnim = new OpenAnim();
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         // Show the EditBox only when its row is toggled on.
@@ -104,13 +108,14 @@ public class SimonSaysAnnounceScreen extends Screen {
             if (r.box != null) r.box.visible = r.getEnabled.getAsBoolean();
         }
         g.fill(0, 0, width, height, 0x80000000);
+        openAnim.push(g, px + W / 2f, py + panelH / 2f);
 
         // Panel + border
-        g.fill(px - 1, py - 1, px + W + 1, py + panelH + 1, C_BORDER);
-        g.fill(px, py, px + W, py + panelH, C_BG);
+        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
+        GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
         // Title bar with traffic-light dots, mac-style
-        g.fill(px, py, px + W, py + TITLE_H, C_TITLEBAR);
+        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
@@ -149,6 +154,7 @@ public class SimonSaysAnnounceScreen extends Screen {
         int btnW = W - 2 * PAD;
         drawButton(g, px + PAD, btnY, btnW, BTN_H, "Done", mx, my);
 
+        openAnim.pop(g);
         super.render(g, mx, my, delta);
     }
 

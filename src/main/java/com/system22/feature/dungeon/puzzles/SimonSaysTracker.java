@@ -102,16 +102,24 @@ public class SimonSaysTracker {
     // ── Chat / subtitle hooks ─────────────────────────────────────────────────
     public static void onChatMessage(String msg) {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
-        // SS was completed by *someone* — suppress the local reset detector
-        // either way (the wall fills back in after a finish, not just a fail).
-        // Only treat this device-complete as the SS finish if SS itself was at 5/5.
-        // Otherwise it's a terminal/lever completion and must not trigger our GUI.
-        if (solutionTotal < 5) return;
+        // Distinguish SS from other devices (terminals/levers) by checking
+        // whether any player is physically inside the SS box at chat time.
+        // If me → I'm the doer, suppress GUI. If teammate → show GUI. If
+        // nobody is in the box, the chat was a different device — ignore.
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        boolean meIn = false, otherIn = false;
+        for (var p : mc.level.players()) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            if (x < RANGE_MIN_X || x > RANGE_MAX_X
+             || y < RANGE_MIN_Y || y > RANGE_MAX_Y
+             || z < RANGE_MIN_Z || z > RANGE_MAX_Z) continue;
+            if (p == mc.player) meIn = true; else otherIn = true;
+        }
+        if (!meIn && !otherIn) return;
         suppressNextBreak  = true;
         resetDisplayActive = false;
-        // Doer is determined by position only: block scans run regardless of
-        // who's at the puzzle, so solutionTotal can hit 5 from a teammate.
-        completedDisplayActive = !isPlayerInSSRange();
+        completedDisplayActive = !meIn && otherIn;
     }
 
     public static void onSubtitle(String text) {

@@ -1,6 +1,8 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
+import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -51,6 +53,8 @@ public class ColorPickerScreen extends Screen {
     private final int           H;
 
     private int px, py;
+
+    private final OpenAnim openAnim = new OpenAnim();
 
     // HSV + alpha state.
     private float hue;       // 0..1
@@ -171,11 +175,12 @@ public class ColorPickerScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x80000000);
+        openAnim.push(g, px + W / 2f, py + H / 2f);
 
-        g.fill(px - 1, py - 1, px + W + 1, py + H + 1, C_BORDER);
-        g.fill(px, py, px + W, py + H, C_BG);
+        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + H + 1, 11, C_BORDER);
+        GuiUtil.fillRounded(g, px, py, px + W, py + H, 10, C_BG);
 
-        g.fill(px, py, px + W, py + TITLE_H, C_TITLEBAR);
+        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         g.drawString(font, "// " + label, px + PAD, py + (TITLE_H - 8) / 2, C_ACCENT, false);
 
         int y = py + TITLE_H + PAD;
@@ -231,6 +236,7 @@ public class ColorPickerScreen extends Screen {
         drawButton(g, px + PAD,            btnY, btnW, BTN_H, "Reset", mx, my, C_DIM);
         drawButton(g, px + PAD + btnW + 8, btnY, btnW, BTN_H, "Done",  mx, my, C_ACCENT);
 
+        openAnim.pop(g);
         super.render(g, mx, my, delta);
     }
 

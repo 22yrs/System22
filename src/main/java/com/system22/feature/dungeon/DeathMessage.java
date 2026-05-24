@@ -41,7 +41,7 @@ public class DeathMessage {
 
         String text = DataStore.settings.deathMessageText;
         if (text == null || text.isBlank()) return;
-        text = text.replace("{name}", name);
+        text = text.replace("<name>", name);
 
         if (text.contains(",")) {
             String[] options = text.split(",");

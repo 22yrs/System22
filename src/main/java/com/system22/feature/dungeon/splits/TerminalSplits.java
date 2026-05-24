@@ -91,9 +91,28 @@ public class TerminalSplits {
 
     // ── Registration ──────────────────────────────────────────────────────────
 
+    /** Dev-only: forces isInPhase1() to true for testing. Toggled by /simp1. */
+    public static boolean simP1Override = false;
+
     /** True while the run is inside phase 1 (S1) — terminal/device tracking active, gate not yet broken. */
     public static boolean isInPhase1() {
-        return currentSection == 0;
+        return simP1Override || currentSection == 0;
+    }
+
+    /** Current section index 0..3 (S1..S4), or -1 if not in terminals phase. */
+    public static int getCurrentSection() { return currentSection; }
+
+    /** Completed section real-time ms (0..3 → S1..S4), or -1 if not done. */
+    public static long getCompletedSectionMs(int idx) {
+        if (idx < 0 || idx >= 4 || !secDone[idx]) return -1;
+        return secEndMs[idx] - secStartMs[idx];
+    }
+
+    /** Live elapsed ms for the current section (start → now), or -1 if not started. */
+    public static long getSectionElapsedMs(int idx) {
+        if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartMs[idx] < 0) return -1;
+        if (secDone[idx]) return secEndMs[idx] - secStartMs[idx];
+        return System.currentTimeMillis() - secStartMs[idx];
     }
 
     public static void register() {

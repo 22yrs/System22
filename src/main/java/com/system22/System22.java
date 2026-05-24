@@ -99,6 +99,26 @@ public class System22 implements ClientModInitializer {
                                 return 1;
                             }))));
 
+            // /sims1 — dev only, toggles a forced "in S1" state for testing
+            dispatcher.register(
+                ClientCommandManager.literal("sims1")
+                    .executes(ctx -> {
+                        com.system22.feature.dungeon.splits.TerminalSplits.simP1Override =
+                            !com.system22.feature.dungeon.splits.TerminalSplits.simP1Override;
+                        com.system22.util.ChatUtil.msg("§eSim S1: " +
+                            (com.system22.feature.dungeon.splits.TerminalSplits.simP1Override ? "§aON" : "§cOFF"));
+                        return 1;
+                    }));
+
+            // /sims2 — dev only, simulates S1 ending (turns off the S1 override)
+            dispatcher.register(
+                ClientCommandManager.literal("sims2")
+                    .executes(ctx -> {
+                        com.system22.feature.dungeon.splits.TerminalSplits.simP1Override = false;
+                        com.system22.util.ChatUtil.msg("§eSim S2: §aON §7(S1 override cleared)");
+                        return 1;
+                    }));
+
             AutoKickCommand.register(dispatcher);
         });
 

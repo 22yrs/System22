@@ -1,6 +1,7 @@
 package com.system22.gui;
 
 import com.system22.util.DevMode;
+import com.system22.util.GuiUtil;
 import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -361,6 +362,10 @@ public class SettingsScreen extends Screen {
             new Section("terminal splits", List.of(
                 te("Terminal Splits",
                     () -> DataStore.settings.terminalSplits, v -> DataStore.settings.terminalSplits = v),
+                te("Show Est Term Time",
+                    () -> DataStore.settings.terminalSplitsShowEst,
+                    v -> DataStore.settings.terminalSplitsShowEst = v,
+                    () -> DataStore.settings.terminalSplits, 1),
                 te("Show for Entire Boss",
                     () -> DataStore.settings.terminalSplitsMode == 0,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 0; },
@@ -372,10 +377,6 @@ public class SettingsScreen extends Screen {
                 te("Show for Terminals to End of Run",
                     () -> DataStore.settings.terminalSplitsMode == 2,
                     v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show Est Term Time",
-                    () -> DataStore.settings.terminalSplitsShowEst,
-                    v -> DataStore.settings.terminalSplitsShowEst = v,
                     () -> DataStore.settings.terminalSplits, 1)
             )),
             new Section("simon says", List.of(
@@ -607,7 +608,8 @@ public class SettingsScreen extends Screen {
         pose.scale(openAnim, openAnim);
         pose.translate(-cx, -cy);
 
-        g.fill(px, py, px + W, py + H, C_BG);
+        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + H + 1, 11, C_BORDER);
+        GuiUtil.fillRounded(g, px, py, px + W, py + H, 10, C_BG);
 
         renderTitleBar(g, mx, my);
         renderTabBar(g, mx, my);
@@ -615,17 +617,11 @@ public class SettingsScreen extends Screen {
         renderScrollbar(g);
         renderStatusBar(g, mx, my);
 
-        // Outer border
-        g.fill(px,         py,         px + W,     py + 1,     C_BORDER);
-        g.fill(px,         py + H - 1, px + W,     py + H,     C_BORDER);
-        g.fill(px,         py,         px + 1,     py + H,     C_BORDER);
-        g.fill(px + W - 1, py,         px + W,     py + H,     C_BORDER);
-
         pose.popMatrix();
     }
 
     private void renderTitleBar(GuiGraphics g, int mx, int my) {
-        g.fill(px, py, px + W, py + TH, C_BG);
+        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TH, 10, C_BG);
         g.fill(px, py + TH - 1, px + W, py + TH, 0xFF1C1C1C);
 
         // Traffic light dots
@@ -803,7 +799,7 @@ public class SettingsScreen extends Screen {
     }
 
     private void renderStatusBar(GuiGraphics g, int mx, int my) {
-        g.fill(px, statusY, px + W, py + H, C_BG);
+        GuiUtil.fillRoundedBottom(g, px, statusY, px + W, py + H, 10, C_BG);
         g.fill(px, statusY, px + W, statusY + 1, 0xFF161616);
 
         int sy = statusY + (SB_H - 8) / 2;

@@ -62,7 +62,7 @@ public class Runs {
                 long count = extractKuudraRuns(member, key);
                 String out = count < 0
                     ? ign + " has no " + lbl + " Kuudra runs"
-                    : ign + " has " + count + " " + lbl + " Kuudra Runs";
+                    : ign + " has " + String.format("%,d", count) + " " + lbl + " Kuudra Runs";
                 PartyUtil.sendDelayed("pc " + out, replyTarget);
             });
             return;
@@ -84,7 +84,7 @@ public class Runs {
             long count = extractDungeonRuns(member, dng, fl);
             String out = count < 0
                 ? ign + " has no " + lbl + " runs"
-                : ign + " has " + count + " " + lbl + " Runs";
+                : ign + " has " + String.format("%,d", count) + " " + lbl + " Runs";
             PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }

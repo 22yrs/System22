@@ -1,6 +1,8 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
+import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -132,15 +134,18 @@ public class GyroWandConfigScreen extends Screen {
         py = (height - panelH) / 2;
     }
 
+    private final OpenAnim openAnim = new OpenAnim();
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         recomputeLayout();
         g.fill(0, 0, width, height, 0x80000000);
-        g.fill(px - 1, py - 1, px + W + 1, py + panelH + 1, C_BORDER);
-        g.fill(px, py, px + W, py + panelH, C_BG);
+        openAnim.push(g, px + W / 2f, py + panelH / 2f);
+        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
+        GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
         // Title bar
-        g.fill(px, py, px + W, py + TITLE_H, C_TITLEBAR);
+        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
@@ -199,6 +204,7 @@ public class GyroWandConfigScreen extends Screen {
 
         int btnY = py + panelH - PAD - BTN_H;
         drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
+        openAnim.pop(g);
         super.render(g, mx, my, delta);
     }
 

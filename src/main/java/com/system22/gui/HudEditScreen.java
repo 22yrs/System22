@@ -36,12 +36,64 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        int k = event.key();
+        if (k == GLFW.GLFW_KEY_ESCAPE) {
             DataStore.saveData();
             Minecraft.getInstance().setScreen(parent);
             return true;
         }
+        long win = Minecraft.getInstance().getWindow().handle();
+        boolean ctrl = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL)  == GLFW.GLFW_PRESS
+                    || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+        if (ctrl && k == GLFW.GLFW_KEY_H) { centerSelected(true, false); return true; }
+        if (ctrl && k == GLFW.GLFW_KEY_V) { centerSelected(false, true); return true; }
+        int dx = 0, dy = 0;
+        if (k == GLFW.GLFW_KEY_LEFT)  dx = -1;
+        if (k == GLFW.GLFW_KEY_RIGHT) dx =  1;
+        if (k == GLFW.GLFW_KEY_UP)    dy = -1;
+        if (k == GLFW.GLFW_KEY_DOWN)  dy =  1;
+        if (dx != 0 || dy != 0) { nudgeSelected(dx, dy); return true; }
         return true; // swallow all other keys — prevent T/E/etc. from closing the screen
+    }
+
+    private void centerSelected(boolean horiz, boolean vert) {
+        Minecraft mc = Minecraft.getInstance();
+        if (selectedId >= 0 && Elem.isEnabled(selectedId)) {
+            Elem el = Elem.of(selectedId, mc);
+            float curCenterX = el.x + el.w / 2f;
+            float curCenterY = el.y + el.h / 2f;
+            float nx = el.storeX() + (horiz ? (width  / 2f - curCenterX) : 0);
+            float ny = el.storeY() + (vert  ? (height / 2f - curCenterY) : 0);
+            nx = Math.max(0, Math.min(width  - el.w, nx));
+            ny = Math.max(0, Math.min(height - el.h, ny));
+            el.setPos(nx, ny);
+            DataStore.saveData();
+        } else if (abSelectedIdx >= 0) {
+            var st = ActionbarParser.STATS.get(abSelectedIdx);
+            float[] p = DataStore.getActionbarPos(st.id);
+            int[] b = abBox(abSelectedIdx, mc);
+            if (horiz) p[0] = width / 2f;
+            if (vert)  p[1] = Math.max(0, Math.min(height - b[3], height / 2f - b[3] / 2f));
+            DataStore.saveData();
+        }
+    }
+
+    private void nudgeSelected(int dx, int dy) {
+        Minecraft mc = Minecraft.getInstance();
+        if (selectedId >= 0 && Elem.isEnabled(selectedId)) {
+            Elem el = Elem.of(selectedId, mc);
+            float nx = Math.max(0, Math.min(width  - el.w, el.storeX() + dx));
+            float ny = Math.max(0, Math.min(height - el.h, el.storeY() + dy));
+            el.setPos(nx, ny);
+            DataStore.saveData();
+        } else if (abSelectedIdx >= 0) {
+            var st = ActionbarParser.STATS.get(abSelectedIdx);
+            float[] p = DataStore.getActionbarPos(st.id);
+            int[] b = abBox(abSelectedIdx, mc);
+            p[0] = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p[0] + dx));
+            p[1] = Math.max(0, Math.min(height - b[3], p[1] + dy));
+            DataStore.saveData();
+        }
     }
 
     // ── Render ─────────────────────────────────────────────────────────────
@@ -53,10 +105,18 @@ public class HudEditScreen extends Screen {
 
         g.fill(0, 0, width, height, 0x28000000);
 
+        int cx = width / 2, cy = height / 2;
+        int crossColor = 0x55BBBBBB;
+        g.fill(0, cy, width, cy + 1, crossColor);
+        g.fill(cx, 0, cx + 1, height, crossColor);
+        int chColor = 0x99CCCCCC;
+        g.fill(cx - 4, cy, cx + 5, cy + 1, chColor);
+        g.fill(cx, cy - 4, cx + 1, cy + 5, chColor);
+
         for (int id = 0; id < 8; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
         drawActionbarHuds(g, mc, mx, my);
 
-        String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
+        String hint = "Drag to move   |   Scroll to resize   |   Arrows nudge   |   Ctrl+H/V center   |   ESC to return";
         g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFFFFFFFF, false);
     }
 

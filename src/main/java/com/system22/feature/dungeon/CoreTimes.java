@@ -23,8 +23,8 @@ public class CoreTimes {
     private static final int MAX_PARTY_SIZE = 5;
 
     private static final double MIN_X = 39, MAX_X = 71;
-    private static final double MIN_Y = 100, MAX_Y = 155.5;
-    private static final double MIN_Z = 54, MAX_Z = 135;
+    private static final double MIN_Y = 112, MAX_Y = 155.5;
+    private static final double MIN_Z = 54, MAX_Z = 118;
 
     // Matches the class suffix on a dungeon tab line: "(Healer L)", "(Mage VI)", etc.
     // Tolerates rank icons/colors between the name and the suffix.
@@ -127,11 +127,10 @@ public class CoreTimes {
         boolean solo = playerTimes.size() == 1;
         playerTimes.forEach((name, t) -> {
             if (!solo && name.equals(lastPlayerIn)) return; // printed separately below
-            String color = t < 1.0 ? "§a" : t < 2.0 ? "§e" : "§c";
-            ChatUtil.msg(String.format("§b%s §fentered core in %s%.3f §fseconds.", name, color, t));
+            ChatUtil.msg(String.format("§b%s §fentered core in §b%.3f §fseconds.", name, t));
         });
         if (!solo && lastPlayerIn != null) {
-            ChatUtil.msg(String.format("§b%s §fwas last to enter core at §c%.3fs§f.",
+            ChatUtil.msg(String.format("§b%s §fwas last to enter core at §b%.3fs§f.",
                 lastPlayerIn, lastPlayerTime));
         }
     }

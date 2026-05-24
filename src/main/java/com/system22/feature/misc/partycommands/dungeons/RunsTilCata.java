@@ -56,7 +56,7 @@ public class RunsTilCata {
                     return;
                 }
                 long runs = (long) Math.ceil((targetXp - xp) / PartyUtil.CATA_XP_PER_RUN);
-                PartyUtil.sendDelayed("pc " + ign + " has " + runs + " runs until Cata " + targetLevel, replyTarget);
+                PartyUtil.sendDelayed("pc " + ign + " has " + String.format("%,d", runs) + " runs until Cata " + targetLevel, replyTarget);
             } catch (Exception ignored) {
                 PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no catacombs data"));
             }
