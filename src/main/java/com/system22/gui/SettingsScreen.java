@@ -291,6 +291,17 @@ public class SettingsScreen extends Screen {
                 action("Configure Pet Swap Title",
                     () -> Minecraft.getInstance().setScreen(new PetSwapTitleConfigScreen(this)),
                     () -> DataStore.settings.petSwapTitle, 1)
+            )),
+            new Section("actionbar customizer", List.of(
+                te("Actionbar Customizer",
+                    () -> DataStore.settings.actionbarParser, v -> DataStore.settings.actionbarParser = v),
+                action("Configure Actionbar Customizer",
+                    () -> Minecraft.getInstance().setScreen(new ActionbarParserConfigScreen(this)),
+                    () -> DataStore.settings.actionbarParser, 1)
+            )),
+            new Section("hide absorption", List.of(
+                te("Hide Absorption Hearts",
+                    () -> DataStore.settings.hideAbsorption, v -> DataStore.settings.hideAbsorption = v)
             ))
         );
 
@@ -323,6 +334,21 @@ public class SettingsScreen extends Screen {
             new Section("splits", List.of(
                 te("Estimated Run Time",
                     () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
+            )),
+            new Section("old master star", List.of(
+                te("Old Master Star",
+                    () -> DataStore.settings.oldMasterStar, v -> DataStore.settings.oldMasterStar = v)
+            )),
+            new Section("tactical insertion", List.of(
+                te("Tactical Insertion Timer",
+                    () -> DataStore.settings.tacticalInsertionTimer, v -> DataStore.settings.tacticalInsertionTimer = v)
+            )),
+            new Section("death message", List.of(
+                te("Custom Death Message",
+                    () -> DataStore.settings.deathMessage, v -> DataStore.settings.deathMessage = v),
+                action("Configure Death Message",
+                    () -> Minecraft.getInstance().setScreen(new DeathMessageScreen(this)),
+                    () -> DataStore.settings.deathMessage, 1)
             ))
         );
 
@@ -409,8 +435,19 @@ public class SettingsScreen extends Screen {
         );
 
         // ── Misc ──────────────────────────────────────────────────────────────
-        List<Section> misc = List.of(
-            new Section("chat commands", List.of(
+        boolean isOwner = com.system22.util.CosmeticName.isOwner(
+            Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID());
+        List<Section> miscBase = new ArrayList<>();
+        if (isOwner) {
+            miscBase.add(new Section("cosmetic name", List.of(
+                te("Cosmetic Name",
+                    () -> DataStore.settings.cosmeticName, v -> DataStore.settings.cosmeticName = v),
+                action("Configure Cosmetic Name",
+                    () -> Minecraft.getInstance().setScreen(new CosmeticNameScreen(this)),
+                    () -> DataStore.settings.cosmeticName, 1)
+            )));
+        }
+        miscBase.add(new Section("chat commands", List.of(
                 te("Chat Commands",
                     () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
                 te("Party Commands",
@@ -499,7 +536,7 @@ public class SettingsScreen extends Screen {
         built.add(new TabDef("F7/M7",   ACC_ORANGE, DIM_ORANGE,
             new int[]{ ACC_ORANGE, ACC_GREEN, ACC_CYAN }, f7m7));
         built.add(new TabDef("misc",    ACC_PURPLE, DIM_PURPLE,
-            new int[]{ ACC_PURPLE, ACC_CYAN, ACC_GREEN }, misc));
+            new int[]{ ACC_PURPLE, ACC_CYAN, ACC_GREEN }, miscBase));
         if (DevMode.isActive()) {
             built.add(new TabDef("dev", ACC_PINK,   DIM_PINK,
                 new int[]{ ACC_PINK, ACC_PURPLE, ACC_CYAN }, dev));

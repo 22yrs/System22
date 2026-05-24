@@ -66,6 +66,27 @@ public class DataStore {
     public static float petSwapY     = -1f;
     public static float petSwapScale = 1.0f;
 
+    public static float tacticalX     = 10;
+    public static float tacticalY     = 130;
+    public static float tacticalScale = 1.0f;
+
+    // Actionbar Parser custom HUD positions — id -> [x, y, scale]
+    public static final java.util.Map<String, float[]> actionbarPos = new java.util.HashMap<>();
+    private static final String[] AB_DEFAULT_IDS = {
+        "health", "defense", "trueDefense", "mana", "manaUse", "skillXp",
+        "secrets", "termLaser", "armorStacks", "ragAxe", "bits"
+    };
+    public static float[] getActionbarPos(String id) {
+        float[] p = actionbarPos.get(id);
+        if (p == null) {
+            // stagger defaults so freshly enabled HUDs aren't all stacked at 10,150
+            int idx = java.util.Arrays.asList(AB_DEFAULT_IDS).indexOf(id);
+            p = new float[]{ 10f, 150f + Math.max(0, idx) * 12f, 1.0f };
+            actionbarPos.put(id, p);
+        }
+        return p;
+    }
+
     // Max % above current average before a split time is rejected (value 0.25 = 25% over)
     private static final java.util.Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = java.util.Map.ofEntries(
         java.util.Map.entry("Blood Open",  0.75),
@@ -171,7 +192,19 @@ public class DataStore {
                 if (json.has("petSwapX"))          petSwapX          = json.get("petSwapX").getAsFloat();
                 if (json.has("petSwapY"))          petSwapY          = json.get("petSwapY").getAsFloat();
                 if (json.has("petSwapScale"))      petSwapScale      = json.get("petSwapScale").getAsFloat();
+                if (json.has("tacticalX"))         tacticalX         = json.get("tacticalX").getAsFloat();
+                if (json.has("tacticalY"))         tacticalY         = json.get("tacticalY").getAsFloat();
+                if (json.has("tacticalScale"))     tacticalScale     = json.get("tacticalScale").getAsFloat();
                 if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
+                if (json.has("actionbarPos")) {
+                    JsonObject abp = json.getAsJsonObject("actionbarPos");
+                    for (String k : abp.keySet()) {
+                        var arr = abp.getAsJsonArray(k);
+                        if (arr.size() >= 3) {
+                            actionbarPos.put(k, new float[]{ arr.get(0).getAsFloat(), arr.get(1).getAsFloat(), arr.get(2).getAsFloat() });
+                        }
+                    }
+                }
                 // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
@@ -293,13 +326,31 @@ public class DataStore {
                     "  \"petSwapX\": "            + petSwapX           + ",\n" +
                     "  \"petSwapY\": "            + petSwapY           + ",\n" +
                     "  \"petSwapScale\": "        + petSwapScale       + ",\n" +
-                    "  \"simonSaysPB\": "         + simonSaysPB        + "\n" +
+                    "  \"tacticalX\": "           + tacticalX          + ",\n" +
+                    "  \"tacticalY\": "           + tacticalY          + ",\n" +
+                    "  \"tacticalScale\": "       + tacticalScale      + ",\n" +
+                    "  \"simonSaysPB\": "         + simonSaysPB        + ",\n" +
+                    "  \"actionbarPos\": "        + actionbarPosJson() + "\n" +
                     "}"
                 );
             }
         } catch (IOException e) {
             ChatUtil.msg("§cFailed to save data.");
         }
+    }
+
+    private static String actionbarPosJson() {
+        StringBuilder sb = new StringBuilder("{");
+        boolean first = true;
+        for (var e : actionbarPos.entrySet()) {
+            if (!first) sb.append(", ");
+            first = false;
+            float[] v = e.getValue();
+            sb.append("\"").append(e.getKey()).append("\": [")
+              .append(v[0]).append(", ").append(v[1]).append(", ").append(v[2]).append("]");
+        }
+        sb.append("}");
+        return sb.toString();
     }
 
     public static void saveComposter() {

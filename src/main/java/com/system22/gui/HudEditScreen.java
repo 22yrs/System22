@@ -2,12 +2,14 @@ package com.system22.gui;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
+import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.PetSwapTitle;
+import com.system22.feature.general.actionbar.ActionbarParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,6 +23,8 @@ public class HudEditScreen extends Screen {
     private final Screen parent;
     private int dragId     = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot, 4=termSplits, 5=simonProgress
     private int selectedId = -1; // stays green until empty space is clicked
+    private int abDragIdx  = -1; // index into ActionbarParser.STATS while dragging
+    private int abSelectedIdx = -1;
 
     public HudEditScreen(Screen parent) {
         super(Component.literal("HUD Edit"));
@@ -49,7 +53,8 @@ public class HudEditScreen extends Screen {
 
         g.fill(0, 0, width, height, 0x28000000);
 
-        for (int id = 0; id < 7; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        for (int id = 0; id < 8; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        drawActionbarHuds(g, mc, mx, my);
 
         String hint = "Click + hold to drag   |   Scroll to resize   |   ESC to return";
         g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFFFFFFFF, false);
@@ -82,6 +87,52 @@ public class HudEditScreen extends Screen {
             case 4 -> TerminalSplits.renderForEdit(g, mc);
             case 5 -> SimonSaysProgressDisplay.renderForEdit(g, mc);
             case 6 -> PetSwapTitle.renderForEdit(g, mc);
+            case 7 -> TacticalInsertionTimer.renderForEdit(g, mc);
+        }
+    }
+
+    // ── Actionbar HUDs ─────────────────────────────────────────────────────
+
+    private static boolean abEnabled(int idx) {
+        if (!DataStore.settings.actionbarParser) return false;
+        var st = ActionbarParser.STATS.get(idx);
+        return st.isCustom();
+    }
+
+    private static int[] abBox(int idx, Minecraft mc) {
+        var st = ActionbarParser.STATS.get(idx);
+        float[] p = DataStore.getActionbarPos(st.id);
+        float s = Math.max(0.5f, Math.min(3.0f, p[2]));
+        int w = (int)(ActionbarParser.previewWidth(mc, st) * s);
+        int h = (int)(mc.font.lineHeight * s);
+        return new int[]{ (int)(p[0] - w / 2f), (int) p[1], w, h };
+    }
+
+    private static boolean abHit(int idx, double mx, double my, Minecraft mc) {
+        int[] b = abBox(idx, mc);
+        return mx >= b[0] - 3 && mx < b[0] + b[2] + 3 && my >= b[1] - 3 && my < b[1] + b[3] + 3;
+    }
+
+    private void drawActionbarHuds(GuiGraphics g, Minecraft mc, int mx, int my) {
+        for (int i = 0; i < ActionbarParser.STATS.size(); i++) {
+            if (!abEnabled(i)) continue;
+            int[] b = abBox(i, mc);
+            boolean drag = abDragIdx == i;
+            boolean sel  = abSelectedIdx == i;
+            boolean hov  = abDragIdx == -1 && dragId == -1 && abHit(i, mx, my, mc);
+            int border = (drag || sel) ? 0xCC4CAF50 : hov ? 0xCCCCCCCC : 0x66666666;
+            g.fill(b[0] - 3,         b[1] - 3,        b[0] + b[2] + 3, b[1] - 1,        border);
+            g.fill(b[0] - 3,         b[1] + b[3] + 1, b[0] + b[2] + 3, b[1] + b[3] + 3, border);
+            g.fill(b[0] - 3,         b[1] - 1,        b[0] - 1,        b[1] + b[3] + 1, border);
+            g.fill(b[0] + b[2] + 1,  b[1] - 1,        b[0] + b[2] + 3, b[1] + b[3] + 1, border);
+            var st = ActionbarParser.STATS.get(i);
+            ActionbarParser.renderForEdit(g, mc, st);
+            if (hov || drag) {
+                int tx = b[0] + b[2] + 6;
+                g.drawString(mc.font, st.label, tx, b[1], 0xFFFFFFFF, false);
+                float[] p = DataStore.getActionbarPos(st.id);
+                g.drawString(mc.font, String.format("%.2fx", p[2]), tx, b[1] + mc.font.lineHeight + 2, 0xFFFFFFFF, false);
+            }
         }
     }
 
@@ -91,41 +142,73 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true; // swallow non-left clicks
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 7; id++) {
+        for (int id = 0; id < 8; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
                 dragId     = id;
                 selectedId = id;
                 return true;
             }
         }
+        for (int i = 0; i < ActionbarParser.STATS.size(); i++) {
+            if (abEnabled(i) && abHit(i, event.x(), event.y(), mc)) {
+                abDragIdx = i;
+                abSelectedIdx = i;
+                return true;
+            }
+        }
         selectedId = -1;
+        abSelectedIdx = -1;
         return true; // swallow clicks that miss elements
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double mouseX, double mouseY) {
-        if (dragId < 0 || event.button() != 0) return false;
-        Elem el = Elem.of(dragId, Minecraft.getInstance());
-        float nx = Math.max(0, Math.min(width  - el.w, el.storeX() + (float) mouseX));
-        float ny = Math.max(0, Math.min(height - el.h, el.storeY() + (float) mouseY));
-        el.setPos(nx, ny);
-        return true;
+        if (event.button() != 0) return false;
+        if (dragId >= 0) {
+            Elem el = Elem.of(dragId, Minecraft.getInstance());
+            float nx = Math.max(0, Math.min(width  - el.w, el.storeX() + (float) mouseX));
+            float ny = Math.max(0, Math.min(height - el.h, el.storeY() + (float) mouseY));
+            el.setPos(nx, ny);
+            return true;
+        }
+        if (abDragIdx >= 0) {
+            Minecraft mc = Minecraft.getInstance();
+            var st = ActionbarParser.STATS.get(abDragIdx);
+            float[] p = DataStore.getActionbarPos(st.id);
+            int[] b = abBox(abDragIdx, mc);
+            float nx = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p[0] + (float) mouseX));
+            float ny = Math.max(0, Math.min(height - b[3], p[1] + (float) mouseY));
+            p[0] = nx; p[1] = ny;
+            return true;
+        }
+        return false;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (event.button() == 0 && dragId >= 0) { dragId = -1; DataStore.saveData(); }
+        if (event.button() == 0 && abDragIdx >= 0) { abDragIdx = -1; DataStore.saveData(); }
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 7; id++) {
+        for (int id = 0; id < 8; id++) {
             if (!Elem.isEnabled(id)) continue;
             Elem el = Elem.of(id, mc);
             if (el.hit(mx, my)) {
                 el.setScale(Math.max(0.5f, Math.min(3.0f, el.scale + (float)(sy * 0.05f))));
+                DataStore.saveData();
+                return true;
+            }
+        }
+        for (int i = 0; i < ActionbarParser.STATS.size(); i++) {
+            if (!abEnabled(i)) continue;
+            if (abHit(i, mx, my, mc)) {
+                var st = ActionbarParser.STATS.get(i);
+                float[] p = DataStore.getActionbarPos(st.id);
+                p[2] = Math.max(0.5f, Math.min(3.0f, p[2] + (float)(sy * 0.05f)));
                 DataStore.saveData();
                 return true;
             }
@@ -146,6 +229,7 @@ public class HudEditScreen extends Screen {
                 case 4 -> DataStore.settings.terminalSplits;
                 case 5 -> DataStore.settings.simonSaysProgress;
                 case 6 -> DataStore.settings.petSwapTitle;
+                case 7 -> DataStore.settings.tacticalInsertionTimer;
                 default -> false;
             };
         }
@@ -203,6 +287,13 @@ public class HudEditScreen extends Screen {
                             (int)(PetSwapTitle.resolvedX(mc) - previewW / 2f), (int) PetSwapTitle.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
+                case 7 -> {
+                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.tacticalScale));
+                    int previewW = (int)(TacticalInsertionTimer.previewWidth(mc) * s);
+                    yield new Elem(7, "Tactical Insertion", s,
+                            (int) DataStore.tacticalX, (int) DataStore.tacticalY,
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
@@ -213,6 +304,7 @@ public class HudEditScreen extends Screen {
                 case 3 -> DataStore.exploShotX < 0 ? Minecraft.getInstance().getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
                 case 4 -> DataStore.termSplitX; case 5 -> DataStore.simonProgressX;
                 case 6 -> PetSwapTitle.resolvedX(Minecraft.getInstance());
+                case 7 -> DataStore.tacticalX;
                 default -> 0;
             };
         }
@@ -222,6 +314,7 @@ public class HudEditScreen extends Screen {
                 case 3 -> DataStore.exploShotY < 0 ? Minecraft.getInstance().getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
                 case 4 -> DataStore.termSplitY; case 5 -> DataStore.simonProgressY;
                 case 6 -> PetSwapTitle.resolvedY(Minecraft.getInstance());
+                case 7 -> DataStore.tacticalY;
                 default -> 0;
             };
         }
@@ -235,6 +328,7 @@ public class HudEditScreen extends Screen {
                 case 4 -> { DataStore.termSplitX      = nx; DataStore.termSplitY      = ny; }
                 case 5 -> { DataStore.simonProgressX  = nx; DataStore.simonProgressY  = ny; }
                 case 6 -> { DataStore.petSwapX = nx; DataStore.petSwapY = ny; }
+                case 7 -> { DataStore.tacticalX = nx; DataStore.tacticalY = ny; }
             }
         }
 
@@ -247,6 +341,7 @@ public class HudEditScreen extends Screen {
                 case 4 -> DataStore.termSplitScale    = s;
                 case 5 -> DataStore.simonProgressScale = s;
                 case 6 -> DataStore.petSwapScale      = s;
+                case 7 -> DataStore.tacticalScale     = s;
             }
         }
 

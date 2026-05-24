@@ -13,6 +13,7 @@ import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.dungeon.CoreTimes;
+import com.system22.feature.dungeon.DeathMessage;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
@@ -22,7 +23,9 @@ import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.render.M7BlockOverlay;
 import com.system22.feature.dungeon.render.GyroWandOverlay;
+import com.system22.feature.dungeon.render.OldMasterStar;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
+import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.dev.WaypointTest;
 import net.fabricmc.api.ClientModInitializer;
@@ -58,10 +61,13 @@ public class System22 implements ClientModInitializer {
         PracticeSimonSays.register();
         M7BlockOverlay.register();
         GyroWandOverlay.register();
+        OldMasterStar.register();
+        TacticalInsertionTimer.register();
         SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
         CoreTimes.register();
         PetSwapTitle.register();
+        com.system22.feature.general.actionbar.ActionbarParser.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -113,6 +119,7 @@ public class System22 implements ClientModInitializer {
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
                 CoreTimes.onChatMessage(msg);
+                DeathMessage.onChatMessage(msg);
             }
         });
 
@@ -133,6 +140,7 @@ public class System22 implements ClientModInitializer {
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
                 CoreTimes.onChatMessage(msg);
+                DeathMessage.onChatMessage(msg);
             }
         });
 
@@ -147,6 +155,7 @@ public class System22 implements ClientModInitializer {
             CoreTimes.onWorldLoad();
             M7BlockOverlay.onWorldLoad();
             GyroWandOverlay.onWorldLoad();
+            TacticalInsertionTimer.onWorldLoad();
             com.system22.feature.misc.partycommands.PartyTracker.onWorldLoad();
         });
 
@@ -161,6 +170,7 @@ public class System22 implements ClientModInitializer {
             CoreTimes.onDisconnect();
             M7BlockOverlay.onDisconnect();
             GyroWandOverlay.onDisconnect();
+            TacticalInsertionTimer.onDisconnect();
             com.system22.feature.misc.partycommands.PartyTracker.onDisconnect();
             if (Minecraft.getInstance().screen instanceof SettingsScreen) {
                 Minecraft.getInstance().setScreen(null);

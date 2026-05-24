@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.general.PingTracker;
@@ -8,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,8 +32,11 @@ public class ServerTickMixin {
             TerminalSplits.onServerTick();
             TpsTracker.onServerTick();
             SimonSaysTracker.onServerTick();
+            TacticalInsertionTimer.onServerTick();
         } else if (packet instanceof ClientboundPongResponsePacket pong) {
             PingTracker.onPong(pong.time());
+        } else if (packet instanceof ClientboundSoundPacket sp) {
+            TacticalInsertionTimer.onSound(sp.getSound().value().location().toString(), sp.getPitch());
         }
     }
 }

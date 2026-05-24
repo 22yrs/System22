@@ -47,6 +47,10 @@ public class Settings {
     public boolean partyRuns           = false; // !runs [floor] [ign]
     public boolean partyPrivateMessages = false; // reply to whispers
 
+    // ── Cosmetic Name (self-only, UUID-gated) ─────────────────────────────
+    public boolean cosmeticName     = false;
+    public String  cosmeticNameText = ""; // raw text, & color codes
+
     // ── Developer ──────────────────────────────────────────────────────────
     public boolean devMode = false;        // persists across relogs, UUID-gated at runtime
 
@@ -102,6 +106,20 @@ public class Settings {
     // ── M7 Block Overlay ──────────────────────────────────────────────────
     public boolean m7BlockOverlay = true;
 
+    // ── Hide Absorption Hearts ────────────────────────────────────────────
+    public boolean hideAbsorption = false;
+
+    // ── Old Master Star ───────────────────────────────────────────────────
+    public boolean oldMasterStar = false;
+
+    // ── Tactical Insertion Timer ──────────────────────────────────────────
+    public boolean tacticalInsertionTimer = false;
+
+    // ── Custom Death Message ──────────────────────────────────────────────
+    public boolean deathMessage            = false;
+    public boolean deathMessageExcludeOwn  = true;
+    public String  deathMessageText        = "";
+
     // ── Gyrokinetic Wand Overlay ──────────────────────────────────────────
     public boolean gyroWandOverlay = false;
     public boolean gyroWandShowCd  = true;
@@ -120,6 +138,21 @@ public class Settings {
     public boolean terminalSplits     = false; // master on/off
     public int     terminalSplitsMode = 0;     // 0=Entire Boss  1=Terminals Only  2=Terminals to End
     public boolean terminalSplitsShowEst = true; // show "Est Time" row
+
+    // ── Actionbar Parser ──────────────────────────────────────────────────
+    // Credit to Devonian (https://github.com/Synnerz/Devonian)
+    public boolean actionbarParser     = false; // master gate
+    public boolean abHideHealth        = false; public boolean abCustomHealth       = false;
+    public boolean abHideDefense       = false; public boolean abCustomDefense      = false;
+    public boolean abHideTrueDefense   = false; public boolean abCustomTrueDefense  = false;
+    public boolean abHideMana          = false; public boolean abCustomMana         = false;
+    public boolean abHideManaUse       = false; public boolean abCustomManaUse      = false;
+    public boolean abHideSkillXp       = false; public boolean abCustomSkillXp      = false;
+    public boolean abHideSecrets       = false; public boolean abCustomSecrets      = false;
+    public boolean abHideTermLaser     = false; public boolean abCustomTermLaser    = false;
+    public boolean abHideArmorStacks   = false; public boolean abCustomArmorStacks  = false;
+    public boolean abHideRagAxe        = false; public boolean abCustomRagAxe       = false;
+    public boolean abHideBits          = false; public boolean abCustomBits         = false;
 
     // ── GUI state ──────────────────────────────────────────────────────────
     public int     activeTab      = 0;     // 0=General  1=Dungeon  2=F7/M7  3=Misc  (4=Dev when active)

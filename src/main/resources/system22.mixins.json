@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.system22.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["DungeonBreakerMixin", "GuiTitleMixin", "KeyMappingAccessor", "ServerTickMixin", "RenderSectionRegionMixin", "SodiumLevelSliceMixin", "TitleScreenMixin", "SystemChatPacketMixin"],
+  "client": ["ActionbarMixin", "DungeonBreakerMixin", "FontMixin", "GuiTitleMixin", "HideAbsorptionMixin", "ItemStackMixin", "KeyMappingAccessor", "PlayerInfoMixin", "ServerTickMixin", "RenderSectionRegionMixin", "SodiumLevelSliceMixin", "TitleScreenMixin", "SystemChatPacketMixin"],
   "injectors": { "defaultRequire": 1 }
 }
