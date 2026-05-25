@@ -43,7 +43,7 @@ public class AutoKickCommand {
             String root  = space >= 0 ? cmd.substring(0, space) : cmd;
             String rootL = root.toLowerCase();
             if (!rootL.equals("ak") && !rootL.equals("autokick")) return true;
-            if (space < 0) return true; // no args — let Brigadier show usage
+            if (space < 0) return true;
             String rest  = cmd.substring(space + 1).strip();
             String restL = rest.toLowerCase();
             if (restL.startsWith("remove ")) {

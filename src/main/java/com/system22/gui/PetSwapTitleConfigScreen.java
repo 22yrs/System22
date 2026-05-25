@@ -25,10 +25,6 @@ import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/**
- * Configurator for Pet Swap Title. Mirrors GyroWandConfigScreen styling.
- * Slider uses a configurable min/max/step (0.1s–2.0s, step 0.1).
- */
 public class PetSwapTitleConfigScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -37,7 +33,7 @@ public class PetSwapTitleConfigScreen extends Screen {
     private static final int C_VAL_ON   = 0xFFD8D8D8;
     private static final int C_VAL_OFF  = 0xFF3A1818;
 
-    private static final int ACC        = 0xFF4AF068; // General tab green
+    private static final int ACC        = 0xFF4AF068;
     private static final int ACC_KEY    = 0xFF8BE9FD;
 
     private static final int W          = 520;
@@ -55,12 +51,12 @@ public class PetSwapTitleConfigScreen extends Screen {
     private Row draggingSlider = null;
 
     private EditBox soundBox;
-    private int soundRowY = -1;       // y position of the sound row (updated each render)
-    private List<String> allSoundIds; // cached from BuiltInRegistries on first use
+    private int soundRowY = -1;
+    private List<String> allSoundIds;
     private final List<String> dropdown = new ArrayList<>();
     private int dropdownScroll = 0;
-    private static final int DROPDOWN_VISIBLE = 8;  // rows shown at once
-    private static final int DROPDOWN_ROW_H   = 14; // taller rows for readability
+    private static final int DROPDOWN_VISIBLE = 8;
+    private static final int DROPDOWN_ROW_H   = 14;
 
     public PetSwapTitleConfigScreen(Screen parent) {
         super(Component.literal("Pet Swap Title"));
@@ -151,8 +147,6 @@ public class PetSwapTitleConfigScreen extends Screen {
         soundBox.setMaxLength(128);
         soundBox.setValue(DataStore.settings.petSwapTitleSoundId);
         soundBox.moveCursorToStart(false);
-        // Responder is a search-only filter; settings are written by dropdown pick
-        // or Enter, never by partial keystrokes.
         soundBox.setResponder(this::recomputeDropdown);
         addWidget(soundBox);
         recomputeDropdown(soundBox.getValue());
@@ -267,9 +261,7 @@ public class PetSwapTitleConfigScreen extends Screen {
         int btnY = py + panelH - PAD - BTN_H;
         drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
 
-        // Dropdown — render last so it overlays everything
         if (soundBox != null && soundBox.isFocused() && !dropdown.isEmpty() && soundRowY > 0) {
-            // Wider than the val column so long sound ids actually fit.
             int dx = px + LABEL_X;
             int dw = (px + W - PAD) - dx;
             int dyTop = soundRowY + ROW_H;
@@ -280,7 +272,6 @@ public class PetSwapTitleConfigScreen extends Screen {
 
             g.fill(dx, dyTop, dx + dw, dyTop + dh, 0xFF0A0A0A);
             g.renderOutline(dx, dyTop, dw, dh, C_BORDER);
-            // Clip text/highlight to the dropdown box so nothing leaks out.
             g.enableScissor(dx + 1, dyTop + 1, dx + dw - 1, dyTop + dh - 1);
             int textRightPad = (maxScroll > 0) ? 8 : 4;
             for (int i = 0; i < visible; i++) {
@@ -290,7 +281,6 @@ public class PetSwapTitleConfigScreen extends Screen {
                 boolean hov = mx >= dx && mx < dx + dw && my >= iy && my < iy + DROPDOWN_ROW_H;
                 if (hov) g.fill(dx + 1, iy, dx + dw - 1, iy + DROPDOWN_ROW_H, 0xFF181818);
                 String s = dropdown.get(idx);
-                // Truncate to available width with an ellipsis.
                 int maxW = dw - 8 - textRightPad;
                 if (font.width(s) > maxW) {
                     String suffix = "...";
@@ -302,7 +292,6 @@ public class PetSwapTitleConfigScreen extends Screen {
                         hov ? ACC : C_VAL_ON, false);
             }
             g.disableScissor();
-            // Scrollbar (only when there's overflow)
             if (maxScroll > 0) {
                 int trX = dx + dw - 3;
                 int trH = dh - 4;
@@ -344,7 +333,6 @@ public class PetSwapTitleConfigScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Dropdown click (only when sound box is focused)
             if (soundBox != null && soundBox.isFocused() && !dropdown.isEmpty() && soundRowY > 0) {
                 int dx = px + LABEL_X, dw = (px + W - PAD) - dx, dyTop = soundRowY + ROW_H;
                 int visible = Math.min(DROPDOWN_VISIBLE, dropdown.size());
@@ -376,7 +364,6 @@ public class PetSwapTitleConfigScreen extends Screen {
                 if (soundBox != null) focusSoundBox();
                 return true;
             }
-            // Click anywhere else inside the panel → blur, snap value back to settings
             if (soundBox != null && soundBox.isFocused()) blurSoundBox();
             List<Row> v = visibleRows();
             for (int i = 0; i < v.size(); i++) {
@@ -475,7 +462,6 @@ public class PetSwapTitleConfigScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (soundBox != null && soundBox.isFocused()) {
             if (event.key() == GLFW.GLFW_KEY_ENTER) {
-                // Commit typed value if it parses as a valid Identifier.
                 String typed = soundBox.getValue();
                 if (typed != null && !typed.isBlank()
                         && Identifier.tryParse(typed) != null) {

@@ -5,10 +5,6 @@ import net.minecraft.client.Minecraft;
 
 import java.util.UUID;
 
-/**
- * Self-only cosmetic IGN replacer toggle. UUID-gated to the dev account so even if the
- * toggle leaks into a shared config, nobody else swaps their name.
- */
 public class CosmeticName {
 
     private static final UUID OWNER_UUID = UUID.fromString("785a29b3-94b2-4e66-9388-36dd7ffecc08");

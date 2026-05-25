@@ -35,14 +35,12 @@ public class AutoKick {
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
-    // UUID cache: name (lowercase) → UuidCacheEntry
     private static final java.util.concurrent.ConcurrentHashMap<String, UuidCacheEntry> UUID_CACHE
         = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long CACHE_TTL_MS = 10 * 60 * 1000L; // 10 minutes
 
     private record UuidCacheEntry(String uuid, long timestamp) {}
 
-    // ── Entry point ────────────────────────────────────────────────────────
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.autoKick) return;
@@ -68,7 +66,6 @@ public class AutoKick {
         });
     }
 
-    // ── Commands ───────────────────────────────────────────────────────────
 
     public static void addPlayer(String ign) {
         SCHEDULER.execute(() -> {
@@ -119,9 +116,7 @@ public class AutoKick {
         com.system22.command.OpenGuiCommand.openAutoKick();
     }
 
-    // ── Daily noon sync ────────────────────────────────────────────────────
 
-    /** Migrates old-format entries (name → "") to new format (uuid → name). */
     public static void migrateKickList() {
         boolean needsMigration = DataStore.settings.kickList.values().stream()
                 .anyMatch(String::isEmpty);
@@ -138,7 +133,6 @@ public class AutoKick {
                 if (uuid != null) {
                     list.put(uuid, name);
                 } else {
-                    // Can't resolve — keep name as both key and value so list still shows it
                     list.put(name, name);
                 }
                 changed = true;
@@ -168,8 +162,6 @@ public class AutoKick {
         }
         if (changed) DataStore.saveSettings();
     }
-
-    // ── Mojang API helpers ─────────────────────────────────────────────────
 
     private static String fetchUuidFromMojang(String name) {
         String key = name.toLowerCase();

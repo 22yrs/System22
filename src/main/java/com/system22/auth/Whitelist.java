@@ -25,10 +25,8 @@ public final class Whitelist {
 
     private static final String AUTH_URL = "https://system22-auth.22yrs.workers.dev/check";
 
-    // Raw 32-byte Ed25519 public key (base64). Pairs with the AUTH_PRIVATE_KEY secret on the Worker.
     private static final String PUBLIC_KEY_B64 = "+z5vrT+xI5WQYUMiivjPo5nb9MIIbd4p9YTQUEecBDI=";
 
-    // SPKI prefix for Ed25519 (12 bytes), followed by the 32-byte raw key.
     private static final byte[] SPKI_PREFIX = new byte[] {
             0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x21, 0x00
     };
@@ -36,9 +34,7 @@ public final class Whitelist {
     private static final Path CACHE_PATH =
             FabricLoader.getInstance().getConfigDir().resolve("system22").resolve("auth.dat");
 
-    // null = not checked yet, TRUE = allowed, FALSE = denied
     private static final AtomicReference<Boolean> state = new AtomicReference<>(null);
-    // Raw JSON of the most recent verified /check response — sent verbatim (base64-wrapped) as X-Auth-Token.
     private static final AtomicReference<String> tokenJson = new AtomicReference<>(null);
     private static volatile boolean checkStarted = false;
 
@@ -68,7 +64,6 @@ public final class Whitelist {
         }
         final String uuid = profileId == null ? null : profileId.toString().replace("-", "").toLowerCase();
 
-        // Try cache first so we have an answer even if the network is down.
         Boolean cached = loadCachedDecision(uuid);
         if (cached != null) state.set(cached);
 
@@ -77,7 +72,6 @@ public final class Whitelist {
             return;
         }
 
-        // Always hit the server too (in background) to refresh.
         Thread t = new Thread(() -> doRemoteCheck(uuid), "system22-auth-check");
         t.setDaemon(true);
         t.start();
@@ -102,7 +96,6 @@ public final class Whitelist {
             tokenJson.set(resp.body());
             saveCache(resp.body());
         } catch (Throwable ignored) {
-            // network failure — keep whatever cached state we had
         }
     }
 

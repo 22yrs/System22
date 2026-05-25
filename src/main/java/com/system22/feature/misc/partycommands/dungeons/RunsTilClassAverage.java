@@ -22,7 +22,6 @@ public class RunsTilClassAverage {
         if (arg2 == null) {
             ign = sender; targetCa = 50;
         } else if (arg3 != null) {
-            // Accept either order: !rtca <ign> <#> or !rtca <#> <ign>
             Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
             if      (n2 == null && n3 != null) { ign = arg2; targetCa = n3; }
             else if (n2 != null && n3 == null) { ign = arg3; targetCa = n2; }

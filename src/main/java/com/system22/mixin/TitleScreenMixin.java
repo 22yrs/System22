@@ -18,10 +18,6 @@ public abstract class TitleScreenMixin extends Screen {
     @Inject(method = "init", at = @At("RETURN"))
     private void system22$gate(CallbackInfo ci) {
         Whitelist.ensureChecked();
-        // Wait briefly for either cached or fresh result; if denied, swap to lockout.
-        // Note: ensureChecked() reads the cache synchronously, so a previously-stored
-        // "denied" decision takes effect immediately. A fresh remote denial arrives
-        // asynchronously; the tick guard below catches that case.
         if (Whitelist.isDenied()) {
             Minecraft.getInstance().setScreen(new LockoutScreen());
         }

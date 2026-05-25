@@ -21,12 +21,11 @@ import java.util.function.IntSupplier;
 
 public class SettingsScreen extends Screen {
 
-    // ── Panel geometry ─────────────────────────────────────────────────────
     private static final int DEFAULT_W = 640;
-    private static final int TH     = 32;   // title bar
-    private static final int TAB_H  = 24;   // tab row (taller to match HTML)
-    private static final int DEFAULT_BH = 300;  // body
-    private static final int SB_H   = 24;   // status bar
+    private static final int TH     = 32;
+    private static final int TAB_H  = 24;
+    private static final int DEFAULT_BH = 300;
+    private static final int SB_H   = 24;
     private static final int DEFAULT_H = TH + TAB_H + DEFAULT_BH + SB_H;  // 380
 
     private int W  = DEFAULT_W;
@@ -36,36 +35,28 @@ public class SettingsScreen extends Screen {
 
     private static final int MIN_W = 420;
     private static final int MIN_H = 240;
-    private static final int EDGE = 4;   // edge resize thickness
-    private static final int CORNER = 8; // corner resize size
+    private static final int EDGE = 4;
+    private static final int CORNER = 8;
 
     private static final int DRAG_NONE  = 0;
     private static final int DRAG_MOVE  = 1;
     private static final int DRAG_RESIZE = 2;
-    // resize edge bitmask
     private static final int E_L = 1, E_R = 2, E_T = 4, E_B = 8;
 
     private int dragMode = DRAG_NONE;
     private int resizeEdges = 0;
     private int dragOffX, dragOffY;
-    // anchors for resizing
     private int anchorPx, anchorPy, anchorW, anchorH, anchorMx, anchorMy;
 
-    // Animation state
     private static final long ANIM_MS = 80;
     private boolean animating = false;
     private long    animStart = 0L;
     private int     animFromW, animFromH, animFromPx, animFromPy;
     private int     animToW,   animToH,   animToPx,   animToPy;
 
-    // Open animation (scale-in from center, exp smoothed)
     private float openAnim   = 0.85f;
     private long  openLastNs = 0L;
 
-    // Tab definitions are built dynamically per render — Dev tab appears
-    // only when DevMode.isActive(). All per-tab visuals are looked up by
-    // index against the active TabDef list, so adding/removing the Dev tab
-    // does not require renumbering anything.
     private record TabDef(String label, int accent, int dollarDim, int[] depth, List<Section> sections) {}
 
     private static final int ROW_H = 14;
@@ -73,13 +64,11 @@ public class SettingsScreen extends Screen {
     private static final int SBW   = 180;  // search box width
     private static final int SBH   = 18;   // search box height
 
-    // ── Colors ─────────────────────────────────────────────────────────────
     private static final int C_BG     = 0xFF0D0D0D;
     private static final int C_BORDER = 0xFF1C1C1C;
     private static final int C_VAL_ON  = 0xFFD8D8D8;
     private static final int C_VAL_OFF = 0xFF3A1818;
 
-    // Accent palette — picked by tab key
     private static final int ACC_GREEN  = 0xFF4AF068;
     private static final int ACC_CYAN   = 0xFF8BE9FD;
     private static final int ACC_ORANGE = 0xFFFFB86C;
@@ -92,13 +81,12 @@ public class SettingsScreen extends Screen {
     private static final int DIM_PURPLE = 0xFF2A1F40;
     private static final int DIM_PINK   = 0xFF3D1E33;
 
-    // ── State ──────────────────────────────────────────────────────────────
     private int     activeTab    = 0;
     private int     scrollOffset = 0;
     private boolean positionSet  = false;
     private boolean ampm         = DataStore.settings.timeFormatAmPm;
-    private int     timeHitX     = 0;  // left edge of time area, updated each frame
-    private int     timeHitX2    = 0;  // right edge of time area, updated each frame
+    private int     timeHitX     = 0;
+    private int     timeHitX2    = 0;
 
     private List<BodyItem>    cachedItems;
     private int               cachedTotalH;
@@ -109,15 +97,11 @@ public class SettingsScreen extends Screen {
 
     private int px, py, bodyY, statusY, sbX, sbY;
 
-    // Rebuilt every render via buildTabs() so the Dev tab can appear/disappear
-    // mid-session when the user types /22 dev.
     private List<TabDef> tabs = java.util.Collections.emptyList();
 
     public SettingsScreen() {
         super(Component.literal("system22"));
     }
-
-    // ── Init ───────────────────────────────────────────────────────────────
 
     @Override
     protected void init() {
@@ -204,7 +188,6 @@ public class SettingsScreen extends Screen {
             W = animToW; H = animToH; px = animToPx; py = animToPy;
             animating = false;
         } else {
-            // ease-out cubic
             float e = 1f - (float) Math.pow(1f - t, 3);
             W  = Math.round(animFromW  + (animToW  - animFromW)  * e);
             H  = Math.round(animFromH  + (animToH  - animFromH)  * e);
@@ -266,7 +249,7 @@ public class SettingsScreen extends Screen {
     }
 
     private void buildTabs() {
-        // ── General ──────────────────────────────────────────────────────────
+        // General
         List<Section> general = List.of(
             new Section("composter", List.of(
                 te("Composter Tracker",
@@ -306,7 +289,7 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // ── Dungeon ───────────────────────────────────────────────────────────
+        // Dungeon
         List<Section> dungeon = List.of(
             new Section("gyro wand", List.of(
                 te("Gyro Wand Overlay",
@@ -353,7 +336,7 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // ── F7/M7 ─────────────────────────────────────────────────────────────
+        // F7/M7
         List<Section> f7m7 = List.of(
             new Section("terminal tracker", List.of(
                 te("Terminal Tracker",
@@ -435,7 +418,7 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // ── Misc ──────────────────────────────────────────────────────────────
+        // Misc
         boolean isOwner = com.system22.util.CosmeticName.isOwner(
             Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID());
         List<Section> miscBase = new ArrayList<>();
@@ -511,7 +494,7 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // ── Dev (visible only when DevMode is active) ────────────────────────
+        // Dev
         List<Section> dev = List.of(
             new Section("dungeon breaker", List.of(
                 te("Dungeon Breaker",
@@ -566,13 +549,11 @@ public class SettingsScreen extends Screen {
         return new ToggleEntry(label, get, set, showWhen, depth, null, null);
     }
 
-    /** Action entry — clicking invokes onClick instead of toggling. Right side shows a color swatch. */
     private static ToggleEntry color(String label, IntSupplier swatch, Runnable onClick,
                                      BooleanSupplier showWhen, int depth) {
         return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, swatch);
     }
 
-    /** Action entry — right side shows "CLICK" instead of ON/OFF. */
     private static ToggleEntry action(String label, Runnable onClick,
                                        BooleanSupplier showWhen, int depth) {
         return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, null);
@@ -595,7 +576,6 @@ public class SettingsScreen extends Screen {
 
         g.fill(0, 0, width, height, 0xAA000000);
 
-        // ── Open animation: exp-smooth scale toward 1.0 from center ──
         long now = System.nanoTime();
         float dt = (openLastNs == 0L) ? 0.016f
                 : Math.max(0.001f, Math.min(0.05f, (now - openLastNs) / 1_000_000_000f));
@@ -624,16 +604,13 @@ public class SettingsScreen extends Screen {
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TH, 10, C_BG);
         g.fill(px, py + TH - 1, px + W, py + TH, 0xFF1C1C1C);
 
-        // Traffic light dots
         int dy = py + TH / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
 
-        // Title label
         g.drawString(font, "system22", px + 54, py + (TH - 8) / 2, 0xFF666666, false);
 
-        // Search box
         boolean sf  = searchBox != null && searchBox.isFocused();
         int     bdr = sf ? 0xFF2A2A2A : 0xFF1E1E1E;
         g.fill(sbX, sbY, sbX + SBW, sbY + SBH, 0xFF111111);
@@ -641,7 +618,6 @@ public class SettingsScreen extends Screen {
         g.fill(sbX,           sbY + SBH - 1,  sbX + SBW,     sbY + SBH,     bdr);
         g.fill(sbX,           sbY,            sbX + 1,       sbY + SBH,     bdr);
         g.fill(sbX + SBW - 1, sbY,            sbX + SBW,     sbY + SBH,     bdr);
-        // Search icon
         int ic = sf ? 0xFF555555 : 0xFF333333;
         int ix = sbX + 4, iy = sbY + (SBH - 6) / 2;
         g.fill(ix+1,iy,   ix+3,iy+1, ic); g.fill(ix+1,iy+3, ix+3,iy+4, ic);
@@ -649,7 +625,6 @@ public class SettingsScreen extends Screen {
         g.fill(ix+3,iy+3, ix+5,iy+5, ic);
         if (searchBox != null) searchBox.render(g, mx, my, 0);
 
-        // HUD Editor button
         int hudW = 68, hudH = 16;
         int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
         boolean hh  = mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH;
@@ -807,7 +782,6 @@ public class SettingsScreen extends Screen {
 
         Minecraft mc = Minecraft.getInstance();
 
-        // Time
         LocalTime now = LocalTime.now();
         String timeStr;
         if (ampm) {
@@ -880,8 +854,6 @@ public class SettingsScreen extends Screen {
         g.disableScissor();
     }
 
-    // ── Draw helpers ───────────────────────────────────────────────────────
-
     private void drawCircle(GuiGraphics g, int cx, int cy, int color) {
         g.fill(cx - 2, cy - 1, cx + 3, cy + 2, color);
         g.fill(cx - 1, cy - 2, cx + 2, cy + 3, color);
@@ -896,8 +868,6 @@ public class SettingsScreen extends Screen {
         int p = com.system22.feature.general.ClientStatsTracker.getCurrentPing();
         return Math.max(0, p);
     }
-
-    // ── Body item cache ────────────────────────────────────────────────────
 
     private List<BodyItem> getItems() {
         String q = searchBox == null ? "" : searchBox.getValue();
@@ -943,8 +913,6 @@ public class SettingsScreen extends Screen {
         return h;
     }
 
-    // ── Input ──────────────────────────────────────────────────────────────
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
@@ -958,7 +926,6 @@ public class SettingsScreen extends Screen {
             if (mx >= px + 36 && mx <= px + 45) { applyFullscreen(); return true; }
         }
 
-        // Resize edges/corners
         {
             int edges = hitEdges(mx, my);
             if (edges != 0) {
@@ -975,7 +942,6 @@ public class SettingsScreen extends Screen {
             }
         }
 
-        // Title-bar drag (empty area, not on dots / search / HUD button)
         if (my >= py && my < py + TH) {
             int hudW = 68, hudH = 16;
             int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
@@ -1013,7 +979,6 @@ public class SettingsScreen extends Screen {
             }
         }
 
-        // HUD Editor button
         int hudW = 68, hudH = 16;
         int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
         if (mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH) {
@@ -1021,7 +986,6 @@ public class SettingsScreen extends Screen {
             return true;
         }
 
-        // Status bar — time click toggles AM/PM (persisted)
         if (my >= statusY && my < statusY + SB_H && mx >= timeHitX && mx < timeHitX2) {
             ampm = !ampm;
             DataStore.settings.timeFormatAmPm = ampm;
@@ -1029,13 +993,11 @@ public class SettingsScreen extends Screen {
             return true;
         }
 
-        // Search box
         if (mx >= sbX && mx < sbX + SBW && my >= sbY && my < sbY + SBH) {
             if (searchBox != null) { searchBox.setFocused(true); setFocused(searchBox); }
             return true;
         }
 
-        // Body rows
         if (my >= bodyY && my < statusY) {
             List<BodyItem> items = getItems();
             int ry = bodyY - scrollOffset + 4;
@@ -1078,7 +1040,6 @@ public class SettingsScreen extends Screen {
             if ((resizeEdges & E_B) != 0) newH = anchorH + dy;
             if ((resizeEdges & E_L) != 0) { newPx = anchorPx + dx; newW = anchorW - dx; }
             if ((resizeEdges & E_T) != 0) { newPy = anchorPy + dy; newH = anchorH - dy; }
-            // Clamp min size (adjust px/py if left/top edge active)
             if (newW < MIN_W) {
                 if ((resizeEdges & E_L) != 0) newPx -= (MIN_W - newW);
                 newW = MIN_W;
@@ -1087,7 +1048,6 @@ public class SettingsScreen extends Screen {
                 if ((resizeEdges & E_T) != 0) newPy -= (MIN_H - newH);
                 newH = MIN_H;
             }
-            // Clamp to screen
             if (newPx < 0) { if ((resizeEdges & E_L) != 0) newW += newPx; newPx = 0; }
             if (newPy < 0) { if ((resizeEdges & E_T) != 0) newH += newPy; newPy = 0; }
             if (newPx + newW > width)  newW = width  - newPx;
@@ -1176,7 +1136,6 @@ public class SettingsScreen extends Screen {
         g.fill(0, 0, width, height, 0x28000000);
     }
 
-    // ── Inner types ────────────────────────────────────────────────────────
 
     private interface BodyItem {}
     private record SecItem(String name)                      implements BodyItem {}

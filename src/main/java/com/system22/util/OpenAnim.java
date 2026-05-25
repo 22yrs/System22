@@ -2,14 +2,12 @@ package com.system22.util;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Scale-in-from-center open animation. Mirrors SettingsScreen's exp-smoothed scale. */
 public class OpenAnim {
     private float v = 0.85f;
     private long lastNs = 0L;
 
     public void reset() { v = 0.85f; lastNs = 0L; }
 
-    /** Advance the animation and return the current scale factor. */
     public float tick() {
         long now = System.nanoTime();
         float dt = (lastNs == 0L) ? 0.016f
@@ -19,7 +17,6 @@ public class OpenAnim {
         return v;
     }
 
-    /** Push a scale-from-center transform onto the pose stack. Pair with {@link #pop}. */
     public void push(GuiGraphics g, float cx, float cy) {
         float s = tick();
         var pose = g.pose();

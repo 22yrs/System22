@@ -5,12 +5,6 @@ import net.minecraft.client.Minecraft;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * !kick / !k / .kick / .k — kicks a party member.
- * Partial-name match against the tracked member list (Odin-style):
- *   "!kick 22" → kicks "22yrs" if they're in the party.
- * Falls back to the sender if no name argument is given.
- */
 public class Kick {
 
     private static final Pattern KICK_CMD = Pattern.compile(

@@ -77,7 +77,6 @@ public class System22 implements ClientModInitializer {
             OpenGuiCommand.register(dispatcher);
             ComposterCommand.register(dispatcher);
 
-            // /ssmsg <1|2|3|4|5|break> <text> — dev only, sets SS chat announce message text
             dispatcher.register(
                 ClientCommandManager.literal("ssmsg")
                     .then(ClientCommandManager.argument("round", StringArgumentType.word())
@@ -99,7 +98,6 @@ public class System22 implements ClientModInitializer {
                                 return 1;
                             }))));
 
-            // /sims1 — dev only, toggles a forced "in S1" state for testing
             dispatcher.register(
                 ClientCommandManager.literal("sims1")
                     .executes(ctx -> {
@@ -110,7 +108,6 @@ public class System22 implements ClientModInitializer {
                         return 1;
                     }));
 
-            // /sims2 — dev only, simulates S1 ending (turns off the S1 override)
             dispatcher.register(
                 ClientCommandManager.literal("sims2")
                     .executes(ctx -> {
@@ -124,9 +121,7 @@ public class System22 implements ClientModInitializer {
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String msg = message.getString();
-            // Phase detection runs for all messages (including overlay) so boss dialogue is never missed
             ExplosiveShot.onChatMessage(msg);
-            // Gyro Storm mana cost shows on the action bar (overlay=true), so listen everywhere.
             GyroWandOverlay.onChatMessage(msg);
             PetSwapTitle.onChatMessage(message);
             if (!overlay) {
@@ -143,8 +138,6 @@ public class System22 implements ClientModInitializer {
             }
         });
 
-        // Some messages get cancelled by other mods (e.g. Blade Addons, Odin) before our
-        // GAME listener fires — GAME_CANCELED catches those so we don't miss anything.
         ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
             String msg = message.getString();
             ExplosiveShot.onChatMessage(msg);

@@ -11,17 +11,13 @@ import java.util.regex.Pattern;
 
 public class ExplosiveShot {
 
-    // ── State ──────────────────────────────────────────────────────────────
     private static boolean inPhase     = false;
     private static String  displayText = "";
     private static long    shownAt     = -1L;
     private static final long DISPLAY_MS = 3000L;
 
-    // ── Pattern ────────────────────────────────────────────────────────────
     private static final Pattern PAT = Pattern.compile(
             "Your Explosive Shot hit (\\d+) enem(?:y|ies) for ([\\d,\\.]+) damage\\.");
-
-    // ── Lifecycle ──────────────────────────────────────────────────────────
 
     public static void onDisconnect() { onWorldLoad(); }
 
@@ -36,7 +32,6 @@ public class ExplosiveShot {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.explosiveShot) return;
             Minecraft mc = Minecraft.getInstance();
-            // Lazy center-screen init on first render
             if (DataStore.exploShotX < 0)
                 DataStore.exploShotX = mc.getWindow().getGuiScaledWidth() / 2f;
             if (DataStore.exploShotY < 0)
@@ -51,8 +46,6 @@ public class ExplosiveShot {
             renderAt(g, mc, DataStore.exploShotX, DataStore.exploShotY, DataStore.exploShotScale);
         });
     }
-
-    // ── Render ─────────────────────────────────────────────────────────────
 
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {
         String preview = DataStore.settings.explosiveShotShowTotal
@@ -76,15 +69,11 @@ public class ExplosiveShot {
         pose.popMatrix();
     }
 
-    // ── Event handler ──────────────────────────────────────────────────────
-
     public static void onChatMessage(String msg) {
-        // Any Maxor dialogue starts the window
         if (msg.contains("[BOSS] Maxor:")) {
             inPhase = true;
             return;
         }
-        // Storm's death ends it — same trigger TerminalTracker uses (confirmed working)
         if (msg.contains("[BOSS] Storm: I should have known that I stood no chance")) {
             inPhase = false;
             return;
@@ -109,8 +98,6 @@ public class ExplosiveShot {
         }
         shownAt = System.currentTimeMillis();
     }
-
-    // ── Formatting helpers ─────────────────────────────────────────────────
 
     private static String formatCommas(long n) {
         return String.format("%,d", n);

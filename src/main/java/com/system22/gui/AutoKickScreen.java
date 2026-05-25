@@ -14,9 +14,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Auto-Kick list screen. Styled after GyroWandConfigScreen.
- */
 public class AutoKickScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -70,7 +67,6 @@ public class AutoKickScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float delta) {
         recomputeLayout();
 
-        // Snapshot list
         List<String> all = new ArrayList<>(DataStore.settings.kickList.keySet());
         totalPages = Math.max(1, (all.size() + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
         page = Math.min(page, totalPages - 1);
@@ -79,13 +75,11 @@ public class AutoKickScreen extends Screen {
         int to   = Math.min(from + ITEMS_PER_PAGE, all.size());
         pageUuids = all.subList(from, to);
 
-        // Dim + frame
         g.fill(0, 0, width, height, 0x80000000);
         openAnim.push(g, px + W / 2f, py + panelH / 2f);
         GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
         GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
-        // Title bar
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
@@ -94,7 +88,6 @@ public class AutoKickScreen extends Screen {
         String title = "// auto-kick (" + all.size() + ")";
         g.drawString(font, title, px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
-        // Rows
         int listTop = py + TITLE_H + PAD;
         for (int i = 0; i < ITEMS_PER_PAGE; i++) {
             int ry = listTop + i * ROW_H;
@@ -110,7 +103,6 @@ public class AutoKickScreen extends Screen {
                 g.drawString(font, "*",  px + PAD,     textY, ACC,     false);
                 g.drawString(font, name, px + LABEL_X, textY, ACC_KEY, false);
 
-                // [x] button on right
                 int bx = px + W - PAD - X_BTN_W;
                 int by = ry + (ROW_H - 10) / 2;
                 boolean xHov = mx >= bx && mx < bx + X_BTN_W && my >= ry && my < ry + ROW_H;
@@ -121,7 +113,6 @@ public class AutoKickScreen extends Screen {
             }
         }
 
-        // Empty-state hint
         if (all.isEmpty()) {
             String hint = "list is empty — use /system22 autokick add <ign>";
             int hw = font.width(hint);
@@ -129,7 +120,6 @@ public class AutoKickScreen extends Screen {
                     listTop + (ITEMS_PER_PAGE * ROW_H - 8) / 2, 0xFF555555, false);
         }
 
-        // Page nav row
         int navY = py + panelH - PAD - BTN_H - PAD - BTN_H;
         String pageStr = (page + 1) + " / " + totalPages;
         int psw = font.width(pageStr);
@@ -145,7 +135,6 @@ public class AutoKickScreen extends Screen {
         drawNavButton(g, px + W - PAD - 40, navY, 40, BTN_H, "next >", nextHov, page < totalPages - 1);
         g.drawString(font, pageStr, px + (W - psw) / 2, navY + (BTN_H - 8) / 2, C_VAL_ON, false);
 
-        // Done button
         int btnY = py + panelH - PAD - BTN_H;
         drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
 
@@ -179,17 +168,14 @@ public class AutoKickScreen extends Screen {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
 
-        // Traffic-light close (red circle)
         int dy = py + TITLE_H / 2;
         if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) {
             onClose(); return true;
         }
-        // Click outside → close
         if (mx < px || mx >= px + W || my < py || my >= py + panelH) {
             onClose(); return true;
         }
 
-        // Row [x] hits
         int listTop = py + TITLE_H + PAD;
         for (int i = 0; i < pageUuids.size(); i++) {
             int ry = listTop + i * ROW_H;
@@ -204,7 +190,6 @@ public class AutoKickScreen extends Screen {
             }
         }
 
-        // Page nav
         int navY = py + panelH - PAD - BTN_H - PAD - BTN_H;
         if (my >= navY && my < navY + BTN_H) {
             if (mx >= px + PAD && mx < px + PAD + 40 && page > 0) {
@@ -215,7 +200,6 @@ public class AutoKickScreen extends Screen {
             }
         }
 
-        // Done
         int btnY = py + panelH - PAD - BTN_H;
         if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
             onClose(); return true;

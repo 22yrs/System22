@@ -45,7 +45,6 @@ public final class GyroWandOverlay {
 
     private GyroWandOverlay() {}
 
-    // ── Pipelines ───────────────────────────────────────────────────────────
     private static RenderPipeline buildFillPipeline(String name, DepthTestFunction depth, boolean cull) {
         return RenderPipelines.register(
             RenderPipeline.builder()
@@ -68,14 +67,11 @@ public final class GyroWandOverlay {
             RenderSetup.builder(pipeline).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
     }
 
-    // Both-sides versions for ring fence + disc.
     private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DepthTestFunction.LEQUAL_DEPTH_TEST, false));
     private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   buildFillPipeline("gyro_fill_nd",   DepthTestFunction.NO_DEPTH_TEST,     false));
-    // Backface-culled versions for the block highlight — prevents overdraw chaos through walls.
     private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DepthTestFunction.LEQUAL_DEPTH_TEST, true));
     private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  DepthTestFunction.NO_DEPTH_TEST,     true));
 
-    // ── Registration ────────────────────────────────────────────────────────
     public static void register() {
         WorldRenderEvents.AFTER_ENTITIES.register(GyroWandOverlay::render);
     }
@@ -143,7 +139,6 @@ public final class GyroWandOverlay {
 
     private static long currentCooldownMs() {
         int level = getMageLevel();
-        // +1% CDR every other Mage level (floor(level/2)), +25% bonus at level 50.
         int reductionPct = Math.min(level, 50) / 2 + (level >= 50 ? 25 : 0);
         double mult = 1.0 - (reductionPct / 100.0);
         return (long) (BASE_CD_MS * mult);
@@ -172,8 +167,6 @@ public final class GyroWandOverlay {
         Vec3 center = new Vec3(block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5);
 
         boolean onCd = (System.currentTimeMillis() - cooldownStart) < currentCooldownMs();
-        // Ring color: when Show Cooldown is OFF, always use the single Gyro Range Color.
-        // When ON, swap to Inactive while on cooldown, else Active (both live in the same fields).
         int ringArgb = (DataStore.settings.gyroWandShowCd && onCd)
                 ? DataStore.settings.gyroWandCdColor
                 : DataStore.settings.gyroWandColor;
@@ -188,14 +181,12 @@ public final class GyroWandOverlay {
         }
 
         if (DataStore.settings.gyroWandFillArea) {
-            // Fill always uses the "active/only" color, regardless of cooldown state
             drawFillDisc(ps, buffers, center.subtract(cam),
                     DataStore.settings.gyroWandColor, DataStore.settings.gyroWandDepth);
         }
         drawRing(ps, buffers, center.subtract(cam), ringArgb, DataStore.settings.gyroWandDepth);
     }
 
-    // Filled disc on the ground (triangle-fan as degenerate quads).
     private static void drawFillDisc(PoseStack ps, MultiBufferSource.BufferSource buffers,
                                      Vec3 offset, int argb, boolean depth) {
         ps.pushPose();
@@ -216,7 +207,6 @@ public final class GyroWandOverlay {
             float z1 = (float) (Math.sin(t1) * RADIUS);
             float x2 = (float) (Math.cos(t2) * RADIUS);
             float z2 = (float) (Math.sin(t2) * RADIUS);
-            // Triangle as degenerate quad (centre, p1, p2, centre)
             vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
             vc.addVertex(m, x1, 0f, z1).setColor(r, g, b, a);
             vc.addVertex(m, x2, 0f, z2).setColor(r, g, b, a);
@@ -227,7 +217,6 @@ public final class GyroWandOverlay {
         ps.popPose();
     }
 
-    // Vertical "fence" cylinder shell at the perimeter — avoids z-fighting with uneven terrain.
     private static void drawRing(PoseStack ps, MultiBufferSource.BufferSource buffers,
                                  Vec3 offset, int argb, boolean depth) {
         ps.pushPose();
@@ -251,33 +240,27 @@ public final class GyroWandOverlay {
             float c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
             float c2 = (float) Math.cos(t2), s2 = (float) Math.sin(t2);
             if (tk < 0.01f) {
-                // Degenerate to a single vertical wall when thickness is zero
                 vc.addVertex(m, c1 * RADIUS, 0f, s1 * RADIUS).setColor(r, g, b, a);
                 vc.addVertex(m, c2 * RADIUS, 0f, s2 * RADIUS).setColor(r, g, b, a);
                 vc.addVertex(m, c2 * RADIUS, h,  s2 * RADIUS).setColor(r, g, b, a);
                 vc.addVertex(m, c1 * RADIUS, h,  s1 * RADIUS).setColor(r, g, b, a);
             } else {
-                // Hollow tube: outer wall, inner wall, top cap, bottom cap
                 float x1o = c1 * rOut, z1o = s1 * rOut;
                 float x2o = c2 * rOut, z2o = s2 * rOut;
                 float x1i = c1 * rIn,  z1i = s1 * rIn;
                 float x2i = c2 * rIn,  z2i = s2 * rIn;
-                // outer wall
                 vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
                 vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
                 vc.addVertex(m, x2o, h,  z2o).setColor(r, g, b, a);
                 vc.addVertex(m, x1o, h,  z1o).setColor(r, g, b, a);
-                // inner wall (reverse wind)
                 vc.addVertex(m, x1i, h,  z1i).setColor(r, g, b, a);
                 vc.addVertex(m, x2i, h,  z2i).setColor(r, g, b, a);
                 vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
                 vc.addVertex(m, x1i, 0f, z1i).setColor(r, g, b, a);
-                // top cap
                 vc.addVertex(m, x1i, h, z1i).setColor(r, g, b, a);
                 vc.addVertex(m, x1o, h, z1o).setColor(r, g, b, a);
                 vc.addVertex(m, x2o, h, z2o).setColor(r, g, b, a);
                 vc.addVertex(m, x2i, h, z2i).setColor(r, g, b, a);
-                // bottom cap
                 vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
                 vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
                 vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
@@ -289,17 +272,11 @@ public final class GyroWandOverlay {
         ps.popPose();
     }
 
-    // 3D cube + outline using the block's actual collision shape.
-    // depth = true → respects walls; depth = false → ESP (through walls).
-    // Outline always at full alpha; picker alpha only affects the fill.
-    // Backface culling is enabled so ESP mode doesn't overdraw itself into a noisy blob.
     private static void drawBlockHighlight(PoseStack ps, MultiBufferSource.BufferSource buffers,
                                            Vec3 cam, BlockPos pos, int argb, boolean depth) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        // Pull actual shape bounds — slab = half-height, stairs = lower bbox, etc.
-        // Fall back to full block when shape is empty (e.g. air / non-collidable).
         net.minecraft.world.phys.shapes.VoxelShape shape =
                 mc.level.getBlockState(pos).getCollisionShape(mc.level, pos);
         double x0, y0, z0, x1, y1, z1;
@@ -310,8 +287,6 @@ public final class GyroWandOverlay {
             x0 = bb.minX; y0 = bb.minY; z0 = bb.minZ;
             x1 = bb.maxX; y1 = bb.maxY; z1 = bb.maxZ;
         }
-        // Tiny outward inflate so the highlight beats z-fighting on the depth path
-        // and reads as "around" the block rather than perfectly coincident with it.
         double inflate = 0.002;
         x0 -= inflate; y0 -= inflate; z0 -= inflate;
         x1 += inflate; y1 += inflate; z1 += inflate;
@@ -335,26 +310,21 @@ public final class GyroWandOverlay {
         ps.popPose();
     }
 
-    // Block-outline edge thickness — hardcoded, independent of the slider.
     private static final float BLOCK_OUTLINE_THICK = 0.02f;
 
-    // 12 thin filled boxes — one per edge of an arbitrary AABB.
     private static void outlineBarsBB(VertexConsumer vc, Matrix4f m,
                                       float x0, float y0, float z0,
                                       float x1, float y1, float z1,
                                       int r, int g, int b, int a) {
         float t = BLOCK_OUTLINE_THICK;
-        // Bottom ring (y=y0)
         fillBox(vc, m, x0,   y0,   z0,   x1,   y0+t, z0+t, r, g, b, a); // -Z bottom
         fillBox(vc, m, x0,   y0,   z1-t, x1,   y0+t, z1,   r, g, b, a); // +Z bottom
         fillBox(vc, m, x0,   y0,   z0,   x0+t, y0+t, z1,   r, g, b, a); // -X bottom
         fillBox(vc, m, x1-t, y0,   z0,   x1,   y0+t, z1,   r, g, b, a); // +X bottom
-        // Top ring (y=y1)
         fillBox(vc, m, x0,   y1-t, z0,   x1,   y1,   z0+t, r, g, b, a); // -Z top
         fillBox(vc, m, x0,   y1-t, z1-t, x1,   y1,   z1,   r, g, b, a); // +Z top
         fillBox(vc, m, x0,   y1-t, z0,   x0+t, y1,   z1,   r, g, b, a); // -X top
         fillBox(vc, m, x1-t, y1-t, z0,   x1,   y1,   z1,   r, g, b, a); // +X top
-        // Vertical pillars
         fillBox(vc, m, x0,   y0,   z0,   x0+t, y1,   z0+t, r, g, b, a); // -X -Z
         fillBox(vc, m, x1-t, y0,   z0,   x1,   y1,   z0+t, r, g, b, a); // +X -Z
         fillBox(vc, m, x0,   y0,   z1-t, x0+t, y1,   z1,   r, g, b, a); // -X +Z

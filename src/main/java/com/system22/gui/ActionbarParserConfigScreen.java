@@ -12,10 +12,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * Configurator for the Actionbar Parser. Styled after {@link GyroWandConfigScreen}.
- * Each stat row shows two toggles: Hide and Custom HUD.
- */
 public class ActionbarParserConfigScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -97,7 +93,6 @@ public class ActionbarParserConfigScreen extends Screen {
             g.drawString(font, "*",      px + PAD,     textY, ACC,     false);
             g.drawString(font, st.label, px + LABEL_X, textY, ACC_KEY, false);
 
-            // Hide toggle
             boolean h  = st.isHide();
             String  hs = h ? "ON" : "OFF";
             int     hx = px + HIDE_X + (VAL_W - font.width(hs)) / 2;
@@ -105,7 +100,6 @@ public class ActionbarParserConfigScreen extends Screen {
             g.drawString(font, hs, hx, textY, h ? C_VAL_ON : C_VAL_OFF, false);
             if (hHov) g.fill(px + HIDE_X, ry + ROW_H - 2, px + HIDE_X + VAL_W, ry + ROW_H - 1, ACC);
 
-            // Custom toggle
             boolean c  = st.isCustom();
             String  cs = c ? "ON" : "OFF";
             int     cx = px + CUST_X + (VAL_W - font.width(cs)) / 2;
@@ -137,10 +131,8 @@ public class ActionbarParserConfigScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Traffic-light close
             int dy = py + TITLE_H / 2;
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
-            // Click outside panel → close
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) { onClose(); return true; }
 
             int startY = py + TITLE_H + PAD + 12;
@@ -161,7 +153,6 @@ public class ActionbarParserConfigScreen extends Screen {
                 }
             }
 
-            // Done button
             int btnY = py + panelH - PAD - BTN_H;
             if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
                 onClose(); return true;

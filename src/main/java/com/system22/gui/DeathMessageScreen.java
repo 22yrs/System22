@@ -91,12 +91,10 @@ public class DeathMessageScreen extends Screen {
         g.drawString(font, "*", px + PAD,      fy + (FIELD_H - 8) / 2, ACC_ORANGE, false);
         g.drawString(font, "Text", px + PAD + 10, fy + (FIELD_H - 8) / 2, ACC_KEY, false);
 
-        // Hint line
         int hintY = fy + FIELD_H + PAD;
         g.drawString(font, "<name> = Ign Killed. Use Comma to separate messages",
             px + PAD + LABEL_W, hintY, C_HINT, false);
 
-        // Exclude-own toggle row
         int togRowY = hintY + HINT_H + PAD;
         int togRowH = TOGGLE_ROW_H;
         int togTextY = togRowY + (togRowH - 8) / 2;
@@ -113,7 +111,6 @@ public class DeathMessageScreen extends Screen {
         g.drawString(font, v, vx, togTextY, on ? C_VAL_ON : C_VAL_OFF, false);
         if (togHov) g.fill(togX, togRowY + togRowH - 2, togX + TOGGLE_W, togRowY + togRowH - 1, ACC_ORANGE);
 
-        // Done button
         int btnY = py + panelH - PAD - BTN_H;
         int btnW = W - 2 * PAD;
         drawButton(g, px + PAD, btnY, btnW, BTN_H, "Done", mx, my);
@@ -139,13 +136,10 @@ public class DeathMessageScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Traffic light close
             int dy = py + TITLE_H / 2;
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
-            // Click outside panel → close
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) { onClose(); return true; }
 
-            // Exclude-own toggle hit-test
             int fy = py + TITLE_H + PAD;
             int hintY = fy + FIELD_H + PAD;
             int togRowY = hintY + HINT_H + PAD;
@@ -156,7 +150,6 @@ public class DeathMessageScreen extends Screen {
                 return true;
             }
 
-            // Done button
             int btnY = py + panelH - PAD - BTN_H;
             int btnW = W - 2 * PAD;
             if (mx >= px + PAD && mx < px + PAD + btnW && my >= btnY && my < btnY + BTN_H) {

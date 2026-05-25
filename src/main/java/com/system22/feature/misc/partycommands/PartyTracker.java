@@ -12,11 +12,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Tracks the local player's party leader + member list by parsing chat.
- * Sends a single /p list on world join (and after toggling AutoKick on) to
- * seed state when joining mid-party; otherwise purely passive.
- */
 public final class PartyTracker {
 
     private static final Pattern STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
@@ -65,7 +60,6 @@ public final class PartyTracker {
 
     private PartyTracker() {}
 
-    /** One-time /p list on world join to seed leader/member state (1.25–1.75s jitter). */
     public static void onWorldLoad() {
         if (seededThisSession) return;
         seededThisSession = true;
@@ -78,7 +72,6 @@ public final class PartyTracker {
         seededThisSession = false;
     }
 
-    /** Re-seed via /p list (e.g. after toggling AutoKick on). Throttled to once per 3s. */
     public static void requestSeed(long delaySeconds) {
         queryPartyListMs(delaySeconds * 1000L);
     }
@@ -201,7 +194,6 @@ public final class PartyTracker {
         return self != null && partyLeader != null && partyLeader.equalsIgnoreCase(self);
     }
 
-    /** Partial, case-insensitive match against known party members. Returns input if none found. */
     public static String findMember(String partial) {
         if (partial == null) return null;
         synchronized (MEMBERS) {

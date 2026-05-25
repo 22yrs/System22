@@ -3,12 +3,6 @@ package com.system22.feature.general;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
-/**
- * Samples FPS once per second and maintains a 5-second rolling average.
- * Ping is delegated to {@link PingTracker}, which uses the
- * {@code ServerboundPingRequestPacket} / {@code ClientboundPongResponsePacket}
- * pair to measure real RTT (Hypixel reports a bogus 1ms via player-info).
- */
 public class ClientStatsTracker {
 
     private static final int SAMPLES = 5;
@@ -30,8 +24,6 @@ public class ClientStatsTracker {
         });
     }
 
-    // ── FPS ──────────────────────────────────────────────────────────────────
-
     public static int getCurrentFps() {
         return Minecraft.getInstance().getFps();
     }
@@ -43,8 +35,6 @@ public class ClientStatsTracker {
             sum += fpsSamples[(fpsHead - 1 - i + SAMPLES * 2) % SAMPLES];
         return sum / fpsCount;
     }
-
-    // ── Ping (delegates to PingTracker) ──────────────────────────────────────
 
     public static int getCurrentPing() { return PingTracker.getCurrentPing(); }
     public static int getAvgPing()     { return PingTracker.getAvgPing();     }

@@ -23,7 +23,6 @@ public class RunsTilCata {
 
         String ign; int targetLevel;
         if (arg3 != null) {
-            // Accept either order: !rtc <ign> <#> or !rtc <#> <ign>
             Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
             if      (n2 == null && n3 != null) { ign = arg2; targetLevel = n3; }
             else if (n2 != null && n3 == null) { ign = arg3; targetLevel = n2; }

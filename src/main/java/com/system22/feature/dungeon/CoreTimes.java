@@ -14,10 +14,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * F7/M7 P3 Core entry timer. Ported from System22 1.8.9 (CoreTimes.js).
- * Times each party member's arrival into the Core room after the entrance opens.
- */
 public class CoreTimes {
 
     private static final int MAX_PARTY_SIZE = 5;
@@ -26,8 +22,6 @@ public class CoreTimes {
     private static final double MIN_Y = 112, MAX_Y = 155.5;
     private static final double MIN_Z = 54, MAX_Z = 118;
 
-    // Matches the class suffix on a dungeon tab line: "(Healer L)", "(Mage VI)", etc.
-    // Tolerates rank icons/colors between the name and the suffix.
     private static final Pattern CLASS_SUFFIX = Pattern.compile(
         "\\((Healer|Mage|Berserk|Tank|Archer)\\s+\\S+\\)");
 
@@ -80,7 +74,6 @@ public class CoreTimes {
             delaybetweenscanandstart = ((now - timesincep3done) / 1000.0) + 0.001;
         }
 
-        // Scan the tab list once per tick: collect alive party names.
         TabSnapshot tab = snapshotTab(mc.getConnection());
         int expected = tab.alive <= 0 ? 1 : Math.min(MAX_PARTY_SIZE, tab.alive);
 
@@ -91,8 +84,6 @@ public class CoreTimes {
 
             String name = p.getGameProfile().name();
 
-            // Allow local player always (solo / testing). Otherwise require
-            // membership in the dungeon party tab to filter out disguised mobs.
             if (!p.getUUID().equals(localId) && !tab.names.contains(name)) continue;
 
             double x = p.getX(), y = p.getY(), z = p.getZ();
@@ -135,7 +126,6 @@ public class CoreTimes {
         }
     }
 
-    /** One pass over the tab list: extract alive party member names. */
     private static TabSnapshot snapshotTab(ClientPacketListener conn) {
         Set<String> names = new HashSet<>(8);
         int alive = 0;

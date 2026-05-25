@@ -15,7 +15,6 @@ import java.util.regex.Pattern;
 
 public class PuzzleOverlay {
 
-    // ── Preview constants ──────────────────────────────────────────────────
     public static final int PREVIEW_W           = 120;
     public static final int PREVIEW_LINES_COUNT = 5;
 
@@ -28,7 +27,6 @@ public class PuzzleOverlay {
         puzzleLine("Boulder: ",  "✔", 0x55FF55, true)
     );
 
-    // Single combined pattern — one Matcher instead of seven
     private static final Pattern BOSS_PATTERN = Pattern.compile(
         "^\\[BOSS] (?:" +
         "Bonzo: Gratz for making it this far, but I'm basically unbeatable\\." +
@@ -46,14 +44,11 @@ public class PuzzleOverlay {
 
     private static final Pattern STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
 
-    // ── State ──────────────────────────────────────────────────────────────
     private static final List<Component> puzzleLines = new ArrayList<>();
     private static String  lastTabHash    = "";
     private static boolean puzzleStopped  = false;
     private static boolean dungeonStarted = false;
     private static int     tick           = 0;
-
-    // ── Public API ─────────────────────────────────────────────────────────
 
     public static void onChatMessage(String raw) {
         String plain = STRIP.matcher(raw).replaceAll("");
@@ -87,8 +82,6 @@ public class PuzzleOverlay {
         renderLines(gfx, mc, puzzleLines.isEmpty() ? FAKE_LINES : puzzleLines);
     }
 
-    // ── Lifecycle ──────────────────────────────────────────────────────────
-
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean either = DataStore.settings.puzzleOverlay || DataStore.settings.puzzleOverlayAfterMort;
@@ -97,7 +90,6 @@ public class PuzzleOverlay {
             scanTab(Minecraft.getInstance());
         });
 
-        //noinspection deprecation
         HudRenderCallback.EVENT.register((gfx, delta) -> {
             if (puzzleLines.isEmpty()) return;
             if (!DataStore.settings.puzzleOverlay && !DataStore.settings.puzzleOverlayAfterMort) return;
@@ -106,8 +98,6 @@ public class PuzzleOverlay {
             renderLines(gfx, Minecraft.getInstance(), puzzleLines);
         });
     }
-
-    // ── Tab scan ───────────────────────────────────────────────────────────
 
     private static void scanTab(Minecraft mc) {
         if (mc.getConnection() == null) return;
@@ -131,7 +121,6 @@ public class PuzzleOverlay {
 
         if (header != null) found.addFirst(header);
 
-        // Skip update if tab data hasn't changed
         String hash = buildHash(found);
         if (hash.equals(lastTabHash)) return;
         lastTabHash = hash;
@@ -139,8 +128,6 @@ public class PuzzleOverlay {
         puzzleLines.clear();
         puzzleLines.addAll(found);
     }
-
-    // ── Render ─────────────────────────────────────────────────────────────
 
     private static void renderLines(GuiGraphics gfx, Minecraft mc, List<Component> lines) {
         if (lines.isEmpty()) return;
@@ -156,8 +143,6 @@ public class PuzzleOverlay {
             gfx.drawString(mc.font, lines.get(i), 0, i * lh, 0xFFFFFFFF);
         pose.popMatrix();
     }
-
-    // ── Helpers ────────────────────────────────────────────────────────────
 
     private static MutableComponent puzzleLine(String label, String symbol, int color, boolean bold) {
         return Component.literal(label).withStyle(s -> s.withColor(0xFFFFFF))

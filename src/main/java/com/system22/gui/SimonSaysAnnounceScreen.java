@@ -16,10 +16,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * Per-round message configurator for SS Chat Announce.
- * Styled after the main /22 settings panel + ColorPickerScreen.
- */
 public class SimonSaysAnnounceScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -28,7 +24,6 @@ public class SimonSaysAnnounceScreen extends Screen {
     private static final int C_VAL_ON   = 0xFFD8D8D8;
     private static final int C_VAL_OFF  = 0xFF3A1818;
 
-    // F7/M7 accent (orange) — matches the tab this screen is launched from.
     private static final int ACC_ORANGE = 0xFFFFB86C;
     private static final int ACC_KEY    = 0xFF4AF068; // green key — matches depth-1 nesting
 
@@ -103,18 +98,15 @@ public class SimonSaysAnnounceScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
-        // Show the EditBox only when its row is toggled on.
         for (Row r : rows) {
             if (r.box != null) r.box.visible = r.getEnabled.getAsBoolean();
         }
         g.fill(0, 0, width, height, 0x80000000);
         openAnim.push(g, px + W / 2f, py + panelH / 2f);
 
-        // Panel + border
         GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
         GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
-        // Title bar with traffic-light dots, mac-style
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
@@ -122,21 +114,17 @@ public class SimonSaysAnnounceScreen extends Screen {
         drawCircle(g, px + 40, dy, 0xFF27C93F);
         g.drawString(font, "// ss chat announce", px + 54, py + (TITLE_H - 8) / 2, ACC_ORANGE, false);
 
-        // Rows
         for (int i = 0; i < rows.length; i++) {
             Row r = rows[i];
             int ry = py + TITLE_H + PAD + i * ROW_H;
             int textY = ry + (ROW_H - 8) / 2;
 
-            // Hover background
             boolean rowHov = mx >= px + 2 && mx < px + W - 2 && my >= ry && my < ry + ROW_H;
             if (rowHov) g.fill(px + 2, ry, px + W - 2, ry + ROW_H, 0xFF111111);
 
-            // Caret + label
             g.drawString(font, "*", px + PAD,      textY, ACC_ORANGE, false);
             g.drawString(font, r.label, px + PAD + 10, textY, ACC_KEY, false);
 
-            // Toggle
             boolean on = r.getEnabled.getAsBoolean();
             String  v  = on ? "ON" : "OFF";
             int     vx = px + PAD + LABEL_W + (TOGGLE_W - font.width(v)) / 2;
@@ -149,7 +137,6 @@ public class SimonSaysAnnounceScreen extends Screen {
             }
         }
 
-        // Done button
         int btnY = py + panelH - PAD - BTN_H;
         int btnW = W - 2 * PAD;
         drawButton(g, px + PAD, btnY, btnW, BTN_H, "Done", mx, my);
@@ -175,16 +162,13 @@ public class SimonSaysAnnounceScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Traffic light close
             int dy = py + TITLE_H / 2;
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) {
                 onClose(); return true;
             }
-            // Click outside panel → close (and save)
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) {
                 onClose(); return true;
             }
-            // Toggle hit-test per row
             for (int i = 0; i < rows.length; i++) {
                 int ry = py + TITLE_H + PAD + i * ROW_H;
                 if (mx >= px + PAD + LABEL_W && mx < px + PAD + LABEL_W + TOGGLE_W
@@ -197,7 +181,6 @@ public class SimonSaysAnnounceScreen extends Screen {
                     return true;
                 }
             }
-            // Done button
             int btnY = py + panelH - PAD - BTN_H;
             int btnW = W - 2 * PAD;
             if (mx >= px + PAD && mx < px + PAD + btnW && my >= btnY && my < btnY + BTN_H) {

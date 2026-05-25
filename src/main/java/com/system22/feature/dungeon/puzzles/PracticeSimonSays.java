@@ -48,37 +48,26 @@ import java.util.List;
 
 public class PracticeSimonSays {
 
-    // ── Geometry constants ─────────────────────────────────────────────────
     private static final int    COLS         = 4;
     private static final int    ROWS         = 4;
     private static final double DISTANCE     = 4.0;
     private static final double CLOSE_DIST   = 12.0;
 
-    // Pattern timing (mirrors BladeMasterGabe/blade-addons PracticeSS "realistic" mode)
     private static final int    TICKS_PER             = 8;
     private static final int    START_WAIT            = 6;
     private static final int    LAST_FLASH_BONUS      = 9;
     private static final int    LAST_FLASH_BONUS_LOW  = 4;
     private static final int    PRESS_TICKS           = 10;
 
-    // Triple-skip: pressing start 3 times total within this many ticks (~500ms) jumps to stage 2
     private static final int    SKIP_WINDOW_TICKS     = 10;
     private static final int    SKIP_CLICKS_REQUIRED  = 3;
 
-    // Wall stone-button mesh footprint (vanilla 6×4×2 px)
-    private static final double BTN_HALF_W        = 0.375 / 2.0;   // 6 px wide along the wall
-    private static final double BTN_HALF_H        = 0.25  / 2.0;   // 4 px tall
-    private static final double BTN_DEPTH         = 0.125;          // 2 px out from wall
+    private static final double BTN_HALF_W        = 0.375 / 2.0;
+    private static final double BTN_HALF_H        = 0.25  / 2.0;
+    private static final double BTN_DEPTH         = 0.125;
     private static final double CLICK_PAD         = 0.025;
     private static final double HIGHLIGHT_INFLATE = 0.012;
 
-    // ── Solver highlight colors (ARGB) — pulled live from settings so the dev
-    //    color picker can override them on the fly. Defaults: green/orange/red.
-
-    // ── Highlight pipeline: depth-tested, depth-write ON so subsequent block
-    //    geometry can't paint over the colored buttons. Same style as Gizmos
-    //    highlights in WaypointTest but using our own pipeline so we control
-    //    the buffer-flush ordering precisely.
     private static final RenderPipeline OVERLAY_PIPELINE = RenderPipelines.register(
         RenderPipeline.builder()
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
@@ -101,11 +90,9 @@ public class PracticeSimonSays {
             .createRenderSetup()
     );
 
-    // ── Structure description ──────────────────────────────────────────────
     private enum BlockKind { OBSIDIAN, SEA_LANTERN, LANTERN_TRAPDOOR, QUARTZ, EMERALD, GRID_BUTTON, START_BUTTON }
     private record Placement(BlockPos pos, BlockKind kind, int gridIdx) {}
 
-    // ── Runtime state ──────────────────────────────────────────────────────
     private static boolean   active          = false;
     private static boolean   waitingForStart = false;
     private static Vec3      activatedAt     = null;
@@ -127,7 +114,6 @@ public class PracticeSimonSays {
     private static int     patternTotal     = 0;
     private static int     patternStartWait = 0;
 
-    // Triple-skip state — 3 total start clicks within SKIP_WINDOW_TICKS jumps to stage 2
     private static boolean skipRequested      = false;
     private static int     skipWindowDeadline = 0;
     private static int     startClicks        = 0;
@@ -140,10 +126,7 @@ public class PracticeSimonSays {
     private static final int[] pressedUntil = new int[COLS * ROWS];
     private static int startPressedUntil = 0;
 
-    /** Per-grid validity — false when that obsidian position overlaps a real world block. */
     private static final boolean[] gridValid = new boolean[COLS * ROWS];
-
-    // ── Public API ─────────────────────────────────────────────────────────
 
     public static boolean isActive() { return active; }
     public static int getStage() { return stage; }
@@ -160,8 +143,6 @@ public class PracticeSimonSays {
         else        activate();
     }
 
-    // ── Activate / deactivate ──────────────────────────────────────────────
-
     private static void activate() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -172,8 +153,6 @@ public class PracticeSimonSays {
 
         buildStructure(mc.player.getEyePosition());
 
-        // Refuse to activate unless ALL 16 grid cells are clear — partial setups
-        // would cut off buttons.
         int blocked = 0;
         for (boolean v : gridValid) if (!v) blocked++;
         if (blocked > 0) {
@@ -209,8 +188,6 @@ public class PracticeSimonSays {
         fullSequence.clear();
         startClickbox = null;
     }
-
-    // ── Geometry ───────────────────────────────────────────────────────────
 
     private static void buildStructure(Vec3 eye) {
         structure.clear();
@@ -300,8 +277,6 @@ public class PracticeSimonSays {
         }
     }
 
-    // ── Stage logic ────────────────────────────────────────────────────────
-
     private static void startStage(int s) {
         stage            = s;
         stageEnd         = s;
@@ -320,19 +295,12 @@ public class PracticeSimonSays {
         return fullSequence.get(Math.min(t / TICKS_PER, stageEnd - 1));
     }
 
-    /**
-     * How many sea-lantern flashes have been "revealed" so far.
-     * A reveal happens 1 tick AFTER a sea lantern starts flashing, and the highlight
-     * stays through the rest of the round. During input phase, all are revealed.
-     */
     private static int revealedHighlights() {
         if (!showingPattern) return stageEnd;
         int t = patternTick - patternStartWait;
         if (t < 1) return 0;
         return Math.min((t - 1) / TICKS_PER + 1, stageEnd);
     }
-
-    // ── Tick ───────────────────────────────────────────────────────────────
 
     private static void tick(Minecraft mc) {
         if (!active || mc.player == null) return;
@@ -368,8 +336,6 @@ public class PracticeSimonSays {
         hoveredButton = -1;
         hoveredStart  = hoverStart;
 
-        // Grid button hover only when start isn't being hovered (no overlap in practice,
-        // but be defensive in case they ever do).
         if (!hoveredStart && !waitingForStart) {
             for (int i = 0; i < clickBoxes.size(); i++) {
                 if (!gridValid[i]) continue;
@@ -402,7 +368,6 @@ public class PracticeSimonSays {
         }
     }
 
-    /** Start-button right-click during showingPattern: either count toward a skip, or reset. */
     private static void handlePatternStartClick(Minecraft mc) {
         startPressedUntil = ageTicks + PRESS_TICKS;
         clientSwing(mc);
@@ -414,7 +379,6 @@ public class PracticeSimonSays {
         }
     }
 
-    /** Local-only swing — no ServerboundSwingPacket is sent. */
     private static void clientSwing(Minecraft mc) {
         if (mc.player == null) return;
         mc.player.swinging    = true;
@@ -422,8 +386,6 @@ public class PracticeSimonSays {
         mc.player.swingTime   = -1;
     }
 
-    // Legacy chat-command helpers — now write to DataStore.settings so the
-    // chat command and the in-game config screen stay in sync.
     public static boolean setCustomSound(String id) {
         try {
             Identifier.parse(id);
@@ -527,8 +489,6 @@ public class PracticeSimonSays {
         return String.format("%d.%02ds", ms / 1000, (ms % 1000) / 10);
     }
 
-    // ── Render ─────────────────────────────────────────────────────────────
-
     private static void renderBlocks(WorldRenderContext ctx) {
         if (!active || structure.isEmpty()) return;
         if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
@@ -555,12 +515,6 @@ public class PracticeSimonSays {
         if (waitingForStart) return;
         if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
 
-        // Force-flush block batches so the buttons/obsidian are ON SCREEN before our
-        // depth-writing overlay claims those pixels. Without this, the overlay would
-        // draw first, claim depth, and the later block flush would fail LEQUAL —
-        // making the highlight look "see-through to the sky".
-        // BlockRenderDispatcher.renderSingleBlock writes to Sheets.cutoutBlockSheet
-        // (most blocks) or Sheets.translucentBlockItemSheet (translucent ones).
         buffers.endBatch(Sheets.cutoutBlockSheet());
         buffers.endBatch(Sheets.translucentBlockItemSheet());
 
@@ -571,9 +525,6 @@ public class PracticeSimonSays {
         Matrix4f matrix = ps.last().pose();
         VertexConsumer vc = buffers.getBuffer(OVERLAY_FILL);
 
-        // Window of up to 3 highlights starting at clickIndex.
-        // During the pattern phase the upper bound is the reveal count (sea lanterns
-        // flashed so far). After the pattern it caps at stageEnd.
         int max = Math.min(stageEnd, revealedHighlights());
         int c1 = DataStore.settings.ssSolverColor1;
         int c2 = DataStore.settings.ssSolverColor2;
@@ -593,10 +544,6 @@ public class PracticeSimonSays {
         drawButtonWrap(vc, m, buttonHighlightAABB(gridWallPositions.get(gridIdx)), argb);
     }
 
-    /**
-     * Render 5 faces of the highlight box — every side EXCEPT the one touching the obsidian.
-     * That back face direction is {@code facing} (it points away from the player, into the wall).
-     */
     private static void drawButtonWrap(VertexConsumer vc, Matrix4f m, AABB box, int argb) {
         float a = ((argb >> 24) & 0xFF) / 255f;
         float r = ((argb >> 16) & 0xFF) / 255f;

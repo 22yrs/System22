@@ -17,7 +17,6 @@ public class ActionbarParser {
 
     private static final Pattern SPLIT = Pattern.compile("\\s{2,}");
     private static final String  PAD   = "     ";
-    // Trailing format-code junk Hypixel sometimes leaves on the end of stat chunks.
     private static final String[] CRINGE = { "§r", "§a§l", "§6" };
 
     public static class Stat {
@@ -132,7 +131,6 @@ public class ActionbarParser {
         return null;
     }
 
-    // ── Mixin entry ────────────────────────────────────────────────────────
     public static Component parse(Component msg) {
         if (!DataStore.settings.actionbarParser || msg == null) return msg;
         String str = msg.getString();
@@ -174,7 +172,6 @@ public class ActionbarParser {
         return overridden ? Component.literal(out.toString()) : msg;
     }
 
-    // ── Render custom HUDs ────────────────────────────────────────────────
     @SuppressWarnings("deprecation")
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {

@@ -30,10 +30,9 @@ public class CosmeticNameScreen extends Screen {
     private static final int BTN_H   = 16;
     private static final int LEGEND_ROW_H = 11;
     private static final int PREVIEW_H    = 12;
-    private static final int GRADIENT_BOX_H = 11 * 9; // header + solid hex + gradient header + 6 presets + tip
+    private static final int GRADIENT_BOX_H = 11 * 9;
 
-    // Vanilla §-code → ARGB (matches ChatFormatting). Used to render each legend entry
-    // in the color it produces, so users can pick by eye.
+
     private static final Object[][] COLOR_CODES = {
         {'0', "Black",        0xFF000000}, {'1', "Dark Blue",    0xFF0000AA},
         {'2', "Dark Green",   0xFF00AA00}, {'3', "Dark Aqua",    0xFF00AAAA},
@@ -45,7 +44,6 @@ public class CosmeticNameScreen extends Screen {
         {'e', "Yellow",       0xFFFFFF55}, {'f', "White",        0xFFFFFFFF},
     };
 
-    // Format codes — rendered with the actual style applied to their label.
     private static final Object[][] FORMAT_CODES = {
         {'l', "Bold",          "§lBold"},
         {'m', "Strikethrough", "§mStrikethrough"},
@@ -69,7 +67,6 @@ public class CosmeticNameScreen extends Screen {
 
     @Override
     protected void init() {
-        // 8 legend rows (colors arranged in 2 columns) + 6 format rows
         int colorRows  = (COLOR_CODES.length + 1) / 2;
         int formatRows = (FORMAT_CODES.length + 1) / 2;
         int legendH    = (colorRows + formatRows + 1) * LEGEND_ROW_H + PAD; // +1 for header
@@ -122,7 +119,6 @@ public class CosmeticNameScreen extends Screen {
         g.drawString(font, "*",    px + PAD,      fy + (FIELD_H - 8) / 2, ACC,     false);
         g.drawString(font, "Name", px + PAD + 10, fy + (FIELD_H - 8) / 2, ACC_KEY, false);
 
-        // ── Preview ──────────────────────────────────────────────────────────
         int previewY = fy + FIELD_H + PAD;
         g.drawString(font, "Preview:", px + PAD, previewY + (PREVIEW_H - 8) / 2, C_HINT, false);
         String raw = DataStore.settings.cosmeticNameText == null ? "" : DataStore.settings.cosmeticNameText;
@@ -134,7 +130,6 @@ public class CosmeticNameScreen extends Screen {
             com.system22.util.CosmeticTextReplacer.setSuppressed(false);
         }
 
-        // ── Color code legend ────────────────────────────────────────────────
         int legendY = previewY + PREVIEW_H + PAD;
         g.drawString(font, "& codes:", px + PAD, legendY, C_HINT, false);
         legendY += LEGEND_ROW_H;
@@ -159,7 +154,6 @@ public class CosmeticNameScreen extends Screen {
             }
         }
 
-        // ── How-to block (dummy-proof) ───────────────────────────────────────
         int gradY = formatStartY + fRows * LEGEND_ROW_H + PAD;
 
         g.drawString(font, "§lHow to use hex colors:", px + PAD, gradY, 0xFFE0E0E0, false);
@@ -192,7 +186,6 @@ public class CosmeticNameScreen extends Screen {
         g.drawString(font, "§c§lDo Not Add Spaces!",
             px + PAD, gradY + LEGEND_ROW_H * (rules.length + 2), C_HINT, false);
 
-        // ── Buttons ──────────────────────────────────────────────────────────
         int btnW   = W - 2 * PAD;
         int resetY = py + panelH - PAD - BTN_H * 2 - PAD;
         drawButton(g, px + PAD, resetY, btnW, BTN_H, "Reset", mx, my);
@@ -207,7 +200,6 @@ public class CosmeticNameScreen extends Screen {
         char code = (Character) entry[0];
         String name = (String) entry[1];
         int color = (Integer) entry[2];
-        // "&X" rendered in the color it produces, then name
         String tag = "&" + code;
         g.drawString(font, tag, x, y, color, false);
         g.drawString(font, name, x + 18, y, C_VAL_ON, false);
@@ -218,7 +210,6 @@ public class CosmeticNameScreen extends Screen {
         String name = (String) entry[1];
         String styled = (String) entry[2];
         g.drawString(font, "&" + code, x, y, C_HINT, false);
-        // Render label with the actual format applied (Font parses § codes)
         g.drawString(font, styled.equals(name) ? name : styled, x + 18, y, C_VAL_ON, false);
     }
 

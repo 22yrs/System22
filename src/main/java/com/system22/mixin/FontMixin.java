@@ -9,10 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/**
- * Catches every string / component / char-sequence the font renderer handles and
- * rewrites our IGN to the cosmetic name. Same pattern as NoammAddons' MixinFont.
- */
 @Mixin(Font.class)
 public class FontMixin {
 

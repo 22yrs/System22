@@ -1,4 +1,4 @@
-// credit to devonian (https://github.com/Synnerz/Devonian) for the actionbar parsing approach
+// credit to devonian (https://github.com/Synnerz/Devonian)
 package com.system22.mixin;
 
 import com.system22.feature.general.actionbar.ActionbarParser;

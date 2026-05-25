@@ -9,11 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Intercepts system chat packets at HEAD with max priority — runs before any other
- * mod can cancel/modify the message. Mirrors LegitCatMod's approach so features that
- * absolutely must see Hypixel messages (pet swap titles, etc.) cannot be hidden.
- */
 @Mixin(value = ClientPacketListener.class, priority = Integer.MAX_VALUE)
 public class SystemChatPacketMixin {
 

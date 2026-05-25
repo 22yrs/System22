@@ -26,7 +26,6 @@ public class DataStore {
 
     public static Settings settings = new Settings();
 
-    // Canonical split order matching dungeon progression — Lag always last
     private static final java.util.List<String> SPLIT_ORDER = java.util.List.of(
         "Blood Open", "Blood Clear", "Portal",
         "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
@@ -51,7 +50,7 @@ public class DataStore {
     public static float terminalY     = 70;
     public static float terminalScale = 1.0f;
 
-    public static float exploShotX     = -1f; // -1 = unset, resolved to screen center on first render
+    public static float exploShotX     = -1f;
     public static float exploShotY     = -1f;
     public static float exploShotScale = 1.0f;
 
@@ -63,15 +62,13 @@ public class DataStore {
     public static float simonProgressY     = 110;
     public static float simonProgressScale = 1.0f;
 
-    public static float petSwapX     = -1f; // -1 = unset, resolved to screen-center on first render
+    public static float petSwapX     = -1f;
     public static float petSwapY     = -1f;
     public static float petSwapScale = 1.0f;
 
     public static float tacticalX     = 10;
     public static float tacticalY     = 130;
     public static float tacticalScale = 1.0f;
-
-    // Actionbar Parser custom HUD positions — id -> [x, y, scale]
     public static final java.util.Map<String, float[]> actionbarPos = new java.util.HashMap<>();
     private static final String[] AB_DEFAULT_IDS = {
         "health", "defense", "trueDefense", "mana", "manaUse", "skillXp",
@@ -87,7 +84,6 @@ public class DataStore {
         return p;
     }
 
-    // Max % above current average before a split time is rejected (value 0.25 = 25% over)
     private static final java.util.Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = java.util.Map.ofEntries(
         java.util.Map.entry("Blood Open",  0.75),
         java.util.Map.entry("Blood Clear", 0.25),
@@ -108,42 +104,22 @@ public class DataStore {
         java.util.Map.entry("Livid",       0.75)
     );
     private static final double TERMINAL_OUTLIER_THRESHOLD = 0.50;
-
-    /** Canonical sub-split order within each top-level split — used for stable JSON output. */
     private static final java.util.Map<String, java.util.List<String>> SUB_SPLIT_ORDER = java.util.Map.of(
         "Maxor",   java.util.List.of("crystals", "maxorEnd"),
         "Storm",   java.util.List.of("preEnrage", "postEnrage"),
         "Dragons", java.util.List.of("relics", "firstTwoDragons", "dragon3", "dragon4", "p5end")
     );
-
-    /** Floor → SplitName → [avgSeconds, count] running averages. "Lag" is stored here too. */
     public static final java.util.Map<String, java.util.Map<String, double[]>> splitAverages = new java.util.HashMap<>();
-
-    /**
-     * Floor (F7/M7) → section name (S1–S4) → [avgRealSeconds, avgLagSeconds, count].
-     * Matches the same style as splitAverages. Tick time = real - lag.
-     */
     public static final java.util.Map<String, java.util.Map<String, double[]>> terminalAverages = new java.util.HashMap<>();
-
-    /**
-     * Floor → topSplit → subSplit → [avgSeconds, count]. F7/M7 only.
-     * Used by DungeonSplits to make Est Run more accurate mid-phase.
-     */
     public static final java.util.Map<String, java.util.Map<String, java.util.Map<String, double[]>>> subSplitAverages = new java.util.HashMap<>();
 
-    /** Floors that have at least one real run recorded — used to skip seed-only floors when saving. */
     private static final java.util.Set<String> subSplitRealFloors = new java.util.HashSet<>();
-
-    // "empty at" wall-clock timestamps — when OM / fuel will hit 0
     public static long    composterFueledAt      = -1;
     public static long    composterFuelAt        = -1;
-    // Persisted upgrade tiers so drain rates survive between sessions
     public static int     composterSpeedTier     = 0;
     public static int     composterCostTier      = 0;
-    // Must be true before /gfs auto-sends — set when upgrades screen is scanned
     public static boolean composterUpgradesScanned = false;
 
-    // Personal best time (ms) for the practice Simon Says — -1 means none recorded yet.
     public static long    simonSaysPB              = -1;
 
     public static void load() {
@@ -163,31 +139,26 @@ public class DataStore {
                 settings = new Settings();
             }
         }
-        // clamp to valid range after load (tab count changed)
         int maxTab = 3; // 4 if dev mode, but clamp to non-dev max for safety
         if (settings.activeTab < 0 || settings.activeTab > maxTab) settings.activeTab = 0;
 
-        // Load splits from splits.json; migrate from data.json if it doesn't exist yet
         if (Files.exists(SPLITS_FILE)) {
             try (Reader r = Files.newBufferedReader(SPLITS_FILE)) {
                 loadSplitAverages(JsonParser.parseReader(r).getAsJsonObject());
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits.json: {}", e.getMessage()); }
         }
 
-        // Load sub-split averages (includes Terminals S1-S4 + Maxor/Storm/Dragons granular timings)
         if (Files.exists(SUB_SPLITS_FILE)) {
             try (Reader r = Files.newBufferedReader(SUB_SPLITS_FILE)) {
                 loadSubSplitAverages(JsonParser.parseReader(r).getAsJsonObject());
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load sub_splits.json: {}", e.getMessage()); }
         }
 
-        // One-time migration from old standalone terminal_splits.json
         if (Files.exists(TERMINAL_SPLITS_FILE)) {
             try (Reader r = Files.newBufferedReader(TERMINAL_SPLITS_FILE)) {
                 loadTerminalAverages(JsonParser.parseReader(r).getAsJsonObject());
                 LOG.info("[DataStore] Migrated terminal_splits.json into sub_splits.json");
             } catch (Exception e) { LOG.warn("[DataStore] Failed to migrate terminal_splits.json: {}", e.getMessage()); }
-            // Save into the new consolidated file, then delete the old one.
             for (String f : terminalAverages.keySet()) subSplitRealFloors.add(f);
             saveSubSplits();
             try { Files.delete(TERMINAL_SPLITS_FILE); } catch (IOException ignored) {}
@@ -233,12 +204,10 @@ public class DataStore {
                         }
                     }
                 }
-                // Migrate splitAvg from data.json if splits.json didn't exist
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
                     saveSplits(); // write to new file immediately
                 }
-                // Migrate composter fields out of data.json into composter.json (one-time)
                 long now = System.currentTimeMillis();
                 if (json.has("composterFueledAt") || json.has("composterSpeedTier")) {
                     if (json.has("composterFueledAt")) { long v = json.get("composterFueledAt").getAsLong(); composterFueledAt = v > now ? v : -1; }
@@ -252,7 +221,6 @@ public class DataStore {
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load data.json: {}", e.getMessage()); }
         }
 
-        // Load composter.json (new dedicated file)
         if (Files.exists(COMPOSTER_FILE)) {
             try (Reader r = Files.newBufferedReader(COMPOSTER_FILE)) {
                 JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
@@ -400,7 +368,6 @@ public class DataStore {
         }
     }
 
-    /** Record a completed split time into the running average (stored as seconds). */
     public static void addSplitAverage(String floor, String splitName, long ms) {
         double seconds = ms / 1000.0;
         var floorMap = splitAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>());
@@ -413,7 +380,6 @@ public class DataStore {
                 (old, v) -> new double[]{(old[0] * old[1] + seconds) / (old[1] + 1), old[1] + 1});
     }
 
-    /** Get the average ms for a split, or -1 if no data. */
     public static long getSplitAverage(String floor, String splitName) {
         var floorMap = splitAverages.get(floor);
         if (floorMap == null) return -1;
@@ -422,12 +388,6 @@ public class DataStore {
         return (long)(data[0] * 1000); // avgSeconds → ms
     }
 
-    // ── Terminal split averages ───────────────────────────────────────────────
-
-    /**
-     * Record a completed terminal section into the running averages.
-     * Stores [avgRealSeconds, avgLagSeconds, count] — same style as splitAverages.
-     */
     public static void addTerminalAverage(String floor, String section, int ticks, long realMs) {
         double realSec = realMs / 1000.0;
         double lagSec  = (realMs - ticks * 50L) / 1000.0;
@@ -443,7 +403,6 @@ public class DataStore {
         if (floor != null) subSplitRealFloors.add(floor);
     }
 
-    /** Get the average real-time ms for a terminal section, or -1 if no data. */
     public static long getTerminalAverageRealMs(String floor, String section) {
         var floorMap = terminalAverages.get(floor);
         if (floorMap == null) return -1;
@@ -452,7 +411,6 @@ public class DataStore {
         return (long)(data[0] * 1000);
     }
 
-    /** Get the average lag ms for a terminal section, or 0 if no data. */
     public static long getTerminalAverageLagMs(String floor, String section) {
         var floorMap = terminalAverages.get(floor);
         if (floorMap == null) return 0;
@@ -472,19 +430,15 @@ public class DataStore {
                     double v0 = arr.get(0).getAsDouble();
                     double v1 = arr.get(1).getAsDouble();
                     double v2 = arr.get(2).getAsDouble();
-                    // Detect old format [avgTicks, avgRealMs, count] where avgRealMs >> 1
-                    // (real ms values are in the hundreds/thousands, seconds are small)
+
                     if (v1 > 100) {
-                        // Legacy [avgTicks, avgRealMs, count] — convert to seconds
                         double realSec = v1 / 1000.0;
                         double lagSec  = (v1 - v0 * 50.0) / 1000.0;
                         floorMap.put(name, new double[]{realSec, lagSec, v2});
                     } else {
-                        // New format [avgRealSeconds, avgLagSeconds, count]
                         floorMap.put(name, new double[]{v0, v1, v2});
                     }
                 } else if (arr.size() == 2) {
-                    // Oldest format [avgTicks, count] — assume 0 lag
                     double avgTicks = arr.get(0).getAsDouble();
                     double count    = arr.get(1).getAsDouble();
                     floorMap.put(name, new double[]{avgTicks * 0.05, 0.0, count});
@@ -494,9 +448,6 @@ public class DataStore {
         }
     }
 
-    // ── Sub-split averages (granular Maxor/Storm/Necron/Dragons timings) ─────
-
-    /** Record a completed sub-split into the running average. F7/M7 only. */
     public static void addSubSplitAverage(String floor, String topSplit, String subSplit, long ms) {
         if (floor == null || (!floor.equals("F7") && !floor.equals("M7"))) return;
         double seconds = ms / 1000.0;
@@ -507,7 +458,6 @@ public class DataStore {
         subSplitRealFloors.add(floor);
     }
 
-    /** Get average ms for a sub-split, or -1 if no data. */
     public static long getSubSplitAverage(String floor, String topSplit, String subSplit) {
         var topMap = subSplitAverages.get(floor);
         if (topMap == null) return -1;
@@ -526,7 +476,6 @@ public class DataStore {
             for (String topSplit : topObj.keySet()) {
                 JsonObject subObj = topObj.getAsJsonObject(topSplit);
                 if ("Terminals".equals(topSplit)) {
-                    // Routed to terminalAverages: 3-element arrays [realSec, lagSec, count]
                     var termMap = terminalAverages.computeIfAbsent(floor, k -> new java.util.HashMap<>());
                     for (String subName : subObj.keySet()) {
                         var arr = subObj.getAsJsonArray(subName);
@@ -547,16 +496,13 @@ public class DataStore {
                     topMap.put(topSplit, subMap);
                 }
             }
-            // Legacy rename: Maxor "p3" → "maxorEnd"
             var maxorSubs = topMap.get("Maxor");
             if (maxorSubs != null && maxorSubs.containsKey("p3") && !maxorSubs.containsKey("maxorEnd")) {
                 maxorSubs.put("maxorEnd", maxorSubs.remove("p3"));
             }
-            // Wipe legacy dragon5 — replaced by p5end which accumulates from real run-end timings.
             var dragonsSubs = topMap.get("Dragons");
             if (dragonsSubs != null) dragonsSubs.remove("dragon5");
             if (!topMap.isEmpty()) subSplitAverages.put(floor, topMap);
-            // Any floor present in the file is real data, not seed.
             subSplitRealFloors.add(floor);
         }
     }
@@ -565,7 +511,6 @@ public class DataStore {
         try {
             Files.createDirectories(SUB_SPLITS_FILE.getParent());
             try (Writer w = Files.newBufferedWriter(SUB_SPLITS_FILE)) {
-                // Union of floors that have real data in either sub-splits or terminals.
                 var allFloors = new java.util.TreeSet<String>();
                 for (String f : subSplitAverages.keySet())
                     if (subSplitRealFloors.contains(f)) allFloors.add(f);
@@ -577,7 +522,6 @@ public class DataStore {
                 for (String floor : allFloors) {
                     sb.append("  \"").append(floor).append("\": {\n");
 
-                    // Build the list of top-level split sections to write for this floor — sorted by canonical order.
                     var tops = new java.util.LinkedHashMap<String, java.util.List<String>>();
                     var topNames = new java.util.TreeSet<String>(java.util.Comparator.comparingInt(s -> {
                         int idx = SPLIT_ORDER.indexOf(s);
@@ -646,6 +590,5 @@ public class DataStore {
         }
     }
 
-    /** Terminal averages now live in sub_splits.json — kept as an alias for callers. */
     public static void saveTerminalSplits() { saveSubSplits(); }
 }

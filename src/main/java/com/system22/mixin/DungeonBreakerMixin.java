@@ -18,7 +18,6 @@ public class DungeonBreakerMixin {
     @Shadow private int missTime;
     @Shadow private void continueAttack(boolean bl) { throw new AssertionError(); }
 
-    // Cancel the attack entirely if looking at a blacklisted block (Prevent Mining Secrets).
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void onStartAttackHead(CallbackInfoReturnable<Boolean> cir) {
         HitResult hit = ((Minecraft)(Object)this).hitResult;
@@ -27,7 +26,6 @@ public class DungeonBreakerMixin {
         }
     }
 
-    // Reset miss cooldown after each valid block hit so you can re-swing instantly (0 Ping Breaker).
     @Inject(method = "startAttack", at = @At("TAIL"))
     private void onStartAttackTail(CallbackInfoReturnable<Boolean> cir) {
         if (!DungeonBreaker.isActive()) return;
@@ -37,7 +35,6 @@ public class DungeonBreakerMixin {
         }
     }
 
-    // WrapOperation instead of Redirect so we can coexist with LCM's redirect on the same site.
     @WrapOperation(
         method = "handleKeybinds",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V")

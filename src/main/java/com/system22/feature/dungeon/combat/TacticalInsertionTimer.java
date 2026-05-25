@@ -1,4 +1,3 @@
-// credit to devonian (https://github.com/Synnerz/Devonian)
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
@@ -72,8 +71,6 @@ public class TacticalInsertionTimer {
             .map("TACTICAL_INSERTION"::equals)
             .orElse(false);
     }
-
-    // ── Rendering ──────────────────────────────────────────────────────────
 
     private static String currentText() {
         int remaining = Math.max(0, timerEndTick - globalTick);

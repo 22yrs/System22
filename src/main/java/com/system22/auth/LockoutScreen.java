@@ -13,7 +13,6 @@ public class LockoutScreen extends Screen {
 
     @Override
     protected void init() {
-        // No widgets — nothing clickable.
     }
 
     @Override

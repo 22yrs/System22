@@ -18,7 +18,6 @@ public class Runs {
     private static final Pattern FLOOR_ARG   = Pattern.compile("^(?:e|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
     private static final Pattern KUUDRA_ARG  = Pattern.compile("^t[1-5]$", Pattern.CASE_INSENSITIVE);
 
-    // t1–t5 → Kuudra API key + display label
     private static final String[] KUUDRA_KEYS   = { "none", "hot", "burning", "fiery", "infernal" };
     private static final String[] KUUDRA_LABELS  = { "T1", "T2", "T3", "T4", "T5" };
 
@@ -53,7 +52,7 @@ public class Runs {
     }
 
     private static void handleRuns(String ign, String floorArg, String replyTarget) {
-        // Kuudra tier
+        // Kuudra
         if (floorArg != null && KUUDRA_ARG.matcher(floorArg).matches()) {
             int tier = Character.getNumericValue(floorArg.charAt(1)) - 1; // t1=0, t5=4
             String key = KUUDRA_KEYS[tier];
@@ -68,7 +67,7 @@ public class Runs {
             return;
         }
 
-        // Dungeon floor
+        // Dungeons
         final String dng, fl, lbl;
         if (floorArg == null) {
             dng = "master_catacombs"; fl = "7"; lbl = "M7";

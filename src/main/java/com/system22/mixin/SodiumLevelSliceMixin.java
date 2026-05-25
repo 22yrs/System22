@@ -14,19 +14,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 
-/**
- * Sodium meshes chunks from its private LevelSlice.blockArrays[][] — never
- * calling getBlockState during the hot path. We hook copyData() (the call
- * that populates that snapshot from the world) at TAIL and overwrite our
- * override positions in-place. Result: Sodium's mesher literally bakes the
- * replacement block; no overlay, no z-fighting, near-zero per-frame cost.
- *
- * Skip-if-air: leaves untouched positions transparent rather than fabricating
- * blocks where none exist.
- *
- * Reflection used because LevelSlice's fields are private and {@code class_3341}
- * doesn't expose its mapped name on our compile classpath.
- */
 @Pseudo
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.world.LevelSlice", remap = false)
 public class SodiumLevelSliceMixin {

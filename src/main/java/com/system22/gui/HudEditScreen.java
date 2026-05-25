@@ -21,9 +21,9 @@ import org.lwjgl.glfw.GLFW;
 public class HudEditScreen extends Screen {
 
     private final Screen parent;
-    private int dragId     = -1; // -1=none, 0=puzzle, 1=clock, 2=terminal, 3=exploShot, 4=termSplits, 5=simonProgress
-    private int selectedId = -1; // stays green until empty space is clicked
-    private int abDragIdx  = -1; // index into ActionbarParser.STATS while dragging
+    private int dragId     = -1;
+    private int selectedId = -1;
+    private int abDragIdx  = -1;
     private int abSelectedIdx = -1;
 
     public HudEditScreen(Screen parent) {
@@ -53,7 +53,7 @@ public class HudEditScreen extends Screen {
         if (k == GLFW.GLFW_KEY_UP)    dy = -1;
         if (k == GLFW.GLFW_KEY_DOWN)  dy =  1;
         if (dx != 0 || dy != 0) { nudgeSelected(dx, dy); return true; }
-        return true; // swallow all other keys — prevent T/E/etc. from closing the screen
+        return true;
     }
 
     private void centerSelected(boolean horiz, boolean vert) {
@@ -95,8 +95,6 @@ public class HudEditScreen extends Screen {
             DataStore.saveData();
         }
     }
-
-    // ── Render ─────────────────────────────────────────────────────────────
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
@@ -151,8 +149,6 @@ public class HudEditScreen extends Screen {
         }
     }
 
-    // ── Actionbar HUDs ─────────────────────────────────────────────────────
-
     private static boolean abEnabled(int idx) {
         if (!DataStore.settings.actionbarParser) return false;
         var st = ActionbarParser.STATS.get(idx);
@@ -196,8 +192,6 @@ public class HudEditScreen extends Screen {
         }
     }
 
-    // ── Input ──────────────────────────────────────────────────────────────
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true; // swallow non-left clicks
@@ -218,7 +212,7 @@ public class HudEditScreen extends Screen {
         }
         selectedId = -1;
         abSelectedIdx = -1;
-        return true; // swallow clicks that miss elements
+        return true;
     }
 
     @Override
@@ -275,8 +269,6 @@ public class HudEditScreen extends Screen {
         }
         return false;
     }
-
-    // ── Element descriptor ─────────────────────────────────────────────────
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
@@ -336,9 +328,10 @@ public class HudEditScreen extends Screen {
                 }
                 case 5 -> {
                     float s = Math.max(0.5f, Math.min(3.0f, DataStore.simonProgressScale));
+                    int w = (int)(SimonSaysProgressDisplay.previewWidth(mc) * s);
                     yield new Elem(5, "SS Progress", s,
-                            (int) DataStore.simonProgressX, (int) DataStore.simonProgressY,
-                            (int)(SimonSaysProgressDisplay.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
+                            (int)(DataStore.simonProgressX - w / 2f), (int) DataStore.simonProgressY,
+                            w, (int)(mc.font.lineHeight * s));
                 }
                 case 6 -> {
                     float s = Math.max(0.5f, Math.min(3.0f, DataStore.petSwapScale));

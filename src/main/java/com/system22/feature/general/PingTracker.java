@@ -4,15 +4,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket;
 import net.minecraft.util.Util;
 
-/**
- * Measures real round-trip ping by sending a {@code ServerboundPingRequestPacket}
- * once per second and recording the elapsed time when the matching
- * {@code ClientboundPongResponsePacket} returns.
- *
- * <p>Hypixel always reports {@code 1ms} via the player-info tab latency, so we
- * can't use that — this packet pair (inspired by Odin's PerformanceHUD) gives
- * an accurate value.</p>
- */
 public final class PingTracker {
 
     private static final int    SAMPLES = 20;
@@ -33,7 +24,6 @@ public final class PingTracker {
         });
     }
 
-    /** Called from {@code ServerTickMixin} when a {@code ClientboundPongResponsePacket} arrives. */
     public static void onPong(long sentTime) {
         long delta = Util.getMillis() - sentTime;
         if (delta < 0 || delta > 60_000) return; // stale or from before this session

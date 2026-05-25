@@ -19,8 +19,6 @@ public final class ModKeybinds {
     }
 
     public static void register() {
-        // Practice SS is a dev-only keybind; only register it (so it shows in
-        // the Controls menu) when dev mode is enabled at game start.
         if (!DataStore.settings.devMode) return;
 
         PRACTICE_SS = KeyBindingHelper.registerKeyBinding(

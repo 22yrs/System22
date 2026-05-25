@@ -14,24 +14,11 @@ import net.minecraft.util.FormattedCharSink;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Replaces the player's IGN with a styled cosmetic name (per-char hex gradients + format codes)
- * everywhere the font renderer draws text — nametags, chat, scoreboard, item lore, GUIs.
- * Hooked from {@link com.system22.mixin.FontMixin}.
- *
- * Syntax accepted by {@link #buildComponent(String)}:
- *   &#RRGGBB                    → solid color
- *   &#RRGGBB,&#RRGGBB,...text   → gradient across the text up to the next & code or end of string
- *   &l &o &n &m &k &r and &0–&f → vanilla format/color codes
- */
 public class CosmeticTextReplacer {
 
-    /** Set to true while the cosmetic name editor screen is rendering, so the FontMixin
-     *  doesn't recursively replace the already-styled preview/legend text with itself. */
     private static final ThreadLocal<Boolean> SUPPRESS = ThreadLocal.withInitial(() -> false);
     public static void setSuppressed(boolean v) { SUPPRESS.set(v); }
 
-    /** Returns the IGN to look for, or null when the feature isn't live. */
     private static String activeIgn() {
         if (SUPPRESS.get()) return null;
         if (!CosmeticName.isActive()) return null;
@@ -40,14 +27,12 @@ public class CosmeticTextReplacer {
         return p.getGameProfile().name();
     }
 
-    /** Build a Component with per-char TextColor — used when §x legacy hex isn't reliably parsed. */
     public static Component buildComponent(String src) {
         MutableComponent root = Component.empty();
         if (src == null || src.isEmpty()) return root;
         Style baseStyle = Style.EMPTY;
         int i = 0;
         while (i < src.length()) {
-            // Collect a chain of &#RRGGBB tokens
             int probe = i;
             java.util.List<Integer> stops = new java.util.ArrayList<>();
             while (probe + 8 <= src.length() && src.charAt(probe) == '&' && src.charAt(probe + 1) == '#'
@@ -89,9 +74,6 @@ public class CosmeticTextReplacer {
                     continue;
                 }
             }
-            // Plain text run up to next '&'. If we're sitting on a literal '&' that didn't match
-            // anything above (e.g. incomplete hex like "&#ff33"), consume it as a literal first
-            // so we always advance and never spin.
             int textEnd = i;
             if (src.charAt(textEnd) == '&') textEnd++;
             while (textEnd < src.length() && src.charAt(textEnd) != '&') textEnd++;
@@ -132,7 +114,6 @@ public class CosmeticTextReplacer {
         return true;
     }
 
-    /** Linear interpolation across an arbitrary number of stops, t in [0, 1]. */
     private static int lerpStops(int[] stops, float t) {
         if (stops.length == 1) return stops[0];
         float scaled = t * (stops.length - 1);
@@ -150,14 +131,10 @@ public class CosmeticTextReplacer {
         return Math.round(a + (b - a) * f);
     }
 
-    // ── String path ───────────────────────────────────────────────────────────
-    // No-op: §x legacy hex codes don't render on this MC version's String path.
-    // The FCS path picks up the same draw call and handles the replacement with proper Components.
     public static String handleString(String text) {
         return text;
     }
 
-    // ── Component path ────────────────────────────────────────────────────────
     public static Component handleComponent(Component component) {
         String ign = activeIgn();
         if (ign == null || component == null) return component;
@@ -195,15 +172,12 @@ public class CosmeticTextReplacer {
         }
     }
 
-    // ── FormattedCharSequence path ────────────────────────────────────────────
     private record Glyph(Style style, int cp) {}
 
     public static FormattedCharSequence handleCharSequence(FormattedCharSequence seq) {
         String ign = activeIgn();
         if (ign == null || seq == null) return seq;
 
-        // Capture every glyph in render order. We ignore the source `idx` and reassign
-        // sequential positions when emitting — matches what FormattedCharSequence.forward does.
         List<Glyph> glyphs = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         seq.accept((charPos, style, cp) -> {
@@ -215,8 +189,6 @@ public class CosmeticTextReplacer {
         String plain = sb.toString();
         if (!plain.contains(ign)) return seq;
 
-        // Build a parallel int[] mapping each char in `plain` back to the glyph that produced it
-        // (supplementary code points produce 2 chars from one glyph).
         int[] charToGlyph = new int[plain.length()];
         {
             int charI = 0;
@@ -227,7 +199,6 @@ public class CosmeticTextReplacer {
             }
         }
 
-        // Build the cosmetic as a Component (per-char TextColor, not legacy §x).
         Component cosmetic = buildComponent(com.system22.data.DataStore.settings.cosmeticNameText);
 
         List<FormattedCharSequence> parts = new ArrayList<>();
@@ -239,7 +210,6 @@ public class CosmeticTextReplacer {
                 break;
             }
             if (idx > from) parts.add(glyphSlice(glyphs, charToGlyph, from, idx));
-            // Reuse the style of the first replaced glyph as the base so click/hover events survive.
             Style base = glyphs.get(charToGlyph[idx]).style;
             parts.add(Component.empty().withStyle(base).append(cosmetic).getVisualOrderText());
             from = idx + ign.length();
@@ -247,7 +217,6 @@ public class CosmeticTextReplacer {
         return FormattedCharSequence.composite(parts);
     }
 
-    /** Build a FCS from a contiguous slice of captured glyphs [charStart, charEnd). */
     private static FormattedCharSequence glyphSlice(List<Glyph> glyphs, int[] charToGlyph, int charStart, int charEnd) {
         int gStart = charToGlyph[charStart];
         int gEnd   = charEnd >= charToGlyph.length ? glyphs.size() : charToGlyph[charEnd - 1] + 1;

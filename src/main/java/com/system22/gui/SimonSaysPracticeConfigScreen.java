@@ -24,10 +24,6 @@ import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/**
- * Configure screen for Simon Says Practice. Mirrors PetSwapTitleConfigScreen,
- * adds two independent SOUND rows (solver + completion).
- */
 public class SimonSaysPracticeConfigScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -83,7 +79,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
                 v -> DataStore.settings.ssSolverColor3 = v,
                 0x99FF0000, null));
 
-        // ── Solver sound ──
         rows.add(Row.toggle("Solver Sound",
                 () -> DataStore.settings.ssPracticeSolverSound,
                 v -> DataStore.settings.ssPracticeSolverSound = v,
@@ -103,7 +98,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
                 PracticeSimonSays::playSolverSound,
                 () -> DataStore.settings.ssPracticeSolverSound));
 
-        // ── Completion sound ──
         rows.add(Row.toggle("Completion Sound",
                 () -> DataStore.settings.ssPracticeCompletionSound,
                 v -> DataStore.settings.ssPracticeCompletionSound = v,
@@ -166,8 +160,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
     @Override
     protected void init() {
         recomputeLayout();
-        // Responder is a search-only filter; settings are written by dropdown pick
-        // or Enter, never by partial keystrokes.
         soundBoxSolver     = makeSoundBox(DataStore.settings.ssPracticeSolverSoundId,     this::recomputeDropdown);
         soundBoxCompletion = makeSoundBox(DataStore.settings.ssPracticeCompletionSoundId, this::recomputeDropdown);
         addWidget(soundBoxSolver);
@@ -177,7 +169,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
     private void focusSoundBox(EditBox box) {
         box.setFocused(true);
         setFocused(box);
-        // Select all so typing replaces the displayed id rather than prepending to it.
         box.moveCursorToEnd(false);
         box.setHighlightPos(0);
         recomputeDropdown(box.getValue());
@@ -186,7 +177,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
     private void blurSoundBox(EditBox box, String settingValue) {
         box.setFocused(false);
         if (getFocused() == box) setFocused(null);
-        // Snap visible text back to the persisted setting so partial searches don't stick.
         box.setValue(settingValue);
         box.moveCursorToStart(false);
     }
@@ -369,7 +359,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Dropdown click
             EditBox focused = focusedSoundBox();
             int focY = focusedSoundRowY();
             if (focused != null && !dropdown.isEmpty() && focY > 0) {
@@ -408,7 +397,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
                 if (soundBoxCompletion != null) focusSoundBox(soundBoxCompletion);
                 return true;
             }
-            // Click anywhere else → blur any focused sound box, snap value back to settings
             if (focused != null) {
                 String settingValue = (focused == soundBoxSolver)
                         ? DataStore.settings.ssPracticeSolverSoundId
@@ -515,7 +503,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         EditBox focused = focusedSoundBox();
         if (focused != null) {
             if (event.key() == GLFW.GLFW_KEY_ENTER) {
-                // Commit typed value if it parses as a valid Identifier.
                 String typed = focused.getValue();
                 String settingValue;
                 if (typed != null && !typed.isBlank()
@@ -566,7 +553,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         double min, max, step;
         String suffix = "";
         Runnable action;
-        int slot; // 0=solver, 1=completion (SOUND only)
+        int slot;
 
         private Row(Type t, String label, BooleanSupplier visible) {
             this.type = t; this.label = label; this.visible = visible;

@@ -20,7 +20,6 @@ public class ComposterCommand {
                                 return 1;
                             }
 
-                            // Pick whichever runs out sooner (treat missing data as infinite)
                             long omEff   = omLeft   < 0 ? Long.MAX_VALUE : omLeft;
                             long fuelEff = fuelLeft < 0 ? Long.MAX_VALUE : fuelLeft;
 

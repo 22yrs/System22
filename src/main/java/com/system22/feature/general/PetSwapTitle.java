@@ -17,23 +17,11 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Pet Swap Title — brief on-screen title shown when the player swaps pets.
- *
- * <p>Listens for Hypixel's autopet/summon chat messages, extracts the pet name and
- * (optionally) its rarity color from the message's styled components, and renders
- * the name centered on the HUD for a configurable duration with a short fade-out.
- * Optionally plays a configurable sound on every swap.
- */
 public class PetSwapTitle {
 
-    // ── Detection patterns (mirrors LegitCatMod) ────────────────────────────
-    // "Autopet equipped your [Lvl 100] Tiger!"  → group(2) = pet name
-    // "You summoned your Tiger!"                → group(1) = pet name
     private static final Pattern AUTOPET_PATTERN = Pattern.compile("Autopet equipped your \\[Lvl (.+)] (.+)!");
     private static final Pattern SWAP_PATTERN    = Pattern.compile("You summoned your (.+)!");
 
-    // ── Render state ────────────────────────────────────────────────────────
     private static final long FADE_MS = 200L;
 
     private static String currentName    = null;
@@ -41,7 +29,6 @@ public class PetSwapTitle {
     private static long   displayUntilMs = 0L;
     private static long   fadeStartMs    = 0L;
 
-    /** Minimal fallback list if the sound registry can't be enumerated. */
     public static final String[] SOUND_OPTIONS = {
         "minecraft:block.note_block.bit",
         "minecraft:block.note_block.pling",
@@ -50,8 +37,6 @@ public class PetSwapTitle {
         "minecraft:entity.experience_orb.pickup",
         "minecraft:entity.player.levelup"
     };
-
-    // ── Lifecycle ───────────────────────────────────────────────────────────
 
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {
@@ -74,12 +59,8 @@ public class PetSwapTitle {
         });
     }
 
-    // ── Chat handling ───────────────────────────────────────────────────────
-
     public static void onChatMessage(Component message) {
         if (!DataStore.settings.petSwapTitle) return;
-        // Strip embedded § codes so the regex matches regardless of how Hypixel
-        // formats the message (single literal vs. styled siblings).
         String plain = ChatFormatting.stripFormatting(message.getString());
         if (plain == null) return;
 
@@ -111,13 +92,6 @@ public class PetSwapTitle {
         fadeStartMs     = displayUntilMs - fadeMs;
     }
 
-    // ── Color extraction ────────────────────────────────────────────────────
-
-    /**
-     * Build a §-coded legacy string from the component tree (handles both styled
-     * siblings and pre-formatted single literals with embedded § codes), then scan
-     * backwards from the pet name for the nearest § color code.
-     */
     private static int extractColor(Component root, String petName) {
         StringBuilder legacy = new StringBuilder();
         root.visit((style, text) -> {
@@ -132,8 +106,6 @@ public class PetSwapTitle {
 
         String s = legacy.toString();
         int idx = s.indexOf(petName);
-        // Fallback: pets with skins ("Black Cat ✦") split the marker into its own
-        // styled sibling, breaking the full-name match. Retry on the alphanumeric core.
         if (idx < 0) {
             String core = petName.replaceAll("[^A-Za-z0-9 ]", "").trim();
             if (!core.isEmpty()) idx = s.indexOf(core);
@@ -165,8 +137,6 @@ public class PetSwapTitle {
         };
     }
 
-    // ── Rendering ───────────────────────────────────────────────────────────
-
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {
         String preview = currentName != null ? currentName : "Golden Dragon";
         int    color   = currentName != null ? currentColor : 0xFFFFAA00;
@@ -197,8 +167,6 @@ public class PetSwapTitle {
     public static float resolvedY(Minecraft mc) {
         return DataStore.petSwapY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.petSwapY;
     }
-
-    // ── Sound ───────────────────────────────────────────────────────────────
 
     public static void playConfiguredSound() {
         var player = Minecraft.getInstance().player;

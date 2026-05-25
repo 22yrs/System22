@@ -14,9 +14,8 @@ public class PersonalBest {
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD +
         "(?i)pb(?:\\s+(\\S+)(?:\\s+(\\S+)(?:\\s+(\\S+))?)?)?$");
 
-    // Valid floor identifiers: e/entrance, f1–f7, m1–m7
     private static final Pattern FLOOR_ARG = Pattern.compile("^(?:e|entrance|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
-    // Tier words to silently ignore: s+, s, a+, a, b, c, d
+    // Tier words to silently ignore: s+, s, a+, a, b, c, d FIX THIS SOON PROLLY IDFK
     private static final Pattern TIER_ARG  = Pattern.compile("^(?:s\\+?|a\\+?|[b-d])$", Pattern.CASE_INSENSITIVE);
 
     public static boolean tryHandle(String text, String replyTarget) {
@@ -25,7 +24,6 @@ public class PersonalBest {
 
         String sender = pb.group(1);
 
-        // Collect non-null args, stripping tier words (s+, s, a, etc.) — order doesn't matter
         List<String> args = new ArrayList<>();
         for (String a : new String[]{ pb.group(2), pb.group(3), pb.group(4) }) {
             if (a != null && !TIER_ARG.matcher(a).matches()) args.add(a);
@@ -39,7 +37,6 @@ public class PersonalBest {
             if (FLOOR_ARG.matcher(a).matches()) { target = sender; floorArg = a; }
             else                                { target = a;      floorArg = null; }
         } else {
-            // 2 meaningful args — one is floor, one is ign (either order)
             String a = args.get(0), b = args.get(1);
             if      (FLOOR_ARG.matcher(a).matches()) { floorArg = a; target = b; }
             else if (FLOOR_ARG.matcher(b).matches()) { target = a;   floorArg = b; }

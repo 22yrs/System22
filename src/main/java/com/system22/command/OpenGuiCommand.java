@@ -28,8 +28,7 @@ public class OpenGuiCommand {
     }
 
     /**
-     * Intercepts outgoing commands so that {@code /22}, {@code /s22}, and {@code /system22}
-     * all open the settings screen. Needed because Brigadier can't register a numeric-only literal.
+     * {@code /22}, {@code /s22}, {@code /system22}
      */
     public static void registerOutgoingCommandIntercept() {
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
@@ -39,7 +38,6 @@ public class OpenGuiCommand {
             String rootL = root.toLowerCase();
 
             // ── Dev chat commands — TODO: remove once Simon Says UI is built ──────────
-            // ── /sscustomsound /sspitch /ssvolume (dev only) ─────────────
             if (rootL.equals("sscustomsound") || rootL.equals("sspitch") || rootL.equals("ssvolume")) {
                 if (!DevMode.isActive()) return false;
                 String arg = space >= 0 ? cmd.substring(space + 1).strip() : "";
@@ -69,7 +67,6 @@ public class OpenGuiCommand {
                 return false;
             }
 
-            // ── /wptoggle (dev only, invisible) ──────────────────────────
             if (rootL.equals("wptoggle")) {
                 if (DevMode.isActive()) {
                     WaypointTest.enabled    = !WaypointTest.enabled;
@@ -79,7 +76,6 @@ public class OpenGuiCommand {
                 return false;
             }
 
-            // ── /22 / /s22 / /system22 ────────────────────────────────────
             if (!root.equals("22") && !rootL.equals("s22") && !rootL.equals("system22"))
                 return true; // not our command
 
@@ -98,7 +94,6 @@ public class OpenGuiCommand {
         });
     }
 
-    /** Opens the screen on the next tick, safely after the chat screen has closed. */
     public static void registerTickHandler() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;

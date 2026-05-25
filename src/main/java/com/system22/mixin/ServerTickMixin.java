@@ -17,13 +17,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Intercepts {@link ClientboundPingPacket} in Netty's channel pipeline.
- *
- * <p>Hypixel sends one {@code ClientboundPingPacket} (Mojang: {@code common.ClientboundPingPacket},
- * Yarn: {@code CommonPingS2CPacket}) per server tick, giving a true server-side tick counter —
- * identical to how Blade's {@code Events.ON_SERVER_TICK} works under the hood.</p>
- */
 @Mixin(Connection.class)
 public class ServerTickMixin {
 

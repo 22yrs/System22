@@ -13,8 +13,8 @@ public class SimonSaysProgressDisplay {
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.simonSaysProgress) return;
-            if (!TerminalSplits.isInPhase1()) return; // only during S1
-            if (SimonSaysTracker.isPlayerInSSRange()) return; // doing SS yourself — chat handles it
+            if (!TerminalSplits.isInPhase1()) return;
+            if (SimonSaysTracker.isPlayerInSSRange()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             if (SimonSaysTracker.isCompletedDisplayActive()) {
@@ -49,11 +49,12 @@ public class SimonSaysProgressDisplay {
 
     private static void renderAt(GuiGraphics g, Minecraft mc, String text, float x, float y, float scale, int color) {
         float s = Math.max(0.5f, Math.min(3.0f, scale));
+        int half = mc.font.width(text) / 2;
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(s, s);
-        g.drawString(mc.font, Component.literal(text), 0, 0, color, true);
+        g.drawString(mc.font, Component.literal(text), -half, 0, color, true);
         pose.popMatrix();
     }
 }

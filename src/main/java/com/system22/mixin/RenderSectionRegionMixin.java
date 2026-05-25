@@ -9,11 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Fallback for the vanilla mesher (no Sodium). Swaps block states inside the
- * per-section snapshot. With Sodium installed, this mixin attaches but never
- * fires — {@link SodiumLevelSliceMixin} handles meshing there.
- */
 @Mixin(RenderSectionRegion.class)
 public class RenderSectionRegionMixin {
 

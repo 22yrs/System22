@@ -19,8 +19,6 @@ import java.util.function.BiConsumer;
 
 public class PartyUtil {
 
-    // ── Constants ──────────────────────────────────────────────────────────
-
     public static final String PARTY_PFX  = "^Party > (?:\\[.*?] )?";
     public static final String SENDER     = "(\\w+)";
     public static final String CMD        = "[!.]";
@@ -32,7 +30,6 @@ public class PartyUtil {
     public static final String[] PB_FIELDS   = {"fastest_time_s_plus", "fastest_time_s", "fastest_time"};
     public static final String[] TIER_LABELS = {"S+", "S", ""};
 
-    // Catacombs XP per level (index 0 = level 0→1, index 49 = level 49→50)
     public static final long[] CATA_XP = {
         50, 75, 110, 160, 230, 330, 470, 670, 950, 1_340,
         1_890, 2_665, 3_760, 5_260, 7_380, 10_300, 14_400, 20_000, 27_600, 38_000,
@@ -54,8 +51,6 @@ public class PartyUtil {
     public static final String[] CLASS_NAMES = {"Healer", "Mage", "Berserk", "Archer", "Tank"};
     public static final String[] CLASS_KEYS  = {"healer", "mage", "berserk", "archer", "tank"};
 
-    // ── HTTP / scheduler ───────────────────────────────────────────────────
-
     static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(6))
         .build();
@@ -67,14 +62,11 @@ public class PartyUtil {
             return t;
         });
 
-    // ── Utility methods ────────────────────────────────────────────────────
-
     public static boolean isOnCooldown() {
         return cooldownStart > 0 && System.currentTimeMillis() - cooldownStart < COOLDOWN_MS;
     }
 
     public static void sendDelayed(String cmd, String replyTarget) {
-        // If replying to a whisper, redirect /pc responses to /msg <ign>
         String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
                 ? "msg " + replyTarget + " " + cmd.substring(3)
                 : cmd;
@@ -223,7 +215,6 @@ public class PartyUtil {
                 if (obj.has("magical_power"))
                     return String.valueOf(obj.get("magical_power").getAsInt());
             }
-            // Fall back to highest ever if current field isn't present
             for (String path : new String[]{"accessory_bag_storage", "player_data"}) {
                 if (!member.has(path)) continue;
                 JsonObject obj = member.getAsJsonObject(path);

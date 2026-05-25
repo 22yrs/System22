@@ -17,22 +17,20 @@ import java.util.Set;
 
 public class DungeonBreaker {
 
-    // Mirrors LCM's exact blacklist — interactables and decoratives that should never be mined
     private static final Set<Block> BLACKLIST = Set.of(
-        // Containers
         Blocks.CHEST, Blocks.TRAPPED_CHEST,
-        // All buttons
+        //buttons
         Blocks.OAK_BUTTON, Blocks.SPRUCE_BUTTON, Blocks.BIRCH_BUTTON,
         Blocks.JUNGLE_BUTTON, Blocks.ACACIA_BUTTON, Blocks.DARK_OAK_BUTTON,
         Blocks.CHERRY_BUTTON, Blocks.MANGROVE_BUTTON, Blocks.BAMBOO_BUTTON,
         Blocks.PALE_OAK_BUTTON, Blocks.CRIMSON_BUTTON, Blocks.WARPED_BUTTON,
         Blocks.STONE_BUTTON, Blocks.POLISHED_BLACKSTONE_BUTTON,
-        // All trapdoors
+        //trapdoors
         Blocks.OAK_TRAPDOOR, Blocks.SPRUCE_TRAPDOOR, Blocks.BIRCH_TRAPDOOR,
         Blocks.JUNGLE_TRAPDOOR, Blocks.ACACIA_TRAPDOOR, Blocks.DARK_OAK_TRAPDOOR,
         Blocks.CHERRY_TRAPDOOR, Blocks.MANGROVE_TRAPDOOR, Blocks.BAMBOO_TRAPDOOR,
         Blocks.PALE_OAK_TRAPDOOR, Blocks.IRON_TRAPDOOR,
-        // Plants and decoratives
+
         Blocks.FERN, Blocks.CARROTS, Blocks.WHEAT, Blocks.POTATOES,
         Blocks.NETHER_WART, Blocks.PUMPKIN_STEM, Blocks.MELON_STEM,
         Blocks.POPPY, Blocks.DANDELION, Blocks.OAK_SAPLING,
@@ -43,15 +41,12 @@ public class DungeonBreaker {
         Blocks.LEVER
     );
 
-    // Tracks whether we were suppressing attacks on a blacklisted block while holding.
-    // When true and we move to a valid block, we inject a virtual click to re-trigger the break.
     private static boolean holding = false;
 
     public static boolean isActive() {
         return DevMode.isActive() && DataStore.settings.dungeonBreaker && isInDungeon() && holdsDungeonBreaker();
     }
 
-    // Mirrors LCM's item check — only activates when holding the Dungeon Breaker item.
     private static boolean holdsDungeonBreaker() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
@@ -81,7 +76,6 @@ public class DungeonBreaker {
         return false;
     }
 
-    // Returns true if attacks on this block should be suppressed
     public static boolean shouldSkip(BlockPos pos) {
         if (!isBlacklistActive()) return false;
         Minecraft mc = Minecraft.getInstance();

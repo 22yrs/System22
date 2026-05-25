@@ -15,14 +15,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/**
- * Dev-only color picker styled after Odin's ColorSetting.
- *
- * Layout: SV square (click/drag to set saturation + value), hue slider,
- * opacity slider with a typed 0–100 % input, hex field. Saturation, value,
- * hue, and alpha are tracked separately so non-saturated colors (white,
- * grays, pastels) round-trip through hex without snapping.
- */
 public class ColorPickerScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -56,7 +48,6 @@ public class ColorPickerScreen extends Screen {
 
     private final OpenAnim openAnim = new OpenAnim();
 
-    // HSV + alpha state.
     private float hue;       // 0..1
     private float sat;       // 0..1
     private float val;       // 0..1
@@ -66,10 +57,8 @@ public class ColorPickerScreen extends Screen {
     private EditBox opaBox;
     private boolean syncing = false; // suppress responder loops
 
-    // Drag region — 0 none, 1 SV, 2 hue, 3 opacity
     private int dragging = 0;
 
-    // Cached rects (set each render so click handlers can reuse).
     private int svX1, svY1, svX2, svY2;
     private int hueX1, hueY1, hueX2, hueY2;
     private int opaX1, opaY1, opaX2, opaY2;
@@ -100,7 +89,6 @@ public class ColorPickerScreen extends Screen {
         loadFromArgb(getter.getAsInt());
         if (lockAlpha) alpha = 0xFF;
 
-        // Layout: hex row Y depends on whether the opacity row is present.
         int y = py + TITLE_H + PAD + SV_H + 12 + SLIDER_H + 12;
         if (!lockAlpha) {
             int opaNumX = px + W - PAD - OPA_NUM_W;
@@ -120,8 +108,6 @@ public class ColorPickerScreen extends Screen {
         hexBox.setResponder(this::onHexTyped);
         addRenderableWidget(hexBox);
     }
-
-    // ── State sync ────────────────────────────────────────────────────────
 
     private void loadFromArgb(int argb) {
         alpha = (argb >>> 24) & 0xFF;
@@ -170,8 +156,6 @@ public class ColorPickerScreen extends Screen {
         } catch (NumberFormatException ignored) {}
     }
 
-    // ── Render ────────────────────────────────────────────────────────────
-
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x80000000);
@@ -185,13 +169,12 @@ public class ColorPickerScreen extends Screen {
 
         int y = py + TITLE_H + PAD;
 
-        // ── SV square ──────────────────────────────────────────────────────
         svX1 = px + PAD; svX2 = px + W - PAD;
         svY1 = y;        svY2 = y + SV_H;
         int pureHueRgb = hsvToRgb(hue, 1f, 1f);
-        // White → pure hue, left to right
+        // White
         drawHGradient(g, svX1, svY1, svX2, svY2, 0xFFFFFFFF, 0xFF000000 | pureHueRgb);
-        // Transparent → black, top to bottom
+        // Transparent
         drawVGradient(g, svX1, svY1, svX2, svY2, 0x00000000, 0xFF000000);
         g.renderOutline(svX1 - 1, svY1 - 1, svX2 - svX1 + 2, svY2 - svY1 + 2, C_BORDER);
         drawSvCursor(g,
@@ -199,7 +182,6 @@ public class ColorPickerScreen extends Screen {
             svY1 + Math.round((1f - val) * (svY2 - svY1)));
         y = svY2 + 12;
 
-        // ── Hue slider ─────────────────────────────────────────────────────
         hueX1 = px + PAD; hueX2 = px + W - PAD;
         hueY1 = y;        hueY2 = y + SLIDER_H;
         drawHueGradient(g, hueX1, hueY1, hueX2, hueY2);
@@ -207,7 +189,6 @@ public class ColorPickerScreen extends Screen {
         drawSliderThumb(g, hueX1 + Math.round(hue * (hueX2 - hueX1)), hueY1, hueY2);
         y = hueY2 + 12;
 
-        // ── Opacity slider + numeric input (hidden when alpha is locked) ──
         if (!lockAlpha) {
             opaX1 = px + PAD;
             opaX2 = px + W - PAD - OPA_NUM_W - 6;
@@ -222,15 +203,12 @@ public class ColorPickerScreen extends Screen {
             g.drawString(font, "%", opaX2 + 24, opaY1 + (SLIDER_H - 8) / 2, C_DIM, false);
             y = opaY2 + 12;
         } else {
-            // Mark rect invalid so click handler can't hit it.
             opaX1 = opaX2 = opaY1 = opaY2 = -1;
         }
 
-        // ── Hex row label "#"; the EditBox renders itself ─────────────────
         g.drawString(font, "#", px + PAD + 8, y + (FIELD_H - 8) / 2, C_DIM, false);
         y += FIELD_H + 12;
 
-        // ── Buttons ────────────────────────────────────────────────────────
         int btnY = py + H - PAD - BTN_H;
         int btnW = (W - 2 * PAD - 8) / 2;
         drawButton(g, px + PAD,            btnY, btnW, BTN_H, "Reset", mx, my, C_DIM);
@@ -260,8 +238,6 @@ public class ColorPickerScreen extends Screen {
         int tw = font.width(txt);
         g.drawString(font, txt, x + (w - tw) / 2, y + (h - 8) / 2, hov ? accent : C_TEXT, false);
     }
-
-    // ── Mouse ─────────────────────────────────────────────────────────────
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
@@ -366,9 +342,6 @@ public class ColorPickerScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
 
-    // ── HSV math ──────────────────────────────────────────────────────────
-
-    /** Sets hue / sat / val from an RGB int. Preserves hue when sat collapses to 0. */
     private void rgbToHsv(int rgb) {
         float r = ((rgb >> 16) & 0xFF) / 255f;
         float g = ((rgb >>  8) & 0xFF) / 255f;
@@ -387,8 +360,6 @@ public class ColorPickerScreen extends Screen {
             if (h < 0f) h += 1f;
             hue = h;
         }
-        // else: keep previous hue so the SV square's column doesn't reset when the
-        // user types FFFFFF / a gray.
     }
 
     private static int hsvToRgb(float h, float s, float v) {
@@ -411,8 +382,6 @@ public class ColorPickerScreen extends Screen {
         int rr = Math.round(r * 255), gg = Math.round(g * 255), bb = Math.round(b * 255);
         return (rr << 16) | (gg << 8) | bb;
     }
-
-    // ── Gradient + checkerboard helpers ───────────────────────────────────
 
     private static void drawHGradient(GuiGraphics g, int x1, int y1, int x2, int y2, int left, int right) {
         int w = x2 - x1;

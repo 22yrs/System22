@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 public class ComposterTracker {
 
     // Base composter values (tier 0 / no upgrades)
-    // Formulas verified against SkyHanni / Hypixel wiki:
     //   secondsPerCompost = 600 / (1 + speedTier * 0.2)
     //   omCostPerCompost  = 4000 * (1 - costTier * 0.01)
     private static final float BASE_OM_COST   = 4_000f;
@@ -80,7 +79,6 @@ public class ComposterTracker {
         gardenEnteredAt  = 0L;
     }
 
-    // ── Drain rate helpers ─────────────────────────────────────────────────
 
     private static double omDrainPerSec(int speedTier, int costTier) {
         double spc  = BASE_SECONDS / (1.0 + speedTier * 0.20);
@@ -94,8 +92,6 @@ public class ComposterTracker {
         return cost / spc;
     }
 
-    // ── Garden detection ───────────────────────────────────────────────────
-
     private static boolean isOnGarden(Minecraft mc) {
         if (mc.getConnection() == null) return false;
         for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
@@ -104,8 +100,6 @@ public class ComposterTracker {
         }
         return false;
     }
-
-    // ── Container scan ─────────────────────────────────────────────────────
 
     private static void checkContainer(Minecraft mc) {
         if (mc.player == null || mc.screen == null) {
@@ -116,7 +110,6 @@ public class ComposterTracker {
 
         String title = ColorUtil.stripColors(mc.screen.getTitle().getString());
 
-        // "Composter Upgrades" is a separate screen — scan tiers once per open
         if (title.equals("Composter Upgrades")) {
             wasComposterOpen = false;
             if (!shownThisOpen) {
@@ -132,7 +125,6 @@ public class ComposterTracker {
             return;
         }
 
-        // First tick after opening: skip to let the server send inventory data
         if (!wasComposterOpen) {
             wasComposterOpen = true;
             return;
@@ -157,7 +149,6 @@ public class ComposterTracker {
             return;
         }
 
-        // Detect refuel: values jumped up since last read
         boolean omRefueled   = hasOM   && lastKnownOM   >= 0 && currentOM   > lastKnownOM   + 1000f;
         boolean fuelRefueled = hasFuel && lastKnownFuel >= 0 && currentFuel > lastKnownFuel + 1000f;
         boolean refueled     = omRefueled || fuelRefueled;
@@ -165,7 +156,6 @@ public class ComposterTracker {
         if (hasOM)   lastKnownOM   = currentOM;
         if (hasFuel) lastKnownFuel = currentFuel;
 
-        // Update "empty at" timestamps using actual upgrade tiers — on first read per open, and on any refuel
         if (!shownThisOpen || refueled) {
             int effSpeed = DataStore.composterSpeedTier;
             int effCost  = DataStore.composterCostTier;
@@ -179,7 +169,6 @@ public class ComposterTracker {
         long omLeft   = DataStore.composterFueledAt >= 0 ? DataStore.composterFueledAt - now : -1;
         long fuelLeft = DataStore.composterFuelAt   >= 0 ? DataStore.composterFuelAt   - now : -1;
 
-        // Refuel message — fires regardless of shownThisOpen
         if (refueled) {
             if (omRefueled   && omLeft   >= 0) ChatUtil.msg("Composter Refueled: §eOrganic Matter§f: " + fmtTime(omLeft));
             if (fuelRefueled && fuelLeft >= 0) ChatUtil.msg("Composter Refueled: §aFuel§f: " + fmtTime(fuelLeft));
@@ -194,7 +183,6 @@ public class ComposterTracker {
         int boxesNeeded = hasOM   ? (int) Math.floor((omMax   - currentOM)   / SEEDS_PER_BOX) : 0;
         int oilsNeeded  = hasFuel ? (int) Math.floor((fuelMax - currentFuel) / FUEL_PER_OIL)  : 0;
 
-        // OM/Fuel summary — throttled so it doesn't repeat on every open within the cooldown window
         if (now - lastOpenedMsgMs >= OPENED_COOLDOWN_MS) {
             if (hasOM   && omLeft   >= 0)
                 ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
@@ -205,7 +193,6 @@ public class ComposterTracker {
             lastOpenedMsgMs = now;
         }
 
-        // /gfs — runs every open, gated only on upgrades being scanned
         if (!DataStore.composterUpgradesScanned) {
             if (oilsNeeded > 0 || boxesNeeded > 0)
                 ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so /gfs uses your actual upgrade levels");
@@ -224,8 +211,6 @@ public class ComposterTracker {
         }
     }
 
-    // Scans the "Composter Upgrades" screen for Speed and Cost Reduction tiers.
-    // Item hover names use Roman numerals: "Composter Speed XXV", "Cost Reduction X", etc.
     private static void scanUpgrades(AbstractContainerMenu menu) {
         int speedTier = readUpgradeTierByName(menu, "Composter Speed");
         int costTier  = readUpgradeTierByName(menu, "Cost Reduction");
@@ -235,11 +220,10 @@ public class ComposterTracker {
         if (changed) {
             DataStore.composterUpgradesScanned = true;
             DataStore.saveComposter();
-            lastOpenedMsgMs = 0; // Reset summary cooldown so next composter open isn't blocked
+            lastOpenedMsgMs = 0;
         }
     }
 
-    // Returns the tier (0 = unupgraded), or -1 if the item wasn't found in the menu.
     private static int readUpgradeTierByName(AbstractContainerMenu menu, String namePrefix) {
         int limit = Math.min(menu.slots.size(), 54);
         for (int i = 0; i < limit; i++) {
@@ -253,7 +237,6 @@ public class ComposterTracker {
         return -1;
     }
 
-    // Roman numeral → int for I–XXV. Also accepts plain integers for forward compatibility.
     private static int fromRoman(String input) {
         if (input == null || input.isEmpty()) return 0;
         try { return Integer.parseInt(input.trim()); } catch (NumberFormatException ignored) {}
@@ -272,8 +255,6 @@ public class ComposterTracker {
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> { if (mc.getConnection() != null) mc.getConnection().sendCommand(cmd); });
     }
-
-    // ── Raw parsers ────────────────────────────────────────────────────────
 
     private static String lorePlainText(ItemStack stack) {
         var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
@@ -299,12 +280,6 @@ public class ComposterTracker {
         return (level != null && level[1] > 0) ? level : null;
     }
 
-    // ── Time-left computation (pause-aware) ────────────────────────────────
-    //
-    // composterFueledAt / composterFuelAt store the wall-clock time at which
-    // OM / fuel will hit 0. The composter needs both to run — whichever empties
-    // first freezes the other resource's drain, so we clamp "now" accordingly.
-
     private static long[] computeTimeLeft(long now) {
         long omEmptyAt   = DataStore.composterFueledAt;
         long fuelEmptyAt = DataStore.composterFuelAt;
@@ -316,8 +291,6 @@ public class ComposterTracker {
         long fuelLeft = fuelEmptyAt >= 0 ? fuelEmptyAt - now : Long.MAX_VALUE;
         return new long[]{ omLeft, fuelLeft };
     }
-
-    // ── Empty alert ────────────────────────────────────────────────────────
 
     private static void checkEmptyAlert() {
         long now = System.currentTimeMillis();
@@ -337,8 +310,6 @@ public class ComposterTracker {
             ChatUtil.msg("Refuel §aFuel§f");
     }
 
-    // ── Helpers ────────────────────────────────────────────────────────────
-
     private static ItemStack findItem(AbstractContainerMenu menu, String name) {
         int limit = Math.min(menu.slots.size(), 54);
         for (int i = 0; i < limit; i++) {
@@ -354,8 +325,6 @@ public class ComposterTracker {
         long s = ms / 1000;
         return (s / 3600) + "h " + ((s % 3600) / 60) + "m";
     }
-
-    // ── Public API ─────────────────────────────────────────────────────────
 
     public static long getTimeLeftOmMs() {
         if (DataStore.composterFueledAt < 0) return -1;

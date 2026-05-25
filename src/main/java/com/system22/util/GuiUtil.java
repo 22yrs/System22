@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public class GuiUtil {
 
-    private static final int SAMPLES = 8; // 8x8 supersample per pixel
+    private static final int SAMPLES = 8;
 
     public static void fillRounded(GuiGraphics g, int x1, int y1, int x2, int y2, int r, int color) {
         fillRoundedCorners(g, x1, y1, x2, y2, r, r, r, r, color);
@@ -30,11 +30,9 @@ public class GuiUtil {
         int topInset = Math.max(rTL, rTR);
         int botInset = Math.max(rBL, rBR);
 
-        // Center band (full width)
         if (y1 + topInset < y2 - botInset) {
             g.fill(x1, y1 + topInset, x2, y2 - botInset, color);
         }
-        // Top band between TL and TR corners (skip corner squares)
         if (topInset > 0) {
             g.fill(x1 + rTL, y1, x2 - rTR, y1 + topInset, color);
             if (rTL < topInset) g.fill(x1, y1 + rTL, x1 + rTL, y1 + topInset, color);
@@ -57,7 +55,6 @@ public class GuiUtil {
                                      int cx, int cy, int r, int color) {
         int baseA = (color >>> 24) & 0xFF;
         int rgb = color & 0x00FFFFFF;
-        // Signed distance with ~1.25px smoothstep feather — softer than hard supersample.
         float feather = 1.25f;
         float rIn  = r - feather * 0.5f;
         float rOut = r + feather * 0.5f;

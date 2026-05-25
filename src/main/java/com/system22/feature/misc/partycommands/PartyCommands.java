@@ -9,7 +9,6 @@ public class PartyCommands {
     private static final Pattern STRIP         = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
     private static final Pattern DUNGEON_ENTRY = Pattern.compile("entered (?:MM? )?The Catacombs, Floor");
     private static final Pattern KUUDRA_ENTRY  = Pattern.compile("entered Kuudra's Hollow");
-    // "From [RANK] IGN: message" — incoming whispers only
     private static final Pattern WHISPER_FROM  = Pattern.compile("^From (?:\\[.*?] )?(\\w+): (.+)$");
 
     public static void onChatMessage(String raw) {
@@ -21,7 +20,6 @@ public class PartyCommands {
             return;
         }
 
-        // ── Whisper handling ─────────────────────────────────────────────────
         if (DataStore.settings.partyPrivateMessages) {
             java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
             if (wm.matches()) {
@@ -33,7 +31,6 @@ public class PartyCommands {
             }
         }
 
-        // ── Party chat handling ──────────────────────────────────────────────
         if (!DataStore.settings.partyCommands) return;
         if (!text.contains("Party > ")) return;
         dispatch(text, null);

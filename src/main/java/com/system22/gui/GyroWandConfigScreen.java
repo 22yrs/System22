@@ -20,10 +20,6 @@ import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/**
- * Dedicated configurator for the Gyro Wand overlay.
- * Toggle, color, and (future) slider rows. Styled after SimonSaysAnnounceScreen.
- */
 public class GyroWandConfigScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -188,15 +184,11 @@ public class GyroWandConfigScreen extends Screen {
                 int tw = 120, th = 4;
                 int tx = px + VAL_X + (VAL_W - tw) / 2 - 12;
                 int ty = ry + (ROW_H - th) / 2;
-                // track
                 g.fill(tx, ty, tx + tw, ty + th, 0xFF2A2A2A);
-                // filled portion
                 int hx = tx + (int) (tw * (step / 10.0));
                 g.fill(tx, ty, hx, ty + th, ACC);
-                // handle
                 int knobX = hx;
                 g.fill(knobX - 2, ty - 3, knobX + 3, ty + th + 3, ACC);
-                // value text
                 String txt = step + "/10";
                 g.drawString(font, txt, tx + tw + 6, textY, C_VAL_ON, false);
             }
@@ -235,16 +227,13 @@ public class GyroWandConfigScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
         if (event.button() == 0) {
-            // Traffic-light close
             int dy = py + TITLE_H / 2;
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) {
                 onClose(); return true;
             }
-            // Click outside panel → close
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) {
                 onClose(); return true;
             }
-            // Row hit-tests
             List<Row> v = visibleRows();
             for (int i = 0; i < v.size(); i++) {
                 int ry = py + TITLE_H + PAD + i * ROW_H;
@@ -260,7 +249,6 @@ public class GyroWandConfigScreen extends Screen {
                     int sw = 56;
                     int sx = px + VAL_X + (VAL_W - sw) / 2;
                     if (mx >= sx - 4 && mx < sx + sw + 4) {
-                        // lockAlpha = false so the picker exposes the opacity slider
                         Minecraft.getInstance().setScreen(new ColorPickerScreen(
                                 this, r.label, r.getInt, r.setInt, r.defaultColor, false));
                         return true;
@@ -276,7 +264,6 @@ public class GyroWandConfigScreen extends Screen {
                     }
                 }
             }
-            // Done
             int btnY = py + panelH - PAD - BTN_H;
             if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
                 onClose(); return true;
@@ -335,14 +322,11 @@ public class GyroWandConfigScreen extends Screen {
         final Type type;
         final String label;
         final BooleanSupplier visible;
-        // toggle
         BooleanSupplier getBool;
         Consumer<Boolean> setBool;
-        // color
         IntSupplier getInt;
         IntConsumer setInt;
         int defaultColor;
-        // slider (0..1)
         DoubleSupplier getDouble;
         DoubleConsumer setDouble;
 
