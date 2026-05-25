@@ -3,7 +3,6 @@ package com.system22.command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.system22.util.DevMode;
 import com.system22.data.DataStore;
-import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import com.system22.feature.dev.WaypointTest;
 import com.system22.gui.AutoKickScreen;
 import com.system22.gui.SettingsScreen;
@@ -36,36 +35,6 @@ public class OpenGuiCommand {
             int    space = cmd.indexOf(' ');
             String root  = space >= 0 ? cmd.substring(0, space) : cmd;
             String rootL = root.toLowerCase();
-
-            // ── Dev chat commands — TODO: remove once Simon Says UI is built ──────────
-            if (rootL.equals("sscustomsound") || rootL.equals("sspitch") || rootL.equals("ssvolume")) {
-                if (!DevMode.isActive()) return false;
-                String arg = space >= 0 ? cmd.substring(space + 1).strip() : "";
-                if (rootL.equals("sscustomsound")) {
-                    if (arg.isEmpty()) {
-                        ChatUtil.msg("§eSS sound: §f" + PracticeSimonSays.getCustomSoundId());
-                    } else if (PracticeSimonSays.setCustomSound(arg)) {
-                        ChatUtil.msg("§aSS sound set to §f" + arg);
-                    } else {
-                        ChatUtil.msg("§cInvalid sound id.");
-                    }
-                } else if (rootL.equals("sspitch")) {
-                    if (arg.isEmpty()) {
-                        ChatUtil.msg("§eSS pitch: §f" + PracticeSimonSays.getCustomPitch());
-                    } else {
-                        try { PracticeSimonSays.setCustomPitch(Float.parseFloat(arg)); ChatUtil.msg("§aSS pitch set to §f" + arg); }
-                        catch (NumberFormatException e) { ChatUtil.msg("§cInvalid pitch."); }
-                    }
-                } else {
-                    if (arg.isEmpty()) {
-                        ChatUtil.msg("§eSS volume: §f" + PracticeSimonSays.getCustomVolume());
-                    } else {
-                        try { PracticeSimonSays.setCustomVolume(Float.parseFloat(arg)); ChatUtil.msg("§aSS volume set to §f" + arg); }
-                        catch (NumberFormatException e) { ChatUtil.msg("§cInvalid volume."); }
-                    }
-                }
-                return false;
-            }
 
             if (rootL.equals("wptoggle")) {
                 if (DevMode.isActive()) {
