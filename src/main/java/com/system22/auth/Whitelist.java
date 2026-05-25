@@ -35,6 +35,7 @@ public final class Whitelist {
             FabricLoader.getInstance().getConfigDir().resolve("system22").resolve("auth.dat");
 
     private static final AtomicReference<Boolean> state = new AtomicReference<>(null);
+    private static final AtomicReference<Boolean> devState = new AtomicReference<>(null);
     private static final AtomicReference<String> tokenJson = new AtomicReference<>(null);
     private static volatile boolean checkStarted = false;
 
@@ -43,6 +44,8 @@ public final class Whitelist {
     public static Boolean getStateOrNull() { return state.get(); }
 
     public static boolean isDenied() { return Boolean.FALSE.equals(state.get()); }
+
+    public static boolean isDev() { return Boolean.TRUE.equals(devState.get()); }
 
     /** Base64-encoded verified /check JSON, or null if not whitelisted / not yet checked. */
     public static String getTokenB64() {
@@ -93,6 +96,7 @@ public final class Whitelist {
             if (!d.uuid.equalsIgnoreCase(uuid)) return;
             if (!verify(d)) return;
             state.set(d.allowed);
+            devState.set(d.dev);
             tokenJson.set(resp.body());
             saveCache(resp.body());
         } catch (Throwable ignored) {
@@ -109,6 +113,7 @@ public final class Whitelist {
             if (System.currentTimeMillis() > d.expiresAt) return null;
             if (!verify(d)) return null;
             tokenJson.set(json);
+            devState.set(d.dev);
             return d.allowed;
         } catch (Throwable t) {
             return null;
@@ -131,7 +136,7 @@ public final class Whitelist {
             PublicKey pub = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
             Signature sig = Signature.getInstance("Ed25519");
             sig.initVerify(pub);
-            String payload = d.uuid + "|" + d.allowed + "|" + d.issuedAt + "|" + d.expiresAt;
+            String payload = d.uuid + "|" + d.allowed + "|" + d.dev + "|" + d.issuedAt + "|" + d.expiresAt;
             sig.update(payload.getBytes(StandardCharsets.UTF_8));
             return sig.verify(Base64.getDecoder().decode(d.signature));
         } catch (Throwable t) {
@@ -141,6 +146,7 @@ public final class Whitelist {
 
     private static final Pattern P_UUID    = Pattern.compile("\"uuid\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern P_ALLOWED = Pattern.compile("\"allowed\"\\s*:\\s*(true|false)");
+    private static final Pattern P_DEV     = Pattern.compile("\"dev\"\\s*:\\s*(true|false)");
     private static final Pattern P_ISSUED  = Pattern.compile("\"issuedAt\"\\s*:\\s*(\\d+)");
     private static final Pattern P_EXPIRES = Pattern.compile("\"expiresAt\"\\s*:\\s*(\\d+)");
     private static final Pattern P_SIG     = Pattern.compile("\"signature\"\\s*:\\s*\"([^\"]+)\"");
@@ -149,12 +155,14 @@ public final class Whitelist {
         try {
             Matcher u = P_UUID.matcher(json);    if (!u.find()) return null;
             Matcher a = P_ALLOWED.matcher(json); if (!a.find()) return null;
+            Matcher dv = P_DEV.matcher(json);    if (!dv.find()) return null;
             Matcher i = P_ISSUED.matcher(json);  if (!i.find()) return null;
             Matcher e = P_EXPIRES.matcher(json); if (!e.find()) return null;
             Matcher s = P_SIG.matcher(json);     if (!s.find()) return null;
             Decision d = new Decision();
             d.uuid      = u.group(1);
             d.allowed   = Boolean.parseBoolean(a.group(1));
+            d.dev       = Boolean.parseBoolean(dv.group(1));
             d.issuedAt  = Long.parseLong(i.group(1));
             d.expiresAt = Long.parseLong(e.group(1));
             d.signature = s.group(1);
@@ -167,6 +175,7 @@ public final class Whitelist {
     private static final class Decision {
         String uuid;
         boolean allowed;
+        boolean dev;
         long issuedAt;
         long expiresAt;
         String signature;

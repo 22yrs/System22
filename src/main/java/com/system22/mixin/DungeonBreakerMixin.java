@@ -1,6 +1,7 @@
 package com.system22.mixin;
 
 import com.system22.feature.dungeon.combat.DungeonBreaker;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -16,10 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class DungeonBreakerMixin {
 
     @Shadow private int missTime;
-    @Shadow private void continueAttack(boolean bl) { throw new AssertionError(); }
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void onStartAttackHead(CallbackInfoReturnable<Boolean> cir) {
+        // Suppress the first click immediately after swapping TO Dungeon Breaker.
+        if (DungeonBreaker.justSwapped()) {
+            cir.setReturnValue(false);
+            return;
+        }
         HitResult hit = ((Minecraft)(Object)this).hitResult;
         if (hit instanceof BlockHitResult bhr && DungeonBreaker.shouldSkip(bhr.getBlockPos())) {
             cir.cancel();
@@ -33,6 +38,31 @@ public class DungeonBreakerMixin {
         if (hit instanceof BlockHitResult bhr && !DungeonBreaker.shouldSkip(bhr.getBlockPos())) {
             missTime = 0;
         }
+    }
+
+    @WrapOperation(
+        method = "handleKeybinds",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;consumeClick()Z")
+    )
+    private boolean onConsumeClick(KeyMapping km, Operation<Boolean> original) {
+        Minecraft mc = (Minecraft)(Object)this;
+        // Drop the queued attack click for the swap-frame so we never trigger a miss right after swapping in.
+        if (km == mc.options.keyAttack && DungeonBreaker.justSwapped()) {
+            return false;
+        }
+        return original.call(km);
+    }
+
+    @WrapOperation(
+        method = "handleKeybinds",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
+    )
+    private boolean onIsDown(KeyMapping km, Operation<Boolean> original) {
+        Minecraft mc = (Minecraft)(Object)this;
+        if (km == mc.options.keyAttack && DungeonBreaker.justSwapped()) {
+            return false;
+        }
+        return original.call(km);
     }
 
     @WrapOperation(

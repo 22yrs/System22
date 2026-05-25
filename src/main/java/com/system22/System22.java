@@ -63,6 +63,7 @@ public class System22 implements ClientModInitializer {
         GyroWandOverlay.register();
         OldMasterStar.register();
         TacticalInsertionTimer.register();
+        com.system22.feature.dungeon.combat.DungeonBreaker.register();
         SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
         CoreTimes.register();

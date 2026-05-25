@@ -3,7 +3,7 @@
   "id": "system22",
   "version": "${mod_version}",
   "name": "System22",
-  "description": "qol + dungeons mod for hypixel skyblock. dungeon splits, terminal timers, puzzle solvers, party commands, auto kick, composter tracker and more.",
+  "description": "Mostly Dungeons Mod with a few QOL features sprinkled in.",
   "authors": ["22yrs"],
   "environment": "client",
   "entrypoints": {
