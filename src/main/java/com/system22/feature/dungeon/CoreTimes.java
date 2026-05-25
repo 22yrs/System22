@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class CoreTimes {
@@ -22,8 +23,10 @@ public class CoreTimes {
     private static final double MIN_Y = 112, MAX_Y = 155.5;
     private static final double MIN_Z = 54, MAX_Z = 118;
 
-    private static final Pattern CLASS_SUFFIX = Pattern.compile(
-        "\\((Healer|Mage|Berserk|Tank|Archer)\\s+\\S+\\)");
+    private static final Pattern PARTY_LINE = Pattern.compile(
+        "(\\w{2,16})(?: [^\\s()]+)? \\((Healer|Mage|Berserk|Berserker|Tank|Archer)\\b");
+
+    private static final Pattern COLOR_CODES = Pattern.compile("§.");
 
     private static final Pattern NECRON_RESET = Pattern.compile(
         "\\[BOSS] Necron: (Finally, I heard so much about you\\.|You went further than any human before).*");
@@ -48,17 +51,15 @@ public class CoreTimes {
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.coreTimes) return;
 
-        if (msg.contains("The Core entrance is opening") || msg.contains("P3 Complete")) {
+        if (msg.contains("The Core entrance is opening")) {
             resetState();
             timesincep3done = System.currentTimeMillis();
             p3done = true;
             accountfortpsdifference = true;
             return;
         }
-        if (msg.contains("[BOSS] Wither King: You... again?")
-            || msg.contains("[BOSS] Goldor: ....")
+        if (msg.contains("[BOSS] Goldor: ....")
             || (msg.contains("[BOSS] Necron:") && NECRON_RESET.matcher(msg).find())) {
-            flushAndPrint();
             resetState();
         }
     }
@@ -77,14 +78,14 @@ public class CoreTimes {
         TabSnapshot tab = snapshotTab(mc.getConnection());
         int expected = tab.alive <= 0 ? 1 : Math.min(MAX_PARTY_SIZE, tab.alive);
 
-        java.util.UUID localId = mc.player.getUUID();
+        String localName = mc.player.getGameProfile().name();
 
         for (AbstractClientPlayer p : mc.level.players()) {
             if (p.isInvisible()) continue;
 
             String name = p.getGameProfile().name();
 
-            if (!p.getUUID().equals(localId) && !tab.names.contains(name)) continue;
+            if (!name.equals(localName) && !tab.names.contains(name)) continue;
 
             double x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < MIN_X || x >= MAX_X) continue;
@@ -117,7 +118,7 @@ public class CoreTimes {
 
         boolean solo = playerTimes.size() == 1;
         playerTimes.forEach((name, t) -> {
-            if (!solo && name.equals(lastPlayerIn)) return; // printed separately below
+            if (!solo && name.equals(lastPlayerIn)) return;
             ChatUtil.msg(String.format("§b%s §fentered core in §b%.3f §fseconds.", name, t));
         });
         if (!solo && lastPlayerIn != null) {
@@ -132,10 +133,12 @@ public class CoreTimes {
         if (conn == null) return new TabSnapshot(names, 0);
         for (PlayerInfo info : conn.getOnlinePlayers()) {
             var disp = info.getTabListDisplayName();
-            String txt = disp != null ? disp.getString() : info.getProfile().name();
-            if (!CLASS_SUFFIX.matcher(txt).find()) continue;
-            names.add(info.getProfile().name());
-            if (!txt.contains("(DEAD)")) alive++;
+            if (disp == null) continue;
+            String txt = COLOR_CODES.matcher(disp.getString()).replaceAll("");
+            Matcher m = PARTY_LINE.matcher(txt);
+            if (!m.find()) continue;
+            names.add(m.group(1));
+            if (!txt.contains("DEAD")) alive++;
         }
         return new TabSnapshot(names, alive);
     }
