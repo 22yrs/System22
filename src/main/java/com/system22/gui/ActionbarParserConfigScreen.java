@@ -20,7 +20,7 @@ public class ActionbarParserConfigScreen extends Screen {
     private static final int C_VAL_ON   = 0xFFD8D8D8;
     private static final int C_VAL_OFF  = 0xFF3A1818;
 
-    private static final int ACC      = 0xFF4AF068; // General-tab green
+    private static final int ACC      = 0xFF4AF068;
     private static final int ACC_KEY  = 0xFF8BE9FD;
 
     private static final int W        = 520;
@@ -49,7 +49,7 @@ public class ActionbarParserConfigScreen extends Screen {
 
     private void recomputeLayout() {
         int rows = ActionbarParser.STATS.size();
-        panelH = TITLE_H + PAD + 12 /* col header */ + rows * ROW_H + PAD + BTN_H + PAD;
+        panelH = TITLE_H + PAD + 12  + rows * ROW_H + PAD + BTN_H + PAD + BTN_H + PAD;
         px = (width  - W) / 2;
         py = (height - panelH) / 2;
     }
@@ -64,22 +64,19 @@ public class ActionbarParserConfigScreen extends Screen {
         GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
         GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
-        // Title bar
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// actionbar customizer", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Actionbar Customizer", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
-        // Column headers
         int headerY = py + TITLE_H + PAD;
         g.drawString(font, "Hide",
                 px + HIDE_X + (VAL_W - font.width("Hide")) / 2, headerY, 0xFF666666, false);
         g.drawString(font, "Custom HUD",
                 px + CUST_X + (VAL_W - font.width("Custom HUD")) / 2, headerY, 0xFF666666, false);
 
-        // Rows
         int startY = headerY + 12;
         var stats = ActionbarParser.STATS;
         for (int i = 0; i < stats.size(); i++) {
@@ -108,8 +105,10 @@ public class ActionbarParserConfigScreen extends Screen {
             if (cHov) g.fill(px + CUST_X, ry + ROW_H - 2, px + CUST_X + VAL_W, ry + ROW_H - 1, ACC);
         }
 
-        int btnY = py + panelH - PAD - BTN_H;
-        drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
+        int doneY = py + panelH - PAD - BTN_H;
+        int hudY  = doneY - PAD - BTN_H;
+        drawButton(g, px + PAD, hudY,  W - 2 * PAD, BTN_H, "HUD Editor", mx, my);
+        drawButton(g, px + PAD, doneY, W - 2 * PAD, BTN_H, "Done",       mx, my);
         openAnim.pop(g);
         super.render(g, mx, my, delta);
     }
@@ -153,9 +152,14 @@ public class ActionbarParserConfigScreen extends Screen {
                 }
             }
 
-            int btnY = py + panelH - PAD - BTN_H;
-            if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
-                onClose(); return true;
+            int doneY = py + panelH - PAD - BTN_H;
+            int hudY  = doneY - PAD - BTN_H;
+            if (mx >= px + PAD && mx < px + W - PAD) {
+                if (my >= hudY && my < hudY + BTN_H) {
+                    Minecraft.getInstance().setScreen(new HudEditScreen(this));
+                    return true;
+                }
+                if (my >= doneY && my < doneY + BTN_H) { onClose(); return true; }
             }
         }
         return super.mouseClicked(event, isDoubleClick);

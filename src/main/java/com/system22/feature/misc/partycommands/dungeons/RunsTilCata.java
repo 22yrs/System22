@@ -19,14 +19,14 @@ public class RunsTilCata {
         String arg2   = rc.group(2);
         String arg3   = rc.group(3);
 
-        if (arg2 == null) return true; // level required
+        if (arg2 == null) return true;
 
         String ign; int targetLevel;
         if (arg3 != null) {
             Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
             if      (n2 == null && n3 != null) { ign = arg2; targetLevel = n3; }
             else if (n2 != null && n3 == null) { ign = arg3; targetLevel = n2; }
-            else return true; // both or neither are numbers — invalid
+            else return true;
         } else {
             try { targetLevel = Integer.parseInt(arg2); ign = sender; }
             catch (NumberFormatException e) { return true; }

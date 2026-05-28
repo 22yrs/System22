@@ -1,10 +1,10 @@
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,14 +59,7 @@ public class ExplosiveShot {
 
     private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale) {
         if (displayText.isEmpty()) return;
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(s, s);
-        int textWidth = mc.font.width(Component.literal(displayText));
-        g.drawString(mc.font, Component.literal(displayText), -textWidth / 2, 0, DataStore.settings.explosiveShotColor, true);
-        pose.popMatrix();
+        GuiUtil.drawScaled(g, mc, displayText, x, y, scale, DataStore.settings.explosiveShotColor, true);
     }
 
     public static void onChatMessage(String msg) {
@@ -86,7 +79,7 @@ public class ExplosiveShot {
         if (!m.find()) return;
 
         int enemies = Integer.parseInt(m.group(1));
-        String rawStr = m.group(2).replaceAll(",", ""); // strip commas only — preserve decimal point
+        String rawStr = m.group(2).replaceAll(",", "");
         long totalDmg;
         try { totalDmg = (long) Double.parseDouble(rawStr); } catch (NumberFormatException e) { return; }
 

@@ -18,6 +18,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class HudEditScreen extends Screen {
 
     private final Screen parent;
@@ -64,9 +67,8 @@ public class HudEditScreen extends Screen {
             float curCenterY = el.y + el.h / 2f;
             float nx = el.storeX() + (horiz ? (width  / 2f - curCenterX) : 0);
             float ny = el.storeY() + (vert  ? (height / 2f - curCenterY) : 0);
-            nx = Math.max(0, Math.min(width  - el.w, nx));
-            ny = Math.max(0, Math.min(height - el.h, ny));
-            el.setPos(nx, ny);
+            float[] c = clampStore(el, nx, ny);
+            el.setPos(c[0], c[1]);
             DataStore.saveData();
         } else if (abSelectedIdx >= 0) {
             var st = ActionbarParser.STATS.get(abSelectedIdx);
@@ -82,9 +84,8 @@ public class HudEditScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (selectedId >= 0 && Elem.isEnabled(selectedId)) {
             Elem el = Elem.of(selectedId, mc);
-            float nx = Math.max(0, Math.min(width  - el.w, el.storeX() + dx));
-            float ny = Math.max(0, Math.min(height - el.h, el.storeY() + dy));
-            el.setPos(nx, ny);
+            float[] c = clampStore(el, el.storeX() + dx, el.storeY() + dy);
+            el.setPos(c[0], c[1]);
             DataStore.saveData();
         } else if (abSelectedIdx >= 0) {
             var st = ActionbarParser.STATS.get(abSelectedIdx);
@@ -114,8 +115,19 @@ public class HudEditScreen extends Screen {
         for (int id = 0; id < 8; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
         drawActionbarHuds(g, mc, mx, my);
 
-        String hint = "Drag to move   |   Scroll to resize   |   Arrows nudge   |   Ctrl+H/V center   |   ESC to return";
-        g.drawString(mc.font, hint, (width - mc.font.width(hint)) / 2, height - 14, 0xFFFFFFFF, false);
+        String[] hints = {
+            "Drag to Move",
+            "Scroll to Resize",
+            "Arrows for Precision Move",
+            "Ctrl+H to Center Horizontally",
+            "Ctrl+V to Center Vertically"
+        };
+        int lh = mc.font.lineHeight + 1;
+        int bottomY = height - mc.font.lineHeight - 2;
+        for (int i = 0; i < hints.length; i++) {
+            int y = bottomY - (hints.length - 1 - i) * lh;
+            g.drawString(mc.font, hints[i], 4, y, 0xFFFFFFFF, false);
+        }
     }
 
     private void drawElement(GuiGraphics g, Minecraft mc, int mx, int my, int id) {
@@ -131,10 +143,8 @@ public class HudEditScreen extends Screen {
         g.fill(el.x + el.w + 1, el.y - 1,       el.x + el.w + 3, el.y + el.h + 1,  border);
 
         if (hov || drag) {
-            int tx = el.x + el.w + 6;
-            g.drawString(mc.font, el.label, tx, el.y, 0xFFFFFFFF, false);
             String sc = String.format("%.2fx", el.scale);
-            g.drawString(mc.font, sc, tx, el.y + mc.font.lineHeight + 2, 0xFFFFFFFF, false);
+            drawHudLabel(g, mc, el.x, el.y, el.w, el.h, el.label, sc, "e" + id);
         }
 
         switch (id) {
@@ -147,6 +157,67 @@ public class HudEditScreen extends Screen {
             case 6 -> PetSwapTitle.renderForEdit(g, mc);
             case 7 -> TacticalInsertionTimer.renderForEdit(g, mc);
         }
+    }
+
+    private float[] clampStore(Elem el, float newStoreX, float newStoreY) {
+        float offsetX = el.x - el.storeX();
+        float offsetY = el.y - el.storeY();
+        float left = newStoreX + offsetX;
+        float top  = newStoreY + offsetY;
+        left = Math.max(0, Math.min(width  - el.w, left));
+        top  = Math.max(0, Math.min(height - el.h, top));
+        return new float[]{ left - offsetX, top - offsetY };
+    }
+
+    private void drawHudLabel(GuiGraphics g, Minecraft mc, int ex, int ey, int ew, int eh, String name, String scale, String selfKey) {
+        int lh = mc.font.lineHeight;
+        int labelW = Math.max(mc.font.width(name), mc.font.width(scale));
+        int labelH = lh * 2 + 2;
+        List<int[]> others = collectOtherRects(mc, selfKey);
+
+        int[][] candidates = {
+            { ex + ew + 6,        ey                  },
+            { ex,                 ey + eh + 4         },
+            { ex,                 ey - 4 - labelH     },
+            { ex - 6 - labelW,    ey                  }
+        };
+        int tx = -1, ty = -1;
+        for (int[] p : candidates) {
+            int x = p[0], y = p[1];
+            if (x < 2 || y < 0 || x + labelW > width - 2 || y + labelH > height) continue;
+            if (overlapsAny(x, y, labelW, labelH, others)) continue;
+            tx = x; ty = y; break;
+        }
+        if (tx < 0) {
+            int rx = ex + ew + 6;
+            if (rx + labelW > width - 2) { tx = ex; ty = ey + eh + 4; }
+            else                          { tx = rx; ty = ey; }
+        }
+        g.drawString(mc.font, name,  tx, ty,          0xFFFFFFFF, false);
+        g.drawString(mc.font, scale, tx, ty + lh + 2, 0xFFFFFFFF, false);
+    }
+
+    private static boolean overlapsAny(int x, int y, int w, int h, List<int[]> rects) {
+        for (int[] r : rects) {
+            if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return true;
+        }
+        return false;
+    }
+
+    private List<int[]> collectOtherRects(Minecraft mc, String selfKey) {
+        List<int[]> out = new ArrayList<>();
+        for (int id = 0; id < 8; id++) {
+            if (!Elem.isEnabled(id)) continue;
+            if (("e" + id).equals(selfKey)) continue;
+            Elem e = Elem.of(id, mc);
+            out.add(new int[]{ e.x, e.y, e.w, e.h });
+        }
+        for (int i = 0; i < ActionbarParser.STATS.size(); i++) {
+            if (!abEnabled(i)) continue;
+            if (("a" + i).equals(selfKey)) continue;
+            out.add(abBox(i, mc));
+        }
+        return out;
     }
 
     private static boolean abEnabled(int idx) {
@@ -184,17 +255,15 @@ public class HudEditScreen extends Screen {
             var st = ActionbarParser.STATS.get(i);
             ActionbarParser.renderForEdit(g, mc, st);
             if (hov || drag) {
-                int tx = b[0] + b[2] + 6;
-                g.drawString(mc.font, st.label, tx, b[1], 0xFFFFFFFF, false);
                 float[] p = DataStore.getActionbarPos(st.id);
-                g.drawString(mc.font, String.format("%.2fx", p[2]), tx, b[1] + mc.font.lineHeight + 2, 0xFFFFFFFF, false);
+                drawHudLabel(g, mc, b[0], b[1], b[2], b[3], st.label, String.format("%.2fx", p[2]), "a" + i);
             }
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() != 0) return true; // swallow non-left clicks
+        if (event.button() != 0) return true;
         Minecraft mc = Minecraft.getInstance();
         for (int id = 0; id < 8; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
@@ -220,9 +289,8 @@ public class HudEditScreen extends Screen {
         if (event.button() != 0) return false;
         if (dragId >= 0) {
             Elem el = Elem.of(dragId, Minecraft.getInstance());
-            float nx = Math.max(0, Math.min(width  - el.w, el.storeX() + (float) mouseX));
-            float ny = Math.max(0, Math.min(height - el.h, el.storeY() + (float) mouseY));
-            el.setPos(nx, ny);
+            float[] c = clampStore(el, el.storeX() + (float) mouseX, el.storeY() + (float) mouseY);
+            el.setPos(c[0], c[1]);
             return true;
         }
         if (abDragIdx >= 0) {

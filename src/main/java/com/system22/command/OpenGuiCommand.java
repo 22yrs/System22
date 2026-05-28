@@ -15,7 +15,6 @@ import net.minecraft.client.Minecraft;
 
 public class OpenGuiCommand {
 
-    /** Deferred open — avoids race with the chat screen calling setScreen(null). */
     private static volatile boolean pending         = false;
     private static volatile boolean pendingAutoKick = false;
 
@@ -26,9 +25,6 @@ public class OpenGuiCommand {
             dispatcher.register(ClientCommandManager.literal(alias).executes(ctx -> { pending = true; return 1; }));
     }
 
-    /**
-     * {@code /22}, {@code /s22}, {@code /system22}
-     */
     public static void registerOutgoingCommandIntercept() {
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             String cmd   = command.strip();
@@ -46,7 +42,7 @@ public class OpenGuiCommand {
             }
 
             if (!root.equals("22") && !rootL.equals("s22") && !rootL.equals("system22"))
-                return true; // not our command
+                return true;
 
             if (space >= 0) {
                 String rest  = cmd.substring(space + 1).strip();

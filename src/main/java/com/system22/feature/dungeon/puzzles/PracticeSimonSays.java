@@ -215,7 +215,6 @@ public class PracticeSimonSays {
                 gridWallPositions.add(obsidianPos);
                 clickBoxes.add(buttonClickAABB(obsidianPos));
 
-                // A grid cell is "valid" only if its obsidian wall position is air.
                 gridValid[gridIdx] = (level == null) || level.getBlockState(obsidianPos).isAir();
             }
         }
@@ -320,7 +319,7 @@ public class PracticeSimonSays {
             patternTick++;
             if (hoverStart && mc.options.keyUse.consumeClick()) {
                 handlePatternStartClick(mc);
-                if (!showingPattern) return; // reset happened — bail out of pattern bookkeeping
+                if (!showingPattern) return;
             }
             if (patternTick >= patternTotal) {
                 showingPattern = false;
@@ -355,7 +354,6 @@ public class PracticeSimonSays {
                     clientSwing(mc);
                     startStage(1);
                 } else {
-                    // Mid-round start click — reset back to waiting state.
                     startPressedUntil = ageTicks + PRESS_TICKS;
                     clientSwing(mc);
                     resetForNewRound();
@@ -416,7 +414,7 @@ public class PracticeSimonSays {
         SoundEvent sound = resolveSound(id);
         if (sound == null) sound = SoundEvents.EXPERIENCE_ORB_PICKUP;
         float v = Math.max(0f, Math.min(1f, vol));
-        float p = Math.max(0.1f, Math.min(1f, pitch)); // MC mutes very low pitches
+        float p = Math.max(0.1f, Math.min(1f, pitch));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, p, v));
     }
 
@@ -552,38 +550,32 @@ public class PracticeSimonSays {
         float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ;
         float x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;
 
-        // -Y bottom
         vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        // +Y top
         vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        // -Z (skip if back face points NORTH)
         if (facing != Direction.NORTH) {
             vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
             vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
             vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
             vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
         }
-        // +Z (skip if back face points SOUTH)
         if (facing != Direction.SOUTH) {
             vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
             vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
             vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
             vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
         }
-        // -X (skip if back face points WEST)
         if (facing != Direction.WEST) {
             vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
             vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
             vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
             vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
         }
-        // +X (skip if back face points EAST)
         if (facing != Direction.EAST) {
             vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
             vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);

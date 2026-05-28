@@ -3,6 +3,7 @@ package com.system22.feature.dungeon;
 import com.google.gson.JsonParser;
 import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.PartyTracker;
+import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
@@ -13,8 +14,6 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -22,14 +21,6 @@ import java.util.regex.Pattern;
 public class AutoKick {
 
     private static final Pattern JOIN_PATTERN = Pattern.compile("Party Finder > (\\w+) joined the dungeon group!");
-    private static final Pattern STRIP        = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
-
-    private static final ScheduledExecutorService SCHEDULER =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "System22-AutoKick");
-            t.setDaemon(true);
-            return t;
-        });
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -37,25 +28,23 @@ public class AutoKick {
 
     private static final java.util.concurrent.ConcurrentHashMap<String, UuidCacheEntry> UUID_CACHE
         = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final long CACHE_TTL_MS = 10 * 60 * 1000L; // 10 minutes
+    private static final long CACHE_TTL_MS = 10 * 60 * 1000L;
 
     private record UuidCacheEntry(String uuid, long timestamp) {}
 
-
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.autoKick) return;
-        var m = JOIN_PATTERN.matcher(STRIP.matcher(raw).replaceAll(""));
+        var m = JOIN_PATTERN.matcher(ChatUtil.stripColor(raw));
         if (!m.find()) return;
         String name = m.group(1);
 
-        SCHEDULER.execute(() -> {
+        Background.SCHEDULER.execute(() -> {
             String uuid = fetchUuidFromMojang(name);
             if (uuid == null) return;
             if (!DataStore.settings.kickList.containsKey(uuid)) return;
             boolean leader = PartyTracker.isLeader();
-            // No delay needed for direct /p kick; PartyCommands fallback still gets a jitter to avoid rate-limit
             long delayMs = leader ? 0L : ThreadLocalRandom.current().nextLong(150, 501);
-            SCHEDULER.schedule(() ->
+            Background.SCHEDULER.schedule(() ->
                 Minecraft.getInstance().execute(() -> {
                     var conn = Minecraft.getInstance().getConnection();
                     if (conn == null) return;
@@ -66,9 +55,8 @@ public class AutoKick {
         });
     }
 
-
     public static void addPlayer(String ign) {
-        SCHEDULER.execute(() -> {
+        Background.SCHEDULER.execute(() -> {
             String uuid = fetchUuidFromMojang(ign);
             if (uuid == null) {
                 Minecraft.getInstance().execute(() ->
@@ -88,7 +76,7 @@ public class AutoKick {
     }
 
     public static void removePlayer(String ign) {
-        SCHEDULER.execute(() -> {
+        Background.SCHEDULER.execute(() -> {
             String uuid = null;
             String storedName = null;
             for (var entry : DataStore.settings.kickList.entrySet()) {
@@ -116,17 +104,16 @@ public class AutoKick {
         com.system22.command.OpenGuiCommand.openAutoKick();
     }
 
-
     public static void migrateKickList() {
         boolean needsMigration = DataStore.settings.kickList.values().stream()
                 .anyMatch(String::isEmpty);
         if (!needsMigration) return;
-        SCHEDULER.execute(() -> {
+        Background.SCHEDULER.execute(() -> {
             var list = DataStore.settings.kickList;
             var oldEntries = new ArrayList<>(list.entrySet());
             boolean changed = false;
             for (var entry : oldEntries) {
-                if (!entry.getValue().isEmpty()) continue; // already new format
+                if (!entry.getValue().isEmpty()) continue;
                 String name = entry.getKey();
                 String uuid = fetchUuidFromMojang(name);
                 list.remove(name);
@@ -146,7 +133,7 @@ public class AutoKick {
         ZonedDateTime nextNoon = now.toLocalDate().atTime(12, 0).atZone(now.getZone());
         if (!now.isBefore(nextNoon)) nextNoon = nextNoon.plusDays(1);
         long initialDelay = Duration.between(now, nextNoon).getSeconds();
-        SCHEDULER.scheduleAtFixedRate(AutoKick::syncNames, initialDelay, 86400L, TimeUnit.SECONDS);
+        Background.SCHEDULER.scheduleAtFixedRate(AutoKick::syncNames, initialDelay, 86400L, TimeUnit.SECONDS);
     }
 
     private static void syncNames() {

@@ -1,6 +1,7 @@
 package com.system22.feature.general;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -42,7 +43,6 @@ public class PetSwapTitle {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.petSwapTitle) return;
             Minecraft mc = Minecraft.getInstance();
-            // Lazy-init position on first render so the title spawns centered.
             if (DataStore.petSwapX < 0)
                 DataStore.petSwapX = mc.getWindow().getGuiScaledWidth() / 2f;
             if (DataStore.petSwapY < 0)
@@ -76,7 +76,7 @@ public class PetSwapTitle {
             try {
                 int c = extractColor(message, petName);
                 if (c != 0) color = c;
-            } catch (Throwable ignored) { /* keep custom-color fallback */ }
+            } catch (Throwable ignored) {  }
         }
 
         currentName  = petName;
@@ -145,15 +145,8 @@ public class PetSwapTitle {
 
     private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale,
                                   String name, int color, float alpha) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
-        int textW = mc.font.width(name);
-        int argb  = ((int) (alpha * 255f) << 24) | (color & 0x00FFFFFF);
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(s, s);
-        g.drawString(mc.font, name, -textW / 2, 0, argb, true);
-        pose.popMatrix();
+        int argb = ((int) (alpha * 255f) << 24) | (color & 0x00FFFFFF);
+        GuiUtil.drawScaled(g, mc, name, x, y, scale, argb, true);
     }
 
     public static int previewWidth(Minecraft mc) {
@@ -174,9 +167,7 @@ public class PetSwapTitle {
         SoundEvent sound = resolveSound(DataStore.settings.petSwapTitleSoundId);
         if (sound == null) sound = SoundEvents.NOTE_BLOCK_BIT.value();
         float vol   = Math.max(0f, Math.min(1f, DataStore.settings.petSwapTitleVolume));
-        float pitch = Math.max(0f, Math.min(1f, DataStore.settings.petSwapTitlePitch));
-        // Minecraft mutes very low pitches — clamp so the test button isn't silent.
-        if (pitch < 0.1f) pitch = 0.1f;
+        float pitch = Math.max(0.5f, Math.min(2.0f, DataStore.settings.petSwapTitlePitch));
         player.playSound(sound, vol, pitch);
     }
 

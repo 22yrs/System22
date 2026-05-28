@@ -190,7 +190,7 @@ public final class GyroWandOverlay {
     private static void drawFillDisc(PoseStack ps, MultiBufferSource.BufferSource buffers,
                                      Vec3 offset, int argb, boolean depth) {
         ps.pushPose();
-        ps.translate(offset.x, offset.y + 0.01, offset.z); // tiny lift to avoid z-fight
+        ps.translate(offset.x, offset.y + 0.01, offset.z);
         RenderType type = depth ? GYRO_FILL_DEPTH : GYRO_FILL_NODEPTH;
         VertexConsumer vc = buffers.getBuffer(type);
         Matrix4f m = ps.last().pose();
@@ -230,8 +230,8 @@ public final class GyroWandOverlay {
         int g = (argb >>  8) & 0xFF;
         int b =  argb        & 0xFF;
 
-        float h  = DataStore.settings.gyroWandRingHeight;  // 0..1 → 0..1 block tall
-        float tk = DataStore.settings.gyroWandLineThick;   // 0..1 → 0..1 block radial
+        float h  = DataStore.settings.gyroWandRingHeight;
+        float tk = DataStore.settings.gyroWandLineThick;
         float rOut = RADIUS + tk * 0.5f;
         float rIn  = RADIUS - tk * 0.5f;
         for (int i = 0; i < SEGMENTS; i++) {
@@ -317,50 +317,44 @@ public final class GyroWandOverlay {
                                       float x1, float y1, float z1,
                                       int r, int g, int b, int a) {
         float t = BLOCK_OUTLINE_THICK;
-        fillBox(vc, m, x0,   y0,   z0,   x1,   y0+t, z0+t, r, g, b, a); // -Z bottom
-        fillBox(vc, m, x0,   y0,   z1-t, x1,   y0+t, z1,   r, g, b, a); // +Z bottom
-        fillBox(vc, m, x0,   y0,   z0,   x0+t, y0+t, z1,   r, g, b, a); // -X bottom
-        fillBox(vc, m, x1-t, y0,   z0,   x1,   y0+t, z1,   r, g, b, a); // +X bottom
-        fillBox(vc, m, x0,   y1-t, z0,   x1,   y1,   z0+t, r, g, b, a); // -Z top
-        fillBox(vc, m, x0,   y1-t, z1-t, x1,   y1,   z1,   r, g, b, a); // +Z top
-        fillBox(vc, m, x0,   y1-t, z0,   x0+t, y1,   z1,   r, g, b, a); // -X top
-        fillBox(vc, m, x1-t, y1-t, z0,   x1,   y1,   z1,   r, g, b, a); // +X top
-        fillBox(vc, m, x0,   y0,   z0,   x0+t, y1,   z0+t, r, g, b, a); // -X -Z
-        fillBox(vc, m, x1-t, y0,   z0,   x1,   y1,   z0+t, r, g, b, a); // +X -Z
-        fillBox(vc, m, x0,   y0,   z1-t, x0+t, y1,   z1,   r, g, b, a); // -X +Z
-        fillBox(vc, m, x1-t, y0,   z1-t, x1,   y1,   z1,   r, g, b, a); // +X +Z
+        fillBox(vc, m, x0,   y0,   z0,   x1,   y0+t, z0+t, r, g, b, a);
+        fillBox(vc, m, x0,   y0,   z1-t, x1,   y0+t, z1,   r, g, b, a);
+        fillBox(vc, m, x0,   y0,   z0,   x0+t, y0+t, z1,   r, g, b, a);
+        fillBox(vc, m, x1-t, y0,   z0,   x1,   y0+t, z1,   r, g, b, a);
+        fillBox(vc, m, x0,   y1-t, z0,   x1,   y1,   z0+t, r, g, b, a);
+        fillBox(vc, m, x0,   y1-t, z1-t, x1,   y1,   z1,   r, g, b, a);
+        fillBox(vc, m, x0,   y1-t, z0,   x0+t, y1,   z1,   r, g, b, a);
+        fillBox(vc, m, x1-t, y1-t, z0,   x1,   y1,   z1,   r, g, b, a);
+        fillBox(vc, m, x0,   y0,   z0,   x0+t, y1,   z0+t, r, g, b, a);
+        fillBox(vc, m, x1-t, y0,   z0,   x1,   y1,   z0+t, r, g, b, a);
+        fillBox(vc, m, x0,   y0,   z1-t, x0+t, y1,   z1,   r, g, b, a);
+        fillBox(vc, m, x1-t, y0,   z1-t, x1,   y1,   z1,   r, g, b, a);
     }
 
     private static void fillBox(VertexConsumer vc, Matrix4f m,
                                 float x0, float y0, float z0,
                                 float x1, float y1, float z1,
                                 int r, int g, int b, int a) {
-        // -Y
         vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        // +Y
         vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        // -Z
         vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        // +Z
         vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        // -X
         vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        // +X
         vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
         vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);

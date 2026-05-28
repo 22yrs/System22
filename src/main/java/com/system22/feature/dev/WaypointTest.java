@@ -28,14 +28,14 @@ public class WaypointTest {
     public static boolean espEnabled = false;
 
     private static final float[][] COLORS = {
-        { 1.00f, 0.00f, 0.00f }, // red
-        { 1.00f, 0.50f, 0.00f }, // orange
-        { 1.00f, 1.00f, 0.00f }, // yellow
-        { 0.00f, 1.00f, 0.00f }, // green
-        { 0.00f, 0.30f, 1.00f }, // blue
-        { 0.60f, 0.00f, 1.00f }, // purple
-        { 0.60f, 0.60f, 0.60f }, // grey
-        { 0.15f, 0.15f, 0.15f }, // black
+        { 1.00f, 0.00f, 0.00f },
+        { 1.00f, 0.50f, 0.00f },
+        { 1.00f, 1.00f, 0.00f },
+        { 0.00f, 1.00f, 0.00f },
+        { 0.00f, 0.30f, 1.00f },
+        { 0.60f, 0.00f, 1.00f },
+        { 0.60f, 0.60f, 0.60f },
+        { 0.15f, 0.15f, 0.15f },
     };
 
     private static final float[] OPACITIES = { 0.10f, 0.25f, 0.50f, 0.75f, 1.00f };
@@ -100,12 +100,10 @@ public class WaypointTest {
                 int fill   = ARGB.colorFromFloat(a,    r, g, b);
                 int stroke = ARGB.colorFromFloat(1.0f, r, g, b);
 
-                // Y=100 — highlight fill
                 AABB box100 = new AABB(ci * 3, 100, oi * 3, ci * 3 + 1, 101, oi * 3 + 1);
                 Gizmos.cuboid(box100, GizmoStyle.fill(fill));
                 Gizmos.cuboid(box100, GizmoStyle.stroke(stroke));
 
-                // Y=95 — highlight fill only
                 AABB box95 = new AABB(ci * 3, 95, oi * 3, ci * 3 + 1, 96, oi * 3 + 1);
                 Gizmos.cuboid(box95, GizmoStyle.fill(fill));
             }
@@ -131,11 +129,9 @@ public class WaypointTest {
             for (int oi = 0; oi < OPACITIES.length; oi++) {
                 float a = OPACITIES[oi];
 
-                // Y=105 ESP fill only, no outline
                 AABB box105 = new AABB(ci * 3, 105, oi * 3, ci * 3 + 1, 106, oi * 3 + 1);
                 fillBox(fill, matrix, box105, r, g, b, a);
 
-                // Y=110 — ESP fill + outline
                 AABB box110 = new AABB(ci * 3, 110, oi * 3, ci * 3 + 1, 111, oi * 3 + 1);
                 fillBox(fill,    matrix, box110, r, g, b, a);
                 outlineBox(outline, matrix, box110, r, g, b, 1.0f);

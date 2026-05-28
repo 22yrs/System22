@@ -2,6 +2,7 @@
 package com.system22.feature.general.actionbar;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -181,7 +182,7 @@ public class ActionbarParser {
             long now = System.currentTimeMillis();
             for (Stat st : STATS) {
                 if (!st.isCustom()) continue;
-                if (now - st.lastSeen > 1500L) continue; // hide if not refreshed recently
+                if (now - st.lastSeen > 1500L) continue;
                 drawStat(g, mc, st, st.hudTransform.apply(st.lastValue));
             }
         });
@@ -193,14 +194,7 @@ public class ActionbarParser {
 
     private static void drawStat(GuiGraphics g, Minecraft mc, Stat st, String text) {
         float[] pos = DataStore.getActionbarPos(st.id);
-        float s = Math.max(0.5f, Math.min(3.0f, pos[2]));
-        float w = mc.font.width(text);
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(pos[0], pos[1]);
-        pose.scale(s, s);
-        g.drawString(mc.font, text, -(int)(w / 2f), 0, 0xFFFFFFFF, true);
-        pose.popMatrix();
+        GuiUtil.drawScaled(g, mc, text, pos[0], pos[1], pos[2], 0xFFFFFFFF, true);
     }
 
     public static int previewWidth(Minecraft mc, Stat st) {

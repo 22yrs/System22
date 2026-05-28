@@ -1,20 +1,18 @@
 package com.system22.feature.misc.partycommands;
 
+import com.system22.util.Background;
+import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PartyTracker {
-
-    private static final Pattern STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
 
     private static final Pattern JOINED_SELF    = Pattern.compile("^You have joined (?:\\[[^\\]]+] )?(\\w{1,16})'s? party!$");
     private static final Pattern JOINED_OTHER   = Pattern.compile("^(?:\\[[^\\]]+] )?(\\w{1,16}) joined the party\\.$");
@@ -51,13 +49,6 @@ public final class PartyTracker {
     private static volatile boolean seededThisSession = false;
     private static long lastQueryMs = 0L;
 
-    private static final ScheduledExecutorService SCHEDULER =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "System22-PartyTracker");
-            t.setDaemon(true);
-            return t;
-        });
-
     private PartyTracker() {}
 
     public static void onWorldLoad() {
@@ -80,7 +71,7 @@ public final class PartyTracker {
         long now = System.currentTimeMillis();
         if (now - lastQueryMs < 3_000) return;
         lastQueryMs = now;
-        SCHEDULER.schedule(() -> {
+        Background.SCHEDULER.schedule(() -> {
             var mc = Minecraft.getInstance();
             mc.execute(() -> {
                 var conn = mc.getConnection();
@@ -90,7 +81,7 @@ public final class PartyTracker {
     }
 
     public static void onChatMessage(String raw) {
-        String msg = STRIP.matcher(raw).replaceAll("");
+        String msg = ChatUtil.stripColor(raw);
         Matcher m;
 
         if ((m = JOINED_OTHER.matcher(msg)).matches())   { addMember(m.group(1)); return; }

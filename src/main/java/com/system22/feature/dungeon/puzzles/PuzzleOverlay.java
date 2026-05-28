@@ -54,7 +54,7 @@ public class PuzzleOverlay {
         String plain = STRIP.matcher(raw).replaceAll("");
         if (plain.contains(MORT_SNIPPET)) {
             dungeonStarted = true;
-            scanTab(Minecraft.getInstance()); // immediate scan — don't wait for next tick
+            scanTab(Minecraft.getInstance());
             return;
         }
         if (!plain.startsWith("[BOSS]")) return;
@@ -93,7 +93,6 @@ public class PuzzleOverlay {
         HudRenderCallback.EVENT.register((gfx, delta) -> {
             if (puzzleLines.isEmpty()) return;
             if (!DataStore.settings.puzzleOverlay && !DataStore.settings.puzzleOverlayAfterMort) return;
-            // AfterMort toggle always gates on dungeonStarted, overrides the normal toggle
             if (DataStore.settings.puzzleOverlayAfterMort && !dungeonStarted) return;
             renderLines(gfx, Minecraft.getInstance(), puzzleLines);
         });
@@ -113,7 +112,6 @@ public class PuzzleOverlay {
             if (text.contains("[✦]") || text.contains("[✔]") || text.contains("[✖]") || text.contains("???")) found.add(comp);
         }
 
-        // Not in a dungeon (or tab hasn't loaded yet)
         if (header == null && found.isEmpty()) {
             if (!puzzleLines.isEmpty()) { puzzleLines.clear(); lastTabHash = ""; }
             return;

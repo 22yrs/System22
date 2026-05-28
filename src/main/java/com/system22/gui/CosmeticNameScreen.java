@@ -18,7 +18,7 @@ public class CosmeticNameScreen extends Screen {
     private static final int C_BORDER   = 0xFF1C1C1C;
     private static final int C_TITLEBAR = 0xFF141414;
     private static final int C_VAL_ON   = 0xFFD8D8D8;
-    private static final int ACC        = 0xFFBD93F9; // purple (misc tab)
+    private static final int ACC        = 0xFFBD93F9;
     private static final int ACC_KEY    = 0xFF4AF068;
     private static final int C_HINT     = 0xFF8A8A8A;
 
@@ -31,7 +31,6 @@ public class CosmeticNameScreen extends Screen {
     private static final int LEGEND_ROW_H = 11;
     private static final int PREVIEW_H    = 12;
     private static final int GRADIENT_BOX_H = 11 * 9;
-
 
     private static final Object[][] COLOR_CODES = {
         {'0', "Black",        0xFF000000}, {'1', "Dark Blue",    0xFF0000AA},
@@ -69,7 +68,7 @@ public class CosmeticNameScreen extends Screen {
     protected void init() {
         int colorRows  = (COLOR_CODES.length + 1) / 2;
         int formatRows = (FORMAT_CODES.length + 1) / 2;
-        int legendH    = (colorRows + formatRows + 1) * LEGEND_ROW_H + PAD; // +1 for header
+        int legendH    = (colorRows + formatRows + 1) * LEGEND_ROW_H + PAD;
 
         panelH = TITLE_H + PAD + FIELD_H + PAD + PREVIEW_H + PAD + legendH + PAD
                + GRADIENT_BOX_H + PAD + BTN_H + PAD + BTN_H + PAD;
@@ -113,7 +112,7 @@ public class CosmeticNameScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// cosmetic name", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Cosmetic Name", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
         int fy = py + TITLE_H + PAD;
         g.drawString(font, "*",    px + PAD,      fy + (FIELD_H - 8) / 2, ACC,     false);

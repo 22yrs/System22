@@ -1,10 +1,24 @@
 package com.system22.util;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 public class GuiUtil {
 
     private static final int SAMPLES = 8;
+
+    public static void drawScaled(GuiGraphics g, Minecraft mc, String text,
+                                  float x, float y, float scale,
+                                  int color, boolean centered) {
+        float s = Math.max(0.5f, Math.min(3.0f, scale));
+        int xOff = centered ? -mc.font.width(text) / 2 : 0;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(s, s);
+        g.drawString(mc.font, text, xOff, 0, color, true);
+        pose.popMatrix();
+    }
 
     public static void fillRounded(GuiGraphics g, int x1, int y1, int x2, int y2, int r, int color) {
         fillRoundedCorners(g, x1, y1, x2, y2, r, r, r, r, color);
@@ -44,7 +58,6 @@ public class GuiUtil {
             if (rBR < botInset) g.fill(x2 - rBR, y2 - botInset, x2, y2 - rBR, color);
         }
 
-        // Antialiased corners (centers are at corner inner points)
         if (rTL > 0) drawCornerAA(g, x1, y1, x1 + rTL, y1 + rTL, x1 + rTL, y1 + rTL, rTL, color);
         if (rTR > 0) drawCornerAA(g, x2 - rTR, y1, x2, y1 + rTR, x2 - rTR, y1 + rTR, rTR, color);
         if (rBR > 0) drawCornerAA(g, x2 - rBR, y2 - rBR, x2, y2, x2 - rBR, y2 - rBR, rBR, color);
@@ -69,7 +82,7 @@ public class GuiUtil {
                 else if (d >= rOut) cov = 0f;
                 else {
                     float t = (rOut - d) / (rOut - rIn);
-                    cov = t * t * (3f - 2f * t); // smoothstep
+                    cov = t * t * (3f - 2f * t);
                 }
                 if (cov <= 0f) continue;
                 if (cov >= 1f) {

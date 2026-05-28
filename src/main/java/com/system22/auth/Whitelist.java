@@ -1,6 +1,5 @@
 package com.system22.auth;
 
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 import java.net.URI;
@@ -8,8 +7,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.Signature;
@@ -31,9 +28,6 @@ public final class Whitelist {
             0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x21, 0x00
     };
 
-    private static final Path CACHE_PATH =
-            FabricLoader.getInstance().getConfigDir().resolve("system22").resolve("auth.dat");
-
     private static final AtomicReference<Boolean> state = new AtomicReference<>(null);
     private static final AtomicReference<Boolean> devState = new AtomicReference<>(null);
     private static final AtomicReference<String> tokenJson = new AtomicReference<>(null);
@@ -41,20 +35,16 @@ public final class Whitelist {
 
     private Whitelist() {}
 
-    public static Boolean getStateOrNull() { return state.get(); }
-
     public static boolean isDenied() { return Boolean.FALSE.equals(state.get()); }
 
     public static boolean isDev() { return Boolean.TRUE.equals(devState.get()); }
 
-    /** Base64-encoded verified /check JSON, or null if not whitelisted / not yet checked. */
     public static String getTokenB64() {
         String json = tokenJson.get();
         if (json == null || !Boolean.TRUE.equals(state.get())) return null;
         return Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Kick off the check (idempotent). Safe to call repeatedly. */
     public static synchronized void ensureChecked() {
         if (checkStarted) return;
         checkStarted = true;
@@ -66,9 +56,6 @@ public final class Whitelist {
             profileId = null;
         }
         final String uuid = profileId == null ? null : profileId.toString().replace("-", "").toLowerCase();
-
-        Boolean cached = loadCachedDecision(uuid);
-        if (cached != null) state.set(cached);
 
         if (uuid == null) {
             state.set(false);
@@ -98,33 +85,8 @@ public final class Whitelist {
             state.set(d.allowed);
             devState.set(d.dev);
             tokenJson.set(resp.body());
-            saveCache(resp.body());
         } catch (Throwable ignored) {
         }
-    }
-
-    private static Boolean loadCachedDecision(String uuid) {
-        try {
-            if (!Files.exists(CACHE_PATH)) return null;
-            String json = Files.readString(CACHE_PATH, StandardCharsets.UTF_8);
-            Decision d = parse(json);
-            if (d == null) return null;
-            if (uuid != null && !d.uuid.equalsIgnoreCase(uuid)) return null;
-            if (System.currentTimeMillis() > d.expiresAt) return null;
-            if (!verify(d)) return null;
-            tokenJson.set(json);
-            devState.set(d.dev);
-            return d.allowed;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static void saveCache(String json) {
-        try {
-            Files.createDirectories(CACHE_PATH.getParent());
-            Files.writeString(CACHE_PATH, json, StandardCharsets.UTF_8);
-        } catch (Throwable ignored) {}
     }
 
     private static boolean verify(Decision d) {

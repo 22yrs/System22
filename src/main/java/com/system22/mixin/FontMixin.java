@@ -12,21 +12,10 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(Font.class)
 public class FontMixin {
 
-    @ModifyVariable(method = "prepareText(Ljava/lang/String;FFIZI)Lnet/minecraft/client/gui/Font$PreparedText;",
-                    at = @At("HEAD"), argsOnly = true)
-    private String system22$rewriteString(String text) {
-        return CosmeticTextReplacer.handleString(text);
-    }
-
     @ModifyVariable(method = "prepareText(Lnet/minecraft/util/FormattedCharSequence;FFIZZI)Lnet/minecraft/client/gui/Font$PreparedText;",
                     at = @At("HEAD"), argsOnly = true)
     private FormattedCharSequence system22$rewriteSequence(FormattedCharSequence seq) {
         return CosmeticTextReplacer.handleCharSequence(seq);
-    }
-
-    @ModifyVariable(method = "width(Ljava/lang/String;)I", at = @At("HEAD"), argsOnly = true)
-    private String system22$rewriteWidthString(String text) {
-        return CosmeticTextReplacer.handleString(text);
     }
 
     @ModifyVariable(method = "width(Lnet/minecraft/network/chat/FormattedText;)I", at = @At("HEAD"), argsOnly = true)

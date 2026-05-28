@@ -25,7 +25,7 @@ public class Kick {
             : sender;
 
         if (target == null || target.isBlank()) return true;
-        if (self != null && target.equalsIgnoreCase(self)) return true; // never kick self
+        if (self != null && target.equalsIgnoreCase(self)) return true;
 
         PartyUtil.sendDelayed("p kick " + target, replyTarget);
         return true;

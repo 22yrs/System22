@@ -1,4 +1,4 @@
-package com.system22.feature.dungeon.render;
+package com.system22.feature.dev;
 
 import com.system22.data.DataStore;
 import net.minecraft.client.Minecraft;
@@ -32,10 +32,6 @@ public final class M7BlockOverlay {
     public static boolean isActive() {
         return DataStore.settings.m7BlockOverlay;
     }
-
-    public static void register() {}
-    public static void onWorldLoad() {}
-    public static void onDisconnect() {}
 
     public static void onToggle() {
         Minecraft mc = Minecraft.getInstance();

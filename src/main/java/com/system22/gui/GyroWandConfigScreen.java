@@ -28,7 +28,7 @@ public class GyroWandConfigScreen extends Screen {
     private static final int C_VAL_ON   = 0xFFD8D8D8;
     private static final int C_VAL_OFF  = 0xFF3A1818;
 
-    private static final int ACC        = 0xFF5DA9FF; // Dungeon-tab accent (blueish)
+    private static final int ACC        = 0xFF5DA9FF;
     private static final int ACC_KEY    = 0xFF4AF068;
 
     private static final int W          = 520;
@@ -140,15 +140,13 @@ public class GyroWandConfigScreen extends Screen {
         GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + panelH + 1, 11, C_BORDER);
         GuiUtil.fillRounded(g, px, py, px + W, py + panelH, 10, C_BG);
 
-        // Title bar
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
         int dy = py + TITLE_H / 2;
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// gyro wand", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Gyro Wand", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
-        // Rows
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
             Row r = v.get(i);

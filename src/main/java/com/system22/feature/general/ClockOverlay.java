@@ -1,6 +1,7 @@
 package com.system22.feature.general;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,13 +29,7 @@ public class ClockOverlay {
     }
 
     private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(s, s);
-        g.drawString(mc.font, timeStr(), 0, 0, DataStore.settings.clockColor, true);
-        pose.popMatrix();
+        GuiUtil.drawScaled(g, mc, timeStr(), x, y, scale, DataStore.settings.clockColor, false);
     }
 
     private static String timeStr() {

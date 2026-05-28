@@ -85,7 +85,7 @@ public class AutoKickScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        String title = "// auto-kick (" + all.size() + ")";
+        String title = all.isEmpty() ? "// Auto Kick" : "// Auto Kick (" + all.size() + ")";
         g.drawString(font, title, px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
         int listTop = py + TITLE_H + PAD;
@@ -114,7 +114,7 @@ public class AutoKickScreen extends Screen {
         }
 
         if (all.isEmpty()) {
-            String hint = "list is empty — use /system22 autokick add <ign>";
+            String hint = "/autokick add <ign> to add players to the Auto Kick list";
             int hw = font.width(hint);
             g.drawString(font, hint, px + (W - hw) / 2,
                     listTop + (ITEMS_PER_PAGE * ROW_H - 8) / 2, 0xFF555555, false);

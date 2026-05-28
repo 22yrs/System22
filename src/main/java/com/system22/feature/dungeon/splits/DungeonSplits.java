@@ -23,18 +23,12 @@ public class DungeonSplits {
 
     private static final Logger LOG = LoggerFactory.getLogger("System22/Splits");
 
-    // Render constants
     private static final int COLOR_LABEL = 0xFF55FFFF;
-
-    // ── Split descriptor ─────────────────────────────────────────────────────
 
     private record Split(String name, String key) {
         boolean matches(String msg) { return key != null && msg.contains(key); }
     }
 
-    // ── Sub-split definitions (F7/M7 only) ───────────────────────────────────
-    // Order matters — used to estimate remaining time within an active top-level split.
-    // "Terminals" uses TerminalSplits' S1-S4 timings directly (not stored here).
     private static final String[] MAXOR_SUBS   = {"crystals", "maxorEnd"};
     private static final String[] STORM_SUBS   = {"preEnrage", "postEnrage"};
     private static final String[] DRAGONS_SUBS = {"relics", "firstTwoDragons", "dragon3", "dragon4", "p5end"};
@@ -48,22 +42,18 @@ public class DungeonSplits {
         };
     }
 
-    // Wither King lines that fire on each dragon kill (3 random lines spoken across all 5 dragons)
     private static final String[] DRAGON_KILL_KEYS = {
             "Oh, this one hurts!",
             "I have more of those.",
             "My soul is disposable."
     };
 
-    // Sound IDs accepted as wither/relic death (covers ViaVersion + native 1.21 variants)
     private static final java.util.Set<String> WITHER_DEATH_SOUNDS = java.util.Set.of(
             "minecraft:entity.wither.death",
             "entity.wither.death",
             "minecraft:mob.wither.death",
             "mob.wither.death"
     );
-
-    // ── Blade Addons reflection (lazy-initialized) ───────────────────────────
 
     private static Boolean bladeLoaded;
     private static Object  bladeComponent;
@@ -77,14 +67,15 @@ public class DungeonSplits {
     private static Field   splitStartTimeField;
     private static Field   splitEndTimeField;
     private static Field   splitTickField;
+    private static Field   splitNameField;
     private static Method  splitStarted, splitEnded;
     private static int     lineH                  = 10;
     private static int     bladeLinesCache        = 0;
     private static boolean lastOnlyActive         = true;
     private static boolean bladeIncludesTotalTime = true;
-    private static int     parenColor             = 0xFF555555; // Blade default; updated via reflection
-    private static int     serverTimeColor        = 0xFFAAAAAA; // Blade default; updated via reflection
-    private static int     realTimeColor          = 0xFF55FF55; // Blade default; updated via reflection
+    private static int     parenColor             = 0xFF555555;
+    private static int     serverTimeColor        = 0xFFAAAAAA;
+    private static int     realTimeColor          = 0xFF55FF55;
 
     private static String cachedFmt    = null;
     private static String cachedLagFmt = null;
@@ -111,11 +102,12 @@ public class DungeonSplits {
             splitStarted = split.getMethod("started");
             splitEnded   = split.getMethod("ended");
 
-            // Timing fields on Split: startTime/endTime (epoch ms), tick (server ticks @ 20TPS)
-            // lag per split = (endTime - startTime) - tick * 50
             try { splitStartTimeField = split.getDeclaredField("startTime"); splitStartTimeField.setAccessible(true); } catch (Exception ignored) {}
             try { splitEndTimeField   = split.getDeclaredField("endTime");   splitEndTimeField.setAccessible(true);   } catch (Exception ignored) {}
             try { splitTickField      = split.getDeclaredField("tick");      splitTickField.setAccessible(true);      } catch (Exception ignored) {}
+            for (String cand : new String[]{"name", "displayName", "displayString", "title"}) {
+                try { splitNameField = split.getDeclaredField(cand); splitNameField.setAccessible(true); break; } catch (Exception ignored) {}
+            }
             if (splitStartTimeField == null || splitEndTimeField == null || splitTickField == null)
                 LOG.warn("[DungeonSplits] Could not find Split timing fields — lag computation unavailable");
 
@@ -145,7 +137,6 @@ public class DungeonSplits {
         return bladeLoaded;
     }
 
-    /** Invalidate estimate text and recompute Blade line count. Called on split events and run start. */
     private static void updateCache() {
         cachedFmt    = null;
         cachedLagFmt = null;
@@ -164,11 +155,10 @@ public class DungeonSplits {
         } catch (Exception ignored) {}
     }
 
-    /** Per-frame: only rescans if the onlyActive toggle changed since the last split event. */
     private static void refreshLineCount() {
         try {
             boolean onlyActive = bladeOnlyActiveField == null || (boolean) bladeOnlyActiveField.get(null);
-            if (onlyActive == lastOnlyActive) return; // no change — skip scan
+            if (onlyActive == lastOnlyActive) return;
             lastOnlyActive = onlyActive;
             List<?> splits = (List<?>) phaseSplits.get(null);
             if (splits == null) { bladeLinesCache = 0; return; }
@@ -182,8 +172,6 @@ public class DungeonSplits {
             }
         } catch (Exception ignored) {}
     }
-
-    // ── Chat triggers ────────────────────────────────────────────────────────
 
     private static final String  MORT_KEY          = "found this map when I first entered";
     private static final String  WATCHER_CLEAR_KEY = "You have proven yourself";
@@ -224,8 +212,6 @@ public class DungeonSplits {
     private static final String NECRON_KEY      = "You went further than any human";
     private static final String NECRON_DONE_KEY = "All this, for nothing";
 
-    // ── Split definitions ─────────────────────────────────────────────────────
-
     private static List<Split> buildSplits(String floor) {
         String n = floor.substring(1);
         List<Split> s = new ArrayList<>();
@@ -251,8 +237,6 @@ public class DungeonSplits {
         return s;
     }
 
-    // ── Seed averages ─────────────────────────────────────────────────────────
-
     public static void seedDefaults() {
         seedFloor("1", 55000, 29000);
         seedFloor("2", 60000, 48000);
@@ -274,10 +258,6 @@ public class DungeonSplits {
         }
         seed("M7", "Dragons", 57000);
 
-        // Lag seeds — 2s per 90s of estimated run time (formula: totalSecs * 2 / 90)
-        // F1/M1: 113s → 2.51s  F2/M2: 137s → 3.04s  F3/M3: 147s → 3.27s
-        // F4/M4: 174s → 3.87s  F5/M5: 129s → 2.87s  F6/M6: 159s → 3.53s
-        // F7: 248.5s → 5.52s   M7: 305.5s → 6.79s
         for (String f : new String[]{"F1", "M1"}) seed(f, "Lag", 2511);
         for (String f : new String[]{"F2", "M2"}) seed(f, "Lag", 3044);
         for (String f : new String[]{"F3", "M3"}) seed(f, "Lag", 3267);
@@ -287,8 +267,6 @@ public class DungeonSplits {
         seed("F7", "Lag", 5522);
         seed("M7", "Lag", 6789);
 
-        // Sub-split seed defaults — approximate; refine as runs accumulate.
-        // Splits must roughly sum to their parent top-level avg.
         for (String f : new String[]{"F7", "M7"}) {
             seedSub(f, "Maxor", "crystals",  16000);
             seedSub(f, "Maxor", "maxorEnd",  10000);
@@ -325,8 +303,6 @@ public class DungeonSplits {
                 .computeIfAbsent(split, k -> new double[]{ms / 1000.0, 1});
     }
 
-    // ── Run state ────────────────────────────────────────────────────────────
-
     private static String      currentFloor   = null;
     private static String      pendingFloor   = null;
     private static List<Split> activeSplits   = null;
@@ -335,17 +311,13 @@ public class DungeonSplits {
     private static long[]      completedTimes = null;
     private static boolean     runActive      = false;
 
-    // Sub-split state — only set when the current top-level split has sub-splits defined.
     private static String[]    currentSubs       = null;
     private static int         subIdx            = -1;
     private static long        subStartMs        = 0;
     private static long[]      completedSubTimes = null;
-    // Per-split counters used to decide when to advance the sub-index.
     private static int         maxorCrystalCount = 0;
     private static int         dragonRelicCount  = 0;
     private static int         dragonKillCount   = 0;
-
-    // ── Registration ─────────────────────────────────────────────────────────
 
     @SuppressWarnings("deprecation")
     public static void register() {
@@ -357,8 +329,6 @@ public class DungeonSplits {
             render(g, mc);
         });
     }
-
-    // ── Chat handler ─────────────────────────────────────────────────────────
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.dungeonSplits) return;
@@ -376,7 +346,6 @@ public class DungeonSplits {
 
         if (RUN_END_PATTERN.matcher(msg).find()) {
             LOG.info("[DungeonSplits] Run end: {}", msg.trim());
-            // Close out the final sub-split (e.g. dragon5) before the run ends.
             if (splitIdx >= 0 && splitIdx < activeSplits.size()) {
                 endCurrentSubSplitIfOpen(activeSplits.get(splitIdx).name());
             }
@@ -386,13 +355,11 @@ public class DungeonSplits {
         if (splitIdx < activeSplits.size()) {
             Split cur = activeSplits.get(splitIdx);
 
-            // Sub-split tracking for the currently active top-level split (F7/M7 only).
             handleSubSplitChat(cur.name(), msg);
 
             if (cur.matches(msg)) {
                 long elapsed = System.currentTimeMillis() - splitStartMs;
                 LOG.info("[DungeonSplits] Split: {} in {}ms", cur.name(), elapsed);
-                // Close out any remaining open sub-split for this top-level split.
                 endCurrentSubSplitIfOpen(cur.name());
                 endSplit();
                 splitIdx++;
@@ -405,26 +372,22 @@ public class DungeonSplits {
         }
     }
 
-    /** Called by ServerTickMixin for every incoming sound packet — gated to dragons phase. */
     public static void onSound(String soundId) {
         if (!runActive || activeSplits == null || splitIdx < 0 || splitIdx >= activeSplits.size()) return;
         if (!"Dragons".equals(activeSplits.get(splitIdx).name())) return;
         if (!WITHER_DEATH_SOUNDS.contains(soundId)) return;
-        if (dragonRelicCount >= 5) return; // only the first 5 wither deaths count as relics
+        if (dragonRelicCount >= 5) return;
         dragonRelicCount++;
         if (dragonRelicCount == 5 && "relics".equals(currentSubName())) {
             advanceSubSplit("Dragons");
         }
     }
 
-    // ── Sub-split handling ───────────────────────────────────────────────────
-
     private static String currentSubName() {
         if (currentSubs == null || subIdx < 0 || subIdx >= currentSubs.length) return null;
         return currentSubs[subIdx];
     }
 
-    /** Initialise sub-split tracking when a new top-level split begins. */
     private static void beginSubSplits(String topSplitName) {
         currentSubs       = null;
         completedSubTimes = null;
@@ -435,7 +398,6 @@ public class DungeonSplits {
         dragonKillCount   = 0;
         if (topSplitName == null) return;
         if (currentFloor == null || (!currentFloor.equals("F7") && !currentFloor.equals("M7"))) return;
-        // Dragons only exists on M7.
         if (topSplitName.equals("Dragons") && !currentFloor.equals("M7")) return;
 
         String[] subs = subsFor(topSplitName);
@@ -454,7 +416,6 @@ public class DungeonSplits {
             case "Maxor" -> {
                 if (msg.contains("The Energy Laser is charging up!")) {
                     maxorCrystalCount++;
-                    // After the 2nd crystal charge, end "crystals" and start "p3".
                     if (maxorCrystalCount == 2 && "crystals".equals(currentSubName())) {
                         advanceSubSplit("Maxor");
                     }
@@ -462,8 +423,6 @@ public class DungeonSplits {
             }
             case "Storm" -> {
                 if (msg.contains("⚠ Storm is enraged! ⚠")) {
-                    // First enrage: end "preEnrage", begin "postEnrage".
-                    // Subsequent enrages: restart "postEnrage" timer (most recent enrage wins for averaging).
                     if ("preEnrage".equals(currentSubName())) {
                         advanceSubSplit("Storm");
                     } else if ("postEnrage".equals(currentSubName())) {
@@ -476,7 +435,6 @@ public class DungeonSplits {
                     if (msg.contains(key)) {
                         dragonKillCount++;
                         if (dragonKillCount > 5) return;
-                        // True Splits parity: segment after each kill from the 2nd onward.
                         if (dragonKillCount == 2 && "firstTwoDragons".equals(currentSubName())) {
                             advanceSubSplit("Dragons");
                         } else if (dragonKillCount == 3 && "dragon3".equals(currentSubName())) {
@@ -484,12 +442,11 @@ public class DungeonSplits {
                         } else if (dragonKillCount == 4 && "dragon4".equals(currentSubName())) {
                             advanceSubSplit("Dragons");
                         }
-                        // dragon5 ends when the top-level Dragons split ends (run end).
                         return;
                     }
                 }
             }
-            default -> { /* no chat-driven sub-splits */ }
+            default -> {  }
         }
     }
 
@@ -500,7 +457,7 @@ public class DungeonSplits {
         String name   = currentSubs[subIdx];
         completedSubTimes[subIdx] = elapsed;
         DataStore.addSubSplitAverage(currentFloor, topSplitName, name, elapsed);
-        DataStore.saveSubSplits(); // user requested save after each sub-split
+        DataStore.saveSubSplits();
         LOG.info("[DungeonSplits] Sub-split: {}/{} in {}ms", topSplitName, name, elapsed);
         subIdx++;
         subStartMs   = now;
@@ -516,7 +473,7 @@ public class DungeonSplits {
         DataStore.addSubSplitAverage(currentFloor, topSplitName, name, elapsed);
         DataStore.saveSubSplits();
         LOG.info("[DungeonSplits] Sub-split (final): {}/{} in {}ms", topSplitName, name, elapsed);
-        subIdx = currentSubs.length; // mark all consumed
+        subIdx = currentSubs.length;
     }
 
     private static void startRun() {
@@ -549,8 +506,7 @@ public class DungeonSplits {
                 if (completedTimes[i] > 0)
                     DataStore.addSplitAverage(currentFloor, activeSplits.get(i).name(), completedTimes[i]);
             }
-            // Compute lag = sum((endTime-startTime) - tick*50ms) across all ended Blade splits
-            // tick is server ticks at 20 TPS, so serverMs = tick * 50
+            java.util.Map<String, Long> tickMsByName = new java.util.HashMap<>();
             if (phaseSplits != null && splitStartTimeField != null && splitEndTimeField != null && splitTickField != null) {
                 try {
                     List<?> bladeSplits = (List<?>) phaseSplits.get(null);
@@ -564,6 +520,12 @@ public class DungeonSplits {
                             long realMs   = end - start;
                             long serverMs = ticks * 50L;
                             lagMs += Math.max(0, realMs - serverMs);
+                            if (splitNameField != null) {
+                                try {
+                                    Object nameObj = splitNameField.get(s);
+                                    if (nameObj != null) tickMsByName.put(nameObj.toString(), serverMs);
+                                } catch (Exception ignored) {}
+                            }
                         }
                         LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
                         if (lagMs > 0) DataStore.addSplitAverage(currentFloor, "Lag", lagMs);
@@ -572,14 +534,25 @@ public class DungeonSplits {
                     LOG.warn("[DungeonSplits] Failed to compute lag: {}", e.getMessage());
                 }
             }
+            for (int i = 0; i < activeSplits.size(); i++) {
+                String name = activeSplits.get(i).name();
+                long real = completedTimes[i] > 0 ? completedTimes[i] : 0;
+                long tick = 0;
+                for (var e : tickMsByName.entrySet()) {
+                    if (e.getKey().equalsIgnoreCase(name) || e.getKey().contains(name)) {
+                        tick = e.getValue();
+                        break;
+                    }
+                }
+                if (real > 0 || tick > 0) DataStore.updateSplitPB(currentFloor, name, real, tick);
+            }
             DataStore.saveSplits();
+            DataStore.saveSplitPBs();
             cachedLagFmt = null;
         }
         LOG.info("[DungeonSplits] Run saved: floor={}", currentFloor);
         runActive = false;
     }
-
-    // ── Floor detection ──────────────────────────────────────────────────────
 
     private static final Pattern SIDEBAR_FLOOR = Pattern.compile("The Catacombs \\(([FM])(\\d)\\)");
 
@@ -614,10 +587,8 @@ public class DungeonSplits {
         return null;
     }
 
-    // ── Render ───────────────────────────────────────────────────────────────
-
     private static void render(GuiGraphics g, Minecraft mc) {
-        refreshLineCount(); // cheap per-frame toggle check; full scan only if toggle changed
+        refreshLineCount();
         if (cachedFmt == null) {
             long est = estimateTotal();
             cachedFmt = est > 0 ? fmt(est) : "";
@@ -626,7 +597,6 @@ public class DungeonSplits {
         if (cachedLagFmt == null) {
             long est = estimateTotal();
             long lag = DataStore.getSplitAverage(currentFloor, "Lag");
-            // Inner time only — brackets rendered separately in different color, raw seconds like Blade
             cachedLagFmt = (est > 0 && lag > 0) ? fmtSeconds(Math.max(0, est - lag)) : "";
         }
         try {
@@ -640,7 +610,6 @@ public class DungeonSplits {
             int totalLines = bladeLinesCache - (bladeIncludesTotalTime ? 0 : 1);
             pose.translate(sx, sy + totalLines * lineH * scale);
             pose.scale(scale, scale);
-            // Sync live colors from Blade config (ongoing state — Est Run is always active)
             if (bladeParenColorField    != null) try { parenColor      = 0xFF000000 | bladeParenColorField.getInt(null);    } catch (Exception ignored) {}
             if (bladeServerColorField   != null) try { serverTimeColor = 0xFF000000 | bladeServerColorField.getInt(null);   } catch (Exception ignored) {}
             if (bladeRealTimeColorField != null) try { realTimeColor   = 0xFF000000 | bladeRealTimeColorField.getInt(null); } catch (Exception ignored) {}
@@ -652,11 +621,10 @@ public class DungeonSplits {
             int iW  = cachedLagFmt.isEmpty() ? 0 : mc.font.width(cachedLagFmt);
             int cW  = mc.font.width(")");
 
-            // Right-align ) at hudW edge, build left from there
             int closeX = hudW - cW;
             int innerX = closeX - iW;
             int openX  = innerX - oW;
-            int timeX  = openX - 4 - tW; // 4px gap between main time and (
+            int timeX  = openX - 4 - tW;
 
             g.drawString(mc.font, "Est Run",    0,      0, COLOR_LABEL,   true);
             g.drawString(mc.font, cachedFmt,    timeX,  0, realTimeColor, true);
@@ -676,23 +644,21 @@ public class DungeonSplits {
             String name = activeSplits.get(i).name();
             long t;
             if (completedTimes[i] >= 0) {
-                t = completedTimes[i]; // finished split — actual time
+                t = completedTimes[i];
             } else if (i == splitIdx) {
-                t = estimateActiveSplit(name); // currently in progress — use sub-splits where available
+                t = estimateActiveSplit(name);
             } else {
-                t = estimateFutureSplit(name); // not yet started — prefer sub-avg sum, else top-level avg
+                t = estimateFutureSplit(name);
             }
             if (t > 0) total += t;
         }
         return total;
     }
 
-    /** Estimate time for the currently active top-level split using sub-split data. */
     private static long estimateActiveSplit(String name) {
         long topLevelElapsed = System.currentTimeMillis() - splitStartMs;
         long topLevelAvg     = DataStore.getSplitAverage(currentFloor, name);
 
-        // Terminals: use TerminalSplits' live S1-S4 state.
         if ("Terminals".equals(name)) {
             long est = estimateTerminalsActive();
             if (est < 0) return Math.max(topLevelElapsed, topLevelAvg);
@@ -700,23 +666,19 @@ public class DungeonSplits {
         }
 
         if (currentSubs == null) {
-            // No sub-splits for this top-level split — keep old behaviour.
             return Math.max(topLevelElapsed, topLevelAvg);
         }
 
         long sum = 0;
         boolean haveAny = false;
-        // Completed sub-splits this run
         for (int i = 0; i < subIdx && i < completedSubTimes.length; i++) {
             if (completedSubTimes[i] > 0) { sum += completedSubTimes[i]; haveAny = true; }
         }
-        // Active sub-split: max(elapsed, avg)
         if (subIdx >= 0 && subIdx < currentSubs.length) {
             long subElapsed = System.currentTimeMillis() - subStartMs;
             long subAvg     = DataStore.getSubSplitAverage(currentFloor, name, currentSubs[subIdx]);
             sum += subAvg > 0 ? Math.max(subElapsed, subAvg) : subElapsed;
             haveAny = true;
-            // Remaining sub-splits: their averages
             for (int i = subIdx + 1; i < currentSubs.length; i++) {
                 long avg = DataStore.getSubSplitAverage(currentFloor, name, currentSubs[i]);
                 if (avg > 0) sum += avg;
@@ -726,7 +688,6 @@ public class DungeonSplits {
         return Math.max(topLevelElapsed, sum);
     }
 
-    /** Estimate time for a not-yet-started top-level split. Prefers sub-split sum if all known. */
     private static long estimateFutureSplit(String name) {
         if ("Terminals".equals(name)) {
             long sum = 0;
@@ -750,7 +711,6 @@ public class DungeonSplits {
         return all ? sum : DataStore.getSplitAverage(currentFloor, name);
     }
 
-    /** Use TerminalSplits' live section state to estimate the Terminals top-level split. */
     private static long estimateTerminalsActive() {
         int cur = TerminalSplits.getCurrentSection();
         long sum = 0;

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.system22.auth.Whitelist;
 import com.system22.data.DataStore;
+import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
@@ -12,8 +13,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
@@ -55,13 +54,6 @@ public class PartyUtil {
         .connectTimeout(Duration.ofSeconds(6))
         .build();
 
-    static final ScheduledExecutorService SCHEDULER =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "System22-PartyCmd");
-            t.setDaemon(true);
-            return t;
-        });
-
     public static boolean isOnCooldown() {
         return cooldownStart > 0 && System.currentTimeMillis() - cooldownStart < COOLDOWN_MS;
     }
@@ -70,7 +62,7 @@ public class PartyUtil {
         String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
                 ? "msg " + replyTarget + " " + cmd.substring(3)
                 : cmd;
-        SCHEDULER.schedule(() -> {
+        Background.SCHEDULER.schedule(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null)
                 mc.execute(() -> mc.getConnection().sendCommand(finalCmd));
@@ -154,7 +146,7 @@ public class PartyUtil {
 
     public static String formatTime(long ms) {
         long totalSec = ms / 1000;
-        long cs       = (ms % 1000) / 10; // centiseconds (2 digits)
+        long cs       = (ms % 1000) / 10;
         long mins     = totalSec / 60;
         long secs     = totalSec % 60;
         return mins + ":" + String.format("%02d", secs) + ":" + String.format("%02d", cs);
@@ -208,7 +200,6 @@ public class PartyUtil {
 
     public static String formatMagicPower(JsonObject member) {
         try {
-            // Prefer current MP over historical peak
             for (String path : new String[]{"accessory_bag_storage", "player_data"}) {
                 if (!member.has(path)) continue;
                 JsonObject obj = member.getAsJsonObject(path);

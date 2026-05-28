@@ -2,12 +2,13 @@ package com.system22;
 
 import com.system22.client.ModKeybinds;
 import com.system22.command.AutoKickCommand;
-import com.system22.command.ComposterCommand;
+import com.system22.command.SplitsPBCommand;
 import com.system22.command.OpenGuiCommand;
 import com.system22.data.DataStore;
+import com.system22.feature.dev.ComposterCommand;
+import com.system22.feature.dev.ComposterTracker;
 import com.system22.feature.general.ClientStatsTracker;
 import com.system22.feature.general.PingTracker;
-import com.system22.feature.general.ComposterTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.PetSwapTitle;
@@ -21,11 +22,12 @@ import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
 import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
-import com.system22.feature.dungeon.render.M7BlockOverlay;
+import com.system22.feature.dev.M7BlockOverlay;
 import com.system22.feature.dungeon.render.GyroWandOverlay;
 import com.system22.feature.dungeon.render.OldMasterStar;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
+import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.dev.WaypointTest;
 import net.fabricmc.api.ClientModInitializer;
@@ -36,8 +38,10 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 
-@SuppressWarnings("unused") // referenced as Fabric client entrypoint in fabric.mod.json
+@SuppressWarnings("unused")
 public class System22 implements ClientModInitializer {
+
+    public static final String VERSION = "v0.0.1";
 
     @Override
     public void onInitializeClient() {
@@ -59,16 +63,15 @@ public class System22 implements ClientModInitializer {
         ExplosiveShot.register();
         TerminalSplits.register();
         PracticeSimonSays.register();
-        M7BlockOverlay.register();
         GyroWandOverlay.register();
         OldMasterStar.register();
         TacticalInsertionTimer.register();
         com.system22.feature.dungeon.combat.DungeonBreaker.register();
-        SimonSaysTracker.register();
         SimonSaysProgressDisplay.register();
         CoreTimes.register();
         PetSwapTitle.register();
         com.system22.feature.general.actionbar.ActionbarParser.register();
+        FirstInstallMessage.register();
 
         OpenGuiCommand.registerOutgoingCommandIntercept();
         OpenGuiCommand.registerTickHandler();
@@ -99,25 +102,8 @@ public class System22 implements ClientModInitializer {
                                 return 1;
                             }))));
 
-            dispatcher.register(
-                ClientCommandManager.literal("sims1")
-                    .executes(ctx -> {
-                        com.system22.feature.dungeon.splits.TerminalSplits.simP1Override =
-                            !com.system22.feature.dungeon.splits.TerminalSplits.simP1Override;
-                        com.system22.util.ChatUtil.msg("§eSim S1: " +
-                            (com.system22.feature.dungeon.splits.TerminalSplits.simP1Override ? "§aON" : "§cOFF"));
-                        return 1;
-                    }));
-
-            dispatcher.register(
-                ClientCommandManager.literal("sims2")
-                    .executes(ctx -> {
-                        com.system22.feature.dungeon.splits.TerminalSplits.simP1Override = false;
-                        com.system22.util.ChatUtil.msg("§eSim S2: §aON §7(S1 override cleared)");
-                        return 1;
-                    }));
-
             AutoKickCommand.register(dispatcher);
+            SplitsPBCommand.register(dispatcher);
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -167,7 +153,6 @@ public class System22 implements ClientModInitializer {
             TerminalSplits.onWorldLoad();
             SimonSaysTracker.onWorldLoad();
             CoreTimes.onWorldLoad();
-            M7BlockOverlay.onWorldLoad();
             GyroWandOverlay.onWorldLoad();
             TacticalInsertionTimer.onWorldLoad();
             com.system22.feature.misc.partycommands.PartyTracker.onWorldLoad();
@@ -182,7 +167,6 @@ public class System22 implements ClientModInitializer {
             TerminalSplits.onDisconnect();
             SimonSaysTracker.onDisconnect();
             CoreTimes.onDisconnect();
-            M7BlockOverlay.onDisconnect();
             GyroWandOverlay.onDisconnect();
             TacticalInsertionTimer.onDisconnect();
             com.system22.feature.misc.partycommands.PartyTracker.onDisconnect();

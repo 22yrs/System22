@@ -5,12 +5,15 @@ import java.util.Map;
 
 public class Settings {
 
-    public boolean composterTracker = true;
-    public boolean puzzleOverlay          = true;
+    public boolean composterTracker          = false;
+    public boolean composterAutoDeposit      = false;
+    public boolean composterReminder         = false;
+    public String  composterReminderInterval = "5m";
+    public boolean puzzleOverlay          = false;
     public boolean puzzleOverlayAfterMort = false;
-    public boolean clockDisplay     = true;
+    public boolean clockDisplay     = false;
     public boolean clock24Hour      = false;
-    public boolean dungeonSplits    = true;
+    public boolean dungeonSplits    = false;
     public boolean terminalTracker   = false;
     public boolean explosiveShot     = false;
     public boolean explosiveShotShowTotal = false;
@@ -19,29 +22,29 @@ public class Settings {
     public int explosiveShotColor  = 0xFFFFFFFF;
 
     public boolean autoKick = false;
-    public Map<String, String> kickList = new LinkedHashMap<>(); // uuid → cached name
+    public Map<String, String> kickList = new LinkedHashMap<>();
 
     public boolean chatCommands   = false;
-    public boolean partyCommands  = false; // party chat
-    public boolean partyTime      = false; // !time / !clock
-    public boolean partyInstance  = false; // !f0-!f7, !e, !m1-!m7, !t1-!t5
-    public boolean partyAllInvite = false; // !ai / !allinv
-    public boolean partyDisband   = false; // !disband / !d / !dis
-    public boolean partyKick      = false; // !kick / !k / .kick / .k
-    public boolean partyFps       = false; // !fps
-    public boolean partyTps       = false; // !tps
-    public boolean partyPing      = false; // !ping
-    public boolean partyInvite    = false; // !inv <names>
-    public boolean partyPb        = false; // !pb <ign> <floor>
-    public boolean partyStats     = false; // !stats <ign>
-    public boolean partyRtca     = false; // !rtca <target> / !rtca <ign> <target>
-    public boolean partyCata     = false; // !cata / !c <ign>
-    public boolean partyRtc      = false; // !rtc <level> / !rtc <ign> <level>
-    public boolean partySecrets         = false; // !secrets / !s / !s/r <ign>
-    public boolean partyMp             = false; // !mp <ign>
-    public boolean partyClassAverage   = false; // !class / !classaverage / !ca / !cl <ign>
-    public boolean partyRuns           = false; // !runs <floor> <ign>
-    public boolean partyPrivateMessages = false; // reply to whispers
+    public boolean partyCommands  = false;
+    public boolean partyTime      = false;
+    public boolean partyInstance  = false;
+    public boolean partyAllInvite = false;
+    public boolean partyDisband   = false;
+    public boolean partyKick      = false;
+    public boolean partyFps       = false;
+    public boolean partyTps       = false;
+    public boolean partyPing      = false;
+    public boolean partyInvite    = false;
+    public boolean partyPb        = false;
+    public boolean partyStats     = false;
+    public boolean partyRtca     = false;
+    public boolean partyCata     = false;
+    public boolean partyRtc      = false;
+    public boolean partySecrets         = false;
+    public boolean partyMp             = false;
+    public boolean partyClassAverage   = false;
+    public boolean partyRuns           = false;
+    public boolean partyPrivateMessages = false;
 
     public boolean cosmeticName     = false;
     public String  cosmeticNameText = "";
@@ -52,9 +55,9 @@ public class Settings {
     public boolean dungeonBreakerBlacklist = false;
 
     public boolean simonSaysPractice = false;
-    public int ssSolverColor1 = 0x9900FF00; // first  (active)
-    public int ssSolverColor2 = 0x99FF8000; // second (one after)
-    public int ssSolverColor3 = 0x99FF0000; // third  (slots 3, 4, 5)
+    public int ssSolverColor1 = 0x9900FF00;
+    public int ssSolverColor2 = 0x99FF8000;
+    public int ssSolverColor3 = 0x99FF0000;
     public boolean ssPracticeSolverSound      = true;
     public String  ssPracticeSolverSoundId    = "minecraft:entity.experience_orb.pickup";
     public float   ssPracticeSolverVolume     = 1.0f;
@@ -65,32 +68,39 @@ public class Settings {
     public float   ssPracticeCompletionPitch   = 1.0f;
 
     public boolean simonSaysProgress     = false;
-    public int ssProgressResetColor      = 0xFFFF5555; // "SS RESET!"
-    public int ssProgressProgressColor   = 0xFFFFFFFF; // "SS at X/5"
-    public int ssProgressCompletedColor  = 0xFF55FF55; // "SS Completed"
+    public int ssProgressResetColor      = 0xFFFF5555;
+    public int ssProgressProgressColor   = 0xFFFFFFFF;
+    public int ssProgressCompletedColor  = 0xFF55FF55;
+    public boolean ssProgressShowProgress  = true;
+    public boolean ssProgressShowCompleted = true;
+    public boolean ssProgressShowReset     = true;
+    public String  ssProgressProgressText  = "SS at (n)/5";
+    public String  ssProgressCompletedText = "SS Completed";
+    public String  ssProgressResetText     = "SS RESET!";
 
-    public boolean simonSaysChatAnnounce = false; // master gate
+    public boolean simonSaysChatAnnounce = false;
     public boolean simon1Enabled         = false; public String simon1Message   = "SS 1/5";
     public boolean simon2Enabled         = false; public String simon2Message   = "SS 2/5";
     public boolean simon3Enabled         = false; public String simon3Message   = "SS 3/5";
-    public boolean simon4Enabled         = false; public String simon4Message   = "SS 4/5";
-    public boolean simon5Enabled         = false; public String simon5Message   = "SS Done!";
-    public boolean simonBreakEnabled     = false; public String simonBreakMessage = "SS Broke!";
+    public boolean simon4Enabled         = true;  public String simon4Message   = "SS 4/5";
+    public boolean simon5Enabled         = true;  public String simon5Message   = "SS 5/5";
+    public boolean simonBreakEnabled     = true;  public String simonBreakMessage = "SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET";
 
     public boolean coreTimes = false;
 
     public boolean petSwapTitle           = false;
     public float   petSwapTitleTime       = 1.0f;
-    public boolean petSwapTitleUseRarity  = true; // when true, color comes from pet rarity
-    public int     petSwapTitleColor      = 0xFFFFFFFF; // custom color when rarity off
-    public boolean petSwapTitleSound      = false; // play sound
+    public boolean petSwapTitleUseRarity  = true;
+    public int     petSwapTitleColor      = 0xFFFFFFFF;
+    public boolean petSwapTitleSound      = false;
     public String  petSwapTitleSoundId    = "minecraft:block.note_block.bit";
     public float   petSwapTitleVolume     = 1.0f;
     public float   petSwapTitlePitch      = 1.0f;
 
-    public boolean m7BlockOverlay = true;
+    public boolean m7BlockOverlay = false;
 
     public boolean hideAbsorption = false;
+    public boolean hideXpBar      = false;
 
     public boolean oldMasterStar = false;
 
@@ -114,7 +124,7 @@ public class Settings {
     public boolean gyroWandFillArea   = false;
 
     public boolean terminalSplits     = false;
-    public int     terminalSplitsMode = 0; // 0=Entire Boss  1=Terminals Only  2=Terminals to End
+    public int     terminalSplitsMode = 2;
     public boolean terminalSplitsShowEst = true;
 
     // Credit to Devonian (https://github.com/Synnerz/Devonian)
@@ -131,11 +141,13 @@ public class Settings {
     public boolean abHideRagAxe        = false; public boolean abCustomRagAxe       = false;
     public boolean abHideBits          = false; public boolean abCustomBits         = false;
 
-    public int     activeTab      = 0;     // 0=General  1=Dungeon  2=F7/M7  3=Misc  (4=Dev when active)
-    public boolean timeFormatAmPm = false;
+    public int     activeTab      = 0;
+    public boolean timeFormatAmPm = true;
     public boolean guiFullscreen  = false;
     public int     guiW           = -1;
     public int     guiH           = -1;
     public int     guiX           = -1;
     public int     guiY           = -1;
+
+    public boolean firstInstall = false;
 }

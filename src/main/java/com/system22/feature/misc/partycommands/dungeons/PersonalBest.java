@@ -15,7 +15,6 @@ public class PersonalBest {
         "(?i)pb(?:\\s+(\\S+)(?:\\s+(\\S+)(?:\\s+(\\S+))?)?)?$");
 
     private static final Pattern FLOOR_ARG = Pattern.compile("^(?:e|entrance|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
-    // Tier words to silently ignore: s+, s, a+, a, b, c, d FIX THIS SOON PROLLY IDFK
     private static final Pattern TIER_ARG  = Pattern.compile("^(?:s\\+?|a\\+?|[b-d])$", Pattern.CASE_INSENSITIVE);
 
     public static boolean tryHandle(String text, String replyTarget) {
@@ -40,7 +39,7 @@ public class PersonalBest {
             String a = args.get(0), b = args.get(1);
             if      (FLOOR_ARG.matcher(a).matches()) { floorArg = a; target = b; }
             else if (FLOOR_ARG.matcher(b).matches()) { target = a;   floorArg = b; }
-            else                                     { target = a;   floorArg = null; } // neither is floor
+            else                                     { target = a;   floorArg = null; }
         }
 
         handlePb(target, floorArg, replyTarget);

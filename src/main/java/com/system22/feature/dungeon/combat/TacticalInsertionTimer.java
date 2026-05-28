@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
+import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
@@ -15,8 +16,8 @@ public class TacticalInsertionTimer {
 
     private static final String  SOUND_ID    = "minecraft:item.flintandsteel.use";
     private static final float   SOUND_PITCH = 0.74603176f;
-    private static final int     CLICK_WINDOW_TICKS = 10;  // <=0.5s between click and sound
-    private static final int     TIMER_TICKS = 60;         // 3 seconds
+    private static final int     CLICK_WINDOW_TICKS = 10;
+    private static final int     TIMER_TICKS = 60;
     private static final int     TICK_MS = 50;
 
     private static volatile int globalTick = 0;
@@ -80,22 +81,16 @@ public class TacticalInsertionTimer {
 
     private static int currentColor() {
         double seconds = Math.max(0, timerEndTick - globalTick) * TICK_MS / 1000.0;
-        if (seconds > 1.5) return 0xFF55FF55; // green
-        if (seconds > 0.5) return 0xFFFFFF55; // yellow
-        return 0xFFFF5555;                    // red
+        if (seconds > 1.5) return 0xFF55FF55;
+        if (seconds > 0.5) return 0xFFFFFF55;
+        return 0xFFFF5555;
     }
 
     private static void renderAt(GuiGraphics g, Minecraft mc,
                                   float x, float y, float scale, boolean editMode) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(s, s);
         String txt = editMode ? "3.00" : currentText();
         int col   = editMode ? 0xFF55FF55 : currentColor();
-        g.drawString(mc.font, txt, 0, 0, col, true);
-        pose.popMatrix();
+        GuiUtil.drawScaled(g, mc, txt, x, y, scale, col, false);
     }
 
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {

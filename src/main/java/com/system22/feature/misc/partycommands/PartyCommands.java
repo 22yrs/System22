@@ -2,18 +2,18 @@ package com.system22.feature.misc.partycommands;
 
 import com.system22.data.DataStore;
 import com.system22.feature.misc.partycommands.dungeons.*;
+import com.system22.util.ChatUtil;
 import java.util.regex.Pattern;
 
 public class PartyCommands {
 
-    private static final Pattern STRIP         = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
     private static final Pattern DUNGEON_ENTRY = Pattern.compile("entered (?:MM? )?The Catacombs, Floor");
     private static final Pattern KUUDRA_ENTRY  = Pattern.compile("entered Kuudra's Hollow");
     private static final Pattern WHISPER_FROM  = Pattern.compile("^From (?:\\[.*?] )?(\\w+): (.+)$");
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.chatCommands) return;
-        String text = STRIP.matcher(raw).replaceAll("");
+        String text = ChatUtil.stripColor(raw);
 
         if (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find()) {
             PartyUtil.cooldownStart = System.currentTimeMillis();

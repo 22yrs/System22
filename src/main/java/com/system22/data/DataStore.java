@@ -23,6 +23,7 @@ public class DataStore {
     private static final Path SPLITS_FILE          = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
     private static final Path TERMINAL_SPLITS_FILE = CONFIG_DIR.resolve("dungeon").resolve("terminal_splits.json");
     private static final Path SUB_SPLITS_FILE      = CONFIG_DIR.resolve("dungeon").resolve("sub_splits.json");
+    private static final Path SPLITS_PB_FILE       = CONFIG_DIR.resolve("dungeon").resolve("splits_pb.json");
 
     public static Settings settings = new Settings();
 
@@ -34,40 +35,40 @@ public class DataStore {
         "Lag"
     );
 
-    public static float puzzleX     = 10;
-    public static float puzzleY     = 10;
+    public static float puzzleX     = 100;
+    public static float puzzleY     = 100;
     public static float puzzleScale = 1.0f;
 
-    public static float clockX     = 10;
-    public static float clockY     = 30;
+    public static float clockX     = 100;
+    public static float clockY     = 100;
     public static float clockScale = 1.0f;
 
-    public static float splitsX     = 10;
-    public static float splitsY     = 50;
+    public static float splitsX     = 100;
+    public static float splitsY     = 100;
     public static float splitsScale = 1.0f;
 
-    public static float terminalX     = 10;
-    public static float terminalY     = 70;
+    public static float terminalX     = 100;
+    public static float terminalY     = 100;
     public static float terminalScale = 1.0f;
 
-    public static float exploShotX     = -1f;
-    public static float exploShotY     = -1f;
+    public static float exploShotX     = 100;
+    public static float exploShotY     = 100;
     public static float exploShotScale = 1.0f;
 
-    public static float termSplitX     = 10;
-    public static float termSplitY     = 90;
+    public static float termSplitX     = 100;
+    public static float termSplitY     = 100;
     public static float termSplitScale = 1.0f;
 
-    public static float simonProgressX     = 10;
-    public static float simonProgressY     = 110;
+    public static float simonProgressX     = 100;
+    public static float simonProgressY     = 100;
     public static float simonProgressScale = 1.0f;
 
-    public static float petSwapX     = -1f;
-    public static float petSwapY     = -1f;
+    public static float petSwapX     = 100;
+    public static float petSwapY     = 100;
     public static float petSwapScale = 1.0f;
 
-    public static float tacticalX     = 10;
-    public static float tacticalY     = 130;
+    public static float tacticalX     = 100;
+    public static float tacticalY     = 100;
     public static float tacticalScale = 1.0f;
     public static final java.util.Map<String, float[]> actionbarPos = new java.util.HashMap<>();
     private static final String[] AB_DEFAULT_IDS = {
@@ -78,7 +79,7 @@ public class DataStore {
         float[] p = actionbarPos.get(id);
         if (p == null) {
             int idx = java.util.Arrays.asList(AB_DEFAULT_IDS).indexOf(id);
-            p = new float[]{ 100f, 100f + Math.max(0, idx) * 12f, 1.0f };
+            p = new float[]{ 100f, 100f, 1.0f };
             actionbarPos.put(id, p);
         }
         return p;
@@ -113,6 +114,8 @@ public class DataStore {
     public static final java.util.Map<String, java.util.Map<String, double[]>> terminalAverages = new java.util.HashMap<>();
     public static final java.util.Map<String, java.util.Map<String, java.util.Map<String, double[]>>> subSplitAverages = new java.util.HashMap<>();
 
+    public static final java.util.Map<String, java.util.Map<String, long[]>> splitPBs = new java.util.HashMap<>();
+
     private static final java.util.Set<String> subSplitRealFloors = new java.util.HashSet<>();
     public static long    composterFueledAt      = -1;
     public static long    composterFuelAt        = -1;
@@ -125,13 +128,15 @@ public class DataStore {
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
-            Files.createDirectories(DATA_FILE.getParent()); // also covers composter.json
-            Files.createDirectories(SPLITS_FILE.getParent()); // also covers terminal_splits.json
+            Files.createDirectories(DATA_FILE.getParent());
+            Files.createDirectories(SPLITS_FILE.getParent());
         } catch (IOException e) {
             return;
         }
 
-        if (Files.exists(SETTINGS_FILE)) {
+        if (!Files.exists(SETTINGS_FILE)) {
+            settings.firstInstall = true;
+        } else {
             try (Reader r = Files.newBufferedReader(SETTINGS_FILE)) {
                 Settings loaded = GSON.fromJson(r, Settings.class);
                 if (loaded != null) settings = loaded;
@@ -139,13 +144,19 @@ public class DataStore {
                 settings = new Settings();
             }
         }
-        int maxTab = 3; // 4 if dev mode, but clamp to non-dev max for safety
+        int maxTab = 3;
         if (settings.activeTab < 0 || settings.activeTab > maxTab) settings.activeTab = 0;
 
         if (Files.exists(SPLITS_FILE)) {
             try (Reader r = Files.newBufferedReader(SPLITS_FILE)) {
                 loadSplitAverages(JsonParser.parseReader(r).getAsJsonObject());
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits.json: {}", e.getMessage()); }
+        }
+
+        if (Files.exists(SPLITS_PB_FILE)) {
+            try (Reader r = Files.newBufferedReader(SPLITS_PB_FILE)) {
+                loadSplitPBs(JsonParser.parseReader(r).getAsJsonObject());
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits_pb.json: {}", e.getMessage()); }
         }
 
         if (Files.exists(SUB_SPLITS_FILE)) {
@@ -206,7 +217,7 @@ public class DataStore {
                 }
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
-                    saveSplits(); // write to new file immediately
+                    saveSplits();
                 }
                 long now = System.currentTimeMillis();
                 if (json.has("composterFueledAt") || json.has("composterSpeedTier")) {
@@ -215,7 +226,7 @@ public class DataStore {
                     if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
                     if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
                     if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
-                    saveComposter(); // write to new file, data.json will no longer include these
+                    saveComposter();
                     LOG.info("[DataStore] Migrated composter data to composter.json");
                 }
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load data.json: {}", e.getMessage()); }
@@ -237,7 +248,7 @@ public class DataStore {
     private static void loadSplitAverages(JsonObject obj) {
         splitAverages.clear();
         for (String floor : obj.keySet()) {
-            if (floor.startsWith("_")) continue; // skip legacy meta keys
+            if (floor.startsWith("_")) continue;
             java.util.Map<String, double[]> floorMap = new java.util.HashMap<>();
             JsonObject splits = obj.getAsJsonObject(floor);
             for (String name : splits.keySet()) {
@@ -385,7 +396,7 @@ public class DataStore {
         if (floorMap == null) return -1;
         double[] data = floorMap.get(splitName);
         if (data == null || data[1] == 0) return -1;
-        return (long)(data[0] * 1000); // avgSeconds → ms
+        return (long)(data[0] * 1000);
     }
 
     public static void addTerminalAverage(String floor, String section, int ticks, long realMs) {
@@ -396,9 +407,9 @@ public class DataStore {
         if (existing != null && existing[2] > 0 && realSec > existing[0] * (1.0 + TERMINAL_OUTLIER_THRESHOLD)) return;
         floorMap.merge(section, new double[]{realSec, lagSec, 1},
             (old, v) -> new double[]{
-                (old[0] * old[2] + realSec) / (old[2] + 1),  // avgRealSeconds
-                (old[1] * old[2] + lagSec)  / (old[2] + 1),  // avgLagSeconds
-                old[2] + 1                                     // count
+                (old[0] * old[2] + realSec) / (old[2] + 1),
+                (old[1] * old[2] + lagSec)  / (old[2] + 1),
+                old[2] + 1
             });
         if (floor != null) subSplitRealFloors.add(floor);
     }
@@ -591,4 +602,67 @@ public class DataStore {
     }
 
     public static void saveTerminalSplits() { saveSubSplits(); }
+
+    public static void updateSplitPB(String floor, String splitName, long realMs, long tickMs) {
+        if (floor == null || splitName == null) return;
+        var floorMap = splitPBs.computeIfAbsent(floor, k -> new java.util.HashMap<>());
+        long[] cur = floorMap.computeIfAbsent(splitName, k -> new long[]{0, 0});
+        if (realMs > 0 && (cur[0] == 0 || realMs < cur[0])) cur[0] = realMs;
+        if (tickMs > 0 && (cur[1] == 0 || tickMs < cur[1])) cur[1] = tickMs;
+    }
+
+    public static long[] getSplitPB(String floor, String splitName) {
+        var floorMap = splitPBs.get(floor);
+        if (floorMap == null) return null;
+        return floorMap.get(splitName);
+    }
+
+    private static void loadSplitPBs(JsonObject obj) {
+        splitPBs.clear();
+        for (String floor : obj.keySet()) {
+            java.util.Map<String, long[]> floorMap = new java.util.HashMap<>();
+            JsonObject splits = obj.getAsJsonObject(floor);
+            for (String name : splits.keySet()) {
+                var arr = splits.getAsJsonArray(name);
+                long real = arr.size() > 0 ? arr.get(0).getAsLong() : 0;
+                long tick = arr.size() > 1 ? arr.get(1).getAsLong() : 0;
+                floorMap.put(name, new long[]{real, tick});
+            }
+            splitPBs.put(floor, floorMap);
+        }
+    }
+
+    public static void saveSplitPBs() {
+        try {
+            Files.createDirectories(SPLITS_PB_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(SPLITS_PB_FILE)) {
+                StringBuilder sb = new StringBuilder("{\n");
+                var floors = new java.util.ArrayList<>(splitPBs.entrySet());
+                floors.sort(java.util.Map.Entry.comparingByKey());
+                for (int fi = 0; fi < floors.size(); fi++) {
+                    var fe = floors.get(fi);
+                    sb.append("  \"").append(fe.getKey()).append("\": {\n");
+                    var splits = new java.util.ArrayList<>(fe.getValue().entrySet());
+                    splits.sort(java.util.Comparator.comparingInt(e -> {
+                        int idx = SPLIT_ORDER.indexOf(e.getKey());
+                        return idx < 0 ? 999 : idx;
+                    }));
+                    for (int si = 0; si < splits.size(); si++) {
+                        var se = splits.get(si);
+                        sb.append("    \"").append(se.getKey()).append("\": [")
+                          .append(se.getValue()[0]).append(", ").append(se.getValue()[1]).append("]");
+                        if (si < splits.size() - 1) sb.append(",");
+                        sb.append("\n");
+                    }
+                    sb.append("  }");
+                    if (fi < floors.size() - 1) sb.append(",");
+                    sb.append("\n");
+                }
+                sb.append("}");
+                w.write(sb.toString());
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save split PBs.");
+        }
+    }
 }

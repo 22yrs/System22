@@ -26,7 +26,7 @@ public final class PingTracker {
 
     public static void onPong(long sentTime) {
         long delta = Util.getMillis() - sentTime;
-        if (delta < 0 || delta > 60_000) return; // stale or from before this session
+        if (delta < 0 || delta > 60_000) return;
         int rtt = (int) delta;
         currentPing = rtt;
         samples[head % SAMPLES] = rtt;

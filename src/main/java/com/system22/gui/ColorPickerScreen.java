@@ -25,7 +25,7 @@ public class ColorPickerScreen extends Screen {
     private static final int C_ACCENT   = 0xFFFF79C6;
 
     private static final int W = 280;
-    private static final int H_OPAQUE_ONLY = 270; // shorter when opacity row is hidden
+    private static final int H_OPAQUE_ONLY = 270;
     private static final int H_DEFAULT     = 300;
 
     private static final int PAD       = 10;
@@ -48,14 +48,14 @@ public class ColorPickerScreen extends Screen {
 
     private final OpenAnim openAnim = new OpenAnim();
 
-    private float hue;       // 0..1
-    private float sat;       // 0..1
-    private float val;       // 0..1
-    private int   alpha;     // 0..255
+    private float hue;
+    private float sat;
+    private float val;
+    private int   alpha;
 
     private EditBox hexBox;
     private EditBox opaBox;
-    private boolean syncing = false; // suppress responder loops
+    private boolean syncing = false;
 
     private int dragging = 0;
 
@@ -172,9 +172,7 @@ public class ColorPickerScreen extends Screen {
         svX1 = px + PAD; svX2 = px + W - PAD;
         svY1 = y;        svY2 = y + SV_H;
         int pureHueRgb = hsvToRgb(hue, 1f, 1f);
-        // White
         drawHGradient(g, svX1, svY1, svX2, svY2, 0xFFFFFFFF, 0xFF000000 | pureHueRgb);
-        // Transparent
         drawVGradient(g, svX1, svY1, svX2, svY2, 0x00000000, 0xFF000000);
         g.renderOutline(svX1 - 1, svY1 - 1, svX2 - svX1 + 2, svY2 - svY1 + 2, C_BORDER);
         drawSvCursor(g,
@@ -219,7 +217,6 @@ public class ColorPickerScreen extends Screen {
     }
 
     private void drawSvCursor(GuiGraphics g, int cx, int cy) {
-        // Outer dark ring + inner white ring so it reads on both light + dark zones.
         g.fill(cx - 4, cy - 1, cx + 5, cy + 2, 0xFF000000);
         g.fill(cx - 1, cy - 4, cx + 2, cy + 5, 0xFF000000);
         g.fill(cx - 3, cy,     cx + 4, cy + 1, 0xFFFFFFFF);

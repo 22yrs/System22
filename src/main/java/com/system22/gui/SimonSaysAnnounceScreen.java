@@ -25,7 +25,7 @@ public class SimonSaysAnnounceScreen extends Screen {
     private static final int C_VAL_OFF  = 0xFF3A1818;
 
     private static final int ACC_ORANGE = 0xFFFFB86C;
-    private static final int ACC_KEY    = 0xFF4AF068; // green key — matches depth-1 nesting
+    private static final int ACC_KEY    = 0xFF4AF068;
 
     private static final int W       = 560;
     private static final int TITLE_H = 22;
@@ -112,7 +112,7 @@ public class SimonSaysAnnounceScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// ss chat announce", px + 54, py + (TITLE_H - 8) / 2, ACC_ORANGE, false);
+        g.drawString(font, "// Simon Says Announce", px + 54, py + (TITLE_H - 8) / 2, ACC_ORANGE, false);
 
         for (int i = 0; i < rows.length; i++) {
             Row r = rows[i];

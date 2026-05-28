@@ -13,7 +13,7 @@ public class FPS {
         if (!FPS_CMD.matcher(text).matches()) return false;
         int cur = ClientStatsTracker.getCurrentFps();
         int avg = ClientStatsTracker.getAvgFps();
-        PartyUtil.sendDelayed("pc FPS: " + cur + ", Avg " + avg, replyTarget);
+        PartyUtil.sendDelayed("pc FPS: " + cur + ", Avg: " + avg, replyTarget);
         return true;
     }
 }

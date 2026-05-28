@@ -213,7 +213,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// simon says practice", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Simon Says Practice", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
@@ -384,7 +384,6 @@ public class SimonSaysPracticeConfigScreen extends Screen {
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) { onClose(); return true; }
 
-            // Sound row focus — also select-all so typing replaces the displayed id.
             if (soundRowYSolver > 0 && my >= soundRowYSolver && my < soundRowYSolver + ROW_H
                 && mx >= px + VAL_X && mx < px + VAL_X + VAL_W) {
                 if (soundBoxCompletion != null) blurSoundBox(soundBoxCompletion, DataStore.settings.ssPracticeCompletionSoundId);

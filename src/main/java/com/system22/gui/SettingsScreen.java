@@ -26,7 +26,7 @@ public class SettingsScreen extends Screen {
     private static final int TAB_H  = 24;
     private static final int DEFAULT_BH = 300;
     private static final int SB_H   = 24;
-    private static final int DEFAULT_H = TH + TAB_H + DEFAULT_BH + SB_H;  // 380
+    private static final int DEFAULT_H = TH + TAB_H + DEFAULT_BH + SB_H;
 
     private int W  = DEFAULT_W;
     private int H  = DEFAULT_H;
@@ -61,8 +61,8 @@ public class SettingsScreen extends Screen {
 
     private static final int ROW_H = 14;
     private static final int SEC_H = 18;
-    private static final int SBW   = 180;  // search box width
-    private static final int SBH   = 18;   // search box height
+    private static final int SBW   = 180;
+    private static final int SBH   = 18;
 
     private static final int C_BG     = 0xFF0D0D0D;
     private static final int C_BORDER = 0xFF1C1C1C;
@@ -87,6 +87,9 @@ public class SettingsScreen extends Screen {
     private boolean ampm         = DataStore.settings.timeFormatAmPm;
     private int     timeHitX     = 0;
     private int     timeHitX2    = 0;
+
+    private long statsLastUpdateMs = 0L;
+    private int  cachedFps = 0, cachedPing = 0;
 
     private List<BodyItem>    cachedItems;
     private int               cachedTotalH;
@@ -249,12 +252,7 @@ public class SettingsScreen extends Screen {
     }
 
     private void buildTabs() {
-        // General
         List<Section> general = List.of(
-            new Section("composter", List.of(
-                te("Composter Tracker",
-                    () -> DataStore.settings.composterTracker, v -> DataStore.settings.composterTracker = v)
-            )),
             new Section("clock", List.of(
                 te("Clock Display",
                     () -> DataStore.settings.clockDisplay, v -> DataStore.settings.clockDisplay = v),
@@ -286,10 +284,13 @@ public class SettingsScreen extends Screen {
             new Section("hide absorption", List.of(
                 te("Hide Absorption Hearts",
                     () -> DataStore.settings.hideAbsorption, v -> DataStore.settings.hideAbsorption = v)
+            )),
+            new Section("remove xp bar", List.of(
+                te("Remove XP Bar",
+                    () -> DataStore.settings.hideXpBar, v -> DataStore.settings.hideXpBar = v)
             ))
         );
 
-        // Dungeon
         List<Section> dungeon = List.of(
             new Section("gyro wand", List.of(
                 te("Gyro Wand Overlay",
@@ -313,7 +314,7 @@ public class SettingsScreen extends Screen {
                     }),
                 action("Configure Auto Kick List",
                     () -> Minecraft.getInstance().setScreen(new AutoKickScreen(this)),
-                    null, 1)
+                    () -> DataStore.settings.autoKick, 1)
             )),
             new Section("splits", List.of(
                 te("Estimated Run Time",
@@ -336,7 +337,6 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // F7/M7
         List<Section> f7m7 = List.of(
             new Section("terminal tracker", List.of(
                 te("Terminal Tracker",
@@ -369,32 +369,14 @@ public class SettingsScreen extends Screen {
                 action("Configure Simon Says Practice",
                     () -> Minecraft.getInstance().setScreen(new SimonSaysPracticeConfigScreen(this)),
                     () -> DataStore.settings.simonSaysPractice, 1),
-                te("SS Progress Display",
+                te("Simon Says Progress Display",
                     () -> DataStore.settings.simonSaysProgress, v -> DataStore.settings.simonSaysProgress = v),
-                color("SS Reset Color",
-                    () -> DataStore.settings.ssProgressResetColor,
-                    () -> openPicker("SS Reset Color",
-                            () -> DataStore.settings.ssProgressResetColor,
-                            v -> DataStore.settings.ssProgressResetColor = v,
-                            0xFFFF5555, true),
+                action("Configure Simon Says Progress Display",
+                    () -> Minecraft.getInstance().setScreen(new SSProgressConfigScreen(this)),
                     () -> DataStore.settings.simonSaysProgress, 1),
-                color("SS Progress Color",
-                    () -> DataStore.settings.ssProgressProgressColor,
-                    () -> openPicker("SS Progress Color",
-                            () -> DataStore.settings.ssProgressProgressColor,
-                            v -> DataStore.settings.ssProgressProgressColor = v,
-                            0xFFFFFFFF, true),
-                    () -> DataStore.settings.simonSaysProgress, 1),
-                color("SS Completed Color",
-                    () -> DataStore.settings.ssProgressCompletedColor,
-                    () -> openPicker("SS Completed Color",
-                            () -> DataStore.settings.ssProgressCompletedColor,
-                            v -> DataStore.settings.ssProgressCompletedColor = v,
-                            0xFF55FF55, true),
-                    () -> DataStore.settings.simonSaysProgress, 1),
-                te("SS Chat Announce",
+                te("Simon Says Chat Announce",
                     () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
-                action("Config SS Chat Announce",
+                action("Configure Simon Says Chat Announce",
                     () -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
                     () -> DataStore.settings.simonSaysChatAnnounce, 1)
             )),
@@ -418,7 +400,6 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        // Misc
         boolean isOwner = com.system22.util.CosmeticName.isOwner(
             Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID());
         List<Section> miscBase = new ArrayList<>();
@@ -442,72 +423,78 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.chatCommands, 1),
                 te("All Invite",
                     () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Disband",
                     () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Kick",
                     () -> DataStore.settings.partyKick, v -> DataStore.settings.partyKick = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("FPS",
                     () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("TPS",
                     () -> DataStore.settings.partyTps, v -> DataStore.settings.partyTps = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Ping",
                     () -> DataStore.settings.partyPing, v -> DataStore.settings.partyPing = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Instance Commands",
                     () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Invite",
                     () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Time / Clock",
                     () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Personal Best",
                     () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Stats",
                     () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Runs Til Class Average",
                     () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Cata Level",
                     () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Runs Til Cata",
                     () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Secrets",
                     () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Magic Power",
                     () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2),
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
                 te("Runs",
                     () -> DataStore.settings.partyRuns, v -> DataStore.settings.partyRuns = v,
-                    () -> DataStore.settings.chatCommands && DataStore.settings.partyCommands, 2)
+                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2)
             ))
         );
 
-        // Dev
         List<Section> dev = List.of(
+            new Section("composter", List.of(
+                te("Composter Tracker",
+                    () -> DataStore.settings.composterTracker, v -> DataStore.settings.composterTracker = v),
+                action("Configure Composter",
+                    () -> Minecraft.getInstance().setScreen(new ComposterConfigScreen(this)),
+                    () -> DataStore.settings.composterTracker, 1)
+            )),
             new Section("dungeon breaker", List.of(
-                te("Dungeon Breaker",
+                te("\"0 Ping\" Dungeon Breaker",
                     () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v),
                 te("Prevent Mining Secrets",
                     () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
             )),
-            new Section("M7 block overlay", List.of(
-                te("M7 Block Replace",
+            new Section("3x3 platform overlay", List.of(
+                te("3x3 Platform Overlay (F7/M7)",
                     () -> DataStore.settings.m7BlockOverlay,
                     v -> {
                         DataStore.settings.m7BlockOverlay = v;
-                        com.system22.feature.dungeon.render.M7BlockOverlay.onToggle();
+                        com.system22.feature.dev.M7BlockOverlay.onToggle();
                     })
             ))
         );
@@ -559,8 +546,6 @@ public class SettingsScreen extends Screen {
         return new ToggleEntry(label, () -> false, v -> {}, showWhen, depth, onClick, null);
     }
 
-    // ── Render ─────────────────────────────────────────────────────────────
-
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         boolean devNow = DevMode.isActive();
@@ -588,8 +573,13 @@ public class SettingsScreen extends Screen {
         pose.scale(openAnim, openAnim);
         pose.translate(-cx, -cy);
 
-        GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + H + 1, 11, C_BORDER);
-        GuiUtil.fillRounded(g, px, py, px + W, py + H, 10, C_BG);
+        if (fullscreen) {
+            g.fill(px - 1, py - 1, px + W + 1, py + H + 1, C_BORDER);
+            g.fill(px, py, px + W, py + H, C_BG);
+        } else {
+            GuiUtil.fillRounded(g, px - 1, py - 1, px + W + 1, py + H + 1, 11, C_BORDER);
+            GuiUtil.fillRounded(g, px, py, px + W, py + H, 10, C_BG);
+        }
 
         renderTitleBar(g, mx, my);
         renderTabBar(g, mx, my);
@@ -601,7 +591,8 @@ public class SettingsScreen extends Screen {
     }
 
     private void renderTitleBar(GuiGraphics g, int mx, int my) {
-        GuiUtil.fillRoundedTop(g, px, py, px + W, py + TH, 10, C_BG);
+        if (fullscreen) g.fill(px, py, px + W, py + TH, C_BG);
+        else GuiUtil.fillRoundedTop(g, px, py, px + W, py + TH, 10, C_BG);
         g.fill(px, py + TH - 1, px + W, py + TH, 0xFF1C1C1C);
 
         int dy = py + TH / 2;
@@ -734,7 +725,6 @@ public class SettingsScreen extends Screen {
 
                     int keyEnd = keyX + font.width(r.entry().label());
                     if (r.entry().swatch() != null) {
-                        // Solid color swatch, alpha composites over the row background.
                         int argb = r.entry().swatch().getAsInt();
                         int swW  = 9, swH = 9;
                         int swX2 = px + W - 14;
@@ -774,11 +764,13 @@ public class SettingsScreen extends Screen {
     }
 
     private void renderStatusBar(GuiGraphics g, int mx, int my) {
-        GuiUtil.fillRoundedBottom(g, px, statusY, px + W, py + H, 10, C_BG);
+        if (fullscreen) g.fill(px, statusY, px + W, py + H, C_BG);
+        else GuiUtil.fillRoundedBottom(g, px, statusY, px + W, py + H, 10, C_BG);
         g.fill(px, statusY, px + W, statusY + 1, 0xFF161616);
 
         int sy = statusY + (SB_H - 8) / 2;
-        g.enableScissor(px + 1, statusY, px + W - 1, py + H);
+        int scissorInset = fullscreen ? 1 : 3;
+        g.enableScissor(px + scissorInset, statusY, px + W - scissorInset, py + H);
 
         Minecraft mc = Minecraft.getInstance();
 
@@ -793,12 +785,18 @@ public class SettingsScreen extends Screen {
             timeStr = String.format("%02d:%02d:%02d", now.getHour(), now.getMinute(), now.getSecond());
         }
 
-        int   fps      = mc.getFps();
-        int   ping     = getPing();
+        long nowMs = System.currentTimeMillis();
+        if (statsLastUpdateMs == 0L || nowMs - statsLastUpdateMs >= 250) {
+            cachedFps = mc.getFps();
+            cachedPing = getPing();
+            statsLastUpdateMs = nowMs;
+        }
+        int   fps      = cachedFps;
+        int   ping     = cachedPing;
         float tps      = 20.0f;
         String server  = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
                        : mc.getSingleplayerServer() != null ? "singleplayer"
-                       : "—";
+                       : "â€”";
 
         String fpsStr  = String.valueOf(fps);
         String tpsStr  = String.format("%.1f", tps);
@@ -811,14 +809,14 @@ public class SettingsScreen extends Screen {
         int lblColor  = 0xFFD8D8D8;
         int srvColor  = 0xFFD8D8D8;
 
-        // ── Evenly distribute items; drop trailing ones if they don't fit ────
-        String[] labels    = { "",         "time ",   "tps ",   "fps ",  "Ping ",   "server " };
-        String[] values    = { "v0.0.1",   timeStr,   tpsStr,   fpsStr,  pingStr,   server   };
-        int[]    valColors = { 0xFFFFFFFF, 0xFFD8D8D8, tpsColor, fpsColor, pingColor, srvColor };
+        String[] labels    = { "", "Time: ", "TPS: ", "FPS: ", "Ping: ", "Server: " };
+        String[] values    = { com.system22.System22.VERSION, timeStr, tpsStr, fpsStr, pingStr, server };
+        int[]    valColors = { 0xFFFFFFFF, 0xFFFFFFFF, tpsColor, fpsColor, pingColor, srvColor };
         final int TIME_IDX = 1;
 
-        int leftPad  = px + 10;
-        int rightPad = px + W - 10;
+        int sidePad  = fullscreen ? 10 : 14;
+        int leftPad  = px + sidePad;
+        int rightPad = px + W - sidePad;
         int availW   = Math.max(0, rightPad - leftPad);
         int gap      = 10;
 
@@ -843,9 +841,6 @@ public class SettingsScreen extends Screen {
             if (i == TIME_IDX) {
                 timeHitX  = itemX;
                 timeHitX2 = itemX + itemW[i];
-                boolean hov = mx >= timeHitX && mx < timeHitX2
-                           && my >= statusY && my < statusY + SB_H;
-                if (hov) valColor = 0xFFFFFFFF;
             }
 
             g.drawString(font, labels[i], itemX, sy, lblColor, false);
@@ -918,7 +913,6 @@ public class SettingsScreen extends Screen {
         if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
         int mx = (int) event.x(), my = (int) event.y();
 
-        // Traffic light dots (close / fullscreen / standard)
         int dy = py + TH / 2;
         if (my >= dy - 4 && my <= dy + 4) {
             if (mx >= px + 8  && mx <= px + 17) { onClose(); return true; }
@@ -960,7 +954,7 @@ public class SettingsScreen extends Screen {
                     }
                     return true;
                 }
-                if (fullscreen) return true; // single click in fullscreen does nothing
+                if (fullscreen) return true;
                 dragOffX = mx - px;
                 dragOffY = my - py;
                 dragMode = DRAG_MOVE;
@@ -968,7 +962,6 @@ public class SettingsScreen extends Screen {
             }
         }
 
-        // Tab bar
         int tabBarY = py + TH;
         if (my >= tabBarY && my < tabBarY + TAB_H) {
             for (int i = 0; i < tabs.size(); i++) {
@@ -1064,7 +1057,6 @@ public class SettingsScreen extends Screen {
     }
 
     private int hitEdges(int mx, int my) {
-        // Outside panel (with edge buffer)
         if (mx < px - EDGE || mx > px + W + EDGE) return 0;
         if (my < py - EDGE || my > py + H + EDGE) return 0;
         int e = 0;
@@ -1072,7 +1064,6 @@ public class SettingsScreen extends Screen {
         if (mx >= px + W - CORNER) e |= E_R;
         if (my <= py + CORNER) e |= E_T;
         if (my >= py + H - CORNER) e |= E_B;
-        // Pure edge (non-corner) requires being within EDGE band on that side only
         if (e == E_L && mx > px + EDGE) e = 0;
         if (e == E_R && mx < px + W - EDGE) e = 0;
         if (e == E_T && my > py + EDGE) e = 0;
@@ -1135,7 +1126,6 @@ public class SettingsScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x28000000);
     }
-
 
     private interface BodyItem {}
     private record SecItem(String name)                      implements BodyItem {}

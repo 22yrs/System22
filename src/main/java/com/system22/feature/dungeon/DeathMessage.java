@@ -2,11 +2,11 @@
 package com.system22.feature.dungeon;
 
 import com.system22.data.DataStore;
+import com.system22.util.Background;
+import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -15,13 +15,6 @@ import java.util.regex.Pattern;
 public class DeathMessage {
 
     private static final Pattern DEATH_PAT = Pattern.compile("^ ☠ (\\S+) .+");
-
-    private static final ScheduledExecutorService SCHEDULER =
-        Executors.newSingleThreadScheduledExecutor(t -> {
-            Thread th = new Thread(t, "System22-DeathMessage");
-            th.setDaemon(true);
-            return th;
-        });
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.deathMessage) return;
@@ -57,7 +50,7 @@ public class DeathMessage {
         if (mc.player == null || message.isBlank()) return;
         long delayMs = ThreadLocalRandom.current().nextLong(50, 251);
         String cmd = "pc " + message.trim();
-        SCHEDULER.schedule(() -> mc.execute(() -> {
+        Background.SCHEDULER.schedule(() -> mc.execute(() -> {
             if (mc.player != null) mc.player.connection.sendCommand(cmd);
         }), delayMs, TimeUnit.MILLISECONDS);
     }
@@ -69,7 +62,7 @@ public class DeathMessage {
             String display = info.getTabListDisplayName() != null
                     ? info.getTabListDisplayName().getString()
                     : info.getProfile().name();
-            if (display.replaceAll("§.", "").contains("Dungeon: Catacombs")) return true;
+            if (ChatUtil.stripColor(display).contains("Dungeon: Catacombs")) return true;
         }
         return false;
     }

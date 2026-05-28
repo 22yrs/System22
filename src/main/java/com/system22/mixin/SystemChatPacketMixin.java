@@ -17,6 +17,6 @@ public class SystemChatPacketMixin {
         try {
             Component component = packet.content();
             PetSwapTitle.onChatMessage(component);
-        } catch (Throwable ignored) { /* never let a packet handler throw */ }
+        } catch (Throwable ignored) {  }
     }
 }

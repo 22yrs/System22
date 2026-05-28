@@ -6,56 +6,26 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * Terminal Splits — tracks the 4 terminal gate sections (S1–S4) in F7/M7.
- * Completely independent of DungeonSplits; shares phase state with TerminalTracker.
- *
- * <p><b>Phase start:</b> Goldor's entrance line — starts both HUD visibility and S1 clock.</p>
- *
- * <p><b>Section boundaries:</b> S1–S3 each end when (a) all tasks reach max count AND
- * (b) "The gate has been destroyed" subtitle fires.  Either condition can arrive first;
- * the later one triggers the advance.  S4 ends on Core opening (no gate).</p>
- *
- * <p><b>Display modes</b> (terminalSplitsMode):
- * <ul>
- *   <li>0 — Entire Boss: visible from Maxor's first line until world load</li>
- *   <li>1 — Terminals Only: visible from Goldor phase start until world load</li>
- *   <li>2 — Terminals to End: visible from S1 start until world load</li>
- * </ul>
- * All modes stay visible until world load (not hidden on Core opening).</p>
- */
 public class TerminalSplits {
 
-    // ── Constants ─────────────────────────────────────────────────────────────
-    private static final int TICK_MS  = 50;  // 20 TPS — 1 tick = 50 ms
+    private static final int TICK_MS  = 50;
     public  static final int HUD_W    = 160;
     private static final int LINE_H   = 10;
 
-    // Colors matching Blade's defaults
-    private static final int COLOR_SECTION  = 0xFFFFAA00; // orange  — S1/S2/S3/S4 label
-    private static final int COLOR_REAL     = 0xFF55FF55; // green   — real time (done)
-    private static final int COLOR_LIVE     = 0xFFFFFF55; // yellow  — real time (live/active)
-    private static final int COLOR_PAREN    = 0xFF555555; // dark gray — parentheses
-    private static final int COLOR_TICK     = 0xFFAAAAAA; // gray    — tick time
-    private static final int COLOR_LABEL    = 0xFF55FFFF; // aqua    — Terminal Time / Est Term labels
-    private static final int COLOR_INACTIVE = 0xFF444444; // dim     — not yet started
+    private static final int COLOR_SECTION  = 0xFFFFAA00;
+    private static final int COLOR_REAL     = 0xFF55FF55;
+    private static final int COLOR_LIVE     = 0xFFFFFF55;
+    private static final int COLOR_PAREN    = 0xFF555555;
+    private static final int COLOR_TICK     = 0xFFAAAAAA;
+    private static final int COLOR_LABEL    = 0xFF55FFFF;
+    private static final int COLOR_INACTIVE = 0xFF444444;
 
     private static final String[] SEC_NAMES = {"S1", "S2", "S3", "S4"};
 
-    // ── Chat trigger keys ─────────────────────────────────────────────────────
     private static final String MAXOR_LINE = "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!";
     private static final String CORE_LINE  = "The Core entrance is opening";
 
-    private static final Pattern TERMINAL_PAT = Pattern.compile(
-        "activated a terminal.*\\((\\d+)/(\\d+)\\)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DEVICE_PAT   = Pattern.compile(
-        "completed a device.*\\((\\d+)/(\\d+)\\)",   Pattern.CASE_INSENSITIVE);
-    private static final Pattern LEVER_PAT    = Pattern.compile(
-        "activated a lever.*\\((\\d+)/(\\d+)\\)",    Pattern.CASE_INSENSITIVE);
-
-    // ── Run state ─────────────────────────────────────────────────────────────
     private static String  pendingFloor         = null;
     private static String  currentFloor         = null;
 
@@ -63,16 +33,10 @@ public class TerminalSplits {
     private static boolean terminalPhaseStarted = false;
     private static boolean terminalsEnded       = false;
 
-    /**
-     * Server-tick counter — incremented by {@link com.system22.mixin.ServerTickMixin} each time
-     * a {@code ClientboundPingPacket} arrives (one per Hypixel server tick).
-     * Only ticks up while the boss phase is active.
-     */
     private static volatile int globalTick      = 0;
 
     private static int currentSection           = -1;
 
-    // Per-section timing arrays (index 0–3 → S1–S4)
     private static final long[]    secStartMs   = new long[4];
     private static final long[]    secEndMs     = new long[4];
     private static final int[]     secStartTick = new int[4];
@@ -80,35 +44,24 @@ public class TerminalSplits {
     private static final boolean[] secDone      = new boolean[4];
     private static final boolean[] secStarted   = new boolean[4];
 
-    // ── Gate state ────────────────────────────────────────────────────────────
     private static boolean awaitingGate   = false;
     private static boolean gateFiredEarly = false;
 
-    // ── Est Term cache ────────────────────────────────────────────────────────
     private static long    cachedEstRealMs = 0;
     private static int     cachedEstTicks  = 0;
     private static boolean cachedEstValid  = false;
 
-    // ── Registration ──────────────────────────────────────────────────────────
-
-    /** Dev-only: forces isInPhase1() to true for testing. Toggled by /simp1. */
-    public static boolean simP1Override = false;
-
-    /** True while the run is inside phase 1 (S1) — terminal/device tracking active, gate not yet broken. */
     public static boolean isInPhase1() {
-        return simP1Override || currentSection == 0;
+        return currentSection == 0;
     }
 
-    /** Current section index 0..3 (S1..S4), or -1 if not in terminals phase. */
     public static int getCurrentSection() { return currentSection; }
 
-    /** Completed section real-time ms (0..3 → S1..S4), or -1 if not done. */
     public static long getCompletedSectionMs(int idx) {
         if (idx < 0 || idx >= 4 || !secDone[idx]) return -1;
         return secEndMs[idx] - secStartMs[idx];
     }
 
-    /** Live elapsed ms for the current section (start → now), or -1 if not started. */
     public static long getSectionElapsedMs(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartMs[idx] < 0) return -1;
         if (secDone[idx]) return secEndMs[idx] - secStartMs[idx];
@@ -126,8 +79,6 @@ public class TerminalSplits {
         });
     }
 
-    // ── Display visibility ────────────────────────────────────────────────────
-
     private static boolean shouldDisplay() {
         return switch (DataStore.settings.terminalSplitsMode) {
             case 0 -> bossActive;
@@ -137,12 +88,7 @@ public class TerminalSplits {
         };
     }
 
-    // ── Chat handler ──────────────────────────────────────────────────────────
-
     public static void onChatMessage(String raw) {
-        // Phase tracking runs regardless of the HUD setting — other features
-        // (e.g. SimonSaysTracker) depend on isInPhase1(). The HUD render is
-        // already gated by the setting in its own callback.
         String msg = raw.trim();
 
         if (msg.contains("The Catacombs, Floor")) {
@@ -178,25 +124,24 @@ public class TerminalSplits {
 
         if (!terminalPhaseStarted || terminalsEnded) return;
 
-        // Match terminal / device / lever — first hit wins
         int c = -1, t = -1;
-        Matcher m = TERMINAL_PAT.matcher(msg);
+        Matcher m = TerminalPatterns.TERMINAL_PAT.matcher(msg);
         if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
 
         if (c < 0) {
-            m = DEVICE_PAT.matcher(msg);
+            m = TerminalPatterns.DEVICE_PAT.matcher(msg);
             if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
         }
 
         if (c < 0) {
-            m = LEVER_PAT.matcher(msg);
+            m = TerminalPatterns.LEVER_PAT.matcher(msg);
             if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
         }
 
         if (c < 0) return;
 
         if (currentSection == -1) {
-            startSection(0); // safety fallback — Goldor's line should have started S1
+            startSection(0);
         } else if (!secDone[currentSection] && c >= t && currentSection < 3) {
             if (gateFiredEarly) {
                 advanceSection();
@@ -205,8 +150,6 @@ public class TerminalSplits {
             }
         }
     }
-
-    // ── Subtitle handler ──────────────────────────────────────────────────────
 
     public static void onSubtitle(String text) {
         if (!terminalPhaseStarted || terminalsEnded) return;
@@ -218,8 +161,6 @@ public class TerminalSplits {
             gateFiredEarly = true;
         }
     }
-
-    // ── Floor parsing ─────────────────────────────────────────────────────────
 
     private static String parseFloor(String msg) {
         boolean master = msg.contains("Master Mode") || msg.contains("MM ");
@@ -233,8 +174,6 @@ public class TerminalSplits {
         if (msg.contains("Floor I"))   return p + "1";
         return null;
     }
-
-    // ── Section lifecycle ─────────────────────────────────────────────────────
 
     private static void startBoss() {
         globalTick           = 0;
@@ -316,8 +255,6 @@ public class TerminalSplits {
         cachedEstTicks  = (int) estTicks;
     }
 
-    // ── World load reset ──────────────────────────────────────────────────────
-
     public static void onDisconnect() { onWorldLoad(); }
 
     public static void onWorldLoad() {
@@ -338,13 +275,9 @@ public class TerminalSplits {
         }
     }
 
-    // ── Server tick ───────────────────────────────────────────────────────────
-
     public static void onServerTick() {
         if (bossActive) globalTick++;
     }
-
-    // ── Edit preview ──────────────────────────────────────────────────────────
 
     public static void renderForEdit(GuiGraphics g, Minecraft mc) {
         renderAt(g, mc, DataStore.termSplitX, DataStore.termSplitY, DataStore.termSplitScale, true);
@@ -352,8 +285,6 @@ public class TerminalSplits {
 
     public static int previewWidth()  { return HUD_W; }
     public static int previewHeight() { return 6 * LINE_H; }
-
-    // ── Rendering ─────────────────────────────────────────────────────────────
 
     private static void renderAt(GuiGraphics g, Minecraft mc,
                                   float x, float y, float scale, boolean editMode) {
@@ -396,7 +327,6 @@ public class TerminalSplits {
             row++;
         }
 
-        // Terminal Time — running total of all started/done sections
         {
             long sumRealMs = 0;
             long sumTicks  = 0;
@@ -428,7 +358,6 @@ public class TerminalSplits {
             row++;
         }
 
-        // Est Terminal Time — hidden once the run finishes
         if ((editMode || !terminalsEnded) && DataStore.settings.terminalSplitsShowEst) {
             g.drawString(mc.font, "Est Time", 0, row * LINE_H, COLOR_LABEL, true);
             if (editMode) {

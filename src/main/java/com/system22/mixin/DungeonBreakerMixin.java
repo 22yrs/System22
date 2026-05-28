@@ -20,7 +20,6 @@ public class DungeonBreakerMixin {
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void onStartAttackHead(CallbackInfoReturnable<Boolean> cir) {
-        // Suppress the first click immediately after swapping TO Dungeon Breaker.
         if (DungeonBreaker.justSwapped()) {
             cir.setReturnValue(false);
             return;
@@ -46,7 +45,6 @@ public class DungeonBreakerMixin {
     )
     private boolean onConsumeClick(KeyMapping km, Operation<Boolean> original) {
         Minecraft mc = (Minecraft)(Object)this;
-        // Drop the queued attack click for the swap-frame so we never trigger a miss right after swapping in.
         if (km == mc.options.keyAttack && DungeonBreaker.justSwapped()) {
             return false;
         }
@@ -97,7 +95,6 @@ public class DungeonBreakerMixin {
                 original.call(mc, false);
             }
         } else {
-            // Blacklist only — suppress attacks on interactables, pass through everything else
             DungeonBreaker.setHolding(false);
             original.call(mc, flag && !onBlacklisted);
         }

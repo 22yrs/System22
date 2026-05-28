@@ -1,6 +1,5 @@
 package com.system22.client;
 
-import com.system22.data.DataStore;
 import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -19,8 +18,6 @@ public final class ModKeybinds {
     }
 
     public static void register() {
-        if (!DataStore.settings.devMode) return;
-
         PRACTICE_SS = KeyBindingHelper.registerKeyBinding(
             new KeyMapping("key.system22.practice_ss", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
         );

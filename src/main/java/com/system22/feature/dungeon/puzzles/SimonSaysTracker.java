@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.splits.TerminalSplits;
+import com.system22.util.Background;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -9,8 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -57,10 +56,6 @@ public class SimonSaysTracker {
             && z >= RANGE_MIN_Z && z <= RANGE_MAX_Z;
     }
 
-    public static void register() {
-    }
-
-    /** Called from {@link com.system22.mixin.ServerTickMixin} on every Hypixel server tick. */
     public static void onServerTick() {
         Minecraft.getInstance().execute(() -> tick(Minecraft.getInstance()));
     }
@@ -76,9 +71,6 @@ public class SimonSaysTracker {
 
     public static void onChatMessage(String msg) {
         if (!DEVICE_COMPLETE.matcher(msg).find()) return;
-        // Require SS itself to have reached 5/5 (block-scan signal) AND a
-        // player physically inside the SS box at chat time. Both gates must
-        // pass to rule out terminals/levers firing the same chat line.
         if (solutionTotal < 5) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -226,13 +218,6 @@ public class SimonSaysTracker {
         return true;
     }
 
-    private static final ScheduledExecutorService PARTY_SCHEDULER =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "System22-PartyChat");
-                t.setDaemon(true);
-                return t;
-            });
-
     private static void sendPartyChat(Minecraft mc, String message) {
         if (mc.player == null || message.isBlank()) return;
         long delayMs = ThreadLocalRandom.current().nextLong(50, 251);
@@ -240,7 +225,7 @@ public class SimonSaysTracker {
             String trimmed = line.trim();
             if (trimmed.isEmpty()) continue;
             String text = "pc " + trimmed;
-            PARTY_SCHEDULER.schedule(() -> mc.execute(() -> {
+            Background.SCHEDULER.schedule(() -> mc.execute(() -> {
                 if (mc.player != null) mc.player.connection.sendCommand(text);
             }), delayMs, TimeUnit.MILLISECONDS);
             delayMs += ThreadLocalRandom.current().nextLong(120, 261);

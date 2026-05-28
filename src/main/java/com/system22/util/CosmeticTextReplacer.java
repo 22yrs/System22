@@ -131,10 +131,6 @@ public class CosmeticTextReplacer {
         return Math.round(a + (b - a) * f);
     }
 
-    public static String handleString(String text) {
-        return text;
-    }
-
     public static Component handleComponent(Component component) {
         String ign = activeIgn();
         if (ign == null || component == null) return component;

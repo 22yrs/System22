@@ -99,9 +99,6 @@ public class PetSwapTitleConfigScreen extends Screen {
         rows.add(Row.action("Test Sound",
                 PetSwapTitle::playConfiguredSound,
                 () -> DataStore.settings.petSwapTitleSound));
-        rows.add(Row.action("Open HUD Editor",
-                () -> Minecraft.getInstance().setScreen(new HudEditScreen(this)),
-                null));
     }
 
     private void ensureSoundIds() {
@@ -169,7 +166,7 @@ public class PetSwapTitleConfigScreen extends Screen {
 
     private void recomputeLayout() {
         List<Row> v = visibleRows();
-        panelH = TITLE_H + PAD + v.size() * ROW_H + PAD + BTN_H + PAD;
+        panelH = TITLE_H + PAD + v.size() * ROW_H + PAD + BTN_H + PAD + BTN_H + PAD;
         px = (width  - W) / 2;
         py = (height - panelH) / 2;
     }
@@ -189,7 +186,7 @@ public class PetSwapTitleConfigScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// pet swap title", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Pet Swap Title", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
@@ -240,7 +237,6 @@ public class PetSwapTitleConfigScreen extends Screen {
                 g.drawString(font, s, sx, textY, hov ? ACC : C_VAL_ON, false);
                 if (hov) g.fill(px + VAL_X, ry + ROW_H - 2, px + VAL_X + VAL_W, ry + ROW_H - 1, ACC);
             } else if (r.type == Row.Type.SOUND) {
-                // Render an EditBox in the val area; position it freshly each frame.
                 int bx = px + VAL_X;
                 int bw = VAL_W;
                 int bh = ROW_H - 4;
@@ -258,8 +254,10 @@ public class PetSwapTitleConfigScreen extends Screen {
             }
         }
 
-        int btnY = py + panelH - PAD - BTN_H;
-        drawButton(g, px + PAD, btnY, W - 2 * PAD, BTN_H, "Done", mx, my);
+        int doneY = py + panelH - PAD - BTN_H;
+        int hudY  = doneY - PAD - BTN_H;
+        drawButton(g, px + PAD, hudY,  W - 2 * PAD, BTN_H, "HUD Editor", mx, my);
+        drawButton(g, px + PAD, doneY, W - 2 * PAD, BTN_H, "Done",       mx, my);
 
         if (soundBox != null && soundBox.isFocused() && !dropdown.isEmpty() && soundRowY > 0) {
             int dx = px + LABEL_X;
@@ -358,7 +356,6 @@ public class PetSwapTitleConfigScreen extends Screen {
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) {
                 onClose(); return true;
             }
-            // Sound row: focus the EditBox when clicked (select-all so typing replaces)
             if (soundRowY > 0 && my >= soundRowY && my < soundRowY + ROW_H
                 && mx >= px + VAL_X && mx < px + VAL_X + VAL_W) {
                 if (soundBox != null) focusSoundBox();
@@ -400,9 +397,14 @@ public class PetSwapTitleConfigScreen extends Screen {
                     }
                 }
             }
-            int btnY = py + panelH - PAD - BTN_H;
-            if (my >= btnY && my < btnY + BTN_H && mx >= px + PAD && mx < px + W - PAD) {
-                onClose(); return true;
+            int doneY = py + panelH - PAD - BTN_H;
+            int hudY  = doneY - PAD - BTN_H;
+            if (mx >= px + PAD && mx < px + W - PAD) {
+                if (my >= hudY && my < hudY + BTN_H) {
+                    Minecraft.getInstance().setScreen(new HudEditScreen(this));
+                    return true;
+                }
+                if (my >= doneY && my < doneY + BTN_H) { onClose(); return true; }
             }
         }
         return super.mouseClicked(event, isDoubleClick);

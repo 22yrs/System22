@@ -1,4 +1,3 @@
-// credit to azuredclient
 package com.system22.gui;
 
 import com.system22.data.DataStore;
@@ -85,7 +84,7 @@ public class DeathMessageScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// death message", px + 54, py + (TITLE_H - 8) / 2, ACC_ORANGE, false);
+        g.drawString(font, "// Death Message", px + 54, py + (TITLE_H - 8) / 2, ACC_ORANGE, false);
 
         int fy = py + TITLE_H + PAD;
         g.drawString(font, "*", px + PAD,      fy + (FIELD_H - 8) / 2, ACC_ORANGE, false);

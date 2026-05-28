@@ -1,6 +1,6 @@
 package com.system22.mixin;
 
-import com.system22.feature.dungeon.render.M7BlockOverlay;
+import com.system22.feature.dev.M7BlockOverlay;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,6 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -17,6 +20,9 @@ import java.util.Map;
 @Pseudo
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.world.LevelSlice", remap = false)
 public class SodiumLevelSliceMixin {
+
+    private static final Logger LOG = LoggerFactory.getLogger("System22/SodiumLevelSliceMixin");
+    private static volatile boolean loggedFailure = false;
 
     private static volatile Field F_blockArrays;
     private static volatile Field F_originBlockX;
@@ -39,7 +45,10 @@ public class SodiumLevelSliceMixin {
 
             applyMap(blockArrays, originX, originY, originZ, volume, M7BlockOverlay.OVERRIDES);
         } catch (Throwable t) {
-            t.printStackTrace();
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOG.warn("[System22] M7 block overlay failed to apply: {}", t.toString());
+            }
         }
     }
 

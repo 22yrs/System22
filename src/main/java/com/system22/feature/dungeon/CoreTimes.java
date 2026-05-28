@@ -26,8 +26,6 @@ public class CoreTimes {
     private static final Pattern PARTY_LINE = Pattern.compile(
         "(\\w{2,16})(?: [^\\s()]+)? \\((Healer|Mage|Berserk|Berserker|Tank|Archer)\\b");
 
-    private static final Pattern COLOR_CODES = Pattern.compile("§.");
-
     private static final Pattern NECRON_RESET = Pattern.compile(
         "\\[BOSS] Necron: (Finally, I heard so much about you\\.|You went further than any human before).*");
 
@@ -134,7 +132,7 @@ public class CoreTimes {
         for (PlayerInfo info : conn.getOnlinePlayers()) {
             var disp = info.getTabListDisplayName();
             if (disp == null) continue;
-            String txt = COLOR_CODES.matcher(disp.getString()).replaceAll("");
+            String txt = ChatUtil.stripColor(disp.getString());
             Matcher m = PARTY_LINE.matcher(txt);
             if (!m.find()) continue;
             names.add(m.group(1));

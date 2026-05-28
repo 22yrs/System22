@@ -52,9 +52,8 @@ public class Runs {
     }
 
     private static void handleRuns(String ign, String floorArg, String replyTarget) {
-        // Kuudra
         if (floorArg != null && KUUDRA_ARG.matcher(floorArg).matches()) {
-            int tier = Character.getNumericValue(floorArg.charAt(1)) - 1; // t1=0, t5=4
+            int tier = Character.getNumericValue(floorArg.charAt(1)) - 1;
             String key = KUUDRA_KEYS[tier];
             String lbl = KUUDRA_LABELS[tier];
             PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
@@ -67,7 +66,6 @@ public class Runs {
             return;
         }
 
-        // Dungeons
         final String dng, fl, lbl;
         if (floorArg == null) {
             dng = "master_catacombs"; fl = "7"; lbl = "M7";
