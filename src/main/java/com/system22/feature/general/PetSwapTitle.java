@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -29,6 +30,9 @@ public class PetSwapTitle {
     private static int    currentColor   = 0xFFFFFFFF;
     private static long   displayUntilMs = 0L;
     private static long   fadeStartMs    = 0L;
+
+    private static String lastTriggerPlain = null;
+    private static long   lastTriggerMs    = 0L;
 
     public static final String[] SOUND_OPTIONS = {
         "minecraft:block.note_block.bit",
@@ -70,6 +74,11 @@ public class PetSwapTitle {
         if (autopet.find())   petName = autopet.group(2).trim();
         else if (swap.find()) petName = swap.group(1).trim();
         else return;
+
+        long triggerNow = System.currentTimeMillis();
+        if (plain.equals(lastTriggerPlain) && triggerNow - lastTriggerMs < 200L) return;
+        lastTriggerPlain = plain;
+        lastTriggerMs    = triggerNow;
 
         int color = DataStore.settings.petSwapTitleColor;
         if (DataStore.settings.petSwapTitleUseRarity) {
@@ -162,13 +171,12 @@ public class PetSwapTitle {
     }
 
     public static void playConfiguredSound() {
-        var player = Minecraft.getInstance().player;
-        if (player == null) return;
+        Minecraft mc = Minecraft.getInstance();
         SoundEvent sound = resolveSound(DataStore.settings.petSwapTitleSoundId);
         if (sound == null) sound = SoundEvents.NOTE_BLOCK_BIT.value();
         float vol   = Math.max(0f, Math.min(1f, DataStore.settings.petSwapTitleVolume));
         float pitch = Math.max(0.5f, Math.min(2.0f, DataStore.settings.petSwapTitlePitch));
-        player.playSound(sound, vol, pitch);
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, vol));
     }
 
     private static SoundEvent resolveSound(String id) {

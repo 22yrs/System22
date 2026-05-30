@@ -1,5 +1,6 @@
 package com.system22.client;
 
+import com.system22.command.OpenGuiCommand;
 import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -13,6 +14,7 @@ public final class ModKeybinds {
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("system22", "general"));
 
     public static KeyMapping PRACTICE_SS;
+    public static KeyMapping OPEN_GUI;
 
     private ModKeybinds() {
     }
@@ -22,9 +24,16 @@ public final class ModKeybinds {
             new KeyMapping("key.system22.practice_ss", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
         );
 
+        OPEN_GUI = KeyBindingHelper.registerKeyBinding(
+            new KeyMapping("key.system22.open_gui", GLFW.GLFW_KEY_RIGHT_CONTROL, CATEGORY)
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (PRACTICE_SS.consumeClick()) {
                 PracticeSimonSays.toggle();
+            }
+            while (OPEN_GUI.consumeClick()) {
+                OpenGuiCommand.openSettings();
             }
         });
     }

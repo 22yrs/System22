@@ -92,7 +92,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         rows.add(Row.slider("Solver Pitch",
                 () -> DataStore.settings.ssPracticeSolverPitch,
                 v -> DataStore.settings.ssPracticeSolverPitch = (float) v,
-                0.0, 1.0, 0.1, "",
+                0.5, 2.0, 0.1, "",
                 () -> DataStore.settings.ssPracticeSolverSound));
         rows.add(Row.action("Test Solver Sound",
                 PracticeSimonSays::playSolverSound,
@@ -111,7 +111,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         rows.add(Row.slider("Completion Pitch",
                 () -> DataStore.settings.ssPracticeCompletionPitch,
                 v -> DataStore.settings.ssPracticeCompletionPitch = (float) v,
-                0.0, 1.0, 0.1, "",
+                0.5, 2.0, 0.1, "",
                 () -> DataStore.settings.ssPracticeCompletionSound));
         rows.add(Row.action("Test Completion Sound",
                 PracticeSimonSays::playCompletionSound,
@@ -213,7 +213,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// Simon Says Practice", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Simon Says Practice", px + 54, py + (TITLE_H - 8) / 2, 0xFFFFB86C, false);
 
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {

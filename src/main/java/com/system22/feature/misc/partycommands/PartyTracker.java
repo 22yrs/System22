@@ -185,6 +185,10 @@ public final class PartyTracker {
         return self != null && partyLeader != null && partyLeader.equalsIgnoreCase(self);
     }
 
+    public static String getLeader() {
+        return partyLeader;
+    }
+
     public static String findMember(String partial) {
         if (partial == null) return null;
         synchronized (MEMBERS) {
@@ -192,6 +196,17 @@ public final class PartyTracker {
             for (String n : MEMBERS) if (n.toLowerCase().contains(partial.toLowerCase())) return n;
         }
         return partial;
+    }
+
+    /** All members matching the partial. Exact name match wins outright (returns just that one). */
+    public static List<String> findMembers(String partial) {
+        List<String> out = new ArrayList<>();
+        if (partial == null) return out;
+        synchronized (MEMBERS) {
+            for (String n : MEMBERS) if (n.equalsIgnoreCase(partial)) { out.add(n); return out; }
+            for (String n : MEMBERS) if (n.toLowerCase().contains(partial.toLowerCase())) out.add(n);
+        }
+        return out;
     }
 
     private static String selfName() {

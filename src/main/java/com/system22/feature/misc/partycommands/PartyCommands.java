@@ -20,40 +20,42 @@ public class PartyCommands {
             return;
         }
 
-        if (DataStore.settings.partyPrivateMessages) {
-            java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
-            if (wm.matches()) {
-                String ign = wm.group(1);
-                String msg = wm.group(2);
-                String normalized = "Party > " + ign + ": " + msg;
-                dispatch(normalized, ign);
-                return;
-            }
+        java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
+        if (wm.matches()) {
+            String ign = wm.group(1);
+            String msg = wm.group(2);
+            String normalized = "Party > " + ign + ": " + msg;
+            dispatch(normalized, ign, true);
+            return;
         }
 
-        if (!DataStore.settings.partyCommands) return;
         if (!text.contains("Party > ")) return;
-        dispatch(text, null);
+        dispatch(text, null, false);
     }
 
-    private static void dispatch(String text, String replyTarget) {
-        if (DataStore.settings.partyTime      && Clock.tryHandle(text, replyTarget))               return;
-        if (DataStore.settings.partyInstance  && Instances.tryHandle(text, replyTarget))            return;
-        if (DataStore.settings.partyAllInvite && AllInvite.tryHandle(text, replyTarget))            return;
-        if (DataStore.settings.partyDisband   && Disband.tryHandle(text, replyTarget))              return;
-        if (DataStore.settings.partyKick      && Kick.tryHandle(text, replyTarget))                 return;
-        if (DataStore.settings.partyInvite    && Invite.tryHandle(text, replyTarget))               return;
-        if (DataStore.settings.partyPb        && PersonalBest.tryHandle(text, replyTarget))         return;
-        if (DataStore.settings.partyStats     && DungeonStats.tryHandle(text, replyTarget))         return;
-        if (DataStore.settings.partyCata      && CatacombsLevel.tryHandle(text, replyTarget))       return;
-        if (DataStore.settings.partyRtc       && RunsTilCata.tryHandle(text, replyTarget))          return;
-        if (DataStore.settings.partyRtca      && RunsTilClassAverage.tryHandle(text, replyTarget))  return;
-        if (DataStore.settings.partySecrets   && Secrets.tryHandle(text, replyTarget))              return;
-        if (DataStore.settings.partyMp           && MagicPower.tryHandle(text, replyTarget))          return;
-        if (DataStore.settings.partyClassAverage && ClassAverage.tryHandle(text, replyTarget))       return;
-        if (DataStore.settings.partyRuns         && Runs.tryHandle(text, replyTarget))               return;
-        if (DataStore.settings.partyFps        && FPS.tryHandle(text, replyTarget))                  return;
-        if (DataStore.settings.partyTps        && TPS.tryHandle(text, replyTarget))                  return;
-        if (DataStore.settings.partyPing       && Ping.tryHandle(text, replyTarget))                 return;
+    private static boolean en(boolean priv, boolean partyFlag, boolean privFlag) {
+        return priv ? privFlag : partyFlag;
+    }
+
+    private static void dispatch(String text, String replyTarget, boolean priv) {
+        var s = DataStore.settings;
+        if (en(priv, s.partyTime,         s.privTime)         && Clock.tryHandle(text, replyTarget))               return;
+        if (en(priv, s.partyInstance,     s.privInstance)     && Instances.tryHandle(text, replyTarget))           return;
+        if (en(priv, s.partyAllInvite,    s.privAllInvite)    && AllInvite.tryHandle(text, replyTarget))           return;
+        if (en(priv, s.partyDisband,      s.privDisband)      && Disband.tryHandle(text, replyTarget))             return;
+        if (en(priv, s.partyKick,         s.privKick)         && Kick.tryHandle(text, replyTarget))                return;
+        if (en(priv, s.partyInvite,       s.privInvite)       && Invite.tryHandle(text, replyTarget))              return;
+        if (en(priv, s.partyPb,           s.privPb)           && PersonalBest.tryHandle(text, replyTarget))        return;
+        if (en(priv, s.partyStats,        s.privStats)        && DungeonStats.tryHandle(text, replyTarget))        return;
+        if (en(priv, s.partyCata,         s.privCata)         && CatacombsLevel.tryHandle(text, replyTarget))      return;
+        if (en(priv, s.partyRtc,          s.privRtc)          && RunsTilCata.tryHandle(text, replyTarget))         return;
+        if (en(priv, s.partyRtca,         s.privRtca)         && RunsTilClassAverage.tryHandle(text, replyTarget)) return;
+        if (en(priv, s.partySecrets,      s.privSecrets)      && Secrets.tryHandle(text, replyTarget))             return;
+        if (en(priv, s.partyMp,           s.privMp)           && MagicPower.tryHandle(text, replyTarget))          return;
+        if (en(priv, s.partyClassAverage, s.privClassAverage) && ClassAverage.tryHandle(text, replyTarget))        return;
+        if (en(priv, s.partyRuns,         s.privRuns)         && Runs.tryHandle(text, replyTarget))                return;
+        if (en(priv, s.partyFps,          s.privFps)          && FPS.tryHandle(text, replyTarget))                 return;
+        if (en(priv, s.partyTps,          s.privTps)          && TPS.tryHandle(text, replyTarget))                 return;
+        if (en(priv, s.partyPing,         s.privPing)         && Ping.tryHandle(text, replyTarget))                return;
     }
 }

@@ -126,7 +126,7 @@ public class ComposterConfigScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// Composter", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Composter", px + 54, py + (TITLE_H - 8) / 2, 0xFFFF79C6, false);
 
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
@@ -170,7 +170,7 @@ public class ComposterConfigScreen extends Screen {
                 String msg;
                 int color;
                 if (ms > 0) {
-                    msg = "Reminder message will appear in chat every " + TimeParseUtil.format(ms);
+                    msg = "Reminder message will appear in chat every " + TimeParseUtil.formatLong(ms);
                     color = C_INFO;
                 } else {
                     msg = "Invalid interval format (try: 30s, 1m, 1m 30s, 1h)";

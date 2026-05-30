@@ -19,7 +19,7 @@ public class PlayerInfoMixin {
 
     @Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
     private void system22$cosmeticTabName(CallbackInfoReturnable<Component> cir) {
-        if (CosmeticName.isOwner(getProfile().id()) && CosmeticName.isActive()) {
+        if (CosmeticName.isSelf(getProfile().id()) && CosmeticName.isActive()) {
             cir.setReturnValue(CosmeticTextReplacer.buildComponent(DataStore.settings.cosmeticNameText));
         }
     }

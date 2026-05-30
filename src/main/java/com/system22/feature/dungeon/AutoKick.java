@@ -71,7 +71,7 @@ public class AutoKick {
             DataStore.settings.kickList.put(uuid, ign);
             DataStore.saveSettings();
             Minecraft.getInstance().execute(() ->
-                ChatUtil.msg("§aAdded §e" + ign + " §ato auto-kick list."));
+                ChatUtil.msg("Added §e" + ign + " §ato the auto kick list."));
         });
     }
 

@@ -360,7 +360,7 @@ public class HudEditScreen extends Screen {
                     float s = Math.max(0.5f, Math.min(3.0f, DataStore.puzzleScale));
                     yield new Elem(0, "Puzzle Overlay", s,
                             (int) DataStore.puzzleX, (int) DataStore.puzzleY,
-                            (int)(PuzzleOverlay.PREVIEW_W * s), (int)(PuzzleOverlay.baseHeight(mc) * s));
+                            (int)(PuzzleOverlay.baseWidth(mc) * s), (int)(PuzzleOverlay.baseHeight(mc) * s));
                 }
                 case 1 -> {
                     float s = Math.max(0.5f, Math.min(3.0f, DataStore.clockScale));

@@ -80,7 +80,7 @@ public class ActionbarParser {
                 () -> s.abCustomDefense,    v -> s.abCustomDefense = v,
                 str -> str.substring(0, Math.max(0, str.length() - " Defense".length()))),
             new Stat("trueDefense", "True Defense", "§f69§f❂ True Defense",
-                null, "❈ True Defense", null,
+                null, "❂ True Defense", null,
                 () -> s.abHideTrueDefense,  v -> s.abHideTrueDefense = v,
                 () -> s.abCustomTrueDefense,v -> s.abCustomTrueDefense = v,
                 str -> str.substring(0, Math.max(0, str.length() - " True Defense".length()))),
@@ -181,6 +181,7 @@ public class ActionbarParser {
             if (mc.options.hideGui || mc.player == null) return;
             long now = System.currentTimeMillis();
             for (Stat st : STATS) {
+                if (st.id.equals("secrets")) continue;
                 if (!st.isCustom()) continue;
                 if (now - st.lastSeen > 1500L) continue;
                 drawStat(g, mc, st, st.hudTransform.apply(st.lastValue));

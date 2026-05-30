@@ -145,7 +145,7 @@ public class GyroWandConfigScreen extends Screen {
         drawCircle(g, px + 12, dy, 0xFFFF5F56);
         drawCircle(g, px + 26, dy, 0xFFFFBD2E);
         drawCircle(g, px + 40, dy, 0xFF27C93F);
-        g.drawString(font, "// Gyro Wand", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.drawString(font, "// Gyro Wand", px + 54, py + (TITLE_H - 8) / 2, 0xFF8BE9FD, false);
 
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {

@@ -7,10 +7,9 @@ import java.util.UUID;
 
 public class CosmeticName {
 
-    private static final UUID OWNER_UUID = UUID.fromString("785a29b3-94b2-4e66-9388-36dd7ffecc08");
-
-    public static boolean isOwner(UUID id) {
-        return id != null && OWNER_UUID.equals(id);
+    public static boolean isSelf(UUID id) {
+        if (id == null || Minecraft.getInstance().player == null) return false;
+        return id.equals(Minecraft.getInstance().player.getUUID());
     }
 
     public static boolean isActive() {
@@ -18,7 +17,6 @@ public class CosmeticName {
         if (!DataStore.settings.cosmeticName) return false;
         String t = DataStore.settings.cosmeticNameText;
         if (t == null || t.isEmpty()) return false;
-        Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && OWNER_UUID.equals(mc.player.getUUID());
+        return Minecraft.getInstance().player != null;
     }
 }

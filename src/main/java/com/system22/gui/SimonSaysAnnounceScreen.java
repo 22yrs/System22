@@ -83,14 +83,14 @@ public class SimonSaysAnnounceScreen extends Screen {
                     .setX(fieldX).setY(fy)
                     .setTextColor(0xFFD8D8D8)
                     .setCursorColor(0xFFFFFFFF)
-                    .setShowBackground(true)
+                    .setShowBackground(false)
                     .setShowDecorations(false)
                     .build(font, fieldW, FIELD_H, Component.empty());
             r.box.setCharacterLimit(250);
             r.box.setLineLimit(32);
             r.box.setValue(r.getMsg.get());
             r.box.setValueListener(s -> r.setMsg.accept(s));
-            addRenderableWidget(r.box);
+            addWidget(r.box);
         }
     }
 
@@ -134,6 +134,17 @@ public class SimonSaysAnnounceScreen extends Screen {
             if (togHov) {
                 g.fill(px + PAD + LABEL_W, ry + ROW_H - 2,
                        px + PAD + LABEL_W + TOGGLE_W, ry + ROW_H - 1, ACC_ORANGE);
+            }
+
+            if (on && r.box != null) {
+                int bx = r.box.getX(), by = r.box.getY(), bw = r.box.getWidth();
+                boolean focused = r.box.isFocused();
+                g.fill(bx, by, bx + bw, by + FIELD_H, 0xFF111111);
+                g.renderOutline(bx, by, bw, FIELD_H, focused ? ACC_ORANGE : C_BORDER);
+                if (r.box.getValue().isEmpty() && !focused) {
+                    g.drawString(font, "Enter message...", bx + 4, by + 4, 0xFF555555, false);
+                }
+                r.box.render(g, mx, my, delta);
             }
         }
 

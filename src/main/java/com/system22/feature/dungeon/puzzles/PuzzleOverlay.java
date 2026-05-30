@@ -15,7 +15,6 @@ import java.util.regex.Pattern;
 
 public class PuzzleOverlay {
 
-    public static final int PREVIEW_W           = 120;
     public static final int PREVIEW_LINES_COUNT = 5;
 
     private static final List<Component> FAKE_LINES = List.of(
@@ -76,6 +75,13 @@ public class PuzzleOverlay {
 
     public static int baseHeight(Minecraft mc) {
         return PREVIEW_LINES_COUNT * (mc.font.lineHeight + 2);
+    }
+
+    public static int baseWidth(Minecraft mc) {
+        List<Component> lines = puzzleLines.isEmpty() ? FAKE_LINES : puzzleLines;
+        int max = 0;
+        for (Component c : lines) max = Math.max(max, mc.font.width(c));
+        return max;
     }
 
     public static void renderForEdit(GuiGraphics gfx, Minecraft mc) {

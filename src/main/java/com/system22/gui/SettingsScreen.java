@@ -280,14 +280,6 @@ public class SettingsScreen extends Screen {
                 action("Configure Actionbar Customizer",
                     () -> Minecraft.getInstance().setScreen(new ActionbarParserConfigScreen(this)),
                     () -> DataStore.settings.actionbarParser, 1)
-            )),
-            new Section("hide absorption", List.of(
-                te("Hide Absorption Hearts",
-                    () -> DataStore.settings.hideAbsorption, v -> DataStore.settings.hideAbsorption = v)
-            )),
-            new Section("remove xp bar", List.of(
-                te("Remove XP Bar",
-                    () -> DataStore.settings.hideXpBar, v -> DataStore.settings.hideXpBar = v)
             ))
         );
 
@@ -400,80 +392,21 @@ public class SettingsScreen extends Screen {
             ))
         );
 
-        boolean isOwner = com.system22.util.CosmeticName.isOwner(
-            Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID());
         List<Section> miscBase = new ArrayList<>();
-        if (isOwner) {
-            miscBase.add(new Section("cosmetic name", List.of(
-                te("Cosmetic Name",
-                    () -> DataStore.settings.cosmeticName, v -> DataStore.settings.cosmeticName = v),
-                action("Configure Cosmetic Name",
-                    () -> Minecraft.getInstance().setScreen(new CosmeticNameScreen(this)),
-                    () -> DataStore.settings.cosmeticName, 1)
-            )));
-        }
+        miscBase.add(new Section("cosmetic name", List.of(
+            te("Cosmetic Name",
+                () -> DataStore.settings.cosmeticName, v -> DataStore.settings.cosmeticName = v),
+            action("Configure Cosmetic Name",
+                () -> Minecraft.getInstance().setScreen(new CosmeticNameScreen(this)),
+                () -> DataStore.settings.cosmeticName, 1)
+        )));
         miscBase.add(new Section("chat commands", List.of(
-                te("Chat Commands",
-                    () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
-                te("Party Commands",
-                    () -> DataStore.settings.partyCommands, v -> DataStore.settings.partyCommands = v,
-                    () -> DataStore.settings.chatCommands, 1),
-                te("Private Commands",
-                    () -> DataStore.settings.partyPrivateMessages, v -> DataStore.settings.partyPrivateMessages = v,
-                    () -> DataStore.settings.chatCommands, 1),
-                te("All Invite",
-                    () -> DataStore.settings.partyAllInvite, v -> DataStore.settings.partyAllInvite = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Disband",
-                    () -> DataStore.settings.partyDisband, v -> DataStore.settings.partyDisband = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Kick",
-                    () -> DataStore.settings.partyKick, v -> DataStore.settings.partyKick = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("FPS",
-                    () -> DataStore.settings.partyFps, v -> DataStore.settings.partyFps = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("TPS",
-                    () -> DataStore.settings.partyTps, v -> DataStore.settings.partyTps = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Ping",
-                    () -> DataStore.settings.partyPing, v -> DataStore.settings.partyPing = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Instance Commands",
-                    () -> DataStore.settings.partyInstance, v -> DataStore.settings.partyInstance = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Invite",
-                    () -> DataStore.settings.partyInvite, v -> DataStore.settings.partyInvite = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Time / Clock",
-                    () -> DataStore.settings.partyTime, v -> DataStore.settings.partyTime = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Personal Best",
-                    () -> DataStore.settings.partyPb, v -> DataStore.settings.partyPb = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Stats",
-                    () -> DataStore.settings.partyStats, v -> DataStore.settings.partyStats = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Runs Til Class Average",
-                    () -> DataStore.settings.partyRtca, v -> DataStore.settings.partyRtca = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Cata Level",
-                    () -> DataStore.settings.partyCata, v -> DataStore.settings.partyCata = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Runs Til Cata",
-                    () -> DataStore.settings.partyRtc, v -> DataStore.settings.partyRtc = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Secrets",
-                    () -> DataStore.settings.partySecrets, v -> DataStore.settings.partySecrets = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Magic Power",
-                    () -> DataStore.settings.partyMp, v -> DataStore.settings.partyMp = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2),
-                te("Runs",
-                    () -> DataStore.settings.partyRuns, v -> DataStore.settings.partyRuns = v,
-                    () -> DataStore.settings.chatCommands && (DataStore.settings.partyCommands || DataStore.settings.partyPrivateMessages), 2)
-            ))
-        );
+            te("Chat Commands",
+                () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
+            action("Configure Chat Commands",
+                () -> Minecraft.getInstance().setScreen(new ChatCommandsConfigScreen(this)),
+                () -> DataStore.settings.chatCommands, 1)
+        )));
 
         List<Section> dev = List.of(
             new Section("composter", List.of(

@@ -74,6 +74,10 @@ public class PartyUtil {
     private static final String PROXY_URL = "https://system22-auth.22yrs.workers.dev/hypixel/profiles?uuid=";
 
     public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
+        fetchProfiles(ign, replyTarget, onMember, false);
+    }
+
+    private static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember, boolean retried) {
         String token = Whitelist.getTokenB64();
         if (token == null) {
             mc(() -> ChatUtil.msg("§cNot whitelisted for API access."));
@@ -102,7 +106,19 @@ public class PartyUtil {
             })
             .thenAccept(parts -> {
                 int code = Integer.parseInt(parts[1]);
-                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft")); return; }
+                if (code == 401) {
+                    if (!retried) {
+                        Background.SCHEDULER.execute(() -> {
+                            if (Whitelist.refreshNow())
+                                fetchProfiles(ign, replyTarget, onMember, true);
+                            else
+                                mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft"));
+                        });
+                    } else {
+                        mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft"));
+                    }
+                    return;
+                }
                 if (code == 403) { mc(() -> ChatUtil.msg("§cNot whitelisted for API access.")); return; }
                 if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
                 JsonObject member = getMember(parts[2], parts[0]);

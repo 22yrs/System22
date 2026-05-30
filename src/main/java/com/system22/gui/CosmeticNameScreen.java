@@ -32,6 +32,14 @@ public class CosmeticNameScreen extends Screen {
     private static final int PREVIEW_H    = 12;
     private static final int GRADIENT_BOX_H = 11 * 9;
 
+    private static final int PRESET_HEADER_H  = 16;
+    private static final int PRESET_ROW_H     = 13;
+    private static final int PRESET_VISIBLE   = 5;
+    private static final int PRESETS_VIEW_H   = PRESET_ROW_H * PRESET_VISIBLE;
+    private static final int PRESET_GAP       = 4;
+    private static final int SAVE_BTN_W       = 96;
+    private static final int PRESET_X_W       = 11;
+
     private static final Object[][] COLOR_CODES = {
         {'0', "Black",        0xFF000000}, {'1', "Dark Blue",    0xFF0000AA},
         {'2', "Dark Green",   0xFF00AA00}, {'3', "Dark Aqua",    0xFF00AAAA},
@@ -55,6 +63,7 @@ public class CosmeticNameScreen extends Screen {
     private final Screen parent;
     private int px, py, panelH;
     private EditBox box;
+    private int presetScroll = 0;
 
     public CosmeticNameScreen(Screen parent) {
         super(Component.literal("Cosmetic Name"));
@@ -70,8 +79,10 @@ public class CosmeticNameScreen extends Screen {
         int formatRows = (FORMAT_CODES.length + 1) / 2;
         int legendH    = (colorRows + formatRows + 1) * LEGEND_ROW_H + PAD;
 
+        int presetsSectionH = PRESET_HEADER_H + PRESET_GAP + PRESETS_VIEW_H + PAD;
+
         panelH = TITLE_H + PAD + FIELD_H + PAD + PREVIEW_H + PAD + legendH + PAD
-               + GRADIENT_BOX_H + PAD + BTN_H + PAD + BTN_H + PAD;
+               + GRADIENT_BOX_H + PAD + presetsSectionH + BTN_H + PAD + BTN_H + PAD;
         px = (width  - W) / 2;
         py = (height - panelH) / 2;
 
@@ -81,11 +92,11 @@ public class CosmeticNameScreen extends Screen {
 
         box = new EditBox(font, fieldX, fy, fieldW, FIELD_H, Component.empty());
         box.setMaxLength(64);
-        box.setBordered(true);
+        box.setBordered(false);
         box.setHint(Component.literal("e.g. &l&#90e0ef,&#2234a822yrs"));
         box.setValue(DataStore.settings.cosmeticNameText == null ? "" : DataStore.settings.cosmeticNameText);
         box.setResponder(s -> DataStore.settings.cosmeticNameText = s);
-        addRenderableWidget(box);
+        addWidget(box);
     }
 
     private final OpenAnim openAnim = new OpenAnim();
@@ -117,6 +128,18 @@ public class CosmeticNameScreen extends Screen {
         int fy = py + TITLE_H + PAD;
         g.drawString(font, "*",    px + PAD,      fy + (FIELD_H - 8) / 2, ACC,     false);
         g.drawString(font, "Name", px + PAD + 10, fy + (FIELD_H - 8) / 2, ACC_KEY, false);
+
+        if (box != null) {
+            int fieldX = px + PAD + LABEL_W;
+            int fieldW = W - PAD - 8 - (fieldX - px);
+            boolean focused = box.isFocused();
+            g.fill(fieldX, fy, fieldX + fieldW, fy + FIELD_H, 0xFF111111);
+            g.renderOutline(fieldX, fy, fieldW, FIELD_H, focused ? ACC : C_BORDER);
+            box.setX(fieldX + 4);
+            box.setY(fy + (FIELD_H - 8) / 2);
+            box.setWidth(fieldW - 8);
+            box.render(g, mx, my, delta);
+        }
 
         int previewY = fy + FIELD_H + PAD;
         g.drawString(font, "Preview:", px + PAD, previewY + (PREVIEW_H - 8) / 2, C_HINT, false);
@@ -185,6 +208,8 @@ public class CosmeticNameScreen extends Screen {
         g.drawString(font, "§c§lDo Not Add Spaces!",
             px + PAD, gradY + LEGEND_ROW_H * (rules.length + 2), C_HINT, false);
 
+        renderPresets(g, mx, my);
+
         int btnW   = W - 2 * PAD;
         int resetY = py + panelH - PAD - BTN_H * 2 - PAD;
         drawButton(g, px + PAD, resetY, btnW, BTN_H, "Reset", mx, my);
@@ -193,6 +218,67 @@ public class CosmeticNameScreen extends Screen {
 
         openAnim.pop(g);
         super.render(g, mx, my, delta);
+    }
+
+    private int presetsResetY()      { return py + panelH - PAD - BTN_H * 2 - PAD; }
+    private int presetsViewBottom()  { return presetsResetY() - PAD; }
+    private int presetsViewTop()     { return presetsViewBottom() - PRESETS_VIEW_H; }
+    private int presetsHeaderY()     { return presetsViewTop() - PRESET_GAP - PRESET_HEADER_H; }
+    private int saveBtnX()           { return px + W - PAD - SAVE_BTN_W; }
+
+    private int maxPresetScroll() {
+        int n = DataStore.settings.cosmeticNamePresets.size();
+        return Math.max(0, n * PRESET_ROW_H - PRESETS_VIEW_H);
+    }
+
+    private void renderPresets(GuiGraphics g, int mx, int my) {
+        java.util.List<String> presets = DataStore.settings.cosmeticNamePresets;
+        presetScroll = Math.max(0, Math.min(presetScroll, maxPresetScroll()));
+
+        int headerY  = presetsHeaderY();
+        int viewTop  = presetsViewTop();
+        int viewBot  = presetsViewBottom();
+        int viewX    = px + PAD;
+        int viewR    = px + W - PAD;
+
+        g.drawString(font, "Saved Presets", viewX, headerY + (PRESET_HEADER_H - 8) / 2, ACC_KEY, false);
+        drawButton(g, saveBtnX(), headerY, SAVE_BTN_W, BTN_H, "+ Save Current", mx, my);
+
+        GuiUtil.fillRounded(g, viewX, viewTop, viewR, viewBot, 4, 0xFF111111);
+        g.renderOutline(viewX, viewTop, viewR - viewX, viewBot - viewTop, C_BORDER);
+
+        if (presets.isEmpty()) {
+            String hint = "Type a name above, then click Save.";
+            int tw = font.width(hint);
+            g.drawString(font, hint, viewX + (viewR - viewX - tw) / 2,
+                viewTop + (PRESETS_VIEW_H - 8) / 2, C_HINT, false);
+            return;
+        }
+
+        g.enableScissor(viewX, viewTop, viewR, viewBot);
+        com.system22.util.CosmeticTextReplacer.setSuppressed(true);
+        try {
+            for (int i = 0; i < presets.size(); i++) {
+                int rowY = viewTop + i * PRESET_ROW_H - presetScroll;
+                if (rowY + PRESET_ROW_H <= viewTop || rowY >= viewBot) continue;
+
+                int xBtnX = viewR - PRESET_X_W - 2;
+                boolean rowHov = mx >= viewX && mx < xBtnX && my >= rowY && my < rowY + PRESET_ROW_H
+                              && my >= viewTop && my < viewBot;
+                boolean xHov   = mx >= xBtnX && mx < xBtnX + PRESET_X_W && my >= rowY && my < rowY + PRESET_ROW_H
+                              && my >= viewTop && my < viewBot;
+                if (rowHov) g.fill(viewX + 1, rowY, xBtnX, rowY + PRESET_ROW_H, 0xFF1A1A1A);
+
+                Component rendered = com.system22.util.CosmeticTextReplacer.buildComponent(presets.get(i));
+                g.drawString(font, rendered, viewX + 5, rowY + (PRESET_ROW_H - 8) / 2, 0xFFFFFFFF, false);
+
+                g.drawString(font, "x", xBtnX + 4, rowY + (PRESET_ROW_H - 8) / 2,
+                    xHov ? 0xFFFF5555 : C_HINT, false);
+            }
+        } finally {
+            com.system22.util.CosmeticTextReplacer.setSuppressed(false);
+            g.disableScissor();
+        }
     }
 
     private void drawColorEntry(GuiGraphics g, int x, int y, Object[] entry) {
@@ -233,6 +319,43 @@ public class CosmeticNameScreen extends Screen {
             if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
             if (mx < px || mx >= px + W || my < py || my >= py + panelH) { onClose(); return true; }
 
+            java.util.List<String> presets = DataStore.settings.cosmeticNamePresets;
+
+            int headerY = presetsHeaderY();
+            if (mx >= saveBtnX() && mx < saveBtnX() + SAVE_BTN_W && my >= headerY && my < headerY + BTN_H) {
+                String cur = DataStore.settings.cosmeticNameText;
+                if (cur != null && !cur.trim().isEmpty() && !presets.contains(cur)) {
+                    presets.add(cur);
+                    DataStore.saveSettings();
+                    presetScroll = maxPresetScroll();
+                }
+                return true;
+            }
+
+            int viewTop = presetsViewTop();
+            int viewBot = presetsViewBottom();
+            int viewX   = px + PAD;
+            int viewR   = px + W - PAD;
+            if (mx >= viewX && mx < viewR && my >= viewTop && my < viewBot && !presets.isEmpty()) {
+                int xBtnX = viewR - PRESET_X_W - 2;
+                for (int i = 0; i < presets.size(); i++) {
+                    int rowY = viewTop + i * PRESET_ROW_H - presetScroll;
+                    if (my < rowY || my >= rowY + PRESET_ROW_H) continue;
+                    if (mx >= xBtnX) {
+                        presets.remove(i);
+                        DataStore.saveSettings();
+                        presetScroll = Math.max(0, Math.min(presetScroll, maxPresetScroll()));
+                    } else {
+                        String val = presets.get(i);
+                        DataStore.settings.cosmeticNameText = val;
+                        if (box != null) box.setValue(val);
+                        DataStore.saveSettings();
+                    }
+                    return true;
+                }
+                return true;
+            }
+
             int btnW   = W - 2 * PAD;
             int resetY = py + panelH - PAD - BTN_H * 2 - PAD;
             if (mx >= px + PAD && mx < px + PAD + btnW && my >= resetY && my < resetY + BTN_H) {
@@ -247,6 +370,15 @@ public class CosmeticNameScreen extends Screen {
             }
         }
         return super.mouseClicked(event, isDoubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (mx >= px + PAD && mx < px + W - PAD && my >= presetsViewTop() && my < presetsViewBottom()) {
+            presetScroll = Math.max(0, Math.min(maxPresetScroll(), presetScroll - (int) (sy * PRESET_ROW_H)));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sx, sy);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.data.DataStore;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
@@ -22,20 +23,20 @@ public class GuiTitleMixin {
             TerminalTracker.onSubtitle(text);
             TerminalSplits.onSubtitle(text);
             SimonSaysTracker.onSubtitle(text);
-            ci.cancel();
+            if (DataStore.settings.terminalTracker) ci.cancel();
         }
     }
 
     @Inject(method = "setTitle", at = @At("HEAD"), cancellable = true)
     private void onSetTitle(Component component, CallbackInfo ci) {
-        if (TerminalTracker.inGoldorPhase) {
+        if (TerminalTracker.inGoldorPhase && DataStore.settings.terminalTracker) {
             ci.cancel();
         }
     }
 
     @Inject(method = "renderTitle", at = @At("HEAD"), cancellable = true)
     private void onRenderTitle(GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (TerminalTracker.inGoldorPhase) {
+        if (TerminalTracker.inGoldorPhase && DataStore.settings.terminalTracker) {
             ci.cancel();
         }
     }

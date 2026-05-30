@@ -58,6 +58,8 @@ public class DungeonSplits {
     private static Boolean bladeLoaded;
     private static Object  bladeComponent;
     private static Method  bladeGetX, bladeGetY, bladeGetScale, bladeGetWidth;
+    private static Method  bladeIsEnabled;
+    private static Field   bladeEnabledField;
     private static Field   phaseSplits;
     private static Field   bladeOnlyActiveField;
     private static Field   bladeIncludesTotalTimeField;
@@ -92,6 +94,15 @@ public class DungeonSplits {
             bladeGetY     = hud.getMethod("getScaledY");
             bladeGetScale = hud.getMethod("getScale");
             bladeGetWidth = hud.getMethod("getWidth");
+
+            for (String cand : new String[]{"isEnabled", "getEnabled", "enabled"}) {
+                try { bladeIsEnabled = hud.getMethod(cand); break; } catch (Exception ignored) {}
+            }
+            if (bladeIsEnabled == null) {
+                for (String cand : new String[]{"enabled", "isEnabled"}) {
+                    try { bladeEnabledField = hud.getDeclaredField(cand); bladeEnabledField.setAccessible(true); break; } catch (Exception ignored) {}
+                }
+            }
 
             phaseSplits = phase.getDeclaredField("currentSplits"); phaseSplits.setAccessible(true);
 
@@ -135,6 +146,16 @@ public class DungeonSplits {
             bladeLoaded = false;
         }
         return bladeLoaded;
+    }
+
+    /** Whether Blade's own split timer HUD is enabled. If Blade exposes no enabled
+     *  flag, assume enabled so behavior is unchanged. */
+    private static boolean bladeSplitsEnabled() {
+        try {
+            if (bladeIsEnabled != null) return (boolean) bladeIsEnabled.invoke(bladeComponent);
+            if (bladeEnabledField != null) return bladeEnabledField.getBoolean(bladeComponent);
+        } catch (Exception ignored) {}
+        return true;
     }
 
     private static void updateCache() {
@@ -324,6 +345,7 @@ public class DungeonSplits {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.dungeonSplits || !runActive) return;
             if (!ensureBlade()) return;
+            if (!bladeSplitsEnabled()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             render(g, mc);

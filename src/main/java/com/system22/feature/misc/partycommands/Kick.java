@@ -2,6 +2,7 @@ package com.system22.feature.misc.partycommands;
 
 import net.minecraft.client.Minecraft;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,9 +21,21 @@ public class Kick {
         String arg    = m.group(2);
         String self   = selfName();
 
-        String target = (arg != null && !arg.isBlank())
-            ? PartyTracker.findMember(arg)
-            : sender;
+        String target;
+        if (arg != null && !arg.isBlank()) {
+            List<String> matches = PartyTracker.findMembers(arg);
+            if (matches.isEmpty()) {
+                target = arg;
+            } else {
+                String leader = PartyTracker.getLeader();
+                matches.removeIf(n -> (self   != null && n.equalsIgnoreCase(self))
+                                   || (leader != null && n.equalsIgnoreCase(leader)));
+                if (matches.isEmpty()) return true;
+                target = matches.get(0);
+            }
+        } else {
+            target = sender;
+        }
 
         if (target == null || target.isBlank()) return true;
         if (self != null && target.equalsIgnoreCase(self)) return true;

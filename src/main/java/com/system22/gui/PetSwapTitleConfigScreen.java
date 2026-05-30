@@ -94,7 +94,7 @@ public class PetSwapTitleConfigScreen extends Screen {
         rows.add(Row.slider("Pitch",
                 () -> DataStore.settings.petSwapTitlePitch,
                 v -> DataStore.settings.petSwapTitlePitch = (float) v,
-                0.0, 1.0, 0.1, "",
+                0.5, 2.0, 0.1, "",
                 () -> DataStore.settings.petSwapTitleSound));
         rows.add(Row.action("Test Sound",
                 PetSwapTitle::playConfiguredSound,

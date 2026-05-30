@@ -1,5 +1,6 @@
 package com.system22.auth;
 
+import com.system22.util.Background;
 import net.minecraft.client.Minecraft;
 
 import java.net.URI;
@@ -14,6 +15,8 @@ import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,10 +31,13 @@ public final class Whitelist {
             0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x21, 0x00
     };
 
+    private static final long REFRESH_LEAD_MS = 10 * 60 * 1000L;
+
     private static final AtomicReference<Boolean> state = new AtomicReference<>(null);
     private static final AtomicReference<Boolean> devState = new AtomicReference<>(null);
     private static final AtomicReference<String> tokenJson = new AtomicReference<>(null);
     private static volatile boolean checkStarted = false;
+    private static volatile ScheduledFuture<?> refreshTask;
 
     private Whitelist() {}
 
@@ -49,14 +55,7 @@ public final class Whitelist {
         if (checkStarted) return;
         checkStarted = true;
 
-        UUID profileId;
-        try {
-            profileId = Minecraft.getInstance().getUser().getProfileId();
-        } catch (Throwable t) {
-            profileId = null;
-        }
-        final String uuid = profileId == null ? null : profileId.toString().replace("-", "").toLowerCase();
-
+        final String uuid = currentUuid();
         if (uuid == null) {
             state.set(false);
             return;
@@ -65,6 +64,36 @@ public final class Whitelist {
         Thread t = new Thread(() -> doRemoteCheck(uuid), "system22-auth-check");
         t.setDaemon(true);
         t.start();
+    }
+
+    /**
+     * Synchronously re-fetches a fresh token. Safe to call from any background thread
+     * (blocks on a network round-trip). Returns true if the refreshed token is allowed.
+     */
+    public static boolean refreshNow() {
+        String uuid = currentUuid();
+        if (uuid == null) return false;
+        doRemoteCheck(uuid);
+        return Boolean.TRUE.equals(state.get());
+    }
+
+    private static String currentUuid() {
+        UUID profileId;
+        try {
+            profileId = Minecraft.getInstance().getUser().getProfileId();
+        } catch (Throwable t) {
+            profileId = null;
+        }
+        return profileId == null ? null : profileId.toString().replace("-", "").toLowerCase();
+    }
+
+    private static synchronized void scheduleProactiveRefresh(long expiresAt) {
+        if (refreshTask != null) refreshTask.cancel(false);
+        long delay = Math.max(1000L, expiresAt - System.currentTimeMillis() - REFRESH_LEAD_MS);
+        final String uuid = currentUuid();
+        if (uuid == null) return;
+        refreshTask = Background.SCHEDULER.schedule(
+            () -> doRemoteCheck(uuid), delay, TimeUnit.MILLISECONDS);
     }
 
     private static void doRemoteCheck(String uuid) {
@@ -85,6 +114,7 @@ public final class Whitelist {
             state.set(d.allowed);
             devState.set(d.dev);
             tokenJson.set(resp.body());
+            scheduleProactiveRefresh(d.expiresAt);
         } catch (Throwable ignored) {
         }
     }

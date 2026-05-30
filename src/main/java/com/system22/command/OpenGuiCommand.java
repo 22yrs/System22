@@ -5,6 +5,7 @@ import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import com.system22.feature.dev.WaypointTest;
 import com.system22.gui.AutoKickScreen;
+import com.system22.gui.HudEditScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -17,8 +18,11 @@ public class OpenGuiCommand {
 
     private static volatile boolean pending         = false;
     private static volatile boolean pendingAutoKick = false;
+    private static volatile boolean pendingHud      = false;
 
     public static void openAutoKick() { pendingAutoKick = true; }
+    public static void openSettings() { pending = true; }
+    public static void openHud()      { pendingHud = true; }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (String alias : new String[]{"s22", "system22"})
@@ -52,6 +56,11 @@ public class OpenGuiCommand {
                     DevMode.toggle();
                     return false;
                 }
+
+                if (restL.equals("hud")) {
+                    pendingHud = true;
+                    return false;
+                }
             }
 
             pending = true;
@@ -65,6 +74,11 @@ public class OpenGuiCommand {
             if (pendingAutoKick) {
                 pendingAutoKick = false;
                 client.setScreen(new AutoKickScreen(client.screen));
+                return;
+            }
+            if (pendingHud) {
+                pendingHud = false;
+                client.setScreen(new HudEditScreen(client.screen));
                 return;
             }
             if (!pending) return;

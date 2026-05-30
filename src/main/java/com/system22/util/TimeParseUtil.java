@@ -7,11 +7,17 @@ public class TimeParseUtil {
 
     private static final Pattern TOKEN = Pattern.compile(
             "(\\d+)\\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)");
+    private static final Pattern BARE_NUMBER = Pattern.compile("\\d+");
 
     public static long parseToMs(String input) {
         if (input == null) return -1;
         String s = input.toLowerCase().trim();
         if (s.isEmpty()) return -1;
+
+        if (BARE_NUMBER.matcher(s).matches()) {
+            long n = Long.parseLong(s);
+            return n > 0 ? n * 60_000L : -1;
+        }
 
         Matcher m = TOKEN.matcher(s);
         long total = 0;
@@ -45,6 +51,19 @@ public class TimeParseUtil {
         if (h  > 0) sb.append(h).append("h");
         if (mi > 0) { if (sb.length() > 0) sb.append(' '); sb.append(mi).append("m"); }
         if (se > 0) { if (sb.length() > 0) sb.append(' '); sb.append(se).append("s"); }
+        return sb.toString();
+    }
+
+    public static String formatLong(long ms) {
+        if (ms <= 0) return "0 seconds";
+        long s = ms / 1000;
+        long h = s / 3600;
+        long mi = (s % 3600) / 60;
+        long se = s % 60;
+        StringBuilder sb = new StringBuilder();
+        if (h  > 0) sb.append(h).append(h  == 1 ? " hour"   : " hours");
+        if (mi > 0) { if (sb.length() > 0) sb.append(' '); sb.append(mi).append(mi == 1 ? " minute" : " minutes"); }
+        if (se > 0) { if (sb.length() > 0) sb.append(' '); sb.append(se).append(se == 1 ? " second" : " seconds"); }
         return sb.toString();
     }
 }

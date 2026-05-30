@@ -1,6 +1,8 @@
 package com.system22.data;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class Settings {
@@ -46,8 +48,28 @@ public class Settings {
     public boolean partyRuns           = false;
     public boolean partyPrivateMessages = false;
 
+    public boolean privTime         = false;
+    public boolean privInstance     = false;
+    public boolean privAllInvite    = false;
+    public boolean privDisband      = false;
+    public boolean privKick         = false;
+    public boolean privFps          = false;
+    public boolean privTps          = false;
+    public boolean privPing         = false;
+    public boolean privInvite       = false;
+    public boolean privPb           = false;
+    public boolean privStats        = false;
+    public boolean privRtca         = false;
+    public boolean privCata         = false;
+    public boolean privRtc          = false;
+    public boolean privSecrets      = false;
+    public boolean privMp           = false;
+    public boolean privClassAverage = false;
+    public boolean privRuns         = false;
+
     public boolean cosmeticName     = false;
     public String  cosmeticNameText = "";
+    public List<String> cosmeticNamePresets = new ArrayList<>();
 
     public boolean devMode = false;
 

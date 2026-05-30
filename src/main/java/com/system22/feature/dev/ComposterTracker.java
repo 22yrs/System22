@@ -27,20 +27,20 @@ public class ComposterTracker {
     private static final float SEEDS_PER_BOX = 25_600f;
     private static final float FUEL_PER_OIL  = 20_000f;
 
-    private static final long ALERT_INTERVAL     = 60_000L;
     private static final long OPENED_COOLDOWN_MS = 10 * 60 * 1_000L;
+    private static final long DEFAULT_REMINDER_MS = 5 * 60 * 1_000L;
     private static final long GFS_GARDEN_DELAY   = 4_000L;
 
     private static final int[]    ROMAN_VALS = {10, 9, 5, 4, 1};
     private static final String[] ROMAN_SYMS = {"X", "IX", "V", "IV", "I"};
 
-    private static boolean onGarden         = false;
-    private static boolean wasComposterOpen = false;
-    private static boolean shownThisOpen    = false;
-    private static float   lastKnownOM      = -1f;
-    private static float   lastKnownFuel    = -1f;
-    private static long    lastAlertMs      = 0L;
-    private static long    lastOpenedMsgMs  = 0L;
+    private static boolean onGarden             = false;
+    private static boolean wasComposterOpen     = false;
+    private static boolean shownThisOpen        = false;
+    private static boolean upgradeScreenScanned = false;
+    private static float   lastKnownOM          = -1f;
+    private static float   lastKnownFuel        = -1f;
+    private static long    lastOpenedMsgMs      = 0L;
     private static long    gardenEnteredAt  = 0L;
     private static long    lastReminderMs   = 0L;
     private static int     tick             = 0;
@@ -56,7 +56,6 @@ public class ComposterTracker {
                 if (nowOnGarden && !onGarden) gardenEnteredAt = System.currentTimeMillis();
                 if (!nowOnGarden) wasComposterOpen = false;
                 onGarden = nowOnGarden;
-                checkEmptyAlert();
                 checkReminder();
             }
 
@@ -67,12 +66,13 @@ public class ComposterTracker {
     public static void onDisconnect() { onWorldLoad(); }
 
     public static void onWorldLoad() {
-        wasComposterOpen = false;
-        shownThisOpen    = false;
-        lastKnownOM      = -1f;
-        lastKnownFuel    = -1f;
-        gardenEnteredAt  = 0L;
-        lastReminderMs   = System.currentTimeMillis();
+        wasComposterOpen     = false;
+        shownThisOpen        = false;
+        upgradeScreenScanned = false;
+        lastKnownOM          = -1f;
+        lastKnownFuel        = -1f;
+        gardenEnteredAt      = 0L;
+        lastReminderMs       = System.currentTimeMillis();
     }
 
     private static double omDrainPerSec(int speedTier, int costTier) {
@@ -98,8 +98,9 @@ public class ComposterTracker {
 
     private static void checkContainer(Minecraft mc) {
         if (mc.player == null || mc.screen == null) {
-            wasComposterOpen = false;
-            shownThisOpen    = false;
+            wasComposterOpen     = false;
+            shownThisOpen        = false;
+            upgradeScreenScanned = false;
             return;
         }
 
@@ -107,18 +108,22 @@ public class ComposterTracker {
 
         if (title.equals("Composter Upgrades")) {
             wasComposterOpen = false;
-            if (!shownThisOpen) {
-                shownThisOpen = true;
+            if (!upgradeScreenScanned) {
+                upgradeScreenScanned = true;
+                shownThisOpen        = false;
                 scanUpgrades(mc.player.containerMenu);
             }
             return;
         }
 
         if (!title.contains("Composter")) {
-            wasComposterOpen = false;
-            shownThisOpen    = false;
+            wasComposterOpen     = false;
+            shownThisOpen        = false;
+            upgradeScreenScanned = false;
             return;
         }
+
+        upgradeScreenScanned = false;
 
         if (!wasComposterOpen) {
             wasComposterOpen = true;
@@ -179,37 +184,37 @@ public class ComposterTracker {
         int oilsNeeded  = hasFuel ? (int) Math.floor((fuelMax - currentFuel) / FUEL_PER_OIL)  : 0;
 
         if (now - lastOpenedMsgMs >= OPENED_COOLDOWN_MS) {
-            if (hasOM   && omLeft   >= 0)
-                ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
-                        + (boxesNeeded > 0 ? " (need §e" + boxesNeeded + " boxes of seeds§f)" : ""));
-            if (hasFuel && fuelLeft >= 0)
-                ChatUtil.msg("§aFuel§f: " + fmtTime(fuelLeft)
-                        + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
+            if (!DataStore.composterUpgradesScanned) {
+                ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so /gfs uses your actual upgrade levels");
+            } else {
+                if (hasOM   && omLeft   >= 0)
+                    ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
+                            + (boxesNeeded > 0 ? " (need §e" + boxesNeeded + " boxes of seeds§f)" : ""));
+                if (hasFuel && fuelLeft >= 0)
+                    ChatUtil.msg("§aFuel§f: " + fmtTime(fuelLeft)
+                            + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
+            }
             lastOpenedMsgMs = now;
         }
 
-        if (!DataStore.composterUpgradesScanned) {
-            if (oilsNeeded > 0 || boxesNeeded > 0)
-                ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so /gfs uses your actual upgrade levels");
-        } else {
-            long gardenDelay = Math.max(0, GFS_GARDEN_DELAY - (now - gardenEnteredAt));
-            if (oilsNeeded > 0) {
-                int c = oilsNeeded;
-                Background.SCHEDULER.schedule(() -> sendCmd("gfs sunflower_oil " + c), gardenDelay, TimeUnit.MILLISECONDS);
-            }
-            if (boxesNeeded > 0) {
-                int c = boxesNeeded;
-                long d = gardenDelay + (oilsNeeded > 0 ? 2000 : 0);
-                Background.SCHEDULER.schedule(() -> sendCmd("gfs box_of_seeds " + c), d, TimeUnit.MILLISECONDS);
-            }
-            if (DataStore.settings.composterAutoDeposit && (oilsNeeded > 0 || boxesNeeded > 0)) {
-                java.util.List<String> needed = new java.util.ArrayList<>();
-                if (oilsNeeded  > 0) needed.add("Sunflower Oil");
-                if (boxesNeeded > 0) needed.add("Box of Seeds");
-                long startDelay = gardenDelay + (oilsNeeded > 0 ? 2000 : 0) + 600;
-                Background.SCHEDULER.schedule(() -> waitForItemsThenDeposit(needed, 0), startDelay, TimeUnit.MILLISECONDS);
-            }
+        if (!DataStore.settings.composterAutoDeposit || !DataStore.composterUpgradesScanned
+                || (oilsNeeded <= 0 && boxesNeeded <= 0)) return;
+
+        long gardenDelay = Math.max(0, GFS_GARDEN_DELAY - (now - gardenEnteredAt));
+        if (oilsNeeded > 0) {
+            int c = oilsNeeded;
+            Background.SCHEDULER.schedule(() -> sendCmd("gfs sunflower_oil " + c), gardenDelay, TimeUnit.MILLISECONDS);
         }
+        if (boxesNeeded > 0) {
+            int c = boxesNeeded;
+            long d = gardenDelay + (oilsNeeded > 0 ? 2000 : 0);
+            Background.SCHEDULER.schedule(() -> sendCmd("gfs box_of_seeds " + c), d, TimeUnit.MILLISECONDS);
+        }
+        java.util.List<String> needed = new java.util.ArrayList<>();
+        if (oilsNeeded  > 0) needed.add("Sunflower Oil");
+        if (boxesNeeded > 0) needed.add("Box of Seeds");
+        long startDelay = gardenDelay + (oilsNeeded > 0 ? 2000 : 0) + 600;
+        Background.SCHEDULER.schedule(() -> waitForItemsThenDeposit(needed, 0), startDelay, TimeUnit.MILLISECONDS);
     }
 
     private static void scanUpgrades(AbstractContainerMenu menu) {
@@ -222,6 +227,8 @@ public class ComposterTracker {
             DataStore.composterUpgradesScanned = true;
             DataStore.saveComposter();
             lastOpenedMsgMs = 0;
+            ChatUtil.msg("§aComposter upgrades scanned. §fSpeed §e" + DataStore.composterSpeedTier
+                    + "§f, Cost §e" + DataStore.composterCostTier);
         }
     }
 
@@ -270,11 +277,8 @@ public class ComposterTracker {
                 if (!menuHasItem(menu, name)) { allPresent = false; break; }
             }
             if (allPresent) {
-                long preDelay = 1500 + ThreadLocalRandom.current().nextInt(501);
-                for (String name : items) {
-                    String n = name;
-                    Background.SCHEDULER.schedule(() -> autoDeposit(n), preDelay, TimeUnit.MILLISECONDS);
-                }
+                long preDelay = 500 + ThreadLocalRandom.current().nextInt(501);
+                Background.SCHEDULER.schedule(() -> depositNext(items, 0), preDelay, TimeUnit.MILLISECONDS);
                 return;
             }
             if (attempts >= 60) return;
@@ -292,13 +296,21 @@ public class ComposterTracker {
         return false;
     }
 
-    private static void autoDeposit(String itemName) {
+    private static void depositNext(java.util.List<String> items, int idx) {
         if (!DataStore.settings.composterAutoDeposit) return;
         Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> doDepositClick(mc, itemName, 1));
+        mc.execute(() -> {
+            if (idx >= items.size()) return;
+            doDepositClick(mc, items.get(idx));
+            int nextIdx = idx + 1;
+            if (nextIdx < items.size()) {
+                long next = 500 + ThreadLocalRandom.current().nextInt(501);
+                Background.SCHEDULER.schedule(() -> depositNext(items, nextIdx), next, TimeUnit.MILLISECONDS);
+            }
+        });
     }
 
-    private static void doDepositClick(Minecraft mc, String itemName, int clickNum) {
+    private static void doDepositClick(Minecraft mc, String itemName) {
         if (mc.player == null || mc.screen == null || mc.gameMode == null) return;
         String title = ColorUtil.stripColors(mc.screen.getTitle().getString());
         if (!title.contains("Composter") || title.equals("Composter Upgrades")) return;
@@ -315,9 +327,6 @@ public class ComposterTracker {
         if (found < 0) return;
 
         mc.gameMode.handleInventoryMouseClick(menu.containerId, found, 0, ClickType.QUICK_MOVE, mc.player);
-        if (clickNum >= 2) return;
-        long next = 250 + ThreadLocalRandom.current().nextInt(251);
-        Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> doDepositClick(mc, itemName, clickNum + 1)), next, TimeUnit.MILLISECONDS);
     }
 
     private static String lorePlainText(ItemStack stack) {
@@ -356,33 +365,12 @@ public class ComposterTracker {
         return new long[]{ omLeft, fuelLeft };
     }
 
-    private static void checkEmptyAlert() {
-        long now = System.currentTimeMillis();
-        if (now - lastAlertMs < ALERT_INTERVAL) return;
-
-        long[] left   = computeTimeLeft(now);
-        long omLeft   = left[0];
-        long fuelLeft = left[1];
-
-        long cycleMs = (long) (BASE_SECONDS / (1.0 + DataStore.composterSpeedTier * 0.20) * 1000.0);
-        boolean omStalled   = omLeft   <= cycleMs;
-        boolean fuelStalled = fuelLeft <= cycleMs;
-        if (!omStalled && !fuelStalled) return;
-
-        lastAlertMs = now;
-        if (omStalled && fuelStalled)
-            ChatUtil.msg("Refuel §eOrganic Matter§f and §aFuel§f");
-        else if (omStalled)
-            ChatUtil.msg("Refuel §eOrganic Matter§f");
-        else
-            ChatUtil.msg("Refuel §aFuel§f");
-    }
-
     private static void checkReminder() {
         if (!DataStore.settings.composterReminder) return;
         long now = System.currentTimeMillis();
         long interval = TimeParseUtil.parseToMs(DataStore.settings.composterReminderInterval);
-        if (interval > 0 && now - lastReminderMs < interval) return;
+        if (interval <= 0) interval = DEFAULT_REMINDER_MS;
+        if (now - lastReminderMs < interval) return;
 
         long[] left = computeTimeLeft(now);
         long cycleMs = (long) (BASE_SECONDS / (1.0 + DataStore.composterSpeedTier * 0.20) * 1000.0);

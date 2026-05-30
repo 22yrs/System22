@@ -318,16 +318,12 @@ public class PracticeSimonSays {
         if (showingPattern) {
             patternTick++;
             if (hoverStart && mc.options.keyUse.consumeClick()) {
-                handlePatternStartClick(mc);
+                handleRunningStartClick(mc);
                 if (!showingPattern) return;
             }
             if (patternTick >= patternTotal) {
                 showingPattern = false;
-                if (skipRequested) {
-                    skipRequested = false;
-                    reshuffleSequence();
-                    startStage(2);
-                }
+                if (skipRequested) applySkip();
             }
             return;
         }
@@ -354,9 +350,7 @@ public class PracticeSimonSays {
                     clientSwing(mc);
                     startStage(1);
                 } else {
-                    startPressedUntil = ageTicks + PRESS_TICKS;
-                    clientSwing(mc);
-                    resetForNewRound();
+                    handleRunningStartClick(mc);
                 }
             } else if (!waitingForStart && hoveredButton >= 0) {
                 pressedUntil[hoveredButton] = ageTicks + PRESS_TICKS;
@@ -366,15 +360,25 @@ public class PracticeSimonSays {
         }
     }
 
-    private static void handlePatternStartClick(Minecraft mc) {
+    private static void handleRunningStartClick(Minecraft mc) {
         startPressedUntil = ageTicks + PRESS_TICKS;
         clientSwing(mc);
         if (stage == 1 && !skipRequested && ageTicks <= skipWindowDeadline) {
             startClicks++;
-            if (startClicks >= SKIP_CLICKS_REQUIRED) skipRequested = true;
+            skipWindowDeadline = ageTicks + SKIP_WINDOW_TICKS;
+            if (startClicks >= SKIP_CLICKS_REQUIRED) {
+                skipRequested = true;
+                if (!showingPattern) applySkip();
+            }
         } else {
             resetForNewRound();
         }
+    }
+
+    private static void applySkip() {
+        skipRequested = false;
+        reshuffleSequence();
+        startStage(2);
     }
 
     private static void clientSwing(Minecraft mc) {
@@ -414,7 +418,7 @@ public class PracticeSimonSays {
         SoundEvent sound = resolveSound(id);
         if (sound == null) sound = SoundEvents.EXPERIENCE_ORB_PICKUP;
         float v = Math.max(0f, Math.min(1f, vol));
-        float p = Math.max(0.1f, Math.min(1f, pitch));
+        float p = Math.max(0.5f, Math.min(2.0f, pitch));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, p, v));
     }
 
@@ -459,6 +463,7 @@ public class PracticeSimonSays {
                 }
             }
         } else {
+            ChatUtil.msg("§cSimon Says Failed");
             resetForNewRound();
         }
     }
