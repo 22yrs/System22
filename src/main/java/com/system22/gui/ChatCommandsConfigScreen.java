@@ -96,7 +96,7 @@ public class ChatCommandsConfigScreen extends Screen {
         row("Runs Til Class Average",
             () -> DataStore.settings.partyRtca,         v -> DataStore.settings.partyRtca = v,
             () -> DataStore.settings.privRtca,          v -> DataStore.settings.privRtca = v),
-        row("Class Average",
+        row("Class Levels",
             () -> DataStore.settings.partyClassAverage, v -> DataStore.settings.partyClassAverage = v,
             () -> DataStore.settings.privClassAverage,  v -> DataStore.settings.privClassAverage = v),
         row("Secrets",
@@ -107,7 +107,16 @@ public class ChatCommandsConfigScreen extends Screen {
             () -> DataStore.settings.privMp,            v -> DataStore.settings.privMp = v),
         row("Runs",
             () -> DataStore.settings.partyRuns,         v -> DataStore.settings.partyRuns = v,
-            () -> DataStore.settings.privRuns,          v -> DataStore.settings.privRuns = v)
+            () -> DataStore.settings.privRuns,          v -> DataStore.settings.privRuns = v),
+        row("Gay",
+            () -> DataStore.settings.partyGay,          v -> DataStore.settings.partyGay = v,
+            () -> DataStore.settings.privGay,           v -> DataStore.settings.privGay = v),
+        row("Cookie",
+            () -> DataStore.settings.partyCookie,       v -> DataStore.settings.partyCookie = v,
+            () -> DataStore.settings.privCookie,        v -> DataStore.settings.privCookie = v),
+        row("Racism",
+            () -> DataStore.settings.partyRacism,       v -> DataStore.settings.partyRacism = v,
+            () -> DataStore.settings.privRacism,        v -> DataStore.settings.privRacism = v)
     };
 
     private static CmdRow row(String label,

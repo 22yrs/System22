@@ -79,7 +79,8 @@ public class DataStore {
         float[] p = actionbarPos.get(id);
         if (p == null) {
             int idx = java.util.Arrays.asList(AB_DEFAULT_IDS).indexOf(id);
-            p = new float[]{ 100f, 100f, 1.0f };
+            if (idx < 0) idx = 0;
+            p = new float[]{ 100f, 100f + idx * 12f, 1.0f };
             actionbarPos.put(id, p);
         }
         return p;

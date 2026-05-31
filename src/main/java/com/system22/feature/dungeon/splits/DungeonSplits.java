@@ -60,6 +60,7 @@ public class DungeonSplits {
     private static Method  bladeGetX, bladeGetY, bladeGetScale, bladeGetWidth;
     private static Method  bladeIsEnabled;
     private static Field   bladeEnabledField;
+    private static Field   phaseEnableSplitsField;
     private static Field   phaseSplits;
     private static Field   bladeOnlyActiveField;
     private static Field   bladeIncludesTotalTimeField;
@@ -103,6 +104,8 @@ public class DungeonSplits {
                     try { bladeEnabledField = hud.getDeclaredField(cand); bladeEnabledField.setAccessible(true); break; } catch (Exception ignored) {}
                 }
             }
+
+            try { phaseEnableSplitsField = phase.getDeclaredField("enableSplits"); phaseEnableSplitsField.setAccessible(true); } catch (Exception ignored) {}
 
             phaseSplits = phase.getDeclaredField("currentSplits"); phaseSplits.setAccessible(true);
 
@@ -152,6 +155,7 @@ public class DungeonSplits {
      *  flag, assume enabled so behavior is unchanged. */
     private static boolean bladeSplitsEnabled() {
         try {
+            if (phaseEnableSplitsField != null) return phaseEnableSplitsField.getBoolean(null);
             if (bladeIsEnabled != null) return (boolean) bladeIsEnabled.invoke(bladeComponent);
             if (bladeEnabledField != null) return bladeEnabledField.getBoolean(bladeComponent);
         } catch (Exception ignored) {}

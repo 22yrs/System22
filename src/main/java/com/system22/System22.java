@@ -8,6 +8,7 @@ import com.system22.data.DataStore;
 import com.system22.feature.dev.ComposterCommand;
 import com.system22.feature.dev.ComposterTracker;
 import com.system22.feature.general.ClientStatsTracker;
+import com.system22.feature.general.OldGemstones;
 import com.system22.feature.general.PingTracker;
 import com.system22.gui.SettingsScreen;
 import com.system22.feature.general.ClockOverlay;
@@ -65,6 +66,7 @@ public class System22 implements ClientModInitializer {
         PracticeSimonSays.register();
         GyroWandOverlay.register();
         OldMasterStar.register();
+        OldGemstones.register();
         TacticalInsertionTimer.register();
         com.system22.feature.dungeon.combat.DungeonBreaker.register();
         SimonSaysProgressDisplay.register();

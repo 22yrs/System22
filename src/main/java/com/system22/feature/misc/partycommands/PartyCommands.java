@@ -57,5 +57,8 @@ public class PartyCommands {
         if (en(priv, s.partyFps,          s.privFps)          && FPS.tryHandle(text, replyTarget))                 return;
         if (en(priv, s.partyTps,          s.privTps)          && TPS.tryHandle(text, replyTarget))                 return;
         if (en(priv, s.partyPing,         s.privPing)         && Ping.tryHandle(text, replyTarget))                return;
+        if (en(priv, s.partyGay,          s.privGay)          && Gay.tryHandle(text, replyTarget))                 return;
+        if (en(priv, s.partyCookie,       s.privCookie)       && Cookie.tryHandle(text, replyTarget))              return;
+        if (en(priv, s.partyRacism,       s.privRacism)       && Racism.tryHandle(text, replyTarget))              return;
     }
 }

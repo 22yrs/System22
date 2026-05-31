@@ -91,7 +91,7 @@ public class CosmeticNameScreen extends Screen {
         int fy     = py + TITLE_H + PAD;
 
         box = new EditBox(font, fieldX, fy, fieldW, FIELD_H, Component.empty());
-        box.setMaxLength(64);
+        box.setMaxLength(256);
         box.setBordered(false);
         box.setHint(Component.literal("e.g. &l&#90e0ef,&#2234a822yrs"));
         box.setValue(DataStore.settings.cosmeticNameText == null ? "" : DataStore.settings.cosmeticNameText);

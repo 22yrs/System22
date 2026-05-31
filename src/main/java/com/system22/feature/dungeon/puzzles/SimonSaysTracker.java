@@ -27,7 +27,7 @@ public class SimonSaysTracker {
     private static final int BREAK_DEBOUNCE_TICKS = 12;
 
     private static final Pattern DEVICE_COMPLETE = Pattern.compile(
-            "completed a device.*\\(\\d+/\\d+\\)", Pattern.CASE_INSENSITIVE);
+            "(\\w+) completed a device.*\\(\\d+/\\d+\\)", Pattern.CASE_INSENSITIVE);
 
     private static final BlockPos.MutableBlockPos SCAN_POS = new BlockPos.MutableBlockPos();
 
@@ -38,6 +38,7 @@ public class SimonSaysTracker {
     private static boolean lastHadButtons        = false;
     private static boolean firstAppearAfterReset = true;
     private static boolean suppressNextBreak     = false;
+    private static String  capturedSolver        = null;
 
     private static boolean resetDisplayActive     = false;
     private static boolean completedDisplayActive = false;
@@ -70,7 +71,16 @@ public class SimonSaysTracker {
     }
 
     public static void onChatMessage(String msg) {
-        if (!DEVICE_COMPLETE.matcher(msg).find()) return;
+        var dm = DEVICE_COMPLETE.matcher(msg);
+        if (!dm.find()) return;
+
+        if (capturedSolver != null && dm.group(1).equalsIgnoreCase(capturedSolver)) {
+            suppressNextBreak      = true;
+            resetDisplayActive     = false;
+            completedDisplayActive = true;
+            return;
+        }
+
         if (solutionTotal < 5) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -131,6 +141,11 @@ public class SimonSaysTracker {
             solution.clear();
         }
         lastHadButtons = hasButtons;
+
+        if (solutionTotal >= 4) {
+            String inBox = findPlayerInBox(mc);
+            if (inBox != null) capturedSolver = inBox;
+        }
 
         if (wallHasLantern(mc)) {
             breakTicks = BREAK_DEBOUNCE_TICKS;
@@ -195,6 +210,19 @@ public class SimonSaysTracker {
         lastHadButtons        = false;
         firstAppearAfterReset = true;
         suppressNextBreak     = false;
+        capturedSolver        = null;
+    }
+
+    private static String findPlayerInBox(Minecraft mc) {
+        if (mc.level == null) return null;
+        for (var p : mc.level.players()) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            if (x < RANGE_MIN_X || x > RANGE_MAX_X
+             || y < RANGE_MIN_Y || y > RANGE_MAX_Y
+             || z < RANGE_MIN_Z || z > RANGE_MAX_Z) continue;
+            return p.getName().getString();
+        }
+        return null;
     }
 
     private static boolean wallHasLantern(Minecraft mc) {

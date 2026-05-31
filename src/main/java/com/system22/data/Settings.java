@@ -46,6 +46,9 @@ public class Settings {
     public boolean partyMp             = false;
     public boolean partyClassAverage   = false;
     public boolean partyRuns           = false;
+    public boolean partyGay            = false;
+    public boolean partyCookie         = false;
+    public boolean partyRacism         = false;
     public boolean partyPrivateMessages = false;
 
     public boolean privTime         = false;
@@ -66,6 +69,9 @@ public class Settings {
     public boolean privMp           = false;
     public boolean privClassAverage = false;
     public boolean privRuns         = false;
+    public boolean privGay          = false;
+    public boolean privCookie       = false;
+    public boolean privRacism       = false;
 
     public boolean cosmeticName     = false;
     public String  cosmeticNameText = "";
@@ -125,6 +131,7 @@ public class Settings {
     public boolean hideXpBar      = false;
 
     public boolean oldMasterStar = false;
+    public boolean oldGemstones = false;
 
     public boolean tacticalInsertionTimer = false;
 

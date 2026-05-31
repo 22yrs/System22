@@ -312,10 +312,6 @@ public class SettingsScreen extends Screen {
                 te("Estimated Run Time",
                     () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
             )),
-            new Section("old master star", List.of(
-                te("Old Master Star",
-                    () -> DataStore.settings.oldMasterStar, v -> DataStore.settings.oldMasterStar = v)
-            )),
             new Section("tactical insertion", List.of(
                 te("Tactical Insertion Timer",
                     () -> DataStore.settings.tacticalInsertionTimer, v -> DataStore.settings.tacticalInsertionTimer = v)
@@ -393,6 +389,12 @@ public class SettingsScreen extends Screen {
         );
 
         List<Section> miscBase = new ArrayList<>();
+        miscBase.add(new Section("old item tooltips", List.of(
+            te("Old Master Star",
+                () -> DataStore.settings.oldMasterStar, v -> DataStore.settings.oldMasterStar = v),
+            te("Old Gemstones",
+                () -> DataStore.settings.oldGemstones, v -> DataStore.settings.oldGemstones = v)
+        )));
         miscBase.add(new Section("cosmetic name", List.of(
             te("Cosmetic Name",
                 () -> DataStore.settings.cosmeticName, v -> DataStore.settings.cosmeticName = v),
