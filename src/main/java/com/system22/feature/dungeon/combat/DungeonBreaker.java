@@ -1,6 +1,5 @@
 package com.system22.feature.dungeon.combat;
 
-import com.system22.mixin.MinecraftAccessor;
 import com.system22.util.DevMode;
 import com.system22.data.DataStore;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -9,7 +8,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
@@ -39,9 +37,7 @@ public class DungeonBreaker {
         Blocks.LEVER
     );
 
-    private static boolean holding = false;
     private static boolean holdsDungeonBreaker = false;
-    private static boolean justSwapped = false;
     private static String  cachedItemName = "";
 
     public static void register() {
@@ -49,7 +45,6 @@ public class DungeonBreaker {
     }
 
     private static void tick(Minecraft mc) {
-        justSwapped = false;
         if (mc.player == null) {
             holdsDungeonBreaker = false;
             cachedItemName = "";
@@ -59,13 +54,7 @@ public class DungeonBreaker {
         String name = stack.getHoverName().getString();
         if (name.equals(cachedItemName)) return;
         cachedItemName = name;
-
-        boolean nowHolds = checkIsDungeonBreaker(stack);
-        if (nowHolds && !holdsDungeonBreaker) {
-            ((MinecraftAccessor) mc).system22$setMissTime(0);
-            justSwapped = true;
-        }
-        holdsDungeonBreaker = nowHolds;
+        holdsDungeonBreaker = checkIsDungeonBreaker(stack);
     }
 
     private static boolean checkIsDungeonBreaker(ItemStack stack) {
@@ -78,21 +67,9 @@ public class DungeonBreaker {
             .orElse(false);
     }
 
-    public static boolean isActive() {
-        return DevMode.isActive() && DataStore.settings.dungeonBreaker && holdsDungeonBreaker && isInDungeon();
-    }
-
     public static boolean isBlacklistActive() {
         return DevMode.isActive() && DataStore.settings.dungeonBreakerBlacklist && holdsDungeonBreaker && isInDungeon();
     }
-
-    public static boolean shouldInstamine(Player player) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || player != mc.player) return false;
-        return DevMode.isActive() && DataStore.settings.dungeonBreaker && holdsDungeonBreaker && isInDungeon();
-    }
-
-    public static boolean justSwapped() { return justSwapped; }
 
     private static boolean isInDungeon() {
         Minecraft mc = Minecraft.getInstance();
@@ -112,7 +89,4 @@ public class DungeonBreaker {
         if (mc.level == null) return false;
         return BLACKLIST.contains(mc.level.getBlockState(pos).getBlock());
     }
-
-    public static boolean isHolding() { return holding; }
-    public static void setHolding(boolean v) { holding = v; }
 }

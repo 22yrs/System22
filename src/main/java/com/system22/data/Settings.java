@@ -13,9 +13,27 @@ public class Settings {
     public String  composterReminderInterval = "5m";
     public boolean puzzleOverlay          = false;
     public boolean puzzleOverlayAfterMort = false;
+    public boolean puzzleOverlayBeforeMort = false;
+    public boolean puzzleOverlayBossHold  = false;
     public boolean clockDisplay     = false;
     public boolean clock24Hour      = false;
     public boolean dungeonSplits    = false;
+
+    public boolean splitsShowTotal    = true;
+    public boolean splitsShowEst      = true;
+    public boolean splitsAnnounceChat = false;
+    public boolean splitsOnlyActive   = false;
+    public boolean splitsShowSecond   = true;
+    public int     splitsTickType     = 0;
+    public int     splitsTerminalMode = 0;
+    public int     splitsRealCompleted = 0xFF55FF55;
+    public int     splitsRealOngoing   = 0xFFFFFF55;
+    public int     splitsRealInactive  = 0xFF555555;
+    public int     splitsTickCompleted = 0xFFAAAAAA;
+    public int     splitsTickOngoing   = 0xFFFFAA00;
+    public int     splitsTickInactive  = 0xFF555555;
+    public int     splitsPbColor       = 0xFFFFD700;
+    public int     splitsLabelColor    = 0xFF55FFFF;
     public boolean terminalTracker   = false;
     public boolean explosiveShot     = false;
     public boolean explosiveShotShowTotal = false;
@@ -79,7 +97,6 @@ public class Settings {
 
     public boolean devMode = false;
 
-    public boolean dungeonBreaker          = false;
     public boolean dungeonBreakerBlacklist = false;
 
     public boolean simonSaysPractice = false;
@@ -125,6 +142,11 @@ public class Settings {
     public float   petSwapTitleVolume     = 1.0f;
     public float   petSwapTitlePitch      = 1.0f;
 
+    public boolean partyFinderJoinSound       = false;
+    public String  partyFinderJoinSoundId     = "minecraft:block.note_block.pling";
+    public float   partyFinderJoinSoundVolume = 1.0f;
+    public float   partyFinderJoinSoundPitch  = 1.0f;
+
     public boolean m7BlockOverlay = false;
 
     public boolean hideAbsorption = false;
@@ -134,6 +156,12 @@ public class Settings {
     public boolean oldGemstones = false;
 
     public boolean tacticalInsertionTimer = false;
+
+    public boolean secretDisplay     = false;
+    public String  secretDisplayText = "<color><found>&f/&a<total>";
+    public int     secretColorLow  = 0xFFAAAAAA;
+    public int     secretColorMid  = 0xFFFFFF55;
+    public int     secretColorFull = 0xFF55FF55;
 
     public boolean deathMessage            = false;
     public boolean deathMessageExcludeOwn  = true;
@@ -156,7 +184,6 @@ public class Settings {
     public int     terminalSplitsMode = 2;
     public boolean terminalSplitsShowEst = true;
 
-    // Credit to Devonian (https://github.com/Synnerz/Devonian)
     public boolean actionbarParser     = false;
     public boolean abHideHealth        = false; public boolean abCustomHealth       = false;
     public boolean abHideDefense       = false; public boolean abCustomDefense      = false;
@@ -177,6 +204,106 @@ public class Settings {
     public int     guiH           = -1;
     public int     guiX           = -1;
     public int     guiY           = -1;
+
+    public boolean mapEnabled    = false;
+    public boolean mapLegitMode  = false;
+    public boolean mapInsightLegit = false;
+    public int     mapBackgroundColor = 0x46000000;
+    public float   mapBackgroundSize  = 5.0f;
+    public String  mapImageSelection  = "";
+    public int     mapImageAlpha      = 255;
+
+    public int     mapScoreCalc                   = 0;
+    public boolean mapInfoWords                   = false;
+    public boolean mapInfoNoWords                 = false;
+    public boolean mapInfoMapTied                 = false;
+    public Boolean mapInfoEnabled                 = null;
+    public boolean mapInfo                        = false;
+    public boolean mapScoreStandaloneHideInBoss   = true;
+    public boolean mapScoreMaxBonusMissing        = false;
+    public boolean mapScoreNeededInsteadOfMissing = false;
+    public int     mapScorePaul                   = 0;
+    public boolean mapInfoShowSecrets             = true;
+    public boolean mapInfoShowScore               = true;
+    public boolean mapInfoShowDeaths              = true;
+    public boolean mapInfoShowMimic               = true;
+    public boolean mapInfoShowPrince              = true;
+    public boolean mapInfoShowCrypts              = true;
+
+    public boolean mapScoreMessages               = false;
+    public String  mapScore270Message             = "270 Score";
+    public boolean mapScore270MessageEnabled      = false;
+    public String  mapScore270TitleText           = "270 Score";
+    public boolean mapScore270Title               = false;
+    public boolean mapScore270ClientEnabled       = false;
+    public String  mapScore270ClientMessage       = "&f270 Score Reached! &b<time>";
+    public String  mapScore300Message             = "300 Score";
+    public boolean mapScore300MessageEnabled      = false;
+    public String  mapScore300TitleText           = "300 Score";
+    public boolean mapScore300Title               = false;
+    public boolean mapScore300ClientEnabled       = false;
+    public String  mapScore300ClientMessage       = "&f300 Score Reached! &b<time>";
+    public boolean mapScoreTitleSound             = false;
+    public String  mapScoreTitleSoundId           = "minecraft:entity.player.levelup";
+    public float   mapScoreTitleVolume            = 1.0f;
+    public float   mapScoreTitlePitch             = 1.0f;
+
+    public float   mapTextScaling      = 0.45f;
+    public boolean mapTextCenter       = true;
+    public boolean mapUglyQuestionMarks = false;
+
+    public int     mapPlayerHeadBackground     = 0xB2000000;
+    public int     mapPlayerHeadOwnBackground  = 0xB2FF0000;
+    public int     mapPlayerHeadBackgroundSize = 1;
+    public boolean mapPlayerHeadDrawOwnLast    = false;
+    public boolean mapPlayerUglyPointer        = false;
+    public float   mapPlayerNamesScaling       = 0.75f;
+    public int     mapPlayerNameColor          = 0xFF464646;
+
+    public boolean mapRoomAdditionsPrince = false;
+    public boolean mapRoomAdditionsMimic  = true;
+    public boolean mapMimicOnInsight      = true;
+    public float   mapDoorThickness       = 9.0f;
+    public boolean mapDoorGay             = false;
+    public float   mapDarkenMultiplier    = 0.4f;
+
+    public int mapUnopenedDoorColor = 0xFF1E1E1E;
+    public int mapBloodDoorColor    = 0xFFFF0000;
+    public int mapWitherDoorColor   = 0xFF000000;
+    public int mapNormalDoorColor   = 0xFF6B3A11;
+    public int mapPuzzleDoorColor   = 0xFF750085;
+    public int mapChampionDoorColor = 0xFFFEDF00;
+    public int mapTrapDoorColor     = 0xFFD87F33;
+    public int mapEntranceDoorColor = 0xFF148500;
+    public int mapFairyDoorColor    = 0xFFF4138B;
+    public int mapRareDoorColor     = 0xFFFFCB59;
+
+    public int mapUnopenedRoomColor = 0xFF1E1E1E;
+    public int mapBloodRoomColor    = 0xFFFF0000;
+    public int mapNormalRoomColor   = 0xFF6B3A11;
+    public int mapPuzzleRoomColor   = 0xFF750085;
+    public int mapChampionRoomColor = 0xFFFEDF00;
+    public int mapTrapRoomColor     = 0xFFD87F33;
+    public int mapEntranceRoomColor = 0xFF148500;
+    public int mapFairyRoomColor    = 0xFFF4138B;
+    public int mapRareRoomColor     = 0xFFFFCB59;
+    public int mapMimicRoomColor    = 0xFFBA4234;
+
+    public boolean mapBloodRushInstaclear = false;
+
+    public boolean doorEsp               = false;
+    public int   mapDoorEsp              = 1;
+    public float mapDoorEspWidth         = 5.0f;
+    public int   mapDoorEspColor         = 0xFFFF0000;
+    public int   mapDoorEspColorFilled   = 0x33FF0000;
+    public int   mapDoorOpenableColor    = 0xFF00FF00;
+    public int   mapDoorOpenableColorFilled = 0x3300FF00;
+    public int   mapDoorFairyColor       = 0xFFF4138B;
+    public int   mapDoorFairyColorFilled = 0x33F4138B;
+
+    public boolean mapDebug  = false;
+    public int     mapDebugX = 500;
+    public int     mapDebugY = 500;
 
     public boolean firstInstall = false;
 }

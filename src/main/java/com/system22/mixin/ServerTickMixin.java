@@ -24,6 +24,7 @@ public class ServerTickMixin {
     private void onChannelRead(ChannelHandlerContext ctx, Packet<?> packet, CallbackInfo ci) {
         if (packet instanceof ClientboundPingPacket) {
             TerminalSplits.onServerTick();
+            DungeonSplits.onServerTick();
             TpsTracker.onServerTick();
             SimonSaysTracker.onServerTick();
             TacticalInsertionTimer.onServerTick();

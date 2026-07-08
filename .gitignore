@@ -16,6 +16,9 @@ run/
 # OS
 .DS_Store
 
+# Junk API dumps
+soopy.json
+
 # Claude
 .claude/
 CLAUDE.md

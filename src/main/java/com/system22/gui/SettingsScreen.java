@@ -284,6 +284,42 @@ public class SettingsScreen extends Screen {
         );
 
         List<Section> dungeon = List.of(
+            new Section("dungeon map", List.of(
+                te("Dungeon Map",
+                    () -> DataStore.settings.mapEnabled, v -> DataStore.settings.mapEnabled = v),
+                action("Configure Dungeon Map",
+                    () -> Minecraft.getInstance().setScreen(new MapConfigScreen(this)),
+                    () -> DataStore.settings.mapEnabled, 1)
+            )),
+            new Section("map info", List.of(
+                te("Map Info",
+                    () -> Boolean.TRUE.equals(DataStore.settings.mapInfoEnabled),
+                    v -> DataStore.settings.mapInfoEnabled = v),
+                action("Configure Map Info",
+                    () -> Minecraft.getInstance().setScreen(new MapInfoConfigScreen(this)),
+                    () -> Boolean.TRUE.equals(DataStore.settings.mapInfoEnabled), 1)
+            )),
+            new Section("box doors", List.of(
+                te("Box Doors",
+                    () -> DataStore.settings.doorEsp, v -> DataStore.settings.doorEsp = v),
+                action("Configure Box Doors",
+                    () -> Minecraft.getInstance().setScreen(new DoorConfigScreen(this)),
+                    () -> DataStore.settings.doorEsp, 1)
+            )),
+            new Section("270/300 score", List.of(
+                te("270/300 Score",
+                    () -> DataStore.settings.mapScoreMessages, v -> DataStore.settings.mapScoreMessages = v),
+                action("Configure 270/300 Score",
+                    () -> Minecraft.getInstance().setScreen(new ScoreMessageConfigScreen(this)),
+                    () -> DataStore.settings.mapScoreMessages, 1)
+            )),
+            new Section("secret display", List.of(
+                te("Secret Display",
+                    () -> DataStore.settings.secretDisplay, v -> DataStore.settings.secretDisplay = v),
+                action("Configure Secret Display",
+                    () -> Minecraft.getInstance().setScreen(new SecretDisplayConfigScreen(this)),
+                    () -> DataStore.settings.secretDisplay, 1)
+            )),
             new Section("gyro wand", List.of(
                 te("Gyro Wand Overlay",
                     () -> DataStore.settings.gyroWandOverlay, v -> DataStore.settings.gyroWandOverlay = v),
@@ -295,7 +331,16 @@ public class SettingsScreen extends Screen {
                 te("Puzzle Overlay",
                     () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v),
                 te("Show Puzzles After Dungeon Starts",
-                    () -> DataStore.settings.puzzleOverlayAfterMort, v -> DataStore.settings.puzzleOverlayAfterMort = v,
+                    () -> DataStore.settings.puzzleOverlayAfterMort, v -> {
+                        DataStore.settings.puzzleOverlayAfterMort = v;
+                        if (v) DataStore.settings.puzzleOverlayBeforeMort = false;
+                    },
+                    () -> DataStore.settings.puzzleOverlay, 1),
+                te("Show Puzzles Before Dungeon Starts",
+                    () -> DataStore.settings.puzzleOverlayBeforeMort, v -> {
+                        DataStore.settings.puzzleOverlayBeforeMort = v;
+                        if (v) DataStore.settings.puzzleOverlayAfterMort = false;
+                    },
                     () -> DataStore.settings.puzzleOverlay, 1)
             )),
             new Section("auto kick", List.of(
@@ -309,8 +354,11 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.autoKick, 1)
             )),
             new Section("splits", List.of(
-                te("Estimated Run Time",
-                    () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
+                te("Dungeon Splits",
+                    () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v),
+                action("Configure Dungeon Splits",
+                    () -> Minecraft.getInstance().setScreen(new DungeonSplitsConfigScreen(this)),
+                    () -> DataStore.settings.dungeonSplits, 1)
             )),
             new Section("tactical insertion", List.of(
                 te("Tactical Insertion Timer",
@@ -322,6 +370,13 @@ public class SettingsScreen extends Screen {
                 action("Configure Death Message",
                     () -> Minecraft.getInstance().setScreen(new DeathMessageScreen(this)),
                     () -> DataStore.settings.deathMessage, 1)
+            )),
+            new Section("party finder join sound", List.of(
+                te("Party Finder Join Sound",
+                    () -> DataStore.settings.partyFinderJoinSound, v -> DataStore.settings.partyFinderJoinSound = v),
+                action("Configure Party Finder Join Sound",
+                    () -> Minecraft.getInstance().setScreen(new PartyFinderJoinSoundConfigScreen(this)),
+                    () -> DataStore.settings.partyFinderJoinSound, 1)
             ))
         );
 
@@ -329,26 +384,6 @@ public class SettingsScreen extends Screen {
             new Section("terminal tracker", List.of(
                 te("Terminal Tracker",
                     () -> DataStore.settings.terminalTracker, v -> DataStore.settings.terminalTracker = v)
-            )),
-            new Section("terminal splits", List.of(
-                te("Terminal Splits",
-                    () -> DataStore.settings.terminalSplits, v -> DataStore.settings.terminalSplits = v),
-                te("Show Est Term Time",
-                    () -> DataStore.settings.terminalSplitsShowEst,
-                    v -> DataStore.settings.terminalSplitsShowEst = v,
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Entire Boss",
-                    () -> DataStore.settings.terminalSplitsMode == 0,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 0; },
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Terminals Only",
-                    () -> DataStore.settings.terminalSplitsMode == 1,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 1; },
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Terminals to End of Run",
-                    () -> DataStore.settings.terminalSplitsMode == 2,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
-                    () -> DataStore.settings.terminalSplits, 1)
             )),
             new Section("simon says", List.of(
                 te("Simon Says Practice",
@@ -419,8 +454,6 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.composterTracker, 1)
             )),
             new Section("dungeon breaker", List.of(
-                te("\"0 Ping\" Dungeon Breaker",
-                    () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v),
                 te("Prevent Mining Secrets",
                     () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
             )),

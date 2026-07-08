@@ -1,4 +1,3 @@
-// credit to devonian (https://github.com/Synnerz/Devonian) for the actionbar parsing approach
 package com.system22.feature.general.actionbar;
 
 import com.system22.data.DataStore;
@@ -97,11 +96,6 @@ public class ActionbarParser {
                 "§3", ")", null,
                 () -> s.abHideSkillXp,      v -> s.abHideSkillXp = v,
                 () -> s.abCustomSkillXp,    v -> s.abCustomSkillXp = v, null),
-            new Stat("secrets", "Secrets", "§70§f/§a4 Secrets",
-                null, " Secrets", null,
-                () -> s.abHideSecrets,      v -> s.abHideSecrets = v,
-                () -> s.abCustomSecrets,    v -> s.abCustomSecrets = v,
-                str -> str.substring(0, Math.max(0, str.length() - " Secrets".length()))),
             new Stat("termLaser", "Term Laser", "§a§lT3!",
                 null, null, List.of("T1", "T2", "T3!"),
                 () -> s.abHideTermLaser,    v -> s.abHideTermLaser = v,
@@ -123,7 +117,12 @@ public class ActionbarParser {
             new Stat("bits", "Bits Gained", "§b+150 Bits from Cookie Buff!",
                 null, " Bits from Cookie Buff!", null,
                 () -> s.abHideBits,         v -> s.abHideBits = v,
-                () -> s.abCustomBits,       v -> s.abCustomBits = v, null)
+                () -> s.abCustomBits,       v -> s.abCustomBits = v, null),
+            new Stat("secrets", "Secrets", "§70§f/§a4 Secrets",
+                null, " Secrets", null,
+                () -> s.abHideSecrets,      v -> s.abHideSecrets = v,
+                () -> s.abCustomSecrets,    v -> s.abCustomSecrets = v,
+                str -> str.substring(0, Math.max(0, str.length() - " Secrets".length())))
         );
     }
 

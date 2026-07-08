@@ -2,6 +2,7 @@ package com.system22.util;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 public class GuiUtil {
 
@@ -10,13 +11,26 @@ public class GuiUtil {
     public static void drawScaled(GuiGraphics g, Minecraft mc, String text,
                                   float x, float y, float scale,
                                   int color, boolean centered) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
+        float s = Math.max(0.5f, Math.min(20.0f, scale));
         int xOff = centered ? -mc.font.width(text) / 2 : 0;
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(s, s);
         g.drawString(mc.font, text, xOff, 0, color, true);
+        pose.popMatrix();
+    }
+
+    /** Same as {@link #drawScaled} but for a pre-built {@link Component} (supports &amp;#RRGGBB colours). */
+    public static void drawScaledComponent(GuiGraphics g, Minecraft mc, Component text,
+                                           float x, float y, float scale, boolean centered) {
+        float s = Math.max(0.5f, Math.min(20.0f, scale));
+        int xOff = centered ? -mc.font.width(text) / 2 : 0;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(s, s);
+        g.drawString(mc.font, text, xOff, 0, 0xFFFFFFFF, true);
         pose.popMatrix();
     }
 

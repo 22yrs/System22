@@ -58,6 +58,7 @@ public class CoreTimes {
         }
         if (msg.contains("[BOSS] Goldor: ....")
             || (msg.contains("[BOSS] Necron:") && NECRON_RESET.matcher(msg).find())) {
+            if (p3done && !sentmsg) flushAndPrint();
             resetState();
         }
     }

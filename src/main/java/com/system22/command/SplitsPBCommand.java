@@ -40,6 +40,7 @@ public class SplitsPBCommand {
         out.add("Blood Open");
         out.add("Blood Clear");
         out.add("Portal");
+        out.add("Boss Entry");
         switch (n) {
             case "1" -> out.add("Bonzo");
             case "2" -> out.add("Scarf");
@@ -56,13 +57,27 @@ public class SplitsPBCommand {
         return out;
     }
 
+    /** Matches the Dungeon Splits HUD format: bare seconds under a minute, "M:SS.cc" above. */
     private static String fmt(long ms) {
         if (ms <= 0) return "--";
-        long totalSec = ms / 1000;
-        long min      = totalSec / 60;
-        long sec      = totalSec % 60;
-        long cs       = (ms % 1000) / 10;
-        return min + "m " + sec + "." + (cs < 10 ? "0" : "") + cs + "s";
+        double s = ms / 1000.0;
+        if (s < 60) return String.format(java.util.Locale.US, "%.2f", s);
+        int m = (int) (s / 60);
+        return m + ":" + String.format(java.util.Locale.US, "%05.2f", s % 60);
+    }
+
+    /** Per-split name color, matching Blade's splits.json colors (mapped to vanilla codes). */
+    private static String colorFor(String name) {
+        return switch (name) {
+            case "Blood Open", "Dragons"  -> "§4";
+            case "Blood Clear", "Necron"  -> "§c";
+            case "Boss Entry"             -> "§9";
+            case "Portal"                 -> "§d";
+            case "Terracottas", "Terminals" -> "§e";
+            case "Giants", "Goldor"       -> "§6";
+            case "Maxor"                  -> "§5";
+            default                       -> "§3";
+        };
     }
 
     private static void show(String rawFloor) {
@@ -82,14 +97,14 @@ public class SplitsPBCommand {
             long[] pb = DataStore.getSplitPB(floor, name);
             long real = pb != null ? pb[0] : 0;
             long tick = pb != null ? pb[1] : 0;
-            if (real > 0) { totalReal += real; anyReal = true; }
-            if (tick > 0) { totalTick += tick; anyTick = true; }
-            String padded = name + ":";
+            if (!name.equals("Boss Entry")) {
+                if (real > 0) { totalReal += real; anyReal = true; }
+                if (tick > 0) { totalTick += tick; anyTick = true; }
+            }
+            String padded = name;
             while (padded.length() < maxLen + 2) padded += " ";
-            ChatUtil.msg("§7  " + padded + " §a" + fmt(real) + " §8(§7" + fmt(tick) + "§8)");
+            ChatUtil.msg("  " + colorFor(name) + padded + " §a" + fmt(real) + "  §7" + fmt(tick));
         }
-        String padded = "Total:";
-        while (padded.length() < maxLen + 2) padded += " ";
-        ChatUtil.msg("§7  " + padded + " §e" + fmt(anyReal ? totalReal : 0) + " §8(§7" + fmt(anyTick ? totalTick : 0) + "§8)");
+        ChatUtil.msg("  §bBest Splits: §a" + fmt(anyReal ? totalReal : 0) + "  §7" + fmt(anyTick ? totalTick : 0));
     }
 }

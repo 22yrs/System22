@@ -68,6 +68,16 @@ public class TerminalSplits {
         return System.currentTimeMillis() - secStartMs[idx];
     }
 
+    public static boolean isSectionStarted(int idx) { return idx >= 0 && idx < 4 && secStarted[idx]; }
+    public static boolean isSectionDone(int idx)    { return idx >= 0 && idx < 4 && secDone[idx]; }
+
+    /** Server-tick time (ms) for a section: completed length, live count-up, or -1 if not started. */
+    public static long getSectionTickMs(int idx) {
+        if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartTick[idx] < 0) return -1;
+        int ticks = secDone[idx] ? (secEndTick[idx] - secStartTick[idx]) : (globalTick - secStartTick[idx]);
+        return Math.max(0, ticks) * (long) TICK_MS;
+    }
+
     public static void register() {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!DataStore.settings.terminalSplits) return;
@@ -288,7 +298,7 @@ public class TerminalSplits {
 
     private static void renderAt(GuiGraphics g, Minecraft mc,
                                   float x, float y, float scale, boolean editMode) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
+        float s = Math.max(0.5f, Math.min(20.0f, scale));
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);

@@ -28,6 +28,7 @@ import com.system22.feature.dungeon.render.GyroWandOverlay;
 import com.system22.feature.dungeon.render.OldMasterStar;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
+import com.system22.feature.dungeon.map.MapHud;
 import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.dev.WaypointTest;
@@ -62,14 +63,22 @@ public class System22 implements ClientModInitializer {
         DungeonSplits.register();
         TerminalTracker.register();
         ExplosiveShot.register();
-        TerminalSplits.register();
         PracticeSimonSays.register();
         GyroWandOverlay.register();
         OldMasterStar.register();
         OldGemstones.register();
         TacticalInsertionTimer.register();
+        MapHud.register();
+        com.system22.feature.dungeon.map.MapInfoHud.register();
+        com.system22.feature.dungeon.map.Scan.register();
+        com.system22.feature.dungeon.map.DungeonScore.register();
+        com.system22.feature.dungeon.map.ScoreMessages.register();
+        com.system22.feature.dungeon.map.Mimic.register();
+        com.system22.feature.dungeon.map.DoorEsp.register();
+        com.system22.feature.dungeon.map.MapImageLoader.init();
         com.system22.feature.dungeon.combat.DungeonBreaker.register();
         SimonSaysProgressDisplay.register();
+        com.system22.feature.dungeon.SecretsDisplay.register();
         CoreTimes.register();
         PetSwapTitle.register();
         com.system22.feature.general.actionbar.ActionbarParser.register();
@@ -118,12 +127,16 @@ public class System22 implements ClientModInitializer {
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
                 com.system22.feature.misc.partycommands.PartyTracker.onChatMessage(msg);
+                com.system22.feature.general.PartyFinderJoinSound.onChatMessage(msg);
                 AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
                 CoreTimes.onChatMessage(msg);
                 DeathMessage.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DungeonScore.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DoorEsp.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DungeonState.onChatMessage(msg);
             }
         });
 
@@ -137,12 +150,16 @@ public class System22 implements ClientModInitializer {
                 DungeonSplits.onChatMessage(msg);
                 PartyCommands.onChatMessage(msg);
                 com.system22.feature.misc.partycommands.PartyTracker.onChatMessage(msg);
+                com.system22.feature.general.PartyFinderJoinSound.onChatMessage(msg);
                 AutoKick.onChatMessage(msg);
                 TerminalTracker.onChatMessage(msg);
                 TerminalSplits.onChatMessage(msg);
                 SimonSaysTracker.onChatMessage(msg);
                 CoreTimes.onChatMessage(msg);
                 DeathMessage.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DungeonScore.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DoorEsp.onChatMessage(msg);
+                com.system22.feature.dungeon.map.DungeonState.onChatMessage(msg);
             }
         });
 
@@ -157,10 +174,15 @@ public class System22 implements ClientModInitializer {
             CoreTimes.onWorldLoad();
             GyroWandOverlay.onWorldLoad();
             TacticalInsertionTimer.onWorldLoad();
+            com.system22.feature.dungeon.SecretsDisplay.onWorldChange();
             com.system22.feature.misc.partycommands.PartyTracker.onWorldLoad();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            com.system22.feature.dungeon.map.DungeonMap.reset();
+            com.system22.feature.dungeon.map.DungeonScore.reset();
+            com.system22.feature.dungeon.map.DoorEsp.reset();
+            com.system22.feature.dungeon.map.DungeonState.reset();
             PuzzleOverlay.onDisconnect();
             DungeonSplits.onDisconnect();
             ComposterTracker.onDisconnect();

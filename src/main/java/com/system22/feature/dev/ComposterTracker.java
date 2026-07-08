@@ -380,11 +380,11 @@ public class ComposterTracker {
 
         lastReminderMs = now;
         if (omOut && fuelOut)
-            ChatUtil.msg("§eComposter reminder§f — out of §eOrganic Matter§f and §aFuel§f");
+            ChatUtil.msg("§eComposter Reminder!§f Out of §eOrganic Matter§f and §aFuel§f");
         else if (omOut)
-            ChatUtil.msg("§eComposter reminder§f — out of §eOrganic Matter§f");
+            ChatUtil.msg("§eComposter Reminder!§f Out of §eOrganic Matter§f");
         else
-            ChatUtil.msg("§eComposter reminder§f — out of §aFuel§f");
+            ChatUtil.msg("§eComposter Reminder!§f Out of §aFuel§f");
     }
 
     private static ItemStack findItem(AbstractContainerMenu menu, String name) {

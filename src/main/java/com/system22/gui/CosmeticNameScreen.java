@@ -30,7 +30,7 @@ public class CosmeticNameScreen extends Screen {
     private static final int BTN_H   = 16;
     private static final int LEGEND_ROW_H = 11;
     private static final int PREVIEW_H    = 12;
-    private static final int GRADIENT_BOX_H = 11 * 9;
+    private static final int GRADIENT_BOX_H = 11 * 6;
 
     private static final int PRESET_HEADER_H  = 16;
     private static final int PRESET_ROW_H     = 13;
@@ -38,6 +38,8 @@ public class CosmeticNameScreen extends Screen {
     private static final int PRESETS_VIEW_H   = PRESET_ROW_H * PRESET_VISIBLE;
     private static final int PRESET_GAP       = 4;
     private static final int SAVE_BTN_W       = 96;
+    private static final int RANDOM_BTN_W     = 70;
+    private static final int HEADER_BTN_GAP   = 6;
     private static final int PRESET_X_W       = 11;
 
     private static final Object[][] COLOR_CODES = {
@@ -65,6 +67,10 @@ public class CosmeticNameScreen extends Screen {
     private EditBox box;
     private int presetScroll = 0;
 
+    private int dragPresetIdx = -1;
+    private boolean dragMoved = false;
+    private double dragPressY = 0;
+
     public CosmeticNameScreen(Screen parent) {
         super(Component.literal("Cosmetic Name"));
         this.parent = parent;
@@ -87,7 +93,7 @@ public class CosmeticNameScreen extends Screen {
         py = (height - panelH) / 2;
 
         int fieldX = px + PAD + LABEL_W;
-        int fieldW = W - PAD - 8 - (fieldX - px);
+        int fieldW = W - PAD - (fieldX - px);
         int fy     = py + TITLE_H + PAD;
 
         box = new EditBox(font, fieldX, fy, fieldW, FIELD_H, Component.empty());
@@ -131,7 +137,7 @@ public class CosmeticNameScreen extends Screen {
 
         if (box != null) {
             int fieldX = px + PAD + LABEL_W;
-            int fieldW = W - PAD - 8 - (fieldX - px);
+            int fieldW = W - PAD - (fieldX - px);
             boolean focused = box.isFocused();
             g.fill(fieldX, fy, fieldX + fieldW, fy + FIELD_H, 0xFF111111);
             g.renderOutline(fieldX, fy, fieldW, FIELD_H, focused ? ACC : C_BORDER);
@@ -151,6 +157,8 @@ public class CosmeticNameScreen extends Screen {
         } finally {
             com.system22.util.CosmeticTextReplacer.setSuppressed(false);
         }
+
+        drawButton(g, saveBtnX(), saveBtnY(), SAVE_BTN_W, BTN_H, "Save Current", mx, my);
 
         int legendY = previewY + PREVIEW_H + PAD;
         g.drawString(font, "& codes:", px + PAD, legendY, C_HINT, false);
@@ -178,35 +186,24 @@ public class CosmeticNameScreen extends Screen {
 
         int gradY = formatStartY + fRows * LEGEND_ROW_H + PAD;
 
-        g.drawString(font, "§lHow to use hex colors:", px + PAD, gradY, 0xFFE0E0E0, false);
+        g.drawString(font, "§lColor Code Guide:", px + PAD, gradY, 0xFFE0E0E0, false);
 
-        String[][] rules = {
-            {"1 color",   "&#90e0ef22yrs",                       "(solid)"},
-            {"2 colors",  "&#90e0ef,&#2234a822yrs",              "(fading from A to B)"},
-            {"3+ colors", "&#90e0ef,&#7a6fd0,&#2234a822yrs",     "(smoother)"},
-            {"+ bold",    "&l&#90e0ef,&#2234a822yrs",            "put &l in front"},
-            {"+ italic",  "&o&#90e0ef,&#2234a822yrs",            "put &o in front (also &n underline, &m strike)"},
-        };
         com.system22.util.CosmeticTextReplacer.setSuppressed(true);
         try {
-            for (int i = 0; i < rules.length; i++) {
-                String tag = rules[i][0];
-                String rRaw = rules[i][1];
-                String note = rules[i][2];
-                Component rOut = com.system22.util.CosmeticTextReplacer.buildComponent(rRaw);
-                Component line = Component.literal("§7" + tag + "§r  " + rRaw + "  §8→§r  ")
-                    .append(rOut)
-                    .append(Component.literal("  §8" + note));
-                g.drawString(font, line, px + PAD, gradY + LEGEND_ROW_H * (i + 1), C_VAL_ON, false);
-            }
+            Component solid = com.system22.util.CosmeticTextReplacer.buildComponent("&#90e0ef22yrs");
+            Component grad  = com.system22.util.CosmeticTextReplacer.buildComponent("&#90e0ef,&#2234a822yrs");
+            g.drawString(font, Component.literal("§7One Color: §r&#90e0ef22yrs §8→§r ").append(solid),
+                px + PAD, gradY + LEGEND_ROW_H, C_VAL_ON, false);
+            g.drawString(font, Component.literal("§7Multiple Colors: §r&#90e0ef,&#2234a822yrs §8→§r ").append(grad),
+                px + PAD, gradY + LEGEND_ROW_H * 2, C_VAL_ON, false);
         } finally {
             com.system22.util.CosmeticTextReplacer.setSuppressed(false);
         }
 
-        g.drawString(font, "§7Rule: §r&#hex§7 = one color.  §r&#hex,&#hex,...§7 = gradient.",
-            px + PAD, gradY + LEGEND_ROW_H * (rules.length + 1), C_HINT, false);
-        g.drawString(font, "§c§lDo Not Add Spaces!",
-            px + PAD, gradY + LEGEND_ROW_H * (rules.length + 2), C_HINT, false);
+        g.drawString(font, "§7Text Styles: §r&l §7bold  §r&o §7italic  §r&n §7underline  §r&m §7strike §8(put these first)",
+            px + PAD, gradY + LEGEND_ROW_H * 3, C_VAL_ON, false);
+        g.drawString(font, "§7Use a comma to blend more colors.  §c§lNever use spaces!",
+            px + PAD, gradY + LEGEND_ROW_H * 4, C_HINT, false);
 
         renderPresets(g, mx, my);
 
@@ -225,6 +222,8 @@ public class CosmeticNameScreen extends Screen {
     private int presetsViewTop()     { return presetsViewBottom() - PRESETS_VIEW_H; }
     private int presetsHeaderY()     { return presetsViewTop() - PRESET_GAP - PRESET_HEADER_H; }
     private int saveBtnX()           { return px + W - PAD - SAVE_BTN_W; }
+    private int saveBtnY()           { return py + TITLE_H + PAD + FIELD_H + PAD + (PREVIEW_H - BTN_H) / 2; }
+    private int randomBtnX()         { return px + W - PAD - RANDOM_BTN_W; }
 
     private int maxPresetScroll() {
         int n = DataStore.settings.cosmeticNamePresets.size();
@@ -242,7 +241,7 @@ public class CosmeticNameScreen extends Screen {
         int viewR    = px + W - PAD;
 
         g.drawString(font, "Saved Presets", viewX, headerY + (PRESET_HEADER_H - 8) / 2, ACC_KEY, false);
-        drawButton(g, saveBtnX(), headerY, SAVE_BTN_W, BTN_H, "+ Save Current", mx, my);
+        drawButton(g, randomBtnX(), headerY, RANDOM_BTN_W, BTN_H, "Random", mx, my);
 
         GuiUtil.fillRounded(g, viewX, viewTop, viewR, viewBot, 4, 0xFF111111);
         g.renderOutline(viewX, viewTop, viewR - viewX, viewBot - viewTop, C_BORDER);
@@ -267,7 +266,13 @@ public class CosmeticNameScreen extends Screen {
                               && my >= viewTop && my < viewBot;
                 boolean xHov   = mx >= xBtnX && mx < xBtnX + PRESET_X_W && my >= rowY && my < rowY + PRESET_ROW_H
                               && my >= viewTop && my < viewBot;
-                if (rowHov) g.fill(viewX + 1, rowY, xBtnX, rowY + PRESET_ROW_H, 0xFF1A1A1A);
+                boolean beingDragged = i == dragPresetIdx && dragMoved;
+                if (beingDragged) {
+                    g.fill(viewX + 1, rowY, viewR - 1, rowY + PRESET_ROW_H, 0xFF22203A);
+                    g.fill(viewX + 1, rowY, viewX + 2, rowY + PRESET_ROW_H, ACC);
+                } else if (rowHov) {
+                    g.fill(viewX + 1, rowY, xBtnX, rowY + PRESET_ROW_H, 0xFF1A1A1A);
+                }
 
                 Component rendered = com.system22.util.CosmeticTextReplacer.buildComponent(presets.get(i));
                 g.drawString(font, rendered, viewX + 5, rowY + (PRESET_ROW_H - 8) / 2, 0xFFFFFFFF, false);
@@ -322,12 +327,23 @@ public class CosmeticNameScreen extends Screen {
             java.util.List<String> presets = DataStore.settings.cosmeticNamePresets;
 
             int headerY = presetsHeaderY();
-            if (mx >= saveBtnX() && mx < saveBtnX() + SAVE_BTN_W && my >= headerY && my < headerY + BTN_H) {
+            int saveY = saveBtnY();
+            if (mx >= saveBtnX() && mx < saveBtnX() + SAVE_BTN_W && my >= saveY && my < saveY + BTN_H) {
                 String cur = DataStore.settings.cosmeticNameText;
                 if (cur != null && !cur.trim().isEmpty() && !presets.contains(cur)) {
                     presets.add(cur);
                     DataStore.saveSettings();
                     presetScroll = maxPresetScroll();
+                }
+                return true;
+            }
+
+            if (mx >= randomBtnX() && mx < randomBtnX() + RANDOM_BTN_W && my >= headerY && my < headerY + BTN_H) {
+                if (!presets.isEmpty()) {
+                    String val = presets.get((int) (Math.random() * presets.size()));
+                    DataStore.settings.cosmeticNameText = val;
+                    if (box != null) box.setValue(val);
+                    DataStore.saveSettings();
                 }
                 return true;
             }
@@ -346,10 +362,9 @@ public class CosmeticNameScreen extends Screen {
                         DataStore.saveSettings();
                         presetScroll = Math.max(0, Math.min(presetScroll, maxPresetScroll()));
                     } else {
-                        String val = presets.get(i);
-                        DataStore.settings.cosmeticNameText = val;
-                        if (box != null) box.setValue(val);
-                        DataStore.saveSettings();
+                        dragPresetIdx = i;
+                        dragMoved = false;
+                        dragPressY = my;
                     }
                     return true;
                 }
@@ -370,6 +385,44 @@ public class CosmeticNameScreen extends Screen {
             }
         }
         return super.mouseClicked(event, isDoubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (event.button() == 0 && dragPresetIdx >= 0) {
+            double my = event.y();
+            if (!dragMoved && Math.abs(my - dragPressY) > 3) dragMoved = true;
+            if (dragMoved) {
+                java.util.List<String> presets = DataStore.settings.cosmeticNamePresets;
+                int rel = (int) ((my - presetsViewTop() + presetScroll) / PRESET_ROW_H);
+                int target = Math.max(0, Math.min(presets.size() - 1, rel));
+                if (target != dragPresetIdx) {
+                    presets.add(target, presets.remove(dragPresetIdx));
+                    dragPresetIdx = target;
+                }
+            }
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0 && dragPresetIdx >= 0) {
+            java.util.List<String> presets = DataStore.settings.cosmeticNamePresets;
+            if (dragMoved) {
+                DataStore.saveSettings();
+            } else if (dragPresetIdx < presets.size()) {
+                String val = presets.get(dragPresetIdx);
+                DataStore.settings.cosmeticNameText = val;
+                if (box != null) box.setValue(val);
+                DataStore.saveSettings();
+            }
+            dragPresetIdx = -1;
+            dragMoved = false;
+            return true;
+        }
+        return super.mouseReleased(event);
     }
 
     @Override

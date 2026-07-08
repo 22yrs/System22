@@ -1,15 +1,20 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.SecretsDisplay;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
+import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.general.actionbar.ActionbarParser;
+import com.system22.feature.dungeon.map.MapHud;
+import com.system22.feature.dungeon.map.MapInfoHud;
+import com.system22.feature.dungeon.map.ScoreMessages;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -112,7 +117,7 @@ public class HudEditScreen extends Screen {
         g.fill(cx - 4, cy, cx + 5, cy + 1, chColor);
         g.fill(cx, cy - 4, cx + 1, cy + 5, chColor);
 
-        for (int id = 0; id < 8; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
+        for (int id = 0; id < 13; id++) if (Elem.isEnabled(id)) drawElement(g, mc, mx, my, id);
         drawActionbarHuds(g, mc, mx, my);
 
         String[] hints = {
@@ -137,16 +142,6 @@ public class HudEditScreen extends Screen {
         boolean hov  = dragId == -1 && el.hit(mx, my);
         int border   = (drag || sel) ? 0xCC4CAF50 : hov ? 0xCCCCCCCC : 0x66666666;
 
-        g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
-        g.fill(el.x - 3,       el.y + el.h + 1, el.x + el.w + 3, el.y + el.h + 3,  border);
-        g.fill(el.x - 3,       el.y - 1,        el.x - 1,        el.y + el.h + 1,  border);
-        g.fill(el.x + el.w + 1, el.y - 1,       el.x + el.w + 3, el.y + el.h + 1,  border);
-
-        if (hov || drag) {
-            String sc = String.format("%.2fx", el.scale);
-            drawHudLabel(g, mc, el.x, el.y, el.w, el.h, el.label, sc, "e" + id);
-        }
-
         switch (id) {
             case 0 -> PuzzleOverlay.renderForEdit(g, mc);
             case 1 -> ClockOverlay.renderForEdit(g, mc);
@@ -156,6 +151,21 @@ public class HudEditScreen extends Screen {
             case 5 -> SimonSaysProgressDisplay.renderForEdit(g, mc);
             case 6 -> PetSwapTitle.renderForEdit(g, mc);
             case 7 -> TacticalInsertionTimer.renderForEdit(g, mc);
+            case 8 -> MapHud.renderForEdit(g, mc);
+            case 9 -> ScoreMessages.renderForEdit(g, mc);
+            case 10 -> SecretsDisplay.renderForEdit(g, mc);
+            case 11 -> MapInfoHud.renderForEdit(g, mc);
+            case 12 -> DungeonSplits.renderForEdit(g, mc);
+        }
+
+        g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
+        g.fill(el.x - 3,       el.y + el.h + 1, el.x + el.w + 3, el.y + el.h + 3,  border);
+        g.fill(el.x - 3,       el.y - 1,        el.x - 1,        el.y + el.h + 1,  border);
+        g.fill(el.x + el.w + 1, el.y - 1,       el.x + el.w + 3, el.y + el.h + 1,  border);
+
+        if (hov || drag) {
+            String sc = String.format("%.2fx", el.scale);
+            drawHudLabel(g, mc, el.x, el.y, el.w, el.h, el.label, sc, "e" + id);
         }
     }
 
@@ -206,7 +216,7 @@ public class HudEditScreen extends Screen {
 
     private List<int[]> collectOtherRects(Minecraft mc, String selfKey) {
         List<int[]> out = new ArrayList<>();
-        for (int id = 0; id < 8; id++) {
+        for (int id = 0; id < 13; id++) {
             if (!Elem.isEnabled(id)) continue;
             if (("e" + id).equals(selfKey)) continue;
             Elem e = Elem.of(id, mc);
@@ -229,7 +239,7 @@ public class HudEditScreen extends Screen {
     private static int[] abBox(int idx, Minecraft mc) {
         var st = ActionbarParser.STATS.get(idx);
         float[] p = DataStore.getActionbarPos(st.id);
-        float s = Math.max(0.5f, Math.min(3.0f, p[2]));
+        float s = Math.max(0.5f, Math.min(20.0f, p[2]));
         int w = (int)(ActionbarParser.previewWidth(mc, st) * s);
         int h = (int)(mc.font.lineHeight * s);
         return new int[]{ (int)(p[0] - w / 2f), (int) p[1], w, h };
@@ -265,7 +275,7 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         if (event.button() != 0) return true;
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 8; id++) {
+        for (int id = 0; id < 13; id++) {
             if (Elem.isEnabled(id) && Elem.of(id, mc).hit(event.x(), event.y())) {
                 dragId     = id;
                 selectedId = id;
@@ -316,11 +326,11 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         Minecraft mc = Minecraft.getInstance();
-        for (int id = 0; id < 8; id++) {
+        for (int id = 0; id < 13; id++) {
             if (!Elem.isEnabled(id)) continue;
             Elem el = Elem.of(id, mc);
             if (el.hit(mx, my)) {
-                el.setScale(Math.max(0.5f, Math.min(3.0f, el.scale + (float)(sy * 0.05f))));
+                el.setScale(Math.max(0.5f, Math.min(20.0f, el.scale + (float)(sy * 0.05f))));
                 DataStore.saveData();
                 return true;
             }
@@ -330,7 +340,7 @@ public class HudEditScreen extends Screen {
             if (abHit(i, mx, my, mc)) {
                 var st = ActionbarParser.STATS.get(i);
                 float[] p = DataStore.getActionbarPos(st.id);
-                p[2] = Math.max(0.5f, Math.min(3.0f, p[2] + (float)(sy * 0.05f)));
+                p[2] = Math.max(0.5f, Math.min(20.0f, p[2] + (float)(sy * 0.05f)));
                 DataStore.saveData();
                 return true;
             }
@@ -346,10 +356,15 @@ public class HudEditScreen extends Screen {
                 case 1 -> DataStore.settings.clockDisplay;
                 case 2 -> DataStore.settings.terminalTracker;
                 case 3 -> DataStore.settings.explosiveShot;
-                case 4 -> DataStore.settings.terminalSplits;
+                case 4 -> false;
                 case 5 -> DataStore.settings.simonSaysProgress;
                 case 6 -> DataStore.settings.petSwapTitle;
                 case 7 -> DataStore.settings.tacticalInsertionTimer;
+                case 8 -> DataStore.settings.mapEnabled;
+                case 9 -> DataStore.settings.mapScoreMessages;
+                case 10 -> DataStore.settings.secretDisplay;
+                case 11 -> MapInfoHud.enabled();
+                case 12 -> DataStore.settings.dungeonSplits;
                 default -> false;
             };
         }
@@ -357,26 +372,26 @@ public class HudEditScreen extends Screen {
         static Elem of(int id, Minecraft mc) {
             return switch (id) {
                 case 0 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.puzzleScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.puzzleScale));
                     yield new Elem(0, "Puzzle Overlay", s,
                             (int) DataStore.puzzleX, (int) DataStore.puzzleY,
                             (int)(PuzzleOverlay.baseWidth(mc) * s), (int)(PuzzleOverlay.baseHeight(mc) * s));
                 }
                 case 1 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.clockScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.clockScale));
                     yield new Elem(1, "Clock", s,
                             (int) DataStore.clockX, (int) DataStore.clockY,
                             (int)(ClockOverlay.baseWidth(mc) * s), (int)(ClockOverlay.baseHeight(mc) * s));
                 }
                 case 2 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.terminalScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.terminalScale));
                     int previewW = (int)(mc.font.width("Terminal (5/7)") * s);
                     yield new Elem(2, "Terminal Tracker", s,
                             (int)(DataStore.terminalX - previewW / 2f), (int) DataStore.terminalY,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 3 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.exploShotScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.exploShotScale));
                     String preview = DataStore.settings.explosiveShotShowTotal
                             ? "13,984,571,544 | 4 Enemies"
                             : "721,654,186";
@@ -388,32 +403,72 @@ public class HudEditScreen extends Screen {
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 4 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.termSplitScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.termSplitScale));
                     yield new Elem(4, "Terminal Splits", s,
                             (int) DataStore.termSplitX, (int) DataStore.termSplitY,
                             (int)(TerminalSplits.previewWidth() * s),
                             (int)(TerminalSplits.previewHeight() * s));
                 }
                 case 5 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.simonProgressScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.simonProgressScale));
                     int w = (int)(SimonSaysProgressDisplay.previewWidth(mc) * s);
                     yield new Elem(5, "SS Progress", s,
                             (int)(DataStore.simonProgressX - w / 2f), (int) DataStore.simonProgressY,
                             w, (int)(mc.font.lineHeight * s));
                 }
                 case 6 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.petSwapScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.petSwapScale));
                     int previewW = (int)(PetSwapTitle.previewWidth(mc) * s);
                     yield new Elem(6, "Pet Swap Title", s,
                             (int)(PetSwapTitle.resolvedX(mc) - previewW / 2f), (int) PetSwapTitle.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 7 -> {
-                    float s = Math.max(0.5f, Math.min(3.0f, DataStore.tacticalScale));
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.tacticalScale));
                     int previewW = (int)(TacticalInsertionTimer.previewWidth(mc) * s);
                     yield new Elem(7, "Tactical Insertion", s,
                             (int) DataStore.tacticalX, (int) DataStore.tacticalY,
                             previewW, (int)(mc.font.lineHeight * s));
+                }
+                case 8 -> {
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.mapScale));
+                    yield new Elem(8, "Dungeon Map", s,
+                            (int) DataStore.mapX, (int) DataStore.mapY,
+                            (int)(MapHud.baseWidth(mc) * s), (int)(MapHud.baseHeight(mc) * s));
+                }
+                case 9 -> {
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.scoreTitleScale));
+                    int previewW = (int)(ScoreMessages.previewWidth(mc) * s);
+                    yield new Elem(9, "Score Title", s,
+                            (int)(ScoreMessages.resolvedX(mc) - previewW / 2f), (int) ScoreMessages.resolvedY(mc),
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
+                case 10 -> {
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.secretsScale));
+                    int previewW = (int)(SecretsDisplay.previewWidth(mc) * s);
+                    yield new Elem(10, "Secrets Display", s,
+                            (int)(DataStore.secretsX - previewW / 2f), (int) DataStore.secretsY,
+                            previewW, (int)(mc.font.lineHeight * s));
+                }
+                case 11 -> {
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.mapInfoScale));
+                    int w = (int)(MapInfoHud.baseWidth(mc) * s);
+                    int h = (int)(MapInfoHud.baseHeight(mc) * s);
+                    float x, y;
+                    if (DataStore.settings.mapInfoMapTied) {
+                        float[] a = MapHud.tiedAnchor();
+                        x = a[0] - w / 2f; y = a[1];
+                    } else {
+                        x = DataStore.mapInfoX; y = DataStore.mapInfoY;
+                    }
+                    yield new Elem(11, "Map Info", s, (int) x, (int) y, w, h);
+                }
+                case 12 -> {
+                    float s = Math.max(0.5f, Math.min(20.0f, DataStore.splitsScale));
+                    yield new Elem(12, "Dungeon Splits", s,
+                            (int) DataStore.splitsX, (int) DataStore.splitsY,
+                            (int)(DungeonSplits.previewWidth() * s),
+                            (int)(DungeonSplits.previewHeight() * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
@@ -426,6 +481,11 @@ public class HudEditScreen extends Screen {
                 case 4 -> DataStore.termSplitX; case 5 -> DataStore.simonProgressX;
                 case 6 -> PetSwapTitle.resolvedX(Minecraft.getInstance());
                 case 7 -> DataStore.tacticalX;
+                case 8 -> DataStore.mapX;
+                case 9 -> ScoreMessages.resolvedX(Minecraft.getInstance());
+                case 10 -> DataStore.secretsX;
+                case 11 -> DataStore.mapInfoX;
+                case 12 -> DataStore.splitsX;
                 default -> 0;
             };
         }
@@ -436,6 +496,11 @@ public class HudEditScreen extends Screen {
                 case 4 -> DataStore.termSplitY; case 5 -> DataStore.simonProgressY;
                 case 6 -> PetSwapTitle.resolvedY(Minecraft.getInstance());
                 case 7 -> DataStore.tacticalY;
+                case 8 -> DataStore.mapY;
+                case 9 -> ScoreMessages.resolvedY(Minecraft.getInstance());
+                case 10 -> DataStore.secretsY;
+                case 11 -> DataStore.mapInfoY;
+                case 12 -> DataStore.splitsY;
                 default -> 0;
             };
         }
@@ -450,6 +515,11 @@ public class HudEditScreen extends Screen {
                 case 5 -> { DataStore.simonProgressX  = nx; DataStore.simonProgressY  = ny; }
                 case 6 -> { DataStore.petSwapX = nx; DataStore.petSwapY = ny; }
                 case 7 -> { DataStore.tacticalX = nx; DataStore.tacticalY = ny; }
+                case 8 -> { DataStore.mapX = nx; DataStore.mapY = ny; }
+                case 9 -> { DataStore.scoreTitleX = nx; DataStore.scoreTitleY = ny; }
+                case 10 -> { DataStore.secretsX = nx; DataStore.secretsY = ny; }
+                case 11 -> { if (!DataStore.settings.mapInfoMapTied) { DataStore.mapInfoX = nx; DataStore.mapInfoY = ny; } }
+                case 12 -> { DataStore.splitsX = nx; DataStore.splitsY = ny; }
             }
         }
 
@@ -463,6 +533,11 @@ public class HudEditScreen extends Screen {
                 case 5 -> DataStore.simonProgressScale = s;
                 case 6 -> DataStore.petSwapScale      = s;
                 case 7 -> DataStore.tacticalScale     = s;
+                case 8 -> DataStore.mapScale          = s;
+                case 9 -> DataStore.scoreTitleScale   = s;
+                case 10 -> DataStore.secretsScale     = s;
+                case 11 -> DataStore.mapInfoScale     = s;
+                case 12 -> DataStore.splitsScale      = s;
             }
         }
 

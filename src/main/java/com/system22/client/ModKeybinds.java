@@ -15,6 +15,11 @@ public final class ModKeybinds {
 
     public static KeyMapping PRACTICE_SS;
     public static KeyMapping OPEN_GUI;
+    /**
+     * Hold to "peek": reveals the cheater map + player-name labels, and keeps the map visible
+     * during the boss (mirrors the reference's "Hud Insight" / show-HUD key).
+     */
+    public static KeyMapping MAP_INSIGHT;
 
     private ModKeybinds() {
     }
@@ -26,6 +31,10 @@ public final class ModKeybinds {
 
         OPEN_GUI = KeyBindingHelper.registerKeyBinding(
             new KeyMapping("key.system22.open_gui", GLFW.GLFW_KEY_RIGHT_CONTROL, CATEGORY)
+        );
+
+        MAP_INSIGHT = KeyBindingHelper.registerKeyBinding(
+            new KeyMapping("key.system22.map_insight", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
         );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

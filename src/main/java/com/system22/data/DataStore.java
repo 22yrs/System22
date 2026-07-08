@@ -24,11 +24,12 @@ public class DataStore {
     private static final Path TERMINAL_SPLITS_FILE = CONFIG_DIR.resolve("dungeon").resolve("terminal_splits.json");
     private static final Path SUB_SPLITS_FILE      = CONFIG_DIR.resolve("dungeon").resolve("sub_splits.json");
     private static final Path SPLITS_PB_FILE       = CONFIG_DIR.resolve("dungeon").resolve("splits_pb.json");
+    private static final Path SCORE_BEST_FILE      = CONFIG_DIR.resolve("dungeon").resolve("score_best.json");
 
     public static Settings settings = new Settings();
 
     private static final java.util.List<String> SPLIT_ORDER = java.util.List.of(
-        "Blood Open", "Blood Clear", "Portal",
+        "Blood Open", "Blood Clear", "Portal", "Boss Entry",
         "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
         "Terracottas", "Giants", "Sadan",
         "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons",
@@ -70,6 +71,22 @@ public class DataStore {
     public static float tacticalX     = 100;
     public static float tacticalY     = 100;
     public static float tacticalScale = 1.0f;
+
+    public static float secretsX     = 100;
+    public static float secretsY     = 100;
+    public static float secretsScale = 1.0f;
+
+    public static float mapX     = 100;
+    public static float mapY     = 100;
+    public static float mapScale = 1.5f;
+
+    public static float mapInfoX     = 100;
+    public static float mapInfoY     = 100;
+    public static float mapInfoScale = 1.0f;
+
+    public static float scoreTitleX     = -1;
+    public static float scoreTitleY     = -1;
+    public static float scoreTitleScale = 1.5f;
     public static final java.util.Map<String, float[]> actionbarPos = new java.util.HashMap<>();
     private static final String[] AB_DEFAULT_IDS = {
         "health", "defense", "trueDefense", "mana", "manaUse", "skillXp",
@@ -117,6 +134,9 @@ public class DataStore {
 
     public static final java.util.Map<String, java.util.Map<String, long[]>> splitPBs = new java.util.HashMap<>();
 
+    /** Per-floor best 300-score run time (floor key like "F7"/"M4" -> time string e.g. "12m 34s"). */
+    public static final java.util.Map<String, String> scoreBestTimes = new java.util.HashMap<>();
+
     private static final java.util.Set<String> subSplitRealFloors = new java.util.HashSet<>();
     public static long    composterFueledAt      = -1;
     public static long    composterFuelAt        = -1;
@@ -125,6 +145,12 @@ public class DataStore {
     public static boolean composterUpgradesScanned = false;
 
     public static long    simonSaysPB              = -1;
+
+    /** Last dungeon floor the player ran (e.g. "F7"/"M7"); used by the idle Splits HUD. */
+    public static String  lastRunFloor             = null;
+
+    /** One-time flag: legacy (Blade-era) split PBs get wiped once so the new system rebuilds them. */
+    public static boolean splitsPbReset            = false;
 
     public static void load() {
         try {
@@ -141,10 +167,22 @@ public class DataStore {
             try (Reader r = Files.newBufferedReader(SETTINGS_FILE)) {
                 Settings loaded = GSON.fromJson(r, Settings.class);
                 if (loaded != null) settings = loaded;
+                if (settings.mapScoreCalc == 2) { settings.mapInfo = true; settings.mapScoreCalc = 0; }
+                if (settings.mapScoreCalc == 1 && !settings.mapInfoWords && !settings.mapInfoNoWords) {
+                    settings.mapInfoNoWords = true; settings.mapInfoMapTied = true;
+                }
+                if (settings.mapInfo) {
+                    if (!settings.mapInfoNoWords) settings.mapInfoWords = true;
+                    settings.mapInfoMapTied = false;
+                    settings.mapInfo = false;
+                }
+                if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
             } catch (Exception e) {
                 settings = new Settings();
             }
         }
+        if (settings.mapInfoEnabled == null) settings.mapInfoEnabled = settings.mapInfoWords || settings.mapInfoNoWords;
+        if (!settings.mapInfoWords && !settings.mapInfoNoWords) settings.mapInfoWords = true;
         int maxTab = 3;
         if (settings.activeTab < 0 || settings.activeTab > maxTab) settings.activeTab = 0;
 
@@ -158,6 +196,12 @@ public class DataStore {
             try (Reader r = Files.newBufferedReader(SPLITS_PB_FILE)) {
                 loadSplitPBs(JsonParser.parseReader(r).getAsJsonObject());
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load splits_pb.json: {}", e.getMessage()); }
+        }
+
+        if (Files.exists(SCORE_BEST_FILE)) {
+            try (Reader r = Files.newBufferedReader(SCORE_BEST_FILE)) {
+                loadScoreBestTimes(JsonParser.parseReader(r).getAsJsonObject());
+            } catch (Exception e) { LOG.warn("[DataStore] Failed to load score_best.json: {}", e.getMessage()); }
         }
 
         if (Files.exists(SUB_SPLITS_FILE)) {
@@ -206,7 +250,22 @@ public class DataStore {
                 if (json.has("tacticalX"))         tacticalX         = json.get("tacticalX").getAsFloat();
                 if (json.has("tacticalY"))         tacticalY         = json.get("tacticalY").getAsFloat();
                 if (json.has("tacticalScale"))     tacticalScale     = json.get("tacticalScale").getAsFloat();
+                if (json.has("secretsX"))          secretsX          = json.get("secretsX").getAsFloat();
+                if (json.has("secretsY"))          secretsY          = json.get("secretsY").getAsFloat();
+                if (json.has("secretsScale"))      secretsScale      = json.get("secretsScale").getAsFloat();
+                if (json.has("mapX"))              mapX              = json.get("mapX").getAsFloat();
+                if (json.has("mapY"))              mapY              = json.get("mapY").getAsFloat();
+                if (json.has("mapScale"))          mapScale          = json.get("mapScale").getAsFloat();
+                if (json.has("mapInfoX"))          mapInfoX          = json.get("mapInfoX").getAsFloat();
+                if (json.has("mapInfoY"))          mapInfoY          = json.get("mapInfoY").getAsFloat();
+                if (json.has("mapInfoScale"))      mapInfoScale      = json.get("mapInfoScale").getAsFloat();
+                if (json.has("scoreTitleX"))       scoreTitleX       = json.get("scoreTitleX").getAsFloat();
+                if (json.has("scoreTitleY"))       scoreTitleY       = json.get("scoreTitleY").getAsFloat();
+                if (json.has("scoreTitleScale"))   scoreTitleScale   = json.get("scoreTitleScale").getAsFloat();
                 if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
+                if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull())
+                    lastRunFloor = json.get("lastRunFloor").getAsString();
+                if (json.has("splitsPbReset")) splitsPbReset = json.get("splitsPbReset").getAsBoolean();
                 if (json.has("actionbarPos")) {
                     JsonObject abp = json.getAsJsonObject("actionbarPos");
                     for (String k : abp.keySet()) {
@@ -231,6 +290,14 @@ public class DataStore {
                     LOG.info("[DataStore] Migrated composter data to composter.json");
                 }
             } catch (Exception e) { LOG.warn("[DataStore] Failed to load data.json: {}", e.getMessage()); }
+        }
+
+        if (!splitsPbReset) {
+            splitPBs.clear();
+            splitsPbReset = true;
+            saveSplitPBs();
+            saveData();
+            LOG.info("[DataStore] Wiped legacy split PBs for the new tracking system");
         }
 
         if (Files.exists(COMPOSTER_FILE)) {
@@ -337,7 +404,21 @@ public class DataStore {
                     "  \"tacticalX\": "           + tacticalX          + ",\n" +
                     "  \"tacticalY\": "           + tacticalY          + ",\n" +
                     "  \"tacticalScale\": "       + tacticalScale      + ",\n" +
+                    "  \"secretsX\": "            + secretsX           + ",\n" +
+                    "  \"secretsY\": "            + secretsY           + ",\n" +
+                    "  \"secretsScale\": "        + secretsScale       + ",\n" +
+                    "  \"mapX\": "                + mapX               + ",\n" +
+                    "  \"mapY\": "                + mapY               + ",\n" +
+                    "  \"mapScale\": "            + mapScale           + ",\n" +
+                    "  \"mapInfoX\": "            + mapInfoX           + ",\n" +
+                    "  \"mapInfoY\": "            + mapInfoY           + ",\n" +
+                    "  \"mapInfoScale\": "        + mapInfoScale       + ",\n" +
+                    "  \"scoreTitleX\": "         + scoreTitleX        + ",\n" +
+                    "  \"scoreTitleY\": "         + scoreTitleY        + ",\n" +
+                    "  \"scoreTitleScale\": "     + scoreTitleScale    + ",\n" +
                     "  \"simonSaysPB\": "         + simonSaysPB        + ",\n" +
+                    "  \"lastRunFloor\": "        + (lastRunFloor == null ? "null" : "\"" + lastRunFloor + "\"") + ",\n" +
+                    "  \"splitsPbReset\": "       + splitsPbReset      + ",\n" +
                     "  \"actionbarPos\": "        + actionbarPosJson() + "\n" +
                     "}"
                 );
@@ -606,6 +687,7 @@ public class DataStore {
 
     public static void updateSplitPB(String floor, String splitName, long realMs, long tickMs) {
         if (floor == null || splitName == null) return;
+        if (realMs > 0 && tickMs > realMs + 1000) tickMs = 0;
         var floorMap = splitPBs.computeIfAbsent(floor, k -> new java.util.HashMap<>());
         long[] cur = floorMap.computeIfAbsent(splitName, k -> new long[]{0, 0});
         if (realMs > 0 && (cur[0] == 0 || realMs < cur[0])) cur[0] = realMs;
@@ -627,6 +709,7 @@ public class DataStore {
                 var arr = splits.getAsJsonArray(name);
                 long real = arr.size() > 0 ? arr.get(0).getAsLong() : 0;
                 long tick = arr.size() > 1 ? arr.get(1).getAsLong() : 0;
+                if (real > 0 && tick > real + 1000) tick = 0;
                 floorMap.put(name, new long[]{real, tick});
             }
             splitPBs.put(floor, floorMap);
@@ -664,6 +747,61 @@ public class DataStore {
             }
         } catch (IOException e) {
             ChatUtil.msg("§cFailed to save split PBs.");
+        }
+    }
+
+    /** Parse a Hypixel run-time string ("1h 2m 3s" / "2m 34s" / "45s") into total seconds; -1 if unparseable. */
+    public static long timeToSeconds(String time) {
+        if (time == null) return -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?:(\\d+)h)?\\s*(?:(\\d+)m)?\\s*(?:(\\d+)s)?").matcher(time.trim());
+        if (!m.matches()) return -1;
+        long h = m.group(1) != null ? Long.parseLong(m.group(1)) : 0;
+        long mi = m.group(2) != null ? Long.parseLong(m.group(2)) : 0;
+        long s = m.group(3) != null ? Long.parseLong(m.group(3)) : 0;
+        long total = h * 3600 + mi * 60 + s;
+        return total > 0 ? total : -1;
+    }
+
+    public static String getScoreBest(String floor) {
+        return floor == null ? null : scoreBestTimes.get(floor);
+    }
+
+    /** Store {@code time} as the floor's best if it's faster than (or replaces) the existing PB.
+     *  Returns true when a new best was set. */
+    public static boolean updateScoreBest(String floor, String time) {
+        if (floor == null || time == null) return false;
+        long cur = timeToSeconds(time);
+        if (cur < 0) return false;
+        String best = scoreBestTimes.get(floor);
+        long bestSec = best != null ? timeToSeconds(best) : Long.MAX_VALUE;
+        if (cur < bestSec) {
+            scoreBestTimes.put(floor, time);
+            saveScoreBestTimes();
+            return true;
+        }
+        return false;
+    }
+
+    private static void loadScoreBestTimes(JsonObject obj) {
+        scoreBestTimes.clear();
+        for (String floor : obj.keySet()) {
+            try { scoreBestTimes.put(floor, obj.get(floor).getAsString()); } catch (Exception ignored) {}
+        }
+    }
+
+    public static void saveScoreBestTimes() {
+        try {
+            Files.createDirectories(SCORE_BEST_FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(SCORE_BEST_FILE)) {
+                JsonObject obj = new JsonObject();
+                var floors = new java.util.ArrayList<>(scoreBestTimes.keySet());
+                java.util.Collections.sort(floors);
+                for (String f : floors) obj.addProperty(f, scoreBestTimes.get(f));
+                w.write(GSON.toJson(obj));
+            }
+        } catch (IOException e) {
+            ChatUtil.msg("§cFailed to save score PBs.");
         }
     }
 }
