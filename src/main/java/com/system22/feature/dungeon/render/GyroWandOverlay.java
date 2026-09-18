@@ -1,16 +1,23 @@
 package com.system22.feature.dungeon.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.system22.data.DataStore;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import com.system22.util.ChatUtil;
+import com.system22.util.CosmeticName;
+import com.system22.util.ItemUtil;
+import com.system22.util.RenderUtil;
+import com.system22.util.Roman;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,15 +26,13 @@ import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
 import java.util.regex.Matcher;
@@ -41,20 +46,30 @@ public final class GyroWandOverlay {
     private static final float   RADIUS        = 10f;
     private static final int     SEGMENTS      = 96;
 
+    private static final float[] COS = new float[SEGMENTS + 1];
+    private static final float[] SIN = new float[SEGMENTS + 1];
+
+    static {
+        for (int i = 0; i <= SEGMENTS; i++) {
+            double t = (Math.PI * 2.0) * (i / (double) SEGMENTS);
+            COS[i] = (float) Math.cos(t);
+            SIN[i] = (float) Math.sin(t);
+        }
+    }
+
     private static long cooldownStart = 0L;
 
     private GyroWandOverlay() {}
 
-    private static RenderPipeline buildFillPipeline(String name, DepthTestFunction depth, boolean cull) {
+    private static RenderPipeline buildFillPipeline(String name, DepthStencilState depth, boolean cull) {
         return RenderPipelines.register(
             RenderPipeline.builder()
                 .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
                 .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
                 .withVertexShader("core/position_color")
                 .withFragmentShader("core/position_color")
-                .withBlend(BlendFunction.TRANSLUCENT)
-                .withDepthTestFunction(depth)
-                .withDepthWrite(false)
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withDepthStencilState(depth)
                 .withCull(cull)
                 .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
                 .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/" + name))
@@ -67,18 +82,21 @@ public final class GyroWandOverlay {
             RenderSetup.builder(pipeline).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
     }
 
-    private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DepthTestFunction.LEQUAL_DEPTH_TEST, false));
-    private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   buildFillPipeline("gyro_fill_nd",   DepthTestFunction.NO_DEPTH_TEST,     false));
-    private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DepthTestFunction.LEQUAL_DEPTH_TEST, true));
-    private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  DepthTestFunction.NO_DEPTH_TEST,     true));
+    private static final DepthStencilState DEPTH_TEST    = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false);
+    private static final DepthStencilState NO_DEPTH_TEST = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
+
+    private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DEPTH_TEST,    false));
+    private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   RenderUtil.ESP_FILL_PIPELINE);
+    private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DEPTH_TEST,    true));
+    private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  NO_DEPTH_TEST, true));
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(GyroWandOverlay::render);
+        LevelRenderEvents.END_MAIN.register(GyroWandOverlay::render);
     }
 
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.gyroWandOverlay) return;
-        if (GRAVITY_STORM.matcher(stripColors(msg)).find()) {
+        if (GRAVITY_STORM.matcher(ChatUtil.stripColor(msg)).find()) {
             cooldownStart = System.currentTimeMillis();
         }
     }
@@ -86,55 +104,37 @@ public final class GyroWandOverlay {
     public static void onWorldLoad()  { cooldownStart = 0L; }
     public static void onDisconnect() { cooldownStart = 0L; }
 
-    private static String stripColors(String s) { return s.replaceAll("§.", ""); }
-
     private static boolean isHoldingWand() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        ItemStack stack = mc.player.getMainHandItem();
-        CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
-        if (cd == null) return false;
-        CompoundTag tag = cd.copyTag();
-        String id = tag.getString("id")
-                .or(() -> tag.getCompound("ExtraAttributes").flatMap(e -> e.getString("id")))
-                .orElse("");
-        return "GYROKINETIC_WAND".equals(id);
+        return "GYROKINETIC_WAND".equals(ItemUtil.skyblockId(mc.player.getMainHandItem()));
     }
 
+    private static int cachedMageLevel = 0;
+    private static long mageLevelAt = 0;
+
     private static int getMageLevel() {
+        long now = System.currentTimeMillis();
+        if (now - mageLevelAt >= 1000) {
+            mageLevelAt = now;
+            cachedMageLevel = scanMageLevel();
+        }
+        return cachedMageLevel;
+    }
+
+    private static int scanMageLevel() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.connection == null) return 0;
         for (PlayerInfo info : mc.player.connection.getOnlinePlayers()) {
-            String display = info.getTabListDisplayName() != null
-                    ? info.getTabListDisplayName().getString()
-                    : info.getProfile().name();
-            Matcher m = MAGE_LEVEL.matcher(stripColors(display));
+            var comp = CosmeticName.rawTabName(info);
+            String display = comp != null ? comp.getString() : info.getProfile().name();
+            Matcher m = MAGE_LEVEL.matcher(ChatUtil.stripColor(display));
             if (m.find()) {
-                int lvl = romanToInt(m.group(1));
+                int lvl = Roman.toInt(m.group(1));
                 if (lvl > 0) return lvl;
             }
         }
         return 0;
-    }
-
-    private static int romanToInt(String s) {
-        int total = 0, prev = 0;
-        for (int i = s.length() - 1; i >= 0; i--) {
-            int v = switch (s.charAt(i)) {
-                case 'I' -> 1;
-                case 'V' -> 5;
-                case 'X' -> 10;
-                case 'L' -> 50;
-                case 'C' -> 100;
-                case 'D' -> 500;
-                case 'M' -> 1000;
-                default  -> 0;
-            };
-            if (v == 0) return 0;
-            if (v < prev) total -= v; else total += v;
-            prev = v;
-        }
-        return total;
     }
 
     private static long currentCooldownMs() {
@@ -142,6 +142,19 @@ public final class GyroWandOverlay {
         int reductionPct = Math.min(level, 50) / 2 + (level >= 50 ? 25 : 0);
         double mult = 1.0 - (reductionPct / 100.0);
         return (long) (BASE_CD_MS * mult);
+    }
+
+    private static BlockHitResult cachedHit;
+    private static int cachedHitTick = Integer.MIN_VALUE;
+
+    private static BlockHitResult raycastCached(double maxDist) {
+        Minecraft mc = Minecraft.getInstance();
+        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        if (tick != cachedHitTick) {
+            cachedHitTick = tick;
+            cachedHit = raycastBlock(maxDist);
+        }
+        return cachedHit;
     }
 
     private static BlockHitResult raycastBlock(double maxDist) {
@@ -157,11 +170,11 @@ public final class GyroWandOverlay {
         return hit;
     }
 
-    private static void render(WorldRenderContext ctx) {
+    private static void render(LevelRenderContext ctx) {
         if (!DataStore.settings.gyroWandOverlay) return;
         if (!isHoldingWand()) return;
-        if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
-        BlockHitResult hit = raycastBlock(25.0);
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        BlockHitResult hit = raycastCached(25.0);
         if (hit == null) return;
         BlockPos block = hit.getBlockPos();
         Vec3 center = new Vec3(block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5);
@@ -173,7 +186,7 @@ public final class GyroWandOverlay {
         int blockArgb = DataStore.settings.gyroWandBlockColor;
 
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
-        PoseStack ps = ctx.matrices();
+        PoseStack ps = ctx.poseStack();
 
         if (DataStore.settings.gyroWandBlock) {
             drawBlockHighlight(ps, buffers, cam, block, blockArgb,
@@ -201,12 +214,10 @@ public final class GyroWandOverlay {
         int b =  argb        & 0xFF;
 
         for (int i = 0; i < SEGMENTS; i++) {
-            double t1 = (Math.PI * 2.0) * (i      / (double) SEGMENTS);
-            double t2 = (Math.PI * 2.0) * ((i + 1)/ (double) SEGMENTS);
-            float x1 = (float) (Math.cos(t1) * RADIUS);
-            float z1 = (float) (Math.sin(t1) * RADIUS);
-            float x2 = (float) (Math.cos(t2) * RADIUS);
-            float z2 = (float) (Math.sin(t2) * RADIUS);
+            float x1 = COS[i] * RADIUS;
+            float z1 = SIN[i] * RADIUS;
+            float x2 = COS[i + 1] * RADIUS;
+            float z2 = SIN[i + 1] * RADIUS;
             vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
             vc.addVertex(m, x1, 0f, z1).setColor(r, g, b, a);
             vc.addVertex(m, x2, 0f, z2).setColor(r, g, b, a);
@@ -235,10 +246,8 @@ public final class GyroWandOverlay {
         float rOut = RADIUS + tk * 0.5f;
         float rIn  = RADIUS - tk * 0.5f;
         for (int i = 0; i < SEGMENTS; i++) {
-            double t1 = (Math.PI * 2.0) * (i      / (double) SEGMENTS);
-            double t2 = (Math.PI * 2.0) * ((i + 1)/ (double) SEGMENTS);
-            float c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
-            float c2 = (float) Math.cos(t2), s2 = (float) Math.sin(t2);
+            float c1 = COS[i],     s1 = SIN[i];
+            float c2 = COS[i + 1], s2 = SIN[i + 1];
             if (tk < 0.01f) {
                 vc.addVertex(m, c1 * RADIUS, 0f, s1 * RADIUS).setColor(r, g, b, a);
                 vc.addVertex(m, c2 * RADIUS, 0f, s2 * RADIUS).setColor(r, g, b, a);
@@ -277,13 +286,13 @@ public final class GyroWandOverlay {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        net.minecraft.world.phys.shapes.VoxelShape shape =
+        VoxelShape shape =
                 mc.level.getBlockState(pos).getCollisionShape(mc.level, pos);
         double x0, y0, z0, x1, y1, z1;
         if (shape.isEmpty()) {
             x0 = 0; y0 = 0; z0 = 0; x1 = 1; y1 = 1; z1 = 1;
         } else {
-            net.minecraft.world.phys.AABB bb = shape.bounds();
+            AABB bb = shape.bounds();
             x0 = bb.minX; y0 = bb.minY; z0 = bb.minZ;
             x1 = bb.maxX; y1 = bb.maxY; z1 = bb.maxZ;
         }
@@ -295,17 +304,11 @@ public final class GyroWandOverlay {
         ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
         Matrix4f m = ps.last().pose();
 
-        int a = (argb >> 24) & 0xFF;
-        int r = (argb >> 16) & 0xFF;
-        int g = (argb >>  8) & 0xFF;
-        int b =  argb        & 0xFF;
-
         RenderType type = depth ? GYRO_FILL_DEPTH_CULL : GYRO_FILL_NODEPTH_CULL;
         VertexConsumer vc = buffers.getBuffer(type);
-        fillBox(vc, m, (float) x0, (float) y0, (float) z0,
-                       (float) x1, (float) y1, (float) z1, r, g, b, a);
+        RenderUtil.fillBox(vc, m, x0, y0, z0, x1, y1, z1, argb);
         outlineBarsBB(vc, m, (float) x0, (float) y0, (float) z0,
-                              (float) x1, (float) y1, (float) z1, r, g, b, 0xFF);
+                              (float) x1, (float) y1, (float) z1, argb | 0xFF000000);
         buffers.endBatch(type);
         ps.popPose();
     }
@@ -314,51 +317,19 @@ public final class GyroWandOverlay {
 
     private static void outlineBarsBB(VertexConsumer vc, Matrix4f m,
                                       float x0, float y0, float z0,
-                                      float x1, float y1, float z1,
-                                      int r, int g, int b, int a) {
+                                      float x1, float y1, float z1, int argb) {
         float t = BLOCK_OUTLINE_THICK;
-        fillBox(vc, m, x0,   y0,   z0,   x1,   y0+t, z0+t, r, g, b, a);
-        fillBox(vc, m, x0,   y0,   z1-t, x1,   y0+t, z1,   r, g, b, a);
-        fillBox(vc, m, x0,   y0,   z0,   x0+t, y0+t, z1,   r, g, b, a);
-        fillBox(vc, m, x1-t, y0,   z0,   x1,   y0+t, z1,   r, g, b, a);
-        fillBox(vc, m, x0,   y1-t, z0,   x1,   y1,   z0+t, r, g, b, a);
-        fillBox(vc, m, x0,   y1-t, z1-t, x1,   y1,   z1,   r, g, b, a);
-        fillBox(vc, m, x0,   y1-t, z0,   x0+t, y1,   z1,   r, g, b, a);
-        fillBox(vc, m, x1-t, y1-t, z0,   x1,   y1,   z1,   r, g, b, a);
-        fillBox(vc, m, x0,   y0,   z0,   x0+t, y1,   z0+t, r, g, b, a);
-        fillBox(vc, m, x1-t, y0,   z0,   x1,   y1,   z0+t, r, g, b, a);
-        fillBox(vc, m, x0,   y0,   z1-t, x0+t, y1,   z1,   r, g, b, a);
-        fillBox(vc, m, x1-t, y0,   z1-t, x1,   y1,   z1,   r, g, b, a);
+        RenderUtil.fillBox(vc, m, x0,   y0,   z0,   x1,   y0+t, z0+t, argb);
+        RenderUtil.fillBox(vc, m, x0,   y0,   z1-t, x1,   y0+t, z1, argb);
+        RenderUtil.fillBox(vc, m, x0,   y0,   z0,   x0+t, y0+t, z1, argb);
+        RenderUtil.fillBox(vc, m, x1-t, y0,   z0,   x1,   y0+t, z1, argb);
+        RenderUtil.fillBox(vc, m, x0,   y1-t, z0,   x1,   y1,   z0+t, argb);
+        RenderUtil.fillBox(vc, m, x0,   y1-t, z1-t, x1,   y1,   z1, argb);
+        RenderUtil.fillBox(vc, m, x0,   y1-t, z0,   x0+t, y1,   z1, argb);
+        RenderUtil.fillBox(vc, m, x1-t, y1-t, z0,   x1,   y1,   z1, argb);
+        RenderUtil.fillBox(vc, m, x0,   y0,   z0,   x0+t, y1,   z0+t, argb);
+        RenderUtil.fillBox(vc, m, x1-t, y0,   z0,   x1,   y1,   z0+t, argb);
+        RenderUtil.fillBox(vc, m, x0,   y0,   z1-t, x0+t, y1,   z1, argb);
+        RenderUtil.fillBox(vc, m, x1-t, y0,   z1-t, x1,   y1,   z1, argb);
     }
-
-    private static void fillBox(VertexConsumer vc, Matrix4f m,
-                                float x0, float y0, float z0,
-                                float x1, float y1, float z1,
-                                int r, int g, int b, int a) {
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
-    }
-
 }

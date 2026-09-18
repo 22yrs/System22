@@ -2,7 +2,8 @@ package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.splits.TerminalSplits;
-import com.system22.util.Background;
+import com.system22.util.ChatUtil;
+import com.system22.util.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -10,8 +11,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 public class SimonSaysTracker {
 
@@ -58,6 +57,8 @@ public class SimonSaysTracker {
     }
 
     public static void onServerTick() {
+        if (!DataStore.settings.simonSaysChatAnnounce && !DataStore.settings.simonSaysProgress) return;
+        if (!TerminalSplits.isInPhase1() && !lastInPhase1) return;
         Minecraft.getInstance().execute(() -> tick(Minecraft.getInstance()));
     }
 
@@ -70,7 +71,10 @@ public class SimonSaysTracker {
         lastInPhase1           = false;
     }
 
-    public static void onChatMessage(String msg) {
+    public static void onChatMessage(String raw) {
+        if (!DataStore.settings.simonSaysChatAnnounce && !DataStore.settings.simonSaysProgress) return;
+        if (raw.indexOf("device") < 0 && raw.indexOf("Device") < 0) return;
+        String msg = ColorUtil.stripColors(raw);
         var dm = DEVICE_COMPLETE.matcher(msg);
         if (!dm.find()) return;
 
@@ -98,7 +102,8 @@ public class SimonSaysTracker {
         completedDisplayActive = !meIn && otherIn;
     }
 
-    public static void onSubtitle(String text) {
+    public static void onSubtitle(String raw) {
+        String text = ColorUtil.stripColors(raw);
         if (text.contains("The gate has been destroyed")) {
             completedDisplayActive = false;
         }
@@ -192,14 +197,14 @@ public class SimonSaysTracker {
             default -> { return; }
         }
         if (!enabled) return;
-        sendPartyChat(mc, message);
+        ChatUtil.partyChat(message);
     }
 
     private static void fireBreak(Minecraft mc) {
         if (!DataStore.settings.simonSaysChatAnnounce) return;
         if (!isPlayerInSSRange())                       return;
         if (!DataStore.settings.simonBreakEnabled)      return;
-        sendPartyChat(mc, DataStore.settings.simonBreakMessage);
+        ChatUtil.partyChat(DataStore.settings.simonBreakMessage);
     }
 
     private static void resetState() {
@@ -244,19 +249,5 @@ public class SimonSaysTracker {
             }
         }
         return true;
-    }
-
-    private static void sendPartyChat(Minecraft mc, String message) {
-        if (mc.player == null || message.isBlank()) return;
-        long delayMs = ThreadLocalRandom.current().nextLong(50, 251);
-        for (String line : message.split("\\R")) {
-            String trimmed = line.trim();
-            if (trimmed.isEmpty()) continue;
-            String text = "pc " + trimmed;
-            Background.SCHEDULER.schedule(() -> mc.execute(() -> {
-                if (mc.player != null) mc.player.connection.sendCommand(text);
-            }), delayMs, TimeUnit.MILLISECONDS);
-            delayMs += ThreadLocalRandom.current().nextLong(120, 261);
-        }
     }
 }

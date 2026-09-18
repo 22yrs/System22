@@ -1,10 +1,18 @@
 package com.system22.feature.dungeon.splits;
 
 import com.system22.data.DataStore;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import com.system22.feature.dev.P3Sim;
+import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.feature.dungeon.tracker.TrackerSplits;
+import com.system22.util.ColorUtil;
+import com.system22.util.GuiUtil;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 
 public class TerminalSplits {
@@ -13,27 +21,23 @@ public class TerminalSplits {
     public  static final int HUD_W    = 160;
     private static final int LINE_H   = 10;
 
-    private static final int COLOR_SECTION  = 0xFFFFAA00;
-    private static final int COLOR_REAL     = 0xFF55FF55;
-    private static final int COLOR_LIVE     = 0xFFFFFF55;
-    private static final int COLOR_PAREN    = 0xFF555555;
-    private static final int COLOR_TICK     = 0xFFAAAAAA;
-    private static final int COLOR_LABEL    = 0xFF55FFFF;
-    private static final int COLOR_INACTIVE = 0xFF444444;
+    private static final int COLOR_SECTION  = 0xFF00AA00;
 
     private static final String[] SEC_NAMES = {"S1", "S2", "S3", "S4"};
 
     private static final String MAXOR_LINE = "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!";
     private static final String CORE_LINE  = "The Core entrance is opening";
+    public  static final String GOLDOR_LINE = "[BOSS] Goldor: Who dares trespass into my domain?";
 
     private static String  pendingFloor         = null;
     private static String  currentFloor         = null;
 
-    private static boolean bossActive           = false;
+    private static volatile boolean bossActive  = false;
     private static boolean terminalPhaseStarted = false;
     private static boolean terminalsEnded       = false;
 
-    private static volatile int globalTick      = 0;
+    private static final AtomicInteger globalTicks =
+            new AtomicInteger();
 
     private static int currentSection           = -1;
 
@@ -46,6 +50,7 @@ public class TerminalSplits {
 
     private static boolean awaitingGate   = false;
     private static boolean gateFiredEarly = false;
+    private static boolean simRun         = false;
 
     private static long    cachedEstRealMs = 0;
     private static int     cachedEstTicks  = 0;
@@ -68,8 +73,17 @@ public class TerminalSplits {
         return System.currentTimeMillis() - secStartMs[idx];
     }
 
+    public static boolean isSectionStarted(int idx) { return idx >= 0 && idx < 4 && secStarted[idx]; }
+    public static boolean isSectionDone(int idx)    { return idx >= 0 && idx < 4 && secDone[idx]; }
+
+    public static long getSectionTickMs(int idx) {
+        if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartTick[idx] < 0) return -1;
+        int ticks = secDone[idx] ? (secEndTick[idx] - secStartTick[idx]) : (globalTicks.get() - secStartTick[idx]);
+        return Math.max(0, ticks) * (long) TICK_MS;
+    }
+
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_splits"), (g, delta) -> {
             if (!DataStore.settings.terminalSplits) return;
             if (!shouldDisplay()) return;
             Minecraft mc = Minecraft.getInstance();
@@ -82,17 +96,21 @@ public class TerminalSplits {
     private static boolean shouldDisplay() {
         return switch (DataStore.settings.terminalSplitsMode) {
             case 0 -> bossActive;
-            case 1 -> terminalPhaseStarted;
-            case 2 -> currentSection >= 0;
+            case 1 -> bossActive && !terminalsEnded;
+            case 2 -> terminalPhaseStarted && !terminalsEnded;
+            case 3 -> terminalPhaseStarted;
             default -> false;
         };
     }
 
     public static void onChatMessage(String raw) {
-        String msg = raw.trim();
+        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
+                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce) return;
+        if (!bossActive && raw.indexOf("Catacombs") < 0 && raw.indexOf("[BOSS]") < 0) return;
+        String msg = ColorUtil.stripColors(raw);
 
         if (msg.contains("The Catacombs, Floor")) {
-            pendingFloor = parseFloor(msg);
+            pendingFloor = DungeonState.parseFloorKey(msg);
             return;
         }
 
@@ -105,9 +123,16 @@ public class TerminalSplits {
             return;
         }
 
+        if (!bossActive && msg.contains(GOLDOR_LINE) && P3Sim.isActive()) {
+            currentFloor = "F7";
+            pendingFloor = null;
+            startBoss();
+            simRun = true;
+        }
+
         if (!bossActive) return;
 
-        if (msg.contains("[BOSS] Goldor: Who dares trespass into my domain?")) {
+        if (msg.contains(GOLDOR_LINE)) {
             terminalPhaseStarted = true;
             if (currentSection == -1) startSection(0);
             return;
@@ -151,9 +176,13 @@ public class TerminalSplits {
         }
     }
 
-    public static void onSubtitle(String text) {
+    public static void onSubtitle(String raw) {
+        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
+                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce) return;
         if (!terminalPhaseStarted || terminalsEnded) return;
         if (currentSection < 0 || currentSection >= 3) return;
+        if (raw.indexOf("gate") < 0) return;
+        String text = ColorUtil.stripColors(raw);
         if (!text.contains("The gate has been destroyed")) return;
         if (awaitingGate) {
             advanceSection();
@@ -162,27 +191,15 @@ public class TerminalSplits {
         }
     }
 
-    private static String parseFloor(String msg) {
-        boolean master = msg.contains("Master Mode") || msg.contains("MM ");
-        String p = master ? "M" : "F";
-        if (msg.contains("Floor VII")) return p + "7";
-        if (msg.contains("Floor VI"))  return p + "6";
-        if (msg.contains("Floor V"))   return p + "5";
-        if (msg.contains("Floor IV"))  return p + "4";
-        if (msg.contains("Floor III")) return p + "3";
-        if (msg.contains("Floor II"))  return p + "2";
-        if (msg.contains("Floor I"))   return p + "1";
-        return null;
-    }
-
     private static void startBoss() {
-        globalTick           = 0;
+        globalTicks.set(0);
         bossActive           = true;
         terminalPhaseStarted = false;
         terminalsEnded       = false;
         currentSection       = -1;
         awaitingGate         = false;
         gateFiredEarly       = false;
+        simRun               = false;
         cachedEstValid       = false;
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
@@ -196,7 +213,7 @@ public class TerminalSplits {
         if (idx < 0 || idx >= 4) return;
         currentSection    = idx;
         secStartMs[idx]   = System.currentTimeMillis();
-        secStartTick[idx] = globalTick;
+        secStartTick[idx] = globalTicks.get();
         secDone[idx]      = false;
         secStarted[idx]   = true;
         updateEstCache();
@@ -205,7 +222,7 @@ public class TerminalSplits {
     private static void endSection(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx]) return;
         secEndMs[idx]   = System.currentTimeMillis();
-        secEndTick[idx] = globalTick;
+        secEndTick[idx] = globalTicks.get();
         secDone[idx]    = true;
     }
 
@@ -219,6 +236,7 @@ public class TerminalSplits {
     }
 
     private static void saveAverages() {
+        if (simRun) return;
         if (currentFloor == null) return;
         for (int i = 0; i < 4; i++) {
             if (secDone[i] && secStartTick[i] >= 0 && secEndTick[i] > secStartTick[i]) {
@@ -227,7 +245,7 @@ public class TerminalSplits {
                 DataStore.addTerminalAverage(currentFloor, SEC_NAMES[i], ticks, realMs);
             }
         }
-        DataStore.saveTerminalSplits();
+        DataStore.saveSubSplits();
     }
 
     private static void updateEstCache() {
@@ -262,10 +280,11 @@ public class TerminalSplits {
         terminalPhaseStarted = false;
         terminalsEnded       = false;
         currentSection       = -1;
-        globalTick           = 0;
+        globalTicks.set(0);
         currentFloor         = null;
         awaitingGate         = false;
         gateFiredEarly       = false;
+        simRun               = false;
         cachedEstValid       = false;
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
@@ -276,26 +295,29 @@ public class TerminalSplits {
     }
 
     public static void onServerTick() {
-        if (bossActive) globalTick++;
+        if (bossActive) globalTicks.incrementAndGet();
     }
 
-    public static void renderForEdit(GuiGraphics g, Minecraft mc) {
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         renderAt(g, mc, DataStore.termSplitX, DataStore.termSplitY, DataStore.termSplitScale, true);
     }
+
+    private static final long[] FAKE_REAL_MS = {12_500, 9_800, 10_200, 11_100};
+    private static final long[] FAKE_TICK_MS = {11_900, 9_400,  9_900, 10_800};
 
     public static int previewWidth()  { return HUD_W; }
     public static int previewHeight() { return 6 * LINE_H; }
 
-    private static void renderAt(GuiGraphics g, Minecraft mc,
+    private static void renderAt(GuiGraphicsExtractor g, Minecraft mc,
                                   float x, float y, float scale, boolean editMode) {
-        float s = Math.max(0.5f, Math.min(3.0f, scale));
+        float s = GuiUtil.clampScale(scale);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(s, s);
 
-        long[] fakeRealMs = {12_500, 9_800, 10_200, 11_100};
-        int[]  fakeTicks  = {  238,    196,    204,    222 };
+        long[] fakeRealMs = FAKE_REAL_MS;
+        long[] fakeTickMs = FAKE_TICK_MS;
 
         int row = 0;
 
@@ -304,102 +326,131 @@ public class TerminalSplits {
             boolean active  = !editMode && !secDone[i] && currentSection == i && secStarted[i];
             boolean started = editMode || secStarted[i];
 
-            if (!started) {
-                g.drawString(mc.font, SEC_NAMES[i], 0, row * LINE_H, COLOR_INACTIVE, true);
-                g.drawString(mc.font, "--",
-                    mc.font.width(SEC_NAMES[i]) + 4, row * LINE_H, COLOR_INACTIVE, true);
-            } else {
-                long realMs;
-                int  ticks;
-                if (editMode) {
-                    realMs = fakeRealMs[i];
-                    ticks  = fakeTicks[i];
-                } else if (done) {
-                    realMs = secEndMs[i]   - secStartMs[i];
-                    ticks  = secEndTick[i] - secStartTick[i];
+            g.text(mc.font, SEC_NAMES[i], 0, row * LINE_H, COLOR_SECTION, true);
+
+            long realMs = 0, tickMs = 0;
+            if (editMode) {
+                realMs = fakeRealMs[i];
+                tickMs = fakeTickMs[i];
+            } else if (started) {
+                if (done) {
+                    realMs = secEndMs[i] - secStartMs[i];
+                    tickMs = (long) (secEndTick[i] - secStartTick[i]) * TICK_MS;
                 } else {
                     realMs = System.currentTimeMillis() - secStartMs[i];
-                    ticks  = globalTick - secStartTick[i];
-                }
-                g.drawString(mc.font, SEC_NAMES[i], 0, row * LINE_H, COLOR_SECTION, true);
-                drawTime(g, mc, realMs, ticks, HUD_W, row * LINE_H, active);
-            }
-            row++;
-        }
-
-        {
-            long sumRealMs = 0;
-            long sumTicks  = 0;
-            boolean anyData = editMode;
-            boolean liveSum = false;
-
-            if (!editMode) {
-                for (int i = 0; i < 4; i++) {
-                    if (!secStarted[i]) break;
-                    anyData = true;
-                    if (secDone[i]) {
-                        sumRealMs += secEndMs[i]   - secStartMs[i];
-                        sumTicks  += secEndTick[i] - secStartTick[i];
-                    } else {
-                        sumRealMs += System.currentTimeMillis() - secStartMs[i];
-                        sumTicks  += globalTick - secStartTick[i];
-                        liveSum   = true;
-                        break;
-                    }
+                    tickMs = (long) Math.max(0, globalTicks.get() - secStartTick[i]) * TICK_MS;
                 }
             }
 
-            g.drawString(mc.font, "Total", 0, row * LINE_H, COLOR_LABEL, true);
-            if (editMode) {
-                drawTime(g, mc, 43_600, 860, HUD_W, row * LINE_H, false);
-            } else if (anyData) {
-                drawTime(g, mc, sumRealMs, (int) sumTicks, HUD_W, row * LINE_H, liveSum);
-            }
+            int state = !started ? 2 : active ? 1 : 0;
+            drawTimes(g, mc, realMs, tickMs, row * LINE_H, state);
             row++;
         }
+
+        long sumRealMs = 0;
+        long sumTickMs = 0;
+        boolean anyData = editMode;
+        boolean liveSum = false;
+
+        if (!editMode) {
+            for (int i = 0; i < 4; i++) {
+                if (!secStarted[i]) break;
+                anyData = true;
+                if (secDone[i]) {
+                    sumRealMs += secEndMs[i] - secStartMs[i];
+                    sumTickMs += (long) (secEndTick[i] - secStartTick[i]) * TICK_MS;
+                } else {
+                    sumRealMs += System.currentTimeMillis() - secStartMs[i];
+                    sumTickMs += (long) Math.max(0, globalTicks.get() - secStartTick[i]) * TICK_MS;
+                    liveSum   = true;
+                    break;
+                }
+            }
+        }
+
+        g.text(mc.font, "Terminal Time", 0, row * LINE_H, DataStore.settings.splitsLabelColor, true);
+        if (editMode) {
+            drawTimes(g, mc, 43_600, 42_000, row * LINE_H, 0);
+        } else if (anyData) {
+            drawTimes(g, mc, sumRealMs, sumTickMs, row * LINE_H, liveSum ? 1 : 0);
+        }
+        row++;
 
         if ((editMode || !terminalsEnded) && DataStore.settings.terminalSplitsShowEst) {
-            g.drawString(mc.font, "Est Time", 0, row * LINE_H, COLOR_LABEL, true);
+            g.text(mc.font, "Est Time", 0, row * LINE_H, DataStore.settings.splitsLabelColor, true);
             if (editMode) {
-                drawTime(g, mc, 46_000, 900, HUD_W, row * LINE_H, false);
+                drawTimes(g, mc, 46_000, 45_000, row * LINE_H, 0);
             } else if (cachedEstValid) {
-                drawTime(g, mc, cachedEstRealMs, cachedEstTicks, HUD_W, row * LINE_H, false);
+                drawTimes(g, mc, cachedEstRealMs, (long) cachedEstTicks * TICK_MS, row * LINE_H, 0);
             }
         }
 
         pose.popMatrix();
     }
 
-    private static String formatRealTime(long ms) {
-        if (ms < 60_000) return String.format("%.2fs", ms / 1000.0);
-        long min = ms / 60_000;
-        long sec = (ms % 60_000) / 1000;
-        long cs  = (ms % 1000) / 10;
-        return min + "m " + sec + "." + (cs < 10 ? "0" : "") + cs + "s";
-    }
+    private static final int ROW_CACHE = 8;
+    private static final long[]   rcReal    = new long[ROW_CACHE];
+    private static final long[]   rcTick    = new long[ROW_CACHE];
+    private static final int[]    rcFlags   = new int[ROW_CACHE];
+    private static final String[] rcRealStr = new String[ROW_CACHE];
+    private static final String[] rcSecStr  = new String[ROW_CACHE];
+    private static final int[]    rcRealW   = new int[ROW_CACHE];
+    private static final int[]    rcSecW    = new int[ROW_CACHE];
 
-    private static void drawTime(GuiGraphics g, Minecraft mc,
-                                  long realMs, int ticks,
-                                  int rightEdge, int y, boolean live) {
-        String realStr = formatRealTime(realMs);
-        String tickStr = String.format("%.2fs", ticks * (double) TICK_MS / 1000.0);
+    private static void drawTimes(GuiGraphicsExtractor g, Minecraft mc,
+                                  long realMs, long tickMs, int y, int state) {
+        var s = DataStore.settings;
+        boolean inactive = state == 2;
+        boolean showSecond = s.splitsShowSecond;
+        int idx = Math.floorDiv(y, LINE_H);
+        int flags = (inactive ? 1 : 0) | (showSecond ? 2 : 0) | (s.splitsTickType << 2);
 
-        int cW = mc.font.width(")");
-        int tW = mc.font.width(tickStr);
-        int oW = mc.font.width("(");
-        int sW = mc.font.width(" ");
-        int rW = mc.font.width(realStr);
+        String realStr;
+        String secStr = null;
+        int realW;
+        int secW = 0;
 
-        int cx = rightEdge - cW;
-        int tx = cx - tW;
-        int ox = tx - oW;
-        int sx = ox - sW;
-        int rx = sx - rW;
+        if (idx >= 0 && idx < ROW_CACHE) {
+            if (rcRealStr[idx] == null || rcReal[idx] != realMs || rcTick[idx] != tickMs || rcFlags[idx] != flags) {
+                rcReal[idx]  = realMs;
+                rcTick[idx]  = tickMs;
+                rcFlags[idx] = flags;
+                rcRealStr[idx] = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
+                rcRealW[idx]   = mc.font.width(rcRealStr[idx]);
+                if (showSecond) {
+                    rcSecStr[idx] = inactive ? "0.00" : TrackerSplits.secondStr(realMs, tickMs);
+                    rcSecW[idx]   = mc.font.width(rcSecStr[idx]);
+                }
+            }
+            realStr = rcRealStr[idx];
+            realW   = rcRealW[idx];
+            if (showSecond) {
+                secStr = rcSecStr[idx];
+                secW   = rcSecW[idx];
+            }
+        } else {
+            realStr = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
+            realW   = mc.font.width(realStr);
+            if (showSecond) {
+                secStr = inactive ? "0.00" : TrackerSplits.secondStr(realMs, tickMs);
+                secW   = mc.font.width(secStr);
+            }
+        }
 
-        g.drawString(mc.font, realStr, rx, y, live ? COLOR_LIVE : COLOR_REAL, true);
-        g.drawString(mc.font, " ",     sx, y, COLOR_PAREN, true);
-        g.drawString(mc.font, "(",     ox, y, COLOR_PAREN, true);
-        g.drawString(mc.font, tickStr, tx, y, COLOR_TICK,  true);
-        g.drawString(mc.font, ")",     cx, y, COLOR_PAREN, true);
+        int realColor  = state == 0 ? s.splitsRealCompleted
+                : state == 1 ? s.splitsRealOngoing
+                : s.splitsRealInactive;
+
+        if (showSecond) {
+            int secColor  = state == 0 ? s.splitsTickCompleted
+                    : state == 1 ? s.splitsTickOngoing
+                    : s.splitsTickInactive;
+            int secX = HUD_W - secW;
+            g.text(mc.font, secStr, secX, y, secColor, true);
+            int realRight = secX - 6;
+            g.text(mc.font, realStr, realRight - realW, y, realColor, true);
+        } else {
+            g.text(mc.font, realStr, HUD_W - realW, y, realColor, true);
+        }
     }
 }

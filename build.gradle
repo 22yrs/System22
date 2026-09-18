@@ -1,6 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.13-SNAPSHOT'
-    id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version '1.17.13'
 }
 
 version = "${project.mod_version}+${project.minecraft_version}"
@@ -17,10 +16,6 @@ loom {
 repositories {
     mavenCentral()
     maven {
-        name = 'ParchmentMC'
-        url = 'https://maven.parchmentmc.org'
-    }
-    maven {
         name = 'Modrinth'
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
@@ -30,17 +25,10 @@ repositories {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
 
-    mappings loom.layered() {
-        officialMojangMappings()
-        def pb = project.findProperty('parchment_build')
-        if (pb) parchment "org.parchmentmc.data:parchment-${project.minecraft_version}:${pb}@zip"
-    }
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
-    // Compile-only so we can use Sodium types in our mixin signatures.
-    modCompileOnly "maven.modrinth:sodium:mc1.21.11-0.8.7-fabric"
+    compileOnly "maven.modrinth:sodium:mc26.1.2-0.8.12-fabric"
 }
 
 processResources {
@@ -53,13 +41,203 @@ processResources {
     }
 }
 
-tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
-}
-
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-    withSourcesJar()
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
 
+ext.devFlagEntry = "system22/dev.flag"
+
+ext.protectedAssets = [
+        "assets/system22/map/rooms.json",
+]
+
+ext.protectedPrefixes = [
+        "com/system22/feature/",
+        "com/system22/gui/",
+        "com/system22/data/",
+        "com/system22/command/",
+        "com/system22/client/",
+]
+
+ext.loadCoreKey = {
+    if (rootProject.file("local.properties").exists()) {
+        throw new GradleException(
+                "local.properties found in the project folder, which OneDrive syncs. Move core_key_id/core_key " +
+                "to ${gradle.gradleUserHomeDir}${File.separator}gradle.properties and delete local.properties.")
+    }
+    def keyId = System.getenv("SYSTEM22_CORE_KEY_ID") ?: findProperty("core_key_id")
+    def keyB64 = System.getenv("SYSTEM22_CORE_KEY") ?: findProperty("core_key")
+    if (!keyId || !keyB64) {
+        throw new GradleException(
+                "Core encryption key missing. Set core_key_id/core_key in " +
+                "${gradle.gradleUserHomeDir}${File.separator}gradle.properties " +
+                "(or SYSTEM22_CORE_KEY_ID/SYSTEM22_CORE_KEY env vars). " +
+                "Build with -Pno_encrypt to deliberately produce an UNPROTECTED jar.")
+    }
+    def key = Base64.decoder.decode(keyB64.trim())
+    if (key.length != 32) {
+        throw new GradleException("core_key must be 32 bytes (base64), got ${key.length}")
+    }
+    return [keyId: keyId.trim(), key: key]
+}
+
+ext.encryptCoreInJar = { File jarFile ->
+    def creds = loadCoreKey()
+    def tmp = new File(jarFile.parentFile, jarFile.name + ".enc.tmp")
+
+    def innerBuf = new ByteArrayOutputStream()
+    def innerZip = new java.util.zip.ZipOutputStream(innerBuf)
+    def fileOut = new FileOutputStream(tmp)
+    def outStream = new java.util.zip.ZipOutputStream(fileOut)
+    boolean swapped = false
+
+    int movedCount = 0
+    long movedBytes = 0
+    def sealedNames = [] as Set
+
+    try {
+    def zip = new java.util.zip.ZipFile(jarFile)
+    try {
+        for (entry in zip.entries()) {
+            if (entry.directory) {
+                if (protectedPrefixes.any { entry.name.startsWith(it) }) continue
+                outStream.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                outStream.closeEntry()
+                continue
+            }
+
+            if (entry.name == devFlagEntry) continue
+
+            def bytes = zip.getInputStream(entry).withCloseable { it.readAllBytes() }
+            def sealed = protectedPrefixes.any { entry.name.startsWith(it) } || entry.name in protectedAssets
+            def target = sealed ? innerZip : outStream
+            if (sealed) {
+                movedCount++
+                movedBytes += bytes.length
+                sealedNames << entry.name
+            }
+            target.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+            target.write(bytes)
+            target.closeEntry()
+        }
+    } finally {
+        zip.close()
+    }
+    innerZip.close()
+
+    def missingAssets = protectedAssets - sealedNames
+    if (!missingAssets.isEmpty()) {
+        outStream.close()
+        tmp.delete()
+        throw new GradleException("encryptCore: protectedAssets not found in jar: ${missingAssets}")
+    }
+
+    if (movedCount == 0) {
+        outStream.close()
+        tmp.delete()
+        throw new GradleException("encryptCore matched no classes - check protectedPrefixes against the jar layout")
+    }
+
+    def plaintext = innerBuf.toByteArray()
+    def nonce = new byte[12]
+    java.security.SecureRandom.getInstanceStrong().nextBytes(nonce)
+    def cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
+            new javax.crypto.spec.SecretKeySpec(creds.key, "AES"),
+            new javax.crypto.spec.GCMParameterSpec(128, nonce))
+    def ciphertext = cipher.doFinal(plaintext)
+
+    def blob = new ByteArrayOutputStream()
+    blob.write("S22C".getBytes("UTF-8"))
+    blob.write(1)
+    def keyIdBytes = creds.keyId.getBytes("UTF-8")
+    blob.write(keyIdBytes.length)
+    blob.write(keyIdBytes)
+    blob.write(nonce)
+    blob.write(ciphertext)
+
+    outStream.putNextEntry(new java.util.zip.ZipEntry("system22/core.bin"))
+    outStream.write(blob.toByteArray())
+    outStream.closeEntry()
+    outStream.close()
+
+    jarFile.delete()
+    if (!tmp.renameTo(jarFile)) {
+        throw new GradleException("failed to swap encrypted jar into place: ${jarFile}")
+    }
+
+    swapped = true
+    logger.lifecycle("encryptCore: sealed ${movedCount} entries incl. ${protectedAssets.size()} asset(s) " +
+            "(${movedBytes} B -> ${ciphertext.length} B) under keyId '${creds.keyId}'")
+    } finally {
+        try { innerZip.close() } catch (ignored) { }
+        try { outStream.close() } catch (ignored) { }
+        try { fileOut.close() } catch (ignored) { }
+        if (!swapped) tmp.delete()
+    }
+}
+
+ext.verifySealedJar = { File jarFile ->
+    def problems = []
+    def names = [] as Set
+
+    new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+        for (entry in zip.entries()) {
+            if (!entry.directory) names << entry.name
+        }
+    }
+
+    if (!names.contains("system22/core.bin")) {
+        problems << "system22/core.bin is missing - the core was never sealed"
+    }
+    if (names.contains(devFlagEntry)) {
+        problems << "${devFlagEntry} is present - this jar advertises itself as unencrypted"
+    }
+
+    def leaked = names.findAll { n ->
+        protectedPrefixes.any { n.startsWith(it) } || n in protectedAssets
+    }
+    if (!leaked.isEmpty()) {
+        problems << "${leaked.size()} protected entr(ies) shipped in plaintext, e.g. ${leaked.sort().take(5)}"
+    }
+
+    if (!problems.isEmpty()) {
+        jarFile.delete()
+        def detail = problems.collect { "  - " + it }.join(System.lineSeparator())
+        throw new GradleException("verifySealedJar FAILED for ${jarFile.name} (jar deleted):"
+                + System.lineSeparator() + detail)
+    }
+
+    logger.lifecycle("verifySealedJar: ${jarFile.name} is sealed (${names.size()} entries, no plaintext core)")
+}
+
+tasks.register("verifyRelease") {
+    group = "verification"
+    description = "Assert the built jar contains a sealed core and no plaintext feature classes."
+    doLast {
+        def f = tasks.named("jar").get().archiveFile.get().asFile
+        if (!f.exists()) {
+            throw new GradleException("No jar at ${f} - run `gradlew build` first.")
+        }
+        verifySealedJar(f)
+    }
+}
+
+tasks.named("jar").configure {
+    if (project.hasProperty("no_encrypt")) {
+        archiveClassifier = "UNENCRYPTED"
+    }
+
+    doLast {
+        if (project.hasProperty("no_encrypt")) {
+            logger.warn("*** -Pno_encrypt set: ${archiveFileName.get()} contains PLAINTEXT " +
+                    "feature classes. Do not distribute. ***")
+            return
+        }
+        def jarFile = archiveFile.get().asFile
+        encryptCoreInJar(jarFile)
+        verifySealedJar(jarFile)
+    }
+}

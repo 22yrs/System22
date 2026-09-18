@@ -5,14 +5,12 @@ import java.util.regex.Pattern;
 
 public class ColorUtil {
 
-    private static final Pattern COLOR_CODE    = Pattern.compile("§[0-9a-fklmnorA-FKLMNOR]");
     private static final Pattern ORGANIC_MATTER = Pattern.compile("([\\d,]+\\.?\\d*)/(\\d+)k");
     private static final Pattern FUEL_LEVEL    = Pattern.compile("([\\d,.]+k?)/(\\d+)k");
-    private static final Pattern UPGRADE_TIER  = Pattern.compile("Tier[:\\s]+(\\d+)");
 
     public static String stripColors(String input) {
         if (input == null) return "";
-        return COLOR_CODE.matcher(input).replaceAll("").trim();
+        return ChatUtil.stripColor(input).trim();
     }
 
     public static float[] parseOrganicMatter(String loreText) {
@@ -40,11 +38,5 @@ public class ColorUtil {
         } catch (NumberFormatException e) {
             return null;
         }
-    }
-
-    public static int parseUpgradeTier(String loreText) {
-        if (loreText == null) return 0;
-        Matcher m = UPGRADE_TIER.matcher(loreText);
-        return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 }

@@ -1,9 +1,10 @@
 package com.system22.util;
 
+import com.system22.auth.CoreLoader;
+import com.system22.feature.misc.CosmeticNameRegistry.NeedleSet;
+import com.system22.feature.misc.CosmeticNameRegistry;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -12,19 +13,27 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public class CosmeticTextReplacer {
 
     private static final ThreadLocal<Boolean> SUPPRESS = ThreadLocal.withInitial(() -> false);
-    public static void setSuppressed(boolean v) { SUPPRESS.set(v); }
 
-    private static String activeIgn() {
-        if (SUPPRESS.get()) return null;
-        if (!CosmeticName.isActive()) return null;
-        var p = Minecraft.getInstance().player;
-        if (p == null) return null;
-        return p.getGameProfile().name();
+    public static void setSuppressed(boolean v) {
+        SUPPRESS.set(v);
+    }
+
+    public static boolean isSuppressed() {
+        return SUPPRESS.get();
+    }
+
+    private static NeedleSet activeNeedles() {
+        NeedleSet set = CosmeticNameRegistry.needles();
+        if (set == null || !CoreLoader.isLoaded() || SUPPRESS.get()) return null;
+        return set;
     }
 
     public static Component buildComponent(String src) {
@@ -32,9 +41,10 @@ public class CosmeticTextReplacer {
         if (src == null || src.isEmpty()) return root;
         Style baseStyle = Style.EMPTY;
         int i = 0;
+        List<Integer> stops = new ArrayList<>();
         while (i < src.length()) {
             int probe = i;
-            java.util.List<Integer> stops = new java.util.ArrayList<>();
+            stops.clear();
             while (probe + 8 <= src.length() && src.charAt(probe) == '&' && src.charAt(probe + 1) == '#'
                    && isHex6(src, probe + 2)) {
                 stops.add(Integer.parseInt(src.substring(probe + 2, probe + 8), 16));
@@ -43,29 +53,20 @@ public class CosmeticTextReplacer {
                 else break;
             }
 
-            if (stops.size() >= 2) {
-                int textStart = probe;
-                int textEnd = textStart;
-                while (textEnd < src.length() && src.charAt(textEnd) != '&') textEnd++;
-                String text = src.substring(textStart, textEnd);
-                appendGradient(root, text, stops.stream().mapToInt(Integer::intValue).toArray(), baseStyle);
-                i = textEnd;
-                continue;
-            }
-            if (stops.size() == 1) {
-                int textStart = probe;
-                int textEnd = textStart;
-                while (textEnd < src.length() && src.charAt(textEnd) != '&') textEnd++;
-                Style s = baseStyle.withColor(TextColor.fromRgb(stops.get(0)));
-                root.append(Component.literal(src.substring(textStart, textEnd)).withStyle(s));
+            if (!stops.isEmpty()) {
+                int textEnd = nextAmp(src, probe);
+                String text = src.substring(probe, textEnd);
+                if (stops.size() >= 2) {
+                    appendGradient(root, text, stops.stream().mapToInt(Integer::intValue).toArray(), baseStyle);
+                } else {
+                    root.append(Component.literal(text).withStyle(baseStyle.withColor(TextColor.fromRgb(stops.get(0)))));
+                }
                 i = textEnd;
                 continue;
             }
 
-            char c = src.charAt(i);
-            if (c == '&' && i + 1 < src.length()) {
-                char code = src.charAt(i + 1);
-                ChatFormatting f = ChatFormatting.getByCode(code);
+            if (src.charAt(i) == '&' && i + 1 < src.length()) {
+                ChatFormatting f = ChatFormatting.getByCode(src.charAt(i + 1));
                 if (f != null) {
                     if (f == ChatFormatting.RESET) baseStyle = Style.EMPTY;
                     else if (f.isColor()) baseStyle = baseStyle.withColor(TextColor.fromLegacyFormat(f));
@@ -74,13 +75,16 @@ public class CosmeticTextReplacer {
                     continue;
                 }
             }
-            int textEnd = i;
-            if (src.charAt(textEnd) == '&') textEnd++;
-            while (textEnd < src.length() && src.charAt(textEnd) != '&') textEnd++;
+            int textEnd = nextAmp(src, i + 1);
             root.append(Component.literal(src.substring(i, textEnd)).withStyle(baseStyle));
             i = textEnd;
         }
         return root;
+    }
+
+    private static int nextAmp(String s, int from) {
+        int at = s.indexOf('&', from);
+        return at < 0 ? s.length() : at;
     }
 
     private static void appendGradient(MutableComponent root, String text, int[] stops, Style baseStyle) {
@@ -95,8 +99,7 @@ public class CosmeticTextReplacer {
         for (int ci = 0; ci < visible.length(); ) {
             int cp = visible.codePointAt(ci);
             float t = n <= 1 ? 0f : (float) idx / (n - 1);
-            int rgb = lerpStops(stops, t);
-            Style s = baseStyle.withColor(TextColor.fromRgb(rgb));
+            Style s = baseStyle.withColor(TextColor.fromRgb(lerpStops(stops, t)));
             root.append(Component.literal(new String(Character.toChars(cp))).withStyle(s));
             ci += Character.charCount(cp);
             idx++;
@@ -104,7 +107,7 @@ public class CosmeticTextReplacer {
         if (end < text.length()) root.append(Component.literal(text.substring(end)).withStyle(baseStyle));
     }
 
-    private static boolean isHex6(String s, int start) {
+    static boolean isHex6(String s, int start) {
         if (start + 6 > s.length()) return false;
         for (int k = 0; k < 6; k++) {
             char ch = s.charAt(start + k);
@@ -121,9 +124,9 @@ public class CosmeticTextReplacer {
         int hi = Math.min(stops.length - 1, lo + 1);
         float f = scaled - lo;
         int a = stops[lo], b = stops[hi];
-        int r = lerp((a >> 16) & 0xFF, (b >> 16) & 0xFF, f);
-        int g = lerp((a >> 8)  & 0xFF, (b >> 8)  & 0xFF, f);
-        int bl= lerp( a        & 0xFF,  b        & 0xFF, f);
+        int r  = lerp((a >> 16) & 0xFF, (b >> 16) & 0xFF, f);
+        int g  = lerp((a >> 8)  & 0xFF, (b >> 8)  & 0xFF, f);
+        int bl = lerp( a        & 0xFF,  b        & 0xFF, f);
         return (r << 16) | (g << 8) | bl;
     }
 
@@ -132,19 +135,25 @@ public class CosmeticTextReplacer {
     }
 
     public static Component handleComponent(Component component) {
-        String ign = activeIgn();
-        if (ign == null || component == null) return component;
-        return rebuildComponent(component, ign);
+        NeedleSet set = activeNeedles();
+        if (set == null || component == null) return component;
+        if (!containsNeedle(component, set)) return component;
+        return rebuildComponent(component, set);
     }
 
-    private static MutableComponent rebuildComponent(Component src, String needle) {
-        ComponentContents contents = src.getContents();
-        List<Component> newSiblings = new ArrayList<>();
-        for (Component sib : src.getSiblings()) newSiblings.add(rebuildComponent(sib, needle));
+    private static boolean containsNeedle(Component src, NeedleSet set) {
+        if (src.getContents() instanceof PlainTextContents ptc && set.find(ptc.text(), 0) != null) return true;
+        for (Component sib : src.getSiblings()) if (containsNeedle(sib, set)) return true;
+        return false;
+    }
 
-        if (contents instanceof PlainTextContents ptc && ptc.text().contains(needle)) {
+    private static MutableComponent rebuildComponent(Component src, NeedleSet set) {
+        List<Component> newSiblings = new ArrayList<>();
+        for (Component sib : src.getSiblings()) newSiblings.add(rebuildComponent(sib, set));
+
+        if (src.getContents() instanceof PlainTextContents ptc && set.find(ptc.text(), 0) != null) {
             MutableComponent root = Component.empty().setStyle(src.getStyle());
-            splitLiteral(root, ptc.text(), needle, src.getStyle());
+            splitLiteral(root, ptc.text(), set, src.getStyle());
             for (Component s : newSiblings) root.append(s);
             return root;
         }
@@ -154,69 +163,100 @@ public class CosmeticTextReplacer {
         return copy;
     }
 
-    private static void splitLiteral(MutableComponent out, String text, String needle, Style style) {
+    private static void splitLiteral(MutableComponent out, String text, NeedleSet set, Style style) {
         int from = 0;
         while (true) {
-            int idx = text.indexOf(needle, from);
-            if (idx < 0) {
+            NeedleSet.Match m = set.find(text, from);
+            if (m == null) {
                 if (from < text.length()) out.append(Component.literal(text.substring(from)).setStyle(style));
                 return;
             }
-            if (idx > from) out.append(Component.literal(text.substring(from, idx)).setStyle(style));
-            out.append(buildComponent(com.system22.data.DataStore.settings.cosmeticNameText));
-            from = idx + needle.length();
+            if (m.index() > from) out.append(Component.literal(text.substring(from, m.index())).setStyle(style));
+            out.append(m.text());
+            from = m.index() + m.name().length();
         }
     }
 
     private record Glyph(Style style, int cp) {}
 
-    public static FormattedCharSequence handleCharSequence(FormattedCharSequence seq) {
-        String ign = activeIgn();
-        if (ign == null || seq == null) return seq;
+    private static final class CandidateScan implements FormattedCharSink {
+        private NeedleSet set;
+        private boolean hit;
 
-        List<Glyph> glyphs = new ArrayList<>();
+        @Override
+        public boolean accept(int charPos, Style style, int cp) {
+            if (set.couldStart(cp)) {
+                hit = true;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    private static final ThreadLocal<CandidateScan> SCAN = ThreadLocal.withInitial(CandidateScan::new);
+
+    private static final Map<FormattedCharSequence, FormattedCharSequence> CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static volatile NeedleSet cacheSet = null;
+
+    public static FormattedCharSequence handleCharSequence(FormattedCharSequence seq) {
+        NeedleSet set = activeNeedles();
+        if (set == null || seq == null) return seq;
+
+        if (set != cacheSet) {
+            CACHE.clear();
+            cacheSet = set;
+        } else {
+            FormattedCharSequence hit = CACHE.get(seq);
+            if (hit != null) return hit;
+        }
+
+        CandidateScan scan = SCAN.get();
+        scan.set = set;
+        scan.hit = false;
+        seq.accept(scan);
+        if (!scan.hit) return seq;
+
         StringBuilder sb = new StringBuilder();
         seq.accept((charPos, style, cp) -> {
-            glyphs.add(new Glyph(style, cp));
             sb.appendCodePoint(cp);
             return true;
         });
 
         String plain = sb.toString();
-        if (!plain.contains(ign)) return seq;
+        NeedleSet.Match first = set.find(plain, 0);
+        if (first == null) return seq;
+
+        List<Glyph> glyphs = new ArrayList<>();
+        seq.accept((charPos, style, cp) -> {
+            glyphs.add(new Glyph(style, cp));
+            return true;
+        });
 
         int[] charToGlyph = new int[plain.length()];
-        {
-            int charI = 0;
-            for (int gi = 0; gi < glyphs.size(); gi++) {
-                int cp = glyphs.get(gi).cp;
-                int n = Character.charCount(cp);
-                for (int k = 0; k < n && charI < charToGlyph.length; k++) charToGlyph[charI++] = gi;
-            }
+        int charI = 0;
+        for (int gi = 0; gi < glyphs.size(); gi++) {
+            int n = Character.charCount(glyphs.get(gi).cp);
+            for (int k = 0; k < n && charI < charToGlyph.length; k++) charToGlyph[charI++] = gi;
         }
-
-        Component cosmetic = buildComponent(com.system22.data.DataStore.settings.cosmeticNameText);
 
         List<FormattedCharSequence> parts = new ArrayList<>();
         int from = 0;
-        while (true) {
-            int idx = plain.indexOf(ign, from);
-            if (idx < 0) {
-                if (from < plain.length()) parts.add(glyphSlice(glyphs, charToGlyph, from, plain.length()));
-                break;
-            }
-            if (idx > from) parts.add(glyphSlice(glyphs, charToGlyph, from, idx));
-            Style base = glyphs.get(charToGlyph[idx]).style;
-            parts.add(Component.empty().withStyle(base).append(cosmetic).getVisualOrderText());
-            from = idx + ign.length();
+        for (NeedleSet.Match m = first; m != null; m = set.find(plain, from)) {
+            if (m.index() > from) parts.add(glyphSlice(glyphs, charToGlyph, from, m.index()));
+            Style base = glyphs.get(charToGlyph[m.index()]).style;
+            parts.add(Component.empty().withStyle(base).append(m.text()).getVisualOrderText());
+            from = m.index() + m.name().length();
         }
-        return FormattedCharSequence.composite(parts);
+        if (from < plain.length()) parts.add(glyphSlice(glyphs, charToGlyph, from, plain.length()));
+        FormattedCharSequence result = FormattedCharSequence.composite(parts);
+        CACHE.put(seq, result);
+        return result;
     }
 
     private static FormattedCharSequence glyphSlice(List<Glyph> glyphs, int[] charToGlyph, int charStart, int charEnd) {
-        int gStart = charToGlyph[charStart];
-        int gEnd   = charEnd >= charToGlyph.length ? glyphs.size() : charToGlyph[charEnd - 1] + 1;
-        final int gs = gStart, ge = gEnd;
+        int gs = charToGlyph[charStart];
+        int ge = charEnd >= charToGlyph.length ? glyphs.size() : charToGlyph[charEnd - 1] + 1;
         return (FormattedCharSink sink) -> {
             int pos = 0;
             for (int i = gs; i < ge; i++) {

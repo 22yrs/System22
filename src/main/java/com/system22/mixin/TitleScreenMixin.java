@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.auth.CoreLoader;
 import com.system22.auth.LockoutScreen;
 import com.system22.auth.Whitelist;
 import net.minecraft.client.Minecraft;
@@ -17,15 +18,14 @@ public abstract class TitleScreenMixin extends Screen {
 
     @Inject(method = "init", at = @At("RETURN"))
     private void system22$gate(CallbackInfo ci) {
-        Whitelist.ensureChecked();
-        if (Whitelist.isDenied()) {
+        if (!CoreLoader.isLoaded() || Whitelist.isDenied()) {
             Minecraft.getInstance().setScreen(new LockoutScreen());
         }
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void system22$tickGate(CallbackInfo ci) {
-        if (Whitelist.isDenied()) {
+        if (!CoreLoader.isLoaded() || Whitelist.isDenied()) {
             Minecraft.getInstance().setScreen(new LockoutScreen());
         }
     }

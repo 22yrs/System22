@@ -1,12 +1,10 @@
 package com.system22.util;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class OpenAnim {
     private float v = 0.85f;
     private long lastNs = 0L;
-
-    public void reset() { v = 0.85f; lastNs = 0L; }
 
     public float tick() {
         long now = System.nanoTime();
@@ -17,7 +15,7 @@ public class OpenAnim {
         return v;
     }
 
-    public void push(GuiGraphics g, float cx, float cy) {
+    public void push(GuiGraphicsExtractor g, float cx, float cy) {
         float s = tick();
         var pose = g.pose();
         pose.pushMatrix();
@@ -26,5 +24,5 @@ public class OpenAnim {
         pose.translate(-cx, -cy);
     }
 
-    public void pop(GuiGraphics g) { g.pose().popMatrix(); }
+    public void pop(GuiGraphicsExtractor g) { g.pose().popMatrix(); }
 }

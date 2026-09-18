@@ -4,7 +4,7 @@ import com.system22.data.DataStore;
 import com.system22.util.GuiUtil;
 import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -12,6 +12,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
@@ -104,7 +105,7 @@ public class ColorPickerScreen extends Screen {
         hexBox = new EditBox(font, hexX, y, W - 2 * PAD - 20, FIELD_H, Component.literal("hex"));
         hexBox.setMaxLength(6);
         hexBox.setBordered(true);
-        hexBox.setValue(String.format("%06X", currentRgb()));
+        hexBox.setValue(String.format(Locale.US, "%06X", currentRgb()));
         hexBox.setResponder(this::onHexTyped);
         addRenderableWidget(hexBox);
     }
@@ -123,7 +124,7 @@ public class ColorPickerScreen extends Screen {
     private void syncHex() {
         if (hexBox == null) return;
         syncing = true;
-        String s = String.format("%06X", currentRgb());
+        String s = String.format(Locale.US, "%06X", currentRgb());
         if (!s.equals(hexBox.getValue())) hexBox.setValue(s);
         syncing = false;
     }
@@ -157,7 +158,7 @@ public class ColorPickerScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x80000000);
         openAnim.push(g, px + W / 2f, py + H / 2f);
 
@@ -165,7 +166,7 @@ public class ColorPickerScreen extends Screen {
         GuiUtil.fillRounded(g, px, py, px + W, py + H, 10, C_BG);
 
         GuiUtil.fillRoundedTop(g, px, py, px + W, py + TITLE_H, 10, C_TITLEBAR);
-        g.drawString(font, "// " + label, px + PAD, py + (TITLE_H - 8) / 2, C_ACCENT, false);
+        g.text(font, "// " + label, px + PAD, py + (TITLE_H - 8) / 2, C_ACCENT, false);
 
         int y = py + TITLE_H + PAD;
 
@@ -173,8 +174,8 @@ public class ColorPickerScreen extends Screen {
         svY1 = y;        svY2 = y + SV_H;
         int pureHueRgb = hsvToRgb(hue, 1f, 1f);
         drawHGradient(g, svX1, svY1, svX2, svY2, 0xFFFFFFFF, 0xFF000000 | pureHueRgb);
-        drawVGradient(g, svX1, svY1, svX2, svY2, 0x00000000, 0xFF000000);
-        g.renderOutline(svX1 - 1, svY1 - 1, svX2 - svX1 + 2, svY2 - svY1 + 2, C_BORDER);
+        g.fillGradient(svX1, svY1, svX2, svY2, 0x00000000, 0xFF000000);
+        g.outline(svX1 - 1, svY1 - 1, svX2 - svX1 + 2, svY2 - svY1 + 2, C_BORDER);
         drawSvCursor(g,
             svX1 + Math.round(sat * (svX2 - svX1)),
             svY1 + Math.round((1f - val) * (svY2 - svY1)));
@@ -183,7 +184,7 @@ public class ColorPickerScreen extends Screen {
         hueX1 = px + PAD; hueX2 = px + W - PAD;
         hueY1 = y;        hueY2 = y + SLIDER_H;
         drawHueGradient(g, hueX1, hueY1, hueX2, hueY2);
-        g.renderOutline(hueX1 - 1, hueY1 - 1, hueX2 - hueX1 + 2, hueY2 - hueY1 + 2, C_BORDER);
+        g.outline(hueX1 - 1, hueY1 - 1, hueX2 - hueX1 + 2, hueY2 - hueY1 + 2, C_BORDER);
         drawSliderThumb(g, hueX1 + Math.round(hue * (hueX2 - hueX1)), hueY1, hueY2);
         y = hueY2 + 12;
 
@@ -194,46 +195,38 @@ public class ColorPickerScreen extends Screen {
             opaY2 = y + SLIDER_H;
             drawCheckerboard(g, opaX1, opaY1, opaX2, opaY2);
             drawHGradient(g, opaX1, opaY1, opaX2, opaY2,
-                    0x00000000 | (currentRgb() & 0xFFFFFF),
+                    currentRgb() & 0xFFFFFF,
                     0xFF000000 | (currentRgb() & 0xFFFFFF));
-            g.renderOutline(opaX1 - 1, opaY1 - 1, opaX2 - opaX1 + 2, opaY2 - opaY1 + 2, C_BORDER);
+            g.outline(opaX1 - 1, opaY1 - 1, opaX2 - opaX1 + 2, opaY2 - opaY1 + 2, C_BORDER);
             drawSliderThumb(g, opaX1 + Math.round(alpha / 255f * (opaX2 - opaX1)), opaY1, opaY2);
-            g.drawString(font, "%", opaX2 + 24, opaY1 + (SLIDER_H - 8) / 2, C_DIM, false);
+            g.text(font, "%", opaX2 + 24, opaY1 + (SLIDER_H - 8) / 2, C_DIM, false);
             y = opaY2 + 12;
         } else {
             opaX1 = opaX2 = opaY1 = opaY2 = -1;
         }
 
-        g.drawString(font, "#", px + PAD + 8, y + (FIELD_H - 8) / 2, C_DIM, false);
+        g.text(font, "#", px + PAD + 8, y + (FIELD_H - 8) / 2, C_DIM, false);
         y += FIELD_H + 12;
 
         int btnY = py + H - PAD - BTN_H;
         int btnW = (W - 2 * PAD - 8) / 2;
-        drawButton(g, px + PAD,            btnY, btnW, BTN_H, "Reset", mx, my, C_DIM);
-        drawButton(g, px + PAD + btnW + 8, btnY, btnW, BTN_H, "Done",  mx, my, C_ACCENT);
+        GuiUtil.drawButton(g, font, px + PAD,            btnY, btnW, BTN_H, "Reset", mx, my, C_DIM, C_BORDER, C_TEXT);
+        GuiUtil.drawButton(g, font, px + PAD + btnW + 8, btnY, btnW, BTN_H, "Done",  mx, my, C_ACCENT, C_BORDER, C_TEXT);
 
         openAnim.pop(g);
-        super.render(g, mx, my, delta);
+        super.extractRenderState(g, mx, my, delta);
     }
 
-    private void drawSvCursor(GuiGraphics g, int cx, int cy) {
+    private void drawSvCursor(GuiGraphicsExtractor g, int cx, int cy) {
         g.fill(cx - 4, cy - 1, cx + 5, cy + 2, 0xFF000000);
         g.fill(cx - 1, cy - 4, cx + 2, cy + 5, 0xFF000000);
         g.fill(cx - 3, cy,     cx + 4, cy + 1, 0xFFFFFFFF);
         g.fill(cx,     cy - 3, cx + 1, cy + 4, 0xFFFFFFFF);
     }
 
-    private void drawSliderThumb(GuiGraphics g, int cx, int y1, int y2) {
+    private void drawSliderThumb(GuiGraphicsExtractor g, int cx, int y1, int y2) {
         g.fill(cx - 1, y1 - 2, cx + 2, y2 + 2, 0xFF000000);
         g.fill(cx,     y1 - 1, cx + 1, y2 + 1, 0xFFFFFFFF);
-    }
-
-    private void drawButton(GuiGraphics g, int x, int y, int w, int h, String txt, int mx, int my, int accent) {
-        boolean hov = mx >= x && mx < x + w && my >= y && my < y + h;
-        g.fill(x, y, x + w, y + h, hov ? 0xFF1A1A1A : 0xFF111111);
-        g.renderOutline(x, y, w, h, hov ? accent : C_BORDER);
-        int tw = font.width(txt);
-        g.drawString(font, txt, x + (w - tw) / 2, y + (h - 8) / 2, hov ? accent : C_TEXT, false);
     }
 
     @Override
@@ -286,20 +279,20 @@ public class ColorPickerScreen extends Screen {
     }
 
     private void updateSv(int mx, int my) {
-        sat = clamp01((mx - svX1) / (float)(svX2 - svX1));
-        val = 1f - clamp01((my - svY1) / (float)(svY2 - svY1));
+        sat = (float) GuiUtil.clamp01((mx - svX1) / (float)(svX2 - svX1));
+        val = 1f - (float) GuiUtil.clamp01((my - svY1) / (float)(svY2 - svY1));
         syncHex();
         push();
     }
 
     private void updateHue(int mx) {
-        hue = clamp01((mx - hueX1) / (float)(hueX2 - hueX1));
+        hue = (float) GuiUtil.clamp01((mx - hueX1) / (float)(hueX2 - hueX1));
         syncHex();
         push();
     }
 
     private void updateOpa(int mx) {
-        float t = clamp01((mx - opaX1) / (float)(opaX2 - opaX1));
+        float t = (float) GuiUtil.clamp01((mx - opaX1) / (float)(opaX2 - opaX1));
         alpha = Math.round(t * 255);
         syncOpa();
         push();
@@ -308,8 +301,6 @@ public class ColorPickerScreen extends Screen {
     private static boolean inRect(int mx, int my, int x1, int y1, int x2, int y2) {
         return mx >= x1 && mx <= x2 && my >= y1 && my <= y2;
     }
-
-    private static float clamp01(float f) { return f < 0f ? 0f : (f > 1f ? 1f : f); }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
@@ -380,7 +371,7 @@ public class ColorPickerScreen extends Screen {
         return (rr << 16) | (gg << 8) | bb;
     }
 
-    private static void drawHGradient(GuiGraphics g, int x1, int y1, int x2, int y2, int left, int right) {
+    private static void drawHGradient(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int left, int right) {
         int w = x2 - x1;
         int la = (left >>> 24) & 0xFF, lr = (left >> 16) & 0xFF, lg = (left >> 8) & 0xFF, lb = left & 0xFF;
         int ra = (right >>> 24) & 0xFF, rr = (right >> 16) & 0xFF, rg = (right >> 8) & 0xFF, rb = right & 0xFF;
@@ -394,21 +385,7 @@ public class ColorPickerScreen extends Screen {
         }
     }
 
-    private static void drawVGradient(GuiGraphics g, int x1, int y1, int x2, int y2, int top, int bottom) {
-        int h = y2 - y1;
-        int ta = (top >>> 24) & 0xFF, tr = (top >> 16) & 0xFF, tg = (top >> 8) & 0xFF, tb = top & 0xFF;
-        int ba = (bottom >>> 24) & 0xFF, br = (bottom >> 16) & 0xFF, bg = (bottom >> 8) & 0xFF, bb = bottom & 0xFF;
-        for (int i = 0; i < h; i++) {
-            float t = i / (float) h;
-            int a = Math.round(ta + (ba - ta) * t);
-            int rc = Math.round(tr + (br - tr) * t);
-            int gc = Math.round(tg + (bg - tg) * t);
-            int bc = Math.round(tb + (bb - tb) * t);
-            g.fill(x1, y1 + i, x2, y1 + i + 1, (a << 24) | (rc << 16) | (gc << 8) | bc);
-        }
-    }
-
-    private static void drawHueGradient(GuiGraphics g, int x1, int y1, int x2, int y2) {
+    private static void drawHueGradient(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
         int w = x2 - x1;
         for (int i = 0; i < w; i++) {
             int rgb = hsvToRgb(i / (float) w, 1f, 1f);
@@ -416,7 +393,7 @@ public class ColorPickerScreen extends Screen {
         }
     }
 
-    private static void drawCheckerboard(GuiGraphics g, int x1, int y1, int x2, int y2) {
+    private static void drawCheckerboard(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2) {
         int tile = 4;
         for (int y = y1; y < y2; y += tile) {
             for (int x = x1; x < x2; x += tile) {

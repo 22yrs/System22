@@ -18,12 +18,23 @@ public class OldGemstones {
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> modifyTooltip(lines));
     }
 
+    private static boolean startsWithPrefix(Component line) {
+        int[] pos = { 0 };
+        return line.visit(content -> {
+            for (int c = 0; c < content.length(); c++) {
+                if (content.charAt(c) != PREFIX.charAt(pos[0])) return Optional.of(Boolean.FALSE);
+                if (++pos[0] == PREFIX.length()) return Optional.of(Boolean.TRUE);
+            }
+            return Optional.<Boolean>empty();
+        }).orElse(Boolean.FALSE);
+    }
+
     public static void modifyTooltip(List<Component> lines) {
-        if (DataStore.settings == null || !DataStore.settings.oldGemstones) return;
+        if (!DataStore.settings.oldGemstones) return;
 
         for (int i = 0; i < lines.size(); i++) {
             Component line = lines.get(i);
-            if (!line.getString().startsWith(PREFIX)) continue;
+            if (!startsWithPrefix(line)) continue;
 
             List<Cell> cells = new ArrayList<>();
             line.visit((style, content) -> {

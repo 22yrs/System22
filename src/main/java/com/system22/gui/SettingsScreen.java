@@ -1,10 +1,50 @@
 package com.system22.gui;
 
+import com.system22.System22;
+import com.system22.data.DataStore;
+import com.system22.feature.dev.streamchat.StreamChat;
+import com.system22.feature.dev.streamchat.StreamChatConfig;
+import com.system22.feature.dungeon.M7BlockOverlay;
+import com.system22.feature.general.PingTracker;
+import com.system22.feature.general.TpsTracker;
+import com.system22.feature.general.tablist.CompactTabList;
+import com.system22.feature.misc.partycommands.PartyTracker;
+import com.system22.gui.dungeon.CroesusScreen;
+import com.system22.gui.dungeon.DoorConfigScreen;
+import com.system22.gui.dungeon.DungeonSplitsConfigScreen;
+import com.system22.gui.dungeon.GyroWandConfigScreen;
+import com.system22.gui.dungeon.MapConfigScreen;
+import com.system22.gui.dungeon.MapInfoConfigScreen;
+import com.system22.gui.dungeon.PuzzleOverlayConfigScreen;
+import com.system22.gui.dungeon.PuzzleSolverConfigScreen;
+import com.system22.gui.dungeon.RoomPBScreen;
+import com.system22.gui.dungeon.ScoreMessageConfigScreen;
+import com.system22.gui.dungeon.SecretDisplayConfigScreen;
+import com.system22.gui.dungeon.SimonSaysAnnounceScreen;
+import com.system22.gui.dungeon.SimonSaysPracticeConfigScreen;
+import com.system22.gui.dungeon.SimonSaysProgressConfigScreen;
+import com.system22.gui.dungeon.TrackerScreen;
+import com.system22.gui.misc.ActionbarParserConfigScreen;
+import com.system22.gui.misc.AutoKickScreen;
+import com.system22.gui.misc.ChatCommandsConfigScreen;
+import com.system22.gui.misc.ChatFiltersScreen;
+import com.system22.gui.misc.ClassMessageScreen;
+import com.system22.gui.misc.ComposterConfigScreen;
+import com.system22.gui.misc.CosmeticNameScreen;
+import com.system22.gui.misc.DeathMessageScreen;
+import com.system22.gui.misc.FeedbackScreen;
+import com.system22.gui.misc.M7BlockConfigScreen;
+import com.system22.gui.misc.PartyFinderJoinSoundConfigScreen;
+import com.system22.gui.misc.PestTimerConfigScreen;
+import com.system22.gui.misc.PetSwapTitleConfigScreen;
+import com.system22.gui.misc.StreamChatConfigScreen;
+import com.system22.gui.misc.TimerConfigScreen;
+import com.system22.gui.misc.TrapperConfigScreen;
 import com.system22.util.DevMode;
 import com.system22.util.GuiUtil;
-import com.system22.data.DataStore;
+import com.system22.util.OpenAnim;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -14,9 +54,12 @@ import org.lwjgl.glfw.GLFW;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 public class SettingsScreen extends Screen {
@@ -48,14 +91,7 @@ public class SettingsScreen extends Screen {
     private int dragOffX, dragOffY;
     private int anchorPx, anchorPy, anchorW, anchorH, anchorMx, anchorMy;
 
-    private static final long ANIM_MS = 80;
-    private boolean animating = false;
-    private long    animStart = 0L;
-    private int     animFromW, animFromH, animFromPx, animFromPy;
-    private int     animToW,   animToH,   animToPx,   animToPy;
-
-    private float openAnim   = 0.85f;
-    private long  openLastNs = 0L;
+    private OpenAnim openAnim = new OpenAnim();
 
     private record TabDef(String label, int accent, int dollarDim, int[] depth, List<Section> sections) {}
 
@@ -100,7 +136,7 @@ public class SettingsScreen extends Screen {
 
     private int px, py, bodyY, statusY, sbX, sbY;
 
-    private List<TabDef> tabs = java.util.Collections.emptyList();
+    private List<TabDef> tabs = Collections.emptyList();
 
     public SettingsScreen() {
         super(Component.literal("system22"));
@@ -112,7 +148,7 @@ public class SettingsScreen extends Screen {
         buildTabs();
         activeTab = Math.max(0, Math.min(tabs.size() - 1, DataStore.settings.activeTab));
         if (fullscreen) {
-            applyFullscreenImmediate();
+            applyFullscreen();
         } else if (!positionSet) {
             positionSet = true;
             restoreSavedOrStandard();
@@ -123,10 +159,9 @@ public class SettingsScreen extends Screen {
         recalcPositions();
         invalidateCache();
 
-        openAnim = 0.85f;
-        openLastNs = 0L;
+        openAnim = new OpenAnim();
 
-        searchBox = new EditBox(font, sbX + 14, sbY + (SBH - 8) / 2, SBW - 17, 8, Component.empty());
+        searchBox = new EditBox(font, sbX + 14, sbY + (SBH - 8) / 2, searchW() - 17, 8, Component.empty());
         searchBox.setHint(Component.literal("search settings..."));
         searchBox.setBordered(false);
         searchBox.setMaxLength(64);
@@ -136,23 +171,8 @@ public class SettingsScreen extends Screen {
 
     private void applyStandard() {
         fullscreen = false;
-        DataStore.settings.guiFullscreen = false;
-        int tW = DEFAULT_W, tH = DEFAULT_H;
-        int tPx = (width - tW) / 2, tPy = (height - tH) / 2;
-        animateTo(tW, tH, tPx, tPy);
         scrollOffset = 0;
-        persistBounds();
-    }
-
-    private void applyStandardImmediate() {
-        fullscreen = false;
-        DataStore.settings.guiFullscreen = false;
-        W = DEFAULT_W; H = DEFAULT_H; BH = DEFAULT_BH;
-        px = (width - W) / 2; py = (height - H) / 2;
-        scrollOffset = 0;
-        animating = false;
-        recalcPositions();
-        invalidateCache();
+        snapTo(DEFAULT_W, DEFAULT_H, (width - DEFAULT_W) / 2, (height - DEFAULT_H) / 2);
         persistBounds();
     }
 
@@ -171,34 +191,15 @@ public class SettingsScreen extends Screen {
             recalcPositions();
             invalidateCache();
         } else {
-            applyStandardImmediate();
+            applyStandard();
         }
     }
 
-    private void animateTo(int tW, int tH, int tPx, int tPy) {
+    private void snapTo(int tW, int tH, int tPx, int tPy) {
         W = tW; H = tH; px = tPx; py = tPy;
         BH = Math.max(40, H - TH - TAB_H - SB_H);
-        animating = false;
         recalcPositions();
         invalidateCache();
-    }
-
-    private void tickAnimation() {
-        if (!animating) return;
-        long now = System.currentTimeMillis();
-        float t = (now - animStart) / (float) ANIM_MS;
-        if (t >= 1f) {
-            W = animToW; H = animToH; px = animToPx; py = animToPy;
-            animating = false;
-        } else {
-            float e = 1f - (float) Math.pow(1f - t, 3);
-            W  = Math.round(animFromW  + (animToW  - animFromW)  * e);
-            H  = Math.round(animFromH  + (animToH  - animFromH)  * e);
-            px = Math.round(animFromPx + (animToPx - animFromPx) * e);
-            py = Math.round(animFromPy + (animToPy - animFromPy) * e);
-        }
-        BH = Math.max(40, H - TH - TAB_H - SB_H);
-        recalcPositions();
     }
 
     private void persistBounds() {
@@ -212,22 +213,10 @@ public class SettingsScreen extends Screen {
 
     private void applyFullscreen() {
         fullscreen = true;
+        scrollOffset = 0;
+        snapTo(width, height, 0, 0);
         DataStore.settings.guiFullscreen = true;
         DataStore.saveSettings();
-        animateTo(width, height, 0, 0);
-        scrollOffset = 0;
-    }
-
-    private void applyFullscreenImmediate() {
-        fullscreen = true;
-        DataStore.settings.guiFullscreen = true;
-        DataStore.saveSettings();
-        W = width; H = height; BH = Math.max(40, H - TH - TAB_H - SB_H);
-        px = 0; py = 0;
-        scrollOffset = 0;
-        animating = false;
-        recalcPositions();
-        invalidateCache();
     }
 
     private void applyHalfSnap(boolean left) {
@@ -235,19 +224,38 @@ public class SettingsScreen extends Screen {
         DataStore.settings.guiFullscreen = false;
         int tW = width / 2, tH = height;
         int tPx = left ? 0 : width - tW, tPy = 0;
-        animateTo(tW, tH, tPx, tPy);
+        snapTo(tW, tH, tPx, tPy);
         persistBounds();
+    }
+
+    private static final int SUG_W    = 74;
+    private static final int HUD_W    = 68;
+    private static final int TB_BTN_H = 16;
+    private static final int TB_GAP   = 6;
+
+    private int btnY() { return py + (TH - TB_BTN_H) / 2; }
+    private int sugX() { return px + W - SUG_W - 8; }
+    private int hudX() { return sugX() - TB_GAP - HUD_W; }
+
+    private boolean inBtn(int mx, int my, int x, int w) {
+        int y = btnY();
+        return mx >= x && mx < x + w && my >= y && my < y + TB_BTN_H;
+    }
+
+    private int searchW() {
+        int avail = hudX() - TB_GAP - (px + 110);
+        return Math.max(70, Math.min(SBW, avail));
     }
 
     private void recalcPositions() {
         bodyY   = py + TH + TAB_H;
         statusY = bodyY + BH;
-        int hudBtnW = 68;
-        sbX = px + W - hudBtnW - 10 - SBW - 4;
+        sbX = hudX() - TB_GAP - searchW();
         sbY = py + (TH - SBH) / 2;
         if (searchBox != null) {
             searchBox.setX(sbX + 14);
             searchBox.setY(sbY + (SBH - 8) / 2);
+            searchBox.setWidth(searchW() - 17);
         }
     }
 
@@ -267,6 +275,40 @@ public class SettingsScreen extends Screen {
                             0xFFFFFFFF, true),
                     () -> DataStore.settings.clockDisplay, 1)
             )),
+            new Section("actionbar customizer", List.of(
+                te("Actionbar Customizer",
+                    () -> DataStore.settings.actionbarParser, v -> DataStore.settings.actionbarParser = v),
+                action("Configure Actionbar Customizer",
+                    () -> Minecraft.getInstance().setScreen(new ActionbarParserConfigScreen(this)),
+                    () -> DataStore.settings.actionbarParser, 1)
+            )),
+            new Section("hide hud elements", List.of(
+                te("Hide XP Bar",
+                    () -> DataStore.settings.hideXpBar, v -> DataStore.settings.hideXpBar = v),
+                te("Hide Absorption Hearts",
+                    () -> DataStore.settings.hideAbsorption, v -> DataStore.settings.hideAbsorption = v),
+                te("Hide Mounting Health Bar",
+                    () -> DataStore.settings.hideMountHealth, v -> DataStore.settings.hideMountHealth = v)
+            )),
+            new Section("tab", List.of(
+                te("Compact Tab List",
+                    () -> DataStore.settings.compactTabList, v -> {
+                        DataStore.settings.compactTabList = v;
+                        CompactTabList.reset();
+                    }),
+                te("Show Player Heads",
+                    () -> DataStore.settings.compactTabPlayerHeads, v -> {
+                        DataStore.settings.compactTabPlayerHeads = v;
+                        CompactTabList.reset();
+                    },
+                    () -> DataStore.settings.compactTabList, 1)
+            )),
+            new Section("warps", List.of(
+                te("Easier Warps",
+                    () -> DataStore.settings.easierWarps, v -> DataStore.settings.easierWarps = v),
+                te("Easier Calls",
+                    () -> DataStore.settings.easierCalls, v -> DataStore.settings.easierCalls = v)
+            )),
             new Section("pet swap", List.of(
                 te("Pet Swap Title",
                     () -> DataStore.settings.petSwapTitle, v -> DataStore.settings.petSwapTitle = v),
@@ -274,47 +316,126 @@ public class SettingsScreen extends Screen {
                     () -> Minecraft.getInstance().setScreen(new PetSwapTitleConfigScreen(this)),
                     () -> DataStore.settings.petSwapTitle, 1)
             )),
-            new Section("actionbar customizer", List.of(
-                te("Actionbar Customizer",
-                    () -> DataStore.settings.actionbarParser, v -> DataStore.settings.actionbarParser = v),
-                action("Configure Actionbar Customizer",
-                    () -> Minecraft.getInstance().setScreen(new ActionbarParserConfigScreen(this)),
-                    () -> DataStore.settings.actionbarParser, 1)
+            new Section("timer", List.of(
+                te("Timer",
+                    () -> DataStore.settings.timerDisplay, v -> DataStore.settings.timerDisplay = v),
+                action("Configure Timer",
+                    () -> Minecraft.getInstance().setScreen(new TimerConfigScreen(this)),
+                    () -> DataStore.settings.timerDisplay, 1)
+            )),
+            new Section("old item tooltips", List.of(
+                te("Old Master Star",
+                    () -> DataStore.settings.oldMasterStar, v -> DataStore.settings.oldMasterStar = v),
+                te("Old Gemstones",
+                    () -> DataStore.settings.oldGemstones, v -> DataStore.settings.oldGemstones = v)
             ))
         );
 
         List<Section> dungeon = List.of(
-            new Section("gyro wand", List.of(
-                te("Gyro Wand Overlay",
-                    () -> DataStore.settings.gyroWandOverlay, v -> DataStore.settings.gyroWandOverlay = v),
-                action("Configure Gyro Wand",
-                    () -> Minecraft.getInstance().setScreen(new GyroWandConfigScreen(this)),
-                    () -> DataStore.settings.gyroWandOverlay, 1)
+            new Section("dungeon map", List.of(
+                te("Dungeon Map",
+                    () -> DataStore.settings.mapEnabled, v -> DataStore.settings.mapEnabled = v),
+                action("Configure Dungeon Map",
+                    () -> Minecraft.getInstance().setScreen(new MapConfigScreen(this)),
+                    () -> DataStore.settings.mapEnabled, 1)
             )),
-            new Section("puzzle overlay", List.of(
+            new Section("map info", List.of(
+                te("Map Info",
+                    () -> Boolean.TRUE.equals(DataStore.settings.mapInfoEnabled),
+                    v -> DataStore.settings.mapInfoEnabled = v),
+                action("Configure Map Info",
+                    () -> Minecraft.getInstance().setScreen(new MapInfoConfigScreen(this)),
+                    () -> Boolean.TRUE.equals(DataStore.settings.mapInfoEnabled), 1)
+            )),
+            new Section("doors", List.of(
+                te("Box Doors",
+                    () -> DataStore.settings.doorEsp, v -> DataStore.settings.doorEsp = v),
+                te("Normal Door Outline",
+                    () -> DataStore.settings.mapDoorEspNormal, v -> DataStore.settings.mapDoorEspNormal = v),
+                action("Configure Box Doors",
+                    () -> Minecraft.getInstance().setScreen(new DoorConfigScreen(this)),
+                    () -> DataStore.settings.doorEsp || DataStore.settings.mapDoorEspNormal, 1)
+            )),
+            new Section("secret display", List.of(
+                te("Secret Display",
+                    () -> DataStore.settings.secretDisplay, v -> DataStore.settings.secretDisplay = v),
+                action("Configure Secret Display",
+                    () -> Minecraft.getInstance().setScreen(new SecretDisplayConfigScreen(this)),
+                    () -> DataStore.settings.secretDisplay, 1)
+            )),
+            new Section("room secrets timer", List.of(
+                te("Room Secrets Timer",
+                    () -> DataStore.settings.roomSecretsTimer, v -> DataStore.settings.roomSecretsTimer = v),
+                te("Announce PB Only",
+                    () -> DataStore.settings.roomSecretsAnnouncePbOnly, v -> DataStore.settings.roomSecretsAnnouncePbOnly = v,
+                    () -> DataStore.settings.roomSecretsTimer, 1),
+                action("View Room PBs",
+                    () -> Minecraft.getInstance().setScreen(new RoomPBScreen(this)),
+                    () -> DataStore.settings.roomSecretsTimer, 1)
+            )),
+            new Section("puzzles", List.of(
                 te("Puzzle Overlay",
                     () -> DataStore.settings.puzzleOverlay, v -> DataStore.settings.puzzleOverlay = v),
-                te("Show Puzzles After Dungeon Starts",
-                    () -> DataStore.settings.puzzleOverlayAfterMort, v -> DataStore.settings.puzzleOverlayAfterMort = v,
-                    () -> DataStore.settings.puzzleOverlay, 1)
+                action("Configure Puzzle Overlay",
+                    () -> Minecraft.getInstance().setScreen(new PuzzleOverlayConfigScreen(this)),
+                    () -> DataStore.settings.puzzleOverlay, 1),
+                te("Puzzle Solver",
+                    () -> DataStore.settings.puzzleSolver, v -> DataStore.settings.puzzleSolver = v),
+                action("Configure Puzzle Solver",
+                    () -> Minecraft.getInstance().setScreen(new PuzzleSolverConfigScreen(this)),
+                    () -> DataStore.settings.puzzleSolver, 1)
+            )),
+            new Section("splits", List.of(
+                te("Dungeon Splits",
+                    () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v),
+                action("Configure Dungeon Splits",
+                    () -> Minecraft.getInstance().setScreen(new DungeonSplitsConfigScreen(this)),
+                    () -> DataStore.settings.dungeonSplits, 1)
+            )),
+            new Section("270/300 score", List.of(
+                te("270/300 Score",
+                    () -> DataStore.settings.mapScoreMessages, v -> DataStore.settings.mapScoreMessages = v),
+                action("Configure 270/300 Score",
+                    () -> Minecraft.getInstance().setScreen(new ScoreMessageConfigScreen(this)),
+                    () -> DataStore.settings.mapScoreMessages, 1)
+            )),
+            new Section("core times", List.of(
+                te("Core Entry Times",
+                    () -> DataStore.settings.coreTimes, v -> DataStore.settings.coreTimes = v)
+            )),
+            new Section("tracker", List.of(
+                te("Dungeon Tracker",
+                    () -> DataStore.settings.tracker, v -> DataStore.settings.tracker = v),
+                action("Open Tracker",
+                    () -> Minecraft.getInstance().setScreen(new TrackerScreen(this)),
+                    () -> DataStore.settings.tracker, 1),
+                te("Auto Start Session",
+                    () -> DataStore.settings.trackerAutoSession, v -> DataStore.settings.trackerAutoSession = v,
+                    () -> DataStore.settings.tracker, 1)
+            )),
+            new Section("croesus", List.of(
+                te("Croesus Loot Tracker",
+                    () -> DataStore.settings.croesusTracker, v -> DataStore.settings.croesusTracker = v),
+                action("Open Croesus Tracker",
+                    () -> Minecraft.getInstance().setScreen(new CroesusScreen(this)),
+                    () -> DataStore.settings.croesusTracker, 1)
             )),
             new Section("auto kick", List.of(
                 te("Auto Kick",
                     () -> DataStore.settings.autoKick, v -> {
                         DataStore.settings.autoKick = v;
-                        if (v) com.system22.feature.misc.partycommands.PartyTracker.requestSeed(1);
+                        if (v) PartyTracker.requestSeed(1);
                     }),
                 action("Configure Auto Kick List",
                     () -> Minecraft.getInstance().setScreen(new AutoKickScreen(this)),
                     () -> DataStore.settings.autoKick, 1)
             )),
-            new Section("splits", List.of(
-                te("Estimated Run Time",
-                    () -> DataStore.settings.dungeonSplits, v -> DataStore.settings.dungeonSplits = v)
-            )),
-            new Section("tactical insertion", List.of(
-                te("Tactical Insertion Timer",
-                    () -> DataStore.settings.tacticalInsertionTimer, v -> DataStore.settings.tacticalInsertionTimer = v)
+            new Section("party finder join sound", List.of(
+                te("Party Finder Join Sound",
+                    () -> DataStore.settings.partyFinderJoinSound, v -> DataStore.settings.partyFinderJoinSound = v),
+                action("Configure Party Finder Join Sound",
+                    () -> Minecraft.getInstance().setScreen(new PartyFinderJoinSoundConfigScreen(this)),
+                    () -> DataStore.settings.partyFinderJoinSound, 1)
             )),
             new Section("death message", List.of(
                 te("Custom Death Message",
@@ -326,29 +447,47 @@ public class SettingsScreen extends Screen {
         );
 
         List<Section> f7m7 = List.of(
+            new Section("ss reset custom message", List.of(
+                te("SS Reset Custom Message",
+                    () -> DataStore.settings.classMessage, v -> DataStore.settings.classMessage = v),
+                action("Configure SS Reset Custom Message",
+                    () -> Minecraft.getInstance().setScreen(new ClassMessageScreen(this)),
+                    () -> DataStore.settings.classMessage, 1)
+            )),
+            new Section("explosive shot", List.of(
+                te("Explosive Shot Per Enemy",
+                    () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
+                te("Shows All Enemies",
+                    () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
+                    () -> DataStore.settings.explosiveShot, 1),
+                te("Explosive Shot Chat Message",
+                    () -> DataStore.settings.explosiveShotChat, v -> DataStore.settings.explosiveShotChat = v,
+                    () -> DataStore.settings.explosiveShot, 1),
+                color("Explosive Shot Color",
+                    () -> DataStore.settings.explosiveShotColor,
+                    () -> openPicker("Explosive Shot Color",
+                            () -> DataStore.settings.explosiveShotColor,
+                            v -> DataStore.settings.explosiveShotColor = v,
+                            0xFFFFFFFF, true),
+                    () -> DataStore.settings.explosiveShot, 1)
+            )),
+            new Section("storm death time", List.of(
+                te("Storm Death Time",
+                    () -> DataStore.settings.stormDeathTime, v -> DataStore.settings.stormDeathTime = v),
+                te("Storm Death Timer HUD",
+                    () -> DataStore.settings.stormDeathTimeHud, v -> DataStore.settings.stormDeathTimeHud = v,
+                    () -> DataStore.settings.stormDeathTime, 1),
+                color("Storm Death Timer Color",
+                    () -> DataStore.settings.stormDeathTimeColor,
+                    () -> openPicker("Storm Death Timer Color",
+                            () -> DataStore.settings.stormDeathTimeColor,
+                            v -> DataStore.settings.stormDeathTimeColor = v,
+                            0xFFFFFFFF, true),
+                    () -> DataStore.settings.stormDeathTime && DataStore.settings.stormDeathTimeHud, 1)
+            )),
             new Section("terminal tracker", List.of(
                 te("Terminal Tracker",
                     () -> DataStore.settings.terminalTracker, v -> DataStore.settings.terminalTracker = v)
-            )),
-            new Section("terminal splits", List.of(
-                te("Terminal Splits",
-                    () -> DataStore.settings.terminalSplits, v -> DataStore.settings.terminalSplits = v),
-                te("Show Est Term Time",
-                    () -> DataStore.settings.terminalSplitsShowEst,
-                    v -> DataStore.settings.terminalSplitsShowEst = v,
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Entire Boss",
-                    () -> DataStore.settings.terminalSplitsMode == 0,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 0; },
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Terminals Only",
-                    () -> DataStore.settings.terminalSplitsMode == 1,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 1; },
-                    () -> DataStore.settings.terminalSplits, 1),
-                te("Show for Terminals to End of Run",
-                    () -> DataStore.settings.terminalSplitsMode == 2,
-                    v -> { if (v) DataStore.settings.terminalSplitsMode = 2; },
-                    () -> DataStore.settings.terminalSplits, 1)
             )),
             new Section("simon says", List.of(
                 te("Simon Says Practice",
@@ -360,7 +499,7 @@ public class SettingsScreen extends Screen {
                 te("Simon Says Progress Display",
                     () -> DataStore.settings.simonSaysProgress, v -> DataStore.settings.simonSaysProgress = v),
                 action("Configure Simon Says Progress Display",
-                    () -> Minecraft.getInstance().setScreen(new SSProgressConfigScreen(this)),
+                    () -> Minecraft.getInstance().setScreen(new SimonSaysProgressConfigScreen(this)),
                     () -> DataStore.settings.simonSaysProgress, 1),
                 te("Simon Says Chat Announce",
                     () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
@@ -368,32 +507,37 @@ public class SettingsScreen extends Screen {
                     () -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
                     () -> DataStore.settings.simonSaysChatAnnounce, 1)
             )),
-            new Section("explosive shot", List.of(
-                te("Explosive Shot Per Enemy",
-                    () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
-                te("Shows All Enemies",
-                    () -> DataStore.settings.explosiveShotShowTotal, v -> DataStore.settings.explosiveShotShowTotal = v,
-                    () -> DataStore.settings.explosiveShot, 1),
-                color("Explosive Shot Color",
-                    () -> DataStore.settings.explosiveShotColor,
-                    () -> openPicker("Explosive Shot Color",
-                            () -> DataStore.settings.explosiveShotColor,
-                            v -> DataStore.settings.explosiveShotColor = v,
-                            0xFFFFFFFF, true),
-                    () -> DataStore.settings.explosiveShot, 1)
-            )),
-            new Section("core times", List.of(
-                te("Core Entry Times",
-                    () -> DataStore.settings.coreTimes, v -> DataStore.settings.coreTimes = v)
+            new Section("3x3 platform overlay", List.of(
+                te("3x3 Platform Overlay",
+                    () -> DataStore.settings.m7BlockOverlay,
+                    v -> {
+                        DataStore.settings.m7BlockOverlay = v;
+                        M7BlockOverlay.onToggle();
+                    }),
+                action("Configure 3x3 Blocks",
+                    () -> Minecraft.getInstance().setScreen(new M7BlockConfigScreen(this)),
+                    () -> DataStore.settings.m7BlockOverlay, 1)
             ))
         );
 
         List<Section> miscBase = new ArrayList<>();
-        miscBase.add(new Section("old item tooltips", List.of(
-            te("Old Master Star",
-                () -> DataStore.settings.oldMasterStar, v -> DataStore.settings.oldMasterStar = v),
-            te("Old Gemstones",
-                () -> DataStore.settings.oldGemstones, v -> DataStore.settings.oldGemstones = v)
+        miscBase.add(new Section("chat commands", List.of(
+            te("Chat Commands",
+                () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
+            action("Configure Chat Commands",
+                () -> Minecraft.getInstance().setScreen(new ChatCommandsConfigScreen(this)),
+                () -> DataStore.settings.chatCommands, 1)
+        )));
+        miscBase.add(new Section("gyro wand", List.of(
+            te("Gyro Wand Overlay",
+                () -> DataStore.settings.gyroWandOverlay, v -> DataStore.settings.gyroWandOverlay = v),
+            action("Configure Gyro Wand",
+                () -> Minecraft.getInstance().setScreen(new GyroWandConfigScreen(this)),
+                () -> DataStore.settings.gyroWandOverlay, 1)
+        )));
+        miscBase.add(new Section("tactical insertion", List.of(
+            te("Tactical Insertion Timer",
+                () -> DataStore.settings.tacticalInsertionTimer, v -> DataStore.settings.tacticalInsertionTimer = v)
         )));
         miscBase.add(new Section("cosmetic name", List.of(
             te("Cosmetic Name",
@@ -402,12 +546,39 @@ public class SettingsScreen extends Screen {
                 () -> Minecraft.getInstance().setScreen(new CosmeticNameScreen(this)),
                 () -> DataStore.settings.cosmeticName, 1)
         )));
-        miscBase.add(new Section("chat commands", List.of(
-            te("Chat Commands",
-                () -> DataStore.settings.chatCommands, v -> DataStore.settings.chatCommands = v),
-            action("Configure Chat Commands",
-                () -> Minecraft.getInstance().setScreen(new ChatCommandsConfigScreen(this)),
-                () -> DataStore.settings.chatCommands, 1)
+        miscBase.add(new Section("chat", List.of(
+            te("Chat Peek",
+                () -> DataStore.settings.chatPeek, v -> DataStore.settings.chatPeek = v),
+            te("Chat Stacking",
+                () -> DataStore.settings.chatStacking, v -> DataStore.settings.chatStacking = v),
+            te("Hide Boss Dialogue",
+                () -> DataStore.settings.hideBossDialogue, v -> DataStore.settings.hideBossDialogue = v),
+            te("Chat Filters",
+                () -> DataStore.settings.chatFilters, v -> DataStore.settings.chatFilters = v),
+            action("Configure Chat Filters",
+                () -> Minecraft.getInstance().setScreen(new ChatFiltersScreen(this)),
+                () -> DataStore.settings.chatFilters, 1),
+            te("Hide Blank Lines",
+                () -> DataStore.settings.chatFiltersHideBlank, v -> DataStore.settings.chatFiltersHideBlank = v,
+                () -> DataStore.settings.chatFilters, 1)
+        )));
+        miscBase.add(new Section("garden", List.of(
+            te("Pest Timer",
+                () -> DataStore.settings.pestTimer, v -> DataStore.settings.pestTimer = v),
+            action("Configure Pest Timer",
+                () -> Minecraft.getInstance().setScreen(new PestTimerConfigScreen(this)),
+                () -> DataStore.settings.pestTimer, 1),
+            te("Mouse Lock",
+                () -> DataStore.settings.mouseLock, v -> DataStore.settings.mouseLock = v),
+            te("Mouse Lock Indicator",
+                () -> DataStore.settings.mouseLockIndicator, v -> DataStore.settings.mouseLockIndicator = v,
+                () -> DataStore.settings.mouseLock, 1),
+            color("Indicator Color", () -> DataStore.settings.mouseLockColor,
+                () -> Minecraft.getInstance().setScreen(new ColorPickerScreen(this, "Indicator Color",
+                        () -> DataStore.settings.mouseLockColor,
+                        v -> DataStore.settings.mouseLockColor = v,
+                        0xFFFF5555, true)),
+                () -> DataStore.settings.mouseLock && DataStore.settings.mouseLockIndicator, 1)
         )));
 
         List<Section> dev = List.of(
@@ -419,18 +590,27 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.composterTracker, 1)
             )),
             new Section("dungeon breaker", List.of(
-                te("\"0 Ping\" Dungeon Breaker",
-                    () -> DataStore.settings.dungeonBreaker, v -> DataStore.settings.dungeonBreaker = v),
                 te("Prevent Mining Secrets",
                     () -> DataStore.settings.dungeonBreakerBlacklist, v -> DataStore.settings.dungeonBreakerBlacklist = v)
             )),
-            new Section("3x3 platform overlay", List.of(
-                te("3x3 Platform Overlay (F7/M7)",
-                    () -> DataStore.settings.m7BlockOverlay,
+            new Section("trapper", List.of(
+                te("Trapper Mob ESP",
+                    () -> DataStore.settings.trapperEsp, v -> DataStore.settings.trapperEsp = v),
+                action("Configure Trapper Mob ESP",
+                    () -> Minecraft.getInstance().setScreen(new TrapperConfigScreen(this)),
+                    () -> DataStore.settings.trapperEsp, 1)
+            )),
+            new Section("stream chat", List.of(
+                te("Stream Chat",
+                    () -> StreamChatConfig.get().enabled,
                     v -> {
-                        DataStore.settings.m7BlockOverlay = v;
-                        com.system22.feature.dev.M7BlockOverlay.onToggle();
-                    })
+                        StreamChatConfig.get().enabled = v;
+                        StreamChat.reload();
+                    }),
+                action("Configure Stream Chat",
+                    () -> Minecraft.getInstance().setScreen(
+                            new StreamChatConfigScreen(this)),
+                    () -> StreamChatConfig.get().enabled, 1)
             ))
         );
 
@@ -452,12 +632,7 @@ public class SettingsScreen extends Screen {
     }
 
     private void openPicker(String label, IntSupplier getter,
-                            java.util.function.IntConsumer setter, int defaultColor) {
-        openPicker(label, getter, setter, defaultColor, false);
-    }
-
-    private void openPicker(String label, IntSupplier getter,
-                            java.util.function.IntConsumer setter, int defaultColor, boolean lockAlpha) {
+                            IntConsumer setter, int defaultColor, boolean lockAlpha) {
         Minecraft.getInstance().setScreen(
             new ColorPickerScreen(this, label, getter, setter, defaultColor, lockAlpha));
     }
@@ -482,7 +657,7 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         boolean devNow = DevMode.isActive();
         if (devNow != cacheDev || tabs.isEmpty()) {
             buildTabs();
@@ -490,23 +665,12 @@ public class SettingsScreen extends Screen {
             if (activeTab >= tabs.size()) activeTab = 0;
             invalidateCache();
         }
-        tickAnimation();
         recalcPositions();
-        super.render(g, mx, my, delta);
+        super.extractRenderState(g, mx, my, delta);
 
         g.fill(0, 0, width, height, 0xAA000000);
 
-        long now = System.nanoTime();
-        float dt = (openLastNs == 0L) ? 0.016f
-                : Math.max(0.001f, Math.min(0.05f, (now - openLastNs) / 1_000_000_000f));
-        openLastNs = now;
-        openAnim += (1.0f - openAnim) * (1.0f - (float) Math.exp(-14.0f * dt));
-        float cx = px + W / 2f, cy = py + H / 2f;
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(cx, cy);
-        pose.scale(openAnim, openAnim);
-        pose.translate(-cx, -cy);
+        openAnim.push(g, px + W / 2f, py + H / 2f);
 
         if (fullscreen) {
             g.fill(px - 1, py - 1, px + W + 1, py + H + 1, C_BORDER);
@@ -522,51 +686,58 @@ public class SettingsScreen extends Screen {
         renderScrollbar(g);
         renderStatusBar(g, mx, my);
 
-        pose.popMatrix();
+        openAnim.pop(g);
     }
 
-    private void renderTitleBar(GuiGraphics g, int mx, int my) {
+    private void renderTitleBar(GuiGraphicsExtractor g, int mx, int my) {
         if (fullscreen) g.fill(px, py, px + W, py + TH, C_BG);
         else GuiUtil.fillRoundedTop(g, px, py, px + W, py + TH, 10, C_BG);
         g.fill(px, py + TH - 1, px + W, py + TH, 0xFF1C1C1C);
 
         int dy = py + TH / 2;
-        drawCircle(g, px + 12, dy, 0xFFFF5F56);
-        drawCircle(g, px + 26, dy, 0xFFFFBD2E);
-        drawCircle(g, px + 40, dy, 0xFF27C93F);
+        GuiUtil.drawCircle(g, px + 12, dy, 0xFFFF5F56);
+        GuiUtil.drawCircle(g, px + 26, dy, 0xFFFFBD2E);
+        GuiUtil.drawCircle(g, px + 40, dy, 0xFF27C93F);
 
-        g.drawString(font, "system22", px + 54, py + (TH - 8) / 2, 0xFF666666, false);
+        g.text(font, "system22", px + 54, py + (TH - 8) / 2, 0xFF666666, false);
 
+        int     sw  = searchW();
         boolean sf  = searchBox != null && searchBox.isFocused();
         int     bdr = sf ? 0xFF2A2A2A : 0xFF1E1E1E;
-        g.fill(sbX, sbY, sbX + SBW, sbY + SBH, 0xFF111111);
-        g.fill(sbX,           sbY,            sbX + SBW,     sbY + 1,       bdr);
-        g.fill(sbX,           sbY + SBH - 1,  sbX + SBW,     sbY + SBH,     bdr);
-        g.fill(sbX,           sbY,            sbX + 1,       sbY + SBH,     bdr);
-        g.fill(sbX + SBW - 1, sbY,            sbX + SBW,     sbY + SBH,     bdr);
+        g.fill(sbX, sbY, sbX + sw, sbY + SBH, 0xFF111111);
+        g.fill(sbX,          sbY,            sbX + sw,     sbY + 1,       bdr);
+        g.fill(sbX,          sbY + SBH - 1,  sbX + sw,     sbY + SBH,     bdr);
+        g.fill(sbX,          sbY,            sbX + 1,      sbY + SBH,     bdr);
+        g.fill(sbX + sw - 1, sbY,            sbX + sw,     sbY + SBH,     bdr);
         int ic = sf ? 0xFF555555 : 0xFF333333;
         int ix = sbX + 4, iy = sbY + (SBH - 6) / 2;
         g.fill(ix+1,iy,   ix+3,iy+1, ic); g.fill(ix+1,iy+3, ix+3,iy+4, ic);
         g.fill(ix,  iy+1, ix+1,iy+3, ic); g.fill(ix+3,iy+1, ix+4,iy+3, ic);
         g.fill(ix+3,iy+3, ix+5,iy+5, ic);
-        if (searchBox != null) searchBox.render(g, mx, my, 0);
+        if (searchBox != null) searchBox.extractRenderState(g, mx, my, 0);
 
-        int hudW = 68, hudH = 16;
-        int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
-        boolean hh  = mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH;
-        int     hbr = hh ? 0xFF333333 : 0xFF1E1E1E;
-        g.fill(hudX, hudY, hudX + hudW, hudY + hudH, C_BG);
-        g.fill(hudX,            hudY,             hudX + hudW,    hudY + 1,        hbr);
-        g.fill(hudX,            hudY + hudH - 1,  hudX + hudW,    hudY + hudH,     hbr);
-        g.fill(hudX,            hudY,             hudX + 1,       hudY + hudH,     hbr);
-        g.fill(hudX + hudW - 1, hudY,             hudX + hudW,    hudY + hudH,     hbr);
-        g.drawString(font, "HUD Editor",
-            hudX + (hudW - font.width("HUD Editor")) / 2,
-            hudY + (hudH - 8) / 2,
-            hh ? 0xFF666666 : 0xFF444444, false);
+        titleBarButton(g, hudX(), HUD_W, "HUD Editor",
+                       0xFF1E1E1E, 0xFF333333, 0xFF444444, 0xFF666666, mx, my);
+        titleBarButton(g, sugX(), SUG_W, "Suggestion",
+                       DIM_CYAN, ACC_CYAN, 0xFF4A6470, ACC_CYAN, mx, my);
     }
 
-    private void renderTabBar(GuiGraphics g, int mx, int my) {
+    private void titleBarButton(GuiGraphicsExtractor g, int x, int w, String label,
+                                int border, int borderHover,
+                                int text, int textHover, int mx, int my) {
+        int y = btnY();
+        boolean hov = inBtn(mx, my, x, w);
+        int bdr = hov ? borderHover : border;
+        g.fill(x, y, x + w, y + TB_BTN_H, C_BG);
+        g.fill(x,         y,                x + w, y + 1,        bdr);
+        g.fill(x,         y + TB_BTN_H - 1, x + w, y + TB_BTN_H, bdr);
+        g.fill(x,         y,                x + 1, y + TB_BTN_H, bdr);
+        g.fill(x + w - 1, y,                x + w, y + TB_BTN_H, bdr);
+        g.text(font, label, x + (w - font.width(label)) / 2, y + (TB_BTN_H - 8) / 2,
+               hov ? textHover : text, false);
+    }
+
+    private void renderTabBar(GuiGraphicsExtractor g, int mx, int my) {
         int tabY = py + TH;
         g.fill(px, tabY, px + W, tabY + TAB_H, C_BG);
         g.fill(px, tabY + TAB_H - 1, px + W, tabY + TAB_H, 0xFF161616);
@@ -596,8 +767,8 @@ public class SettingsScreen extends Screen {
             }
 
             int labelX = tx + 12;
-            g.drawString(font, "$", labelX, textY, act ? accent : td.dollarDim(), false);
-            g.drawString(font, label, labelX + font.width("$ "), textY,
+            g.text(font, "$", labelX, textY, act ? accent : td.dollarDim(), false);
+            g.text(font, label, labelX + font.width("$ "), textY,
                 act ? accent : (tHov ? 0xFF555555 : 0xFF2E2E2E), false);
 
             if (act) {
@@ -618,7 +789,7 @@ public class SettingsScreen extends Screen {
     private int[] tabXCache = new int[8];
     private int[] tabWCache = new int[8];
 
-    private void renderBody(GuiGraphics g, int mx, int my) {
+    private void renderBody(GuiGraphicsExtractor g, int mx, int my) {
         List<BodyItem> items     = getItems();
         int            maxScroll = Math.max(0, cachedTotalH - BH);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
@@ -631,8 +802,8 @@ public class SettingsScreen extends Screen {
                 if (ry + SEC_H > bodyY && ry < statusY) {
                     int ty     = ry + (SEC_H - 8) / 2;
                     String lbl = "// " + s.name();
-                    g.drawString(font, "#",  px + 6,  ty, 0xFF1E1E1E, false);
-                    g.drawString(font, lbl,  px + 16, ty, 0xFF2E2E2E, false);
+                    g.text(font, "#",  px + 6,  ty, 0xFF1E1E1E, false);
+                    g.text(font, lbl,  px + 16, ty, 0xFF2E2E2E, false);
                     int lx = px + 16 + font.width(lbl) + 4;
                     g.fill(lx, ty + 3, px + W - 8, ty + 4, 0xFF141414);
                 }
@@ -652,11 +823,11 @@ public class SettingsScreen extends Screen {
                     int caretX   = px + 6 + indent;
                     int textY    = ry + (ROW_H - 8) / 2;
 
-                    g.drawString(font, "*", caretX, textY,
+                    g.text(font, "*", caretX, textY,
                         hov ? tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).accent() : 0xFF1E1E1E, false);
 
                     int keyX = caretX + 10;
-                    g.drawString(font, r.entry().label(), keyX, textY, keyColor, false);
+                    g.text(font, r.entry().label(), keyX, textY, keyColor, false);
 
                     int keyEnd = keyX + font.width(r.entry().label());
                     if (r.entry().swatch() != null) {
@@ -671,12 +842,12 @@ public class SettingsScreen extends Screen {
                         String valStr = "Click";
                         int    valX   = px + W - 14 - font.width(valStr);
                         drawDots(g, keyEnd + 3, valX - 3, textY + 4, 0xFF181818);
-                        g.drawString(font, valStr, valX, textY, hov ? tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).accent() : C_VAL_ON, false);
+                        g.text(font, valStr, valX, textY, hov ? tabs.get(Math.min(r.tabIdx(), tabs.size() - 1)).accent() : C_VAL_ON, false);
                     } else {
                         String valStr = on ? "ON" : "OFF";
                         int    valX   = px + W - 14 - font.width(valStr);
                         drawDots(g, keyEnd + 3, valX - 3, textY + 4, 0xFF181818);
-                        g.drawString(font, valStr, valX, textY, on ? C_VAL_ON : C_VAL_OFF, false);
+                        g.text(font, valStr, valX, textY, on ? C_VAL_ON : C_VAL_OFF, false);
                     }
                 }
                 ry += ROW_H;
@@ -686,7 +857,7 @@ public class SettingsScreen extends Screen {
         g.disableScissor();
     }
 
-    private void renderScrollbar(GuiGraphics g) {
+    private void renderScrollbar(GuiGraphicsExtractor g) {
         int maxScroll = Math.max(0, cachedTotalH - BH);
         if (maxScroll <= 0) return;
         int trX  = px + W - 3;
@@ -698,7 +869,16 @@ public class SettingsScreen extends Screen {
         g.fill(trX, thY,  trX + 2, thY + thH,  0xFF333333);
     }
 
-    private void renderStatusBar(GuiGraphics g, int mx, int my) {
+    private boolean cachedAmPm;
+    private float   cachedTps;
+    private String  cachedTimeStr = "";
+    private String  cachedTpsStr  = "";
+    private String  cachedFpsStr  = "";
+    private String  cachedPingStr = "";
+    private String  cachedServer  = "";
+    private long    lastPingRequestMs = 0L;
+
+    private void renderStatusBar(GuiGraphicsExtractor g, int mx, int my) {
         if (fullscreen) g.fill(px, statusY, px + W, py + H, C_BG);
         else GuiUtil.fillRoundedBottom(g, px, statusY, px + W, py + H, 10, C_BG);
         g.fill(px, statusY, px + W, statusY + 1, 0xFF161616);
@@ -709,33 +889,40 @@ public class SettingsScreen extends Screen {
 
         Minecraft mc = Minecraft.getInstance();
 
-        LocalTime now = LocalTime.now();
-        String timeStr;
-        if (ampm) {
-            int h = now.getHour() % 12;
-            if (h == 0) h = 12;
-            timeStr = h + ":" + String.format("%02d:%02d", now.getMinute(), now.getSecond())
-                    + (now.getHour() >= 12 ? " pm" : " am");
-        } else {
-            timeStr = String.format("%02d:%02d:%02d", now.getHour(), now.getMinute(), now.getSecond());
-        }
-
         long nowMs = System.currentTimeMillis();
-        if (statsLastUpdateMs == 0L || nowMs - statsLastUpdateMs >= 250) {
-            cachedFps = mc.getFps();
-            cachedPing = getPing();
+        if (statsLastUpdateMs == 0L || nowMs - statsLastUpdateMs >= 250 || ampm != cachedAmPm) {
             statsLastUpdateMs = nowMs;
+            cachedAmPm = ampm;
+            cachedFps  = mc.getFps();
+            cachedPing = getPing();
+
+            LocalTime now = LocalTime.now();
+            if (ampm) {
+                int h = now.getHour() % 12;
+                if (h == 0) h = 12;
+                cachedTimeStr = h + ":" + String.format(Locale.US, "%02d:%02d", now.getMinute(), now.getSecond())
+                        + (now.getHour() >= 12 ? " pm" : " am");
+            } else {
+                cachedTimeStr = String.format(Locale.US, "%02d:%02d:%02d", now.getHour(), now.getMinute(), now.getSecond());
+            }
+
+            cachedTps     = (float) TpsTracker.getCurrentTps();
+            cachedTpsStr  = String.format(Locale.US, "%.1f", cachedTps);
+            cachedFpsStr  = String.valueOf(cachedFps);
+            cachedPingStr = cachedPing + "ms";
+            cachedServer  = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
+                          : mc.getSingleplayerServer() != null ? "singleplayer"
+                          : "—";
         }
         int   fps      = cachedFps;
         int   ping     = cachedPing;
-        float tps      = 20.0f;
-        String server  = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
-                       : mc.getSingleplayerServer() != null ? "singleplayer"
-                       : "â€”";
+        float tps      = cachedTps;
+        String server  = cachedServer;
+        String timeStr = cachedTimeStr;
 
-        String fpsStr  = String.valueOf(fps);
-        String tpsStr  = String.format("%.1f", tps);
-        String pingStr = ping + "ms";
+        String fpsStr  = cachedFpsStr;
+        String tpsStr  = cachedTpsStr;
+        String pingStr = cachedPingStr;
 
         int fpsColor  = fps  >= 90  ? 0xFF4AF068 : fps  >= 60  ? 0xFFFFB86C : 0xFFFF5F56;
         int tpsColor  = tps  >= 19f ? 0xFF4AF068 : tps  >= 16f ? 0xFFFFB86C : 0xFFFF5F56;
@@ -745,7 +932,7 @@ public class SettingsScreen extends Screen {
         int srvColor  = 0xFFD8D8D8;
 
         String[] labels    = { "", "Time: ", "TPS: ", "FPS: ", "Ping: ", "Server: " };
-        String[] values    = { com.system22.System22.VERSION, timeStr, tpsStr, fpsStr, pingStr, server };
+        String[] values    = { System22.VERSION, timeStr, tpsStr, fpsStr, pingStr, server };
         int[]    valColors = { 0xFFFFFFFF, 0xFFFFFFFF, tpsColor, fpsColor, pingColor, srvColor };
         final int TIME_IDX = 1;
 
@@ -778,24 +965,24 @@ public class SettingsScreen extends Screen {
                 timeHitX2 = itemX + itemW[i];
             }
 
-            g.drawString(font, labels[i], itemX, sy, lblColor, false);
-            g.drawString(font, values[i], itemX + font.width(labels[i]), sy, valColor, false);
+            g.text(font, labels[i], itemX, sy, lblColor, false);
+            g.text(font, values[i], itemX + font.width(labels[i]), sy, valColor, false);
         }
         g.disableScissor();
     }
 
-    private void drawCircle(GuiGraphics g, int cx, int cy, int color) {
-        g.fill(cx - 2, cy - 1, cx + 3, cy + 2, color);
-        g.fill(cx - 1, cy - 2, cx + 2, cy + 3, color);
-    }
-
-    private void drawDots(GuiGraphics g, int x1, int x2, int y, int color) {
+    private void drawDots(GuiGraphicsExtractor g, int x1, int x2, int y, int color) {
         for (int x = x1; x < x2 - 1; x += 4)
             g.fill(x, y, x + 2, y + 1, color);
     }
 
     private int getPing() {
-        int p = com.system22.feature.general.ClientStatsTracker.getCurrentPing();
+        long now = System.currentTimeMillis();
+        if (now - lastPingRequestMs >= 2000L) {
+            lastPingRequestMs = now;
+            PingTracker.request();
+        }
+        int p = PingTracker.getCurrentPing();
         return Math.max(0, p);
     }
 
@@ -813,14 +1000,14 @@ public class SettingsScreen extends Screen {
     private void invalidateCache() { cachedItems = null; }
 
     private List<BodyItem> buildItems(String rawQ) {
-        String         q   = rawQ.toLowerCase().trim();
+        String         q   = rawQ.toLowerCase(Locale.ROOT).trim();
         List<BodyItem> out = new ArrayList<>();
         if (!q.isEmpty()) {
             for (int t = 0; t < tabs.size(); t++) {
                 for (Section sec : tabs.get(t).sections()) {
                     List<RowItem> hits = new ArrayList<>();
                     for (ToggleEntry e : sec.entries())
-                        if (e.label().toLowerCase().contains(q))
+                        if (e.label().toLowerCase(Locale.ROOT).contains(q))
                             hits.add(new RowItem(e, t));
                     if (!hits.isEmpty()) { out.add(new SecItem(sec.name())); out.addAll(hits); }
                 }
@@ -855,29 +1042,26 @@ public class SettingsScreen extends Screen {
             if (mx >= px + 36 && mx <= px + 45) { applyFullscreen(); return true; }
         }
 
-        {
-            int edges = hitEdges(mx, my);
-            if (edges != 0) {
-                if (fullscreen) {
-                    fullscreen = false;
-                    DataStore.settings.guiFullscreen = false;
-                }
-                dragMode = DRAG_RESIZE;
-                resizeEdges = edges;
-                anchorPx = px; anchorPy = py;
-                anchorW = W; anchorH = H;
-                anchorMx = mx; anchorMy = my;
-                return true;
+        int edges = hitEdges(mx, my);
+        if (edges != 0) {
+            if (fullscreen) {
+                fullscreen = false;
+                DataStore.settings.guiFullscreen = false;
             }
+            dragMode = DRAG_RESIZE;
+            resizeEdges = edges;
+            anchorPx = px; anchorPy = py;
+            anchorW = W; anchorH = H;
+            anchorMx = mx; anchorMy = my;
+            return true;
         }
 
         if (my >= py && my < py + TH) {
-            int hudW = 68, hudH = 16;
-            int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
-            boolean onSearch = (mx >= sbX && mx < sbX + SBW && my >= sbY && my < sbY + SBH);
-            boolean onHud    = (mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH);
+            boolean onSearch = (mx >= sbX && mx < sbX + searchW() && my >= sbY && my < sbY + SBH);
+            boolean onHud    = inBtn(mx, my, hudX(), HUD_W);
+            boolean onSug    = inBtn(mx, my, sugX(), SUG_W);
             boolean onDots   = (mx >= px + 6 && mx <= px + 47 && my >= dy - 5 && my <= dy + 5);
-            if (!onSearch && !onHud && !onDots) {
+            if (!onSearch && !onHud && !onSug && !onDots) {
                 if (isDoubleClick) {
                     if (fullscreen) {
                         fullscreen = false;
@@ -907,10 +1091,12 @@ public class SettingsScreen extends Screen {
             }
         }
 
-        int hudW = 68, hudH = 16;
-        int hudX = px + W - hudW - 8, hudY = py + (TH - hudH) / 2;
-        if (mx >= hudX && mx < hudX + hudW && my >= hudY && my < hudY + hudH) {
+        if (inBtn(mx, my, hudX(), HUD_W)) {
             Minecraft.getInstance().setScreen(new HudEditScreen(this));
+            return true;
+        }
+        if (inBtn(mx, my, sugX(), SUG_W)) {
+            Minecraft.getInstance().setScreen(new FeedbackScreen(this));
             return true;
         }
 
@@ -921,7 +1107,7 @@ public class SettingsScreen extends Screen {
             return true;
         }
 
-        if (mx >= sbX && mx < sbX + SBW && my >= sbY && my < sbY + SBH) {
+        if (mx >= sbX && mx < sbX + searchW() && my >= sbY && my < sbY + SBH) {
             if (searchBox != null) { searchBox.setFocused(true); setFocused(searchBox); }
             return true;
         }
@@ -1043,7 +1229,7 @@ public class SettingsScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (mx >= px && mx < px + W && my >= bodyY && my < statusY) {
             int maxScroll = Math.max(0, cachedTotalH - BH);
-            scrollOffset  = (int) Math.max(0, Math.min(maxScroll, scrollOffset - sy * 16));
+            scrollOffset  = Math.max(0, Math.min(maxScroll, scrollOffset - GuiUtil.scrollSteps(sy) * 16));
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);
@@ -1058,7 +1244,7 @@ public class SettingsScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x28000000);
     }
 

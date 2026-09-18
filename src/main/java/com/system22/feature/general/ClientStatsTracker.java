@@ -35,7 +35,4 @@ public class ClientStatsTracker {
             sum += fpsSamples[(fpsHead - 1 - i + SAMPLES * 2) % SAMPLES];
         return sum / fpsCount;
     }
-
-    public static int getCurrentPing() { return PingTracker.getCurrentPing(); }
-    public static int getAvgPing()     { return PingTracker.getAvgPing();     }
 }

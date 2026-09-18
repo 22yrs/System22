@@ -6,6 +6,7 @@ import com.system22.util.ChatUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,7 +16,7 @@ public class Runs {
         PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD +
         "(?i)runs(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
 
-    private static final Pattern FLOOR_ARG   = Pattern.compile("^(?:e|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FLOOR_ARG   = Pattern.compile("^(?:e|entrance|[fm][1-7])$", Pattern.CASE_INSENSITIVE);
     private static final Pattern KUUDRA_ARG  = Pattern.compile("^t[1-5]$", Pattern.CASE_INSENSITIVE);
 
     private static final String[] KUUDRA_KEYS   = { "none", "hot", "burning", "fiery", "infernal" };
@@ -60,28 +61,20 @@ public class Runs {
                 long count = extractKuudraRuns(member, key);
                 String out = count < 0
                     ? ign + " has no " + lbl + " Kuudra runs"
-                    : ign + " has " + String.format("%,d", count) + " " + lbl + " Kuudra Runs";
+                    : ign + " has " + String.format(Locale.US, "%,d", count) + " " + lbl + " Kuudra Runs";
                 PartyUtil.sendDelayed("pc " + out, replyTarget);
             });
             return;
         }
 
-        final String dng, fl, lbl;
-        if (floorArg == null) {
-            dng = "master_catacombs"; fl = "7"; lbl = "M7";
-        } else {
-            String f = floorArg.toLowerCase();
-            if      (f.equals("e"))                          { dng = "catacombs";        fl = "0"; lbl = "Entrance"; }
-            else if (f.length() == 2 && f.charAt(0) == 'f') { dng = "catacombs";        fl = String.valueOf(f.charAt(1)); lbl = "F" + fl; }
-            else if (f.length() == 2 && f.charAt(0) == 'm') { dng = "master_catacombs"; fl = String.valueOf(f.charAt(1)); lbl = "M" + fl; }
-            else { ChatUtil.msg("§cInvalid — use e, f1–f7, m1–m7, or t1–t5"); return; }
-        }
+        PartyUtil.FloorRef ref = PartyUtil.floorRef(floorArg);
+        if (ref == null) { ChatUtil.msg("§cInvalid — use e, f1–f7, m1–m7, or t1–t5"); return; }
 
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
-            long count = extractDungeonRuns(member, dng, fl);
+            long count = extractDungeonRuns(member, ref.dungeon(), ref.tier());
             String out = count < 0
-                ? ign + " has no " + lbl + " runs"
-                : ign + " has " + String.format("%,d", count) + " " + lbl + " Runs";
+                ? ign + " has no " + ref.label() + " runs"
+                : ign + " has " + String.format(Locale.US, "%,d", count) + " " + ref.label() + " Runs";
             PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }

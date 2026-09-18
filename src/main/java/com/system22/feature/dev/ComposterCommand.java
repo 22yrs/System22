@@ -3,14 +3,14 @@ package com.system22.feature.dev;
 import com.mojang.brigadier.CommandDispatcher;
 import com.system22.util.ChatUtil;
 import com.system22.util.DevMode;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 
 public class ComposterCommand {
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(
-                ClientCommandManager.literal("composter")
+                ClientCommands.literal("composter")
                         .executes(ctx -> {
                             if (!DevMode.isActive()) return 1;
                             long omLeft   = ComposterTracker.getTimeLeftOmMs();

@@ -1,7 +1,5 @@
 package com.system22.feature.misc.partycommands;
 
-import net.minecraft.client.Minecraft;
-
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,7 +17,7 @@ public class Kick {
 
         String sender = m.group(1);
         String arg    = m.group(2);
-        String self   = selfName();
+        String self   = PartyTracker.selfName();
 
         String target;
         if (arg != null && !arg.isBlank()) {
@@ -42,12 +40,5 @@ public class Kick {
 
         PartyUtil.sendDelayed("p kick " + target, replyTarget);
         return true;
-    }
-
-    private static String selfName() {
-        var mc = Minecraft.getInstance();
-        if (mc.player != null) return mc.player.getName().getString();
-        if (mc.getUser() != null) return mc.getUser().getName();
-        return null;
     }
 }

@@ -1,13 +1,16 @@
 package com.system22.feature.dev;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.*;
 import com.system22.util.DevMode;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import com.system22.util.RenderUtil;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -24,8 +27,7 @@ import org.joml.Matrix4f;
 
 public class WaypointTest {
 
-    public static boolean enabled    = false;
-    public static boolean espEnabled = false;
+    public static boolean enabled = false;
 
     private static final float[][] COLORS = {
         { 1.00f, 0.00f, 0.00f },
@@ -40,24 +42,9 @@ public class WaypointTest {
 
     private static final float[] OPACITIES = { 0.10f, 0.25f, 0.50f, 0.75f, 1.00f };
 
-    private static final RenderPipeline ESP_PIPELINE = RenderPipelines.register(
-        RenderPipeline.builder()
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
-            .withVertexShader("core/position_color")
-            .withFragmentShader("core/position_color")
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
-            .withCull(false)
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-            .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/esp_fill"))
-            .build()
-    );
-
     private static final RenderType ESP_FILL = RenderType.create(
         "system22:esp_fill",
-        RenderSetup.builder(ESP_PIPELINE)
+        RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE)
             .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
@@ -68,9 +55,8 @@ public class WaypointTest {
             .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
             .withVertexShader("core/position_color")
             .withFragmentShader("core/position_color")
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withCull(false)
             .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.DEBUG_LINES)
             .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/esp_outline"))
@@ -85,11 +71,11 @@ public class WaypointTest {
     );
 
     public static void register() {
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(WaypointTest::renderHighlight);
-        WorldRenderEvents.AFTER_ENTITIES.register(WaypointTest::renderEsp);
+        LevelRenderEvents.BEFORE_GIZMOS.register(WaypointTest::renderHighlight);
+        LevelRenderEvents.END_MAIN.register(WaypointTest::renderEsp);
     }
 
-    private static void renderHighlight(WorldRenderContext ctx) {
+    private static void renderHighlight(LevelRenderContext ctx) {
         if (!enabled || !DevMode.isActive()) return;
         if (Minecraft.getInstance().level == null) return;
 
@@ -110,13 +96,13 @@ public class WaypointTest {
         }
     }
 
-    private static void renderEsp(WorldRenderContext ctx) {
-        if (!espEnabled || !DevMode.isActive()) return;
+    private static void renderEsp(LevelRenderContext ctx) {
+        if (!enabled || !DevMode.isActive()) return;
         if (Minecraft.getInstance().level == null) return;
-        if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
 
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
-        PoseStack ps = ctx.matrices();
+        PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
 
@@ -130,10 +116,10 @@ public class WaypointTest {
                 float a = OPACITIES[oi];
 
                 AABB box105 = new AABB(ci * 3, 105, oi * 3, ci * 3 + 1, 106, oi * 3 + 1);
-                fillBox(fill, matrix, box105, r, g, b, a);
+                RenderUtil.fillBox(fill, matrix, box105, ARGB.colorFromFloat(a, r, g, b));
 
                 AABB box110 = new AABB(ci * 3, 110, oi * 3, ci * 3 + 1, 111, oi * 3 + 1);
-                fillBox(fill,    matrix, box110, r, g, b, a);
+                RenderUtil.fillBox(fill,    matrix, box110, ARGB.colorFromFloat(a, r, g, b));
                 outlineBox(outline, matrix, box110, r, g, b, 1.0f);
             }
         }
@@ -141,37 +127,6 @@ public class WaypointTest {
         buffers.endBatch(ESP_FILL);
         buffers.endBatch(ESP_OUTLINE);
         ps.popPose();
-    }
-
-    private static void fillBox(VertexConsumer vc, Matrix4f m, AABB box,
-                                 float r, float g, float b, float a) {
-        float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ;
-        float x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;
-
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z0).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z1).setColor(r, g, b, a);
     }
 
     private static void outlineBox(VertexConsumer vc, Matrix4f m, AABB box,

@@ -1,8 +1,20 @@
 package com.system22.feature.misc.partycommands;
 
 import com.system22.data.DataStore;
+import com.system22.data.Settings;
+import com.system22.feature.general.ClientStatsTracker;
+import com.system22.feature.general.PingTracker;
+import com.system22.feature.general.TpsTracker;
 import com.system22.feature.misc.partycommands.dungeons.*;
+import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import net.minecraft.client.Minecraft;
+
+import java.time.LocalTime;
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PartyCommands {
@@ -11,16 +23,22 @@ public class PartyCommands {
     private static final Pattern KUUDRA_ENTRY  = Pattern.compile("entered Kuudra's Hollow");
     private static final Pattern WHISPER_FROM  = Pattern.compile("^From (?:\\[.*?] )?(\\w+): (.+)$");
 
+    private static final Pattern ANY_CMD = Pattern.compile(
+        PartyUtil.PARTY_PFX + "(\\S+): " + PartyUtil.CMD + "(\\w+)");
+    private static final Pattern IGN = Pattern.compile("\\w{1,16}");
+
+    private static final long PING_REPLY_DELAY_MS = PingTracker.BURST_MS + 100L;
+
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.chatCommands) return;
         String text = ChatUtil.stripColor(raw);
 
         if (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find()) {
-            PartyUtil.cooldownStart = System.currentTimeMillis();
+            PartyUtil.startCooldown();
             return;
         }
 
-        java.util.regex.Matcher wm = WHISPER_FROM.matcher(text);
+        Matcher wm = WHISPER_FROM.matcher(text);
         if (wm.matches()) {
             String ign = wm.group(1);
             String msg = wm.group(2);
@@ -38,13 +56,78 @@ public class PartyCommands {
     }
 
     private static void dispatch(String text, String replyTarget, boolean priv) {
-        var s = DataStore.settings;
-        if (en(priv, s.partyTime,         s.privTime)         && Clock.tryHandle(text, replyTarget))               return;
+        Matcher cm = ANY_CMD.matcher(text);
+        if (!cm.find()) return;
+        String sender = cm.group(1);
+        String word   = cm.group(2).toLowerCase(Locale.ROOT);
+        String rest   = text.substring(cm.end()).trim();
+        boolean bare  = rest.isEmpty();
+        Settings s = DataStore.settings;
+        switch (word) {
+            case "time", "clock" -> { if (bare && en(priv, s.partyTime, s.privTime)) sendTime(replyTarget); }
+            case "ai", "allinv" -> {
+                if (bare && en(priv, s.partyAllInvite, s.privAllInvite)) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
+            }
+            case "disband", "d", "dis" -> {
+                if (bare && en(priv, s.partyDisband, s.privDisband)) PartyUtil.sendDelayed("p disband", replyTarget);
+            }
+            case "kick", "k" -> { if (en(priv, s.partyKick, s.privKick)) Kick.tryHandle(text, replyTarget); }
+            case "inv" -> {
+                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite)) PartyUtil.sendDelayed("p " + rest, replyTarget);
+            }
+            case "fps" -> {
+                if (bare && en(priv, s.partyFps, s.privFps)) {
+                    PartyUtil.sendDelayed("pc FPS: " + ClientStatsTracker.getCurrentFps()
+                            + ", Avg: " + ClientStatsTracker.getAvgFps(), replyTarget);
+                }
+            }
+            case "tps" -> {
+                if (bare && en(priv, s.partyTps, s.privTps)) {
+                    PartyUtil.sendDelayed(String.format(Locale.US, "pc TPS: %.1f, Avg: %.1f",
+                            TpsTracker.getCurrentTps(), TpsTracker.getAvgTps()), replyTarget);
+                }
+            }
+            case "ping" -> { if (bare && en(priv, s.partyPing, s.privPing)) sendPing(replyTarget); }
+            case "gay" -> {
+                if (bare && en(priv, s.partyGay, s.privGay)) {
+                    PartyUtil.sendDelayed("pc " + sender + " is " + randomPct() + "% gay", replyTarget);
+                }
+            }
+            case "cookie" -> {
+                if (bare && en(priv, s.partyCookie, s.privCookie)) PartyUtil.sendDelayed("pc " + sender + " gets a cookie", replyTarget);
+            }
+            case "racism" -> {
+                if (bare && en(priv, s.partyRacism, s.privRacism)) {
+                    PartyUtil.sendDelayed("pc " + sender + " is " + randomPct() + "% racist. Racism is not allowed!", replyTarget);
+                }
+            }
+            default -> dispatchApi(text, replyTarget, priv, s);
+        }
+    }
+
+    private static int randomPct() {
+        return ThreadLocalRandom.current().nextInt(1, 101);
+    }
+
+    private static void sendTime(String replyTarget) {
+        LocalTime t = LocalTime.now();
+        int h = t.getHour() % 12;
+        if (h == 0) h = 12;
+        PartyUtil.sendDelayed(String.format(Locale.US, "pc %d:%02d:%02d %s",
+                h, t.getMinute(), t.getSecond(), t.getHour() >= 12 ? "PM" : "AM"), replyTarget);
+    }
+
+    private static void sendPing(String replyTarget) {
+        PingTracker.request();
+        Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
+            int cur = PingTracker.getCurrentPing();
+            int avg = PingTracker.getAvgPing();
+            PartyUtil.sendDelayed(cur < 0 ? "pc Ping: N/A" : "pc Ping: " + cur + "ms, Avg: " + avg + "ms", replyTarget);
+        }), PING_REPLY_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private static void dispatchApi(String text, String replyTarget, boolean priv, Settings s) {
         if (en(priv, s.partyInstance,     s.privInstance)     && Instances.tryHandle(text, replyTarget))           return;
-        if (en(priv, s.partyAllInvite,    s.privAllInvite)    && AllInvite.tryHandle(text, replyTarget))           return;
-        if (en(priv, s.partyDisband,      s.privDisband)      && Disband.tryHandle(text, replyTarget))             return;
-        if (en(priv, s.partyKick,         s.privKick)         && Kick.tryHandle(text, replyTarget))                return;
-        if (en(priv, s.partyInvite,       s.privInvite)       && Invite.tryHandle(text, replyTarget))              return;
         if (en(priv, s.partyPb,           s.privPb)           && PersonalBest.tryHandle(text, replyTarget))        return;
         if (en(priv, s.partyStats,        s.privStats)        && DungeonStats.tryHandle(text, replyTarget))        return;
         if (en(priv, s.partyCata,         s.privCata)         && CatacombsLevel.tryHandle(text, replyTarget))      return;
@@ -54,11 +137,5 @@ public class PartyCommands {
         if (en(priv, s.partyMp,           s.privMp)           && MagicPower.tryHandle(text, replyTarget))          return;
         if (en(priv, s.partyClassAverage, s.privClassAverage) && ClassAverage.tryHandle(text, replyTarget))        return;
         if (en(priv, s.partyRuns,         s.privRuns)         && Runs.tryHandle(text, replyTarget))                return;
-        if (en(priv, s.partyFps,          s.privFps)          && FPS.tryHandle(text, replyTarget))                 return;
-        if (en(priv, s.partyTps,          s.privTps)          && TPS.tryHandle(text, replyTarget))                 return;
-        if (en(priv, s.partyPing,         s.privPing)         && Ping.tryHandle(text, replyTarget))                return;
-        if (en(priv, s.partyGay,          s.privGay)          && Gay.tryHandle(text, replyTarget))                 return;
-        if (en(priv, s.partyCookie,       s.privCookie)       && Cookie.tryHandle(text, replyTarget))              return;
-        if (en(priv, s.partyRacism,       s.privRacism)       && Racism.tryHandle(text, replyTarget))              return;
     }
 }

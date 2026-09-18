@@ -1,0 +1,52 @@
+package com.system22.feature.dungeon.map;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.system22.util.Http;
+
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.function.Consumer;
+
+public final class MapWeb {
+
+    private MapWeb() {}
+
+    private static final String ELECTION_URL = "https://api.hypixel.net/v2/resources/skyblock/election";
+
+    public static void hasBonusPaulScore(Consumer<Boolean> callback) {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(ELECTION_URL))
+                .header("Accept", "application/json")
+                .header("User-Agent", Http.USER_AGENT)
+                .GET()
+                .timeout(Duration.ofSeconds(10))
+                .build();
+        Http.CLIENT.sendAsync(req, HttpResponse.BodyHandlers.ofString())
+                .thenApply(resp -> {
+                    try {
+                        if (resp.statusCode() < 200 || resp.statusCode() >= 300) return false;
+                        JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
+                        JsonObject mayor = root.getAsJsonObject("mayor");
+                        if (mayor == null) return false;
+                        JsonElement name = mayor.get("name");
+                        if (name == null || !"Paul".equals(name.getAsString())) return false;
+                        JsonArray perks = mayor.getAsJsonArray("perks");
+                        if (perks == null) return false;
+                        for (JsonElement p : perks) {
+                            JsonElement pn = p.getAsJsonObject().get("name");
+                            if (pn != null && "EZPZ".equals(pn.getAsString())) return true;
+                        }
+                        return false;
+                    } catch (Exception e) {
+                        return false;
+                    }
+                })
+                .exceptionally(t -> false)
+                .thenAccept(callback);
+    }
+}

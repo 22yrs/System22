@@ -1,9 +1,10 @@
 package com.system22.client;
 
 import com.system22.command.OpenGuiCommand;
-import com.system22.feature.dungeon.puzzles.PracticeSimonSays;
+import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
+import com.system22.feature.general.ChatPeek;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -15,22 +16,33 @@ public final class ModKeybinds {
 
     public static KeyMapping PRACTICE_SS;
     public static KeyMapping OPEN_GUI;
+    public static KeyMapping MAP_INSIGHT;
+    public static KeyMapping CHAT_PEEK;
 
     private ModKeybinds() {
     }
 
     public static void register() {
-        PRACTICE_SS = KeyBindingHelper.registerKeyBinding(
+        PRACTICE_SS = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.system22.practice_ss", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
         );
 
-        OPEN_GUI = KeyBindingHelper.registerKeyBinding(
+        OPEN_GUI = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.system22.open_gui", GLFW.GLFW_KEY_RIGHT_CONTROL, CATEGORY)
         );
 
+        MAP_INSIGHT = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping("key.system22.map_insight", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
+        );
+
+        CHAT_PEEK = KeyMappingHelper.registerKeyMapping(
+            new KeyMapping("key.system22.chat_peek", GLFW.GLFW_KEY_Z, CATEGORY)
+        );
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            ChatPeek.tick();
             while (PRACTICE_SS.consumeClick()) {
-                PracticeSimonSays.toggle();
+                SimonSaysPractice.toggle();
             }
             while (OPEN_GUI.consumeClick()) {
                 OpenGuiCommand.openSettings();

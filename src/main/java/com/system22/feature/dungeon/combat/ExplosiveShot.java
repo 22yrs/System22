@@ -1,11 +1,16 @@
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,15 +32,10 @@ public class ExplosiveShot {
         shownAt     = -1L;
     }
 
-    @SuppressWarnings("deprecation")
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "explosive_shot"), (g, delta) -> {
             if (!DataStore.settings.explosiveShot) return;
             Minecraft mc = Minecraft.getInstance();
-            if (DataStore.exploShotX < 0)
-                DataStore.exploShotX = mc.getWindow().getGuiScaledWidth() / 2f;
-            if (DataStore.exploShotY < 0)
-                DataStore.exploShotY = mc.getWindow().getGuiScaledHeight() / 3f;
             if (displayText.isEmpty()) return;
             if (shownAt > 0 && System.currentTimeMillis() - shownAt > DISPLAY_MS) {
                 displayText = "";
@@ -43,23 +43,28 @@ public class ExplosiveShot {
                 return;
             }
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.exploShotX, DataStore.exploShotY, DataStore.exploShotScale);
+            renderAt(g, mc, displayText, resolvedX(mc), resolvedY(mc), DataStore.exploShotScale);
         });
     }
 
-    public static void renderForEdit(GuiGraphics g, Minecraft mc) {
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         String preview = DataStore.settings.explosiveShotShowTotal
-                ? "13,984,571,544 | 4 Enemies"
-                : "721,654,186";
-        String saved = displayText;
-        displayText = preview;
-        renderAt(g, mc, DataStore.exploShotX, DataStore.exploShotY, DataStore.exploShotScale);
-        displayText = saved;
+                ? "32,502,983,688 | 4 Enemies"
+                : "8,125,745,922";
+        renderAt(g, mc, preview, resolvedX(mc), resolvedY(mc), DataStore.exploShotScale);
     }
 
-    private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale) {
-        if (displayText.isEmpty()) return;
-        GuiUtil.drawScaled(g, mc, displayText, x, y, scale, DataStore.settings.explosiveShotColor, true);
+    public static float resolvedX(Minecraft mc) {
+        return DataStore.exploShotX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
+    }
+
+    public static float resolvedY(Minecraft mc) {
+        return DataStore.exploShotY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
+    }
+
+    private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale) {
+        if (text.isEmpty()) return;
+        GuiUtil.drawScaled(g, mc, text, x, y, scale, DataStore.settings.explosiveShotColor, true);
     }
 
     public static void onChatMessage(String msg) {
@@ -79,20 +84,59 @@ public class ExplosiveShot {
         if (!m.find()) return;
 
         int enemies = Integer.parseInt(m.group(1));
-        String rawStr = m.group(2).replaceAll(",", "");
+        String rawStr = m.group(2).replace(",", "");
         long totalDmg;
         try { totalDmg = (long) Double.parseDouble(rawStr); } catch (NumberFormatException e) { return; }
+
+        long perEnemy = enemies > 0 ? totalDmg / enemies : totalDmg;
 
         if (DataStore.settings.explosiveShotShowTotal) {
             displayText = formatCommas(totalDmg) + " | " + enemies + " Enemies";
         } else {
-            long perEnemy = enemies > 0 ? totalDmg / enemies : totalDmg;
             displayText = formatCommas(perEnemy);
         }
         shownAt = System.currentTimeMillis();
+
+        if (DataStore.settings.explosiveShotChat) announce(perEnemy);
+    }
+
+    private static void announce(long perEnemy) {
+        String  key  = DungeonState.isMasterMode() ? "M7" : "F7";
+        long    prev = getPb(key);
+        boolean isPb = perEnemy > 0 && perEnemy > prev;
+        if (isPb) setPb(key, perEnemy);
+
+        String line = "§fExplosive Shot §b" + formatCommas(perEnemy) + " §7per enemy";
+        if (isPb) line += " §d§lPB!";
+
+        StringBuilder hover = new StringBuilder("§bPersonal Best §7(per enemy)");
+        hover.append('\n').append(pbRow("F7", key));
+        hover.append('\n').append(pbRow("M7", key));
+        if (isPb && prev > 0) {
+            hover.append("\n§7Previous §c").append(formatCommas(prev))
+                 .append(" §8(+").append(formatCommas(perEnemy - prev)).append(")");
+        }
+
+        ChatUtil.msgHover(line, hover.toString());
+    }
+
+    private static String pbRow(String key, String current) {
+        long pb = getPb(key);
+        return (key.equals(current) ? "§b" : "§7") + key + " "
+             + (pb > 0 ? "§a" + formatCommas(pb) : "§8--");
+    }
+
+    private static long getPb(String key) {
+        return "M7".equals(key) ? DataStore.exploShotPbM7 : DataStore.exploShotPbF7;
+    }
+
+    private static void setPb(String key, long dmg) {
+        if ("M7".equals(key)) DataStore.exploShotPbM7 = dmg;
+        else                  DataStore.exploShotPbF7 = dmg;
+        DataStore.saveData();
     }
 
     private static String formatCommas(long n) {
-        return String.format("%,d", n);
+        return String.format(Locale.US, "%,d", n);
     }
 }

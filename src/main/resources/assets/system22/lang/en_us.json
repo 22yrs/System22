@@ -1,8 +1,7 @@
 {
-  "key.categories.system22": "System22",
-  "key.categories.system22.general": "System22",
-  "key.category.system22": "System22",
   "key.category.system22.general": "System22",
   "key.system22.practice_ss": "Practice Simon Says",
-  "key.system22.open_gui": "Open Settings GUI"
+  "key.system22.open_gui": "Open Settings UI",
+  "key.system22.map_insight": "Map Insight",
+  "key.system22.chat_peek": "Chat Peek"
 }

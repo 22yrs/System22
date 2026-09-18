@@ -1,21 +1,25 @@
 package com.system22.feature.dungeon.splits;
 
 import com.system22.data.DataStore;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.feature.dungeon.tracker.TrackerSplits;
+import com.system22.util.ChatUtil;
+import com.system22.util.GuiUtil;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.scores.DisplaySlot;
-import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.PlayerScoreEntry;
-import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.world.scores.Scoreboard;
-
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.*;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,7 +27,9 @@ public class DungeonSplits {
 
     private static final Logger LOG = LoggerFactory.getLogger("System22/Splits");
 
-    private static final int COLOR_LABEL = 0xFF55FFFF;
+    private static final int   HUD_W  = 150;
+    private static final int   LINE_H = 10;
+    private static final long  TICK_MS = 50L;
 
     private record Split(String name, String key) {
         boolean matches(String msg) { return key != null && msg.contains(key); }
@@ -32,6 +38,8 @@ public class DungeonSplits {
     private static final String[] MAXOR_SUBS   = {"crystals", "maxorEnd"};
     private static final String[] STORM_SUBS   = {"preEnrage", "postEnrage"};
     private static final String[] DRAGONS_SUBS = {"relics", "firstTwoDragons", "dragon3", "dragon4", "p5end"};
+    private static final String[] TERM_SECS    = {"S1", "S2", "S3", "S4"};
+    private static final int      SUB_NAME_COLOR = 0xFF00AA00;
 
     private static String[] subsFor(String topSplitName) {
         return switch (topSplitName) {
@@ -48,160 +56,18 @@ public class DungeonSplits {
             "My soul is disposable."
     };
 
-    private static final java.util.Set<String> WITHER_DEATH_SOUNDS = java.util.Set.of(
-            "minecraft:entity.wither.death",
-            "entity.wither.death",
-            "minecraft:mob.wither.death",
-            "mob.wither.death"
+    private static final Set<Identifier> WITHER_DEATH_SOUNDS = Set.of(
+            Identifier.fromNamespaceAndPath("minecraft", "entity.wither.death"),
+            Identifier.fromNamespaceAndPath("minecraft", "mob.wither.death")
     );
 
-    private static Boolean bladeLoaded;
-    private static Object  bladeComponent;
-    private static Method  bladeGetX, bladeGetY, bladeGetScale, bladeGetWidth;
-    private static Method  bladeIsEnabled;
-    private static Field   bladeEnabledField;
-    private static Field   phaseEnableSplitsField;
-    private static Field   phaseSplits;
-    private static Field   bladeOnlyActiveField;
-    private static Field   bladeIncludesTotalTimeField;
-    private static Field   bladeParenColorField;
-    private static Field   bladeServerColorField;
-    private static Field   bladeRealTimeColorField;
-    private static Field   splitStartTimeField;
-    private static Field   splitEndTimeField;
-    private static Field   splitTickField;
-    private static Field   splitNameField;
-    private static Method  splitStarted, splitEnded;
-    private static int     lineH                  = 10;
-    private static int     bladeLinesCache        = 0;
-    private static boolean lastOnlyActive         = true;
-    private static boolean bladeIncludesTotalTime = true;
-    private static int     parenColor             = 0xFF555555;
-    private static int     serverTimeColor        = 0xFFAAAAAA;
-    private static int     realTimeColor          = 0xFF55FF55;
-
-    private static String cachedFmt    = null;
-    private static String cachedLagFmt = null;
-
-    private static boolean ensureBlade() {
-        if (bladeLoaded != null) return bladeLoaded;
-        try {
-            Class<?> phase = Class.forName("blade.addon.utils.dungeon.Phase");
-            Field f = phase.getDeclaredField("splitTimer"); f.setAccessible(true);
-            bladeComponent = f.get(null);
-
-            Class<?> hud = bladeComponent.getClass();
-            bladeGetX     = hud.getMethod("getScaledX");
-            bladeGetY     = hud.getMethod("getScaledY");
-            bladeGetScale = hud.getMethod("getScale");
-            bladeGetWidth = hud.getMethod("getWidth");
-
-            for (String cand : new String[]{"isEnabled", "getEnabled", "enabled"}) {
-                try { bladeIsEnabled = hud.getMethod(cand); break; } catch (Exception ignored) {}
-            }
-            if (bladeIsEnabled == null) {
-                for (String cand : new String[]{"enabled", "isEnabled"}) {
-                    try { bladeEnabledField = hud.getDeclaredField(cand); bladeEnabledField.setAccessible(true); break; } catch (Exception ignored) {}
-                }
-            }
-
-            try { phaseEnableSplitsField = phase.getDeclaredField("enableSplits"); phaseEnableSplitsField.setAccessible(true); } catch (Exception ignored) {}
-
-            phaseSplits = phase.getDeclaredField("currentSplits"); phaseSplits.setAccessible(true);
-
-            try { bladeOnlyActiveField = phase.getDeclaredField("onlyShowActivatedSplits"); bladeOnlyActiveField.setAccessible(true); } catch (Exception ignored) {}
-            try { bladeIncludesTotalTimeField = phase.getDeclaredField("includeTotalTime"); bladeIncludesTotalTimeField.setAccessible(true); } catch (Exception ignored) {}
-
-            Class<?> split = Class.forName("blade.addon.utils.dungeon.Split");
-            splitStarted = split.getMethod("started");
-            splitEnded   = split.getMethod("ended");
-
-            try { splitStartTimeField = split.getDeclaredField("startTime"); splitStartTimeField.setAccessible(true); } catch (Exception ignored) {}
-            try { splitEndTimeField   = split.getDeclaredField("endTime");   splitEndTimeField.setAccessible(true);   } catch (Exception ignored) {}
-            try { splitTickField      = split.getDeclaredField("tick");      splitTickField.setAccessible(true);      } catch (Exception ignored) {}
-            for (String cand : new String[]{"name", "displayName", "displayString", "title"}) {
-                try { splitNameField = split.getDeclaredField(cand); splitNameField.setAccessible(true); break; } catch (Exception ignored) {}
-            }
-            if (splitStartTimeField == null || splitEndTimeField == null || splitTickField == null)
-                LOG.warn("[DungeonSplits] Could not find Split timing fields — lag computation unavailable");
-
-            try {
-                bladeParenColorField = split.getDeclaredField("parenthesesColorOngoing");
-                bladeParenColorField.setAccessible(true);
-            } catch (Exception ignored) {}
-            try {
-                bladeServerColorField = split.getDeclaredField("serverTimeColorOngoing");
-                bladeServerColorField.setAccessible(true);
-            } catch (Exception ignored) {}
-            try {
-                bladeRealTimeColorField = split.getDeclaredField("realTimeColorOngoing");
-                bladeRealTimeColorField.setAccessible(true);
-            } catch (Exception ignored) {}
-
-            try {
-                Class<?> cnst = Class.forName("blade.addon.utils.Constants");
-                Field th = cnst.getDeclaredField("TEXT_HEIGHT"); th.setAccessible(true);
-                lineH = th.getInt(null);
-            } catch (Exception ignored) {}
-
-            bladeLoaded = true;
-        } catch (Exception e) {
-            bladeLoaded = false;
-        }
-        return bladeLoaded;
+    public static boolean isWitherDeath(Identifier id) {
+        return WITHER_DEATH_SOUNDS.contains(id);
     }
 
-    /** Whether Blade's own split timer HUD is enabled. If Blade exposes no enabled
-     *  flag, assume enabled so behavior is unchanged. */
-    private static boolean bladeSplitsEnabled() {
-        try {
-            if (phaseEnableSplitsField != null) return phaseEnableSplitsField.getBoolean(null);
-            if (bladeIsEnabled != null) return (boolean) bladeIsEnabled.invoke(bladeComponent);
-            if (bladeEnabledField != null) return bladeEnabledField.getBoolean(bladeComponent);
-        } catch (Exception ignored) {}
-        return true;
-    }
-
-    private static void updateCache() {
-        cachedFmt    = null;
-        cachedLagFmt = null;
-        try {
-            List<?> splits = (List<?>) phaseSplits.get(null);
-            if (splits == null) { bladeLinesCache = 0; return; }
-            lastOnlyActive = bladeOnlyActiveField == null || (boolean) bladeOnlyActiveField.get(null);
-            if (lastOnlyActive) {
-                int active = 0;
-                for (Object s : splits)
-                    if ((boolean) splitStarted.invoke(s) || (boolean) splitEnded.invoke(s)) active++;
-                bladeLinesCache = active;
-            } else {
-                bladeLinesCache = splits.size();
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private static void refreshLineCount() {
-        try {
-            boolean onlyActive = bladeOnlyActiveField == null || (boolean) bladeOnlyActiveField.get(null);
-            if (onlyActive == lastOnlyActive) return;
-            lastOnlyActive = onlyActive;
-            List<?> splits = (List<?>) phaseSplits.get(null);
-            if (splits == null) { bladeLinesCache = 0; return; }
-            if (onlyActive) {
-                int active = 0;
-                for (Object s : splits)
-                    if ((boolean) splitStarted.invoke(s) || (boolean) splitEnded.invoke(s)) active++;
-                bladeLinesCache = active;
-            } else {
-                bladeLinesCache = splits.size();
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private static final String  MORT_KEY          = "found this map when I first entered";
     private static final String  WATCHER_CLEAR_KEY = "You have proven yourself";
     private static final Pattern RUN_END_PATTERN   =
-            Pattern.compile("Defeated .+ in \\d[\\dhms ]+", Pattern.MULTILINE);
+            Pattern.compile("Defeated .+ in (\\d[\\dhms ]+)", Pattern.MULTILINE);
 
     private static final Map<String, String> BLOOD_OPEN_KEY = Map.of(
             "1", "Ah, you've finally arrived",
@@ -211,16 +77,6 @@ public class DungeonSplits {
             "5", "I'm starting to get tired of seeing you",
             "6", "Oh.. hello?",
             "7", "Things feel a little more roomy now, eh?"
-    );
-
-    private static final Map<String, String> PORTAL_KEY = Map.of(
-            "1", "I'm basically unbeatable",
-            "2", "This is where the journey ends",
-            "3", "I was burdened with terrible news",
-            "4", "I am Thorn, the Spirit",
-            "5", "I am Livid, the Master of Shadows",
-            "6", "Now you wish to defy me",
-            "7", "WELL! WELL! WELL!"
     );
 
     private static final Map<String, String> BOSS_NAME = Map.of(
@@ -237,12 +93,18 @@ public class DungeonSplits {
     private static final String NECRON_KEY      = "You went further than any human";
     private static final String NECRON_DONE_KEY = "All this, for nothing";
 
+    public static List<String> splitNames(String floor) {
+        List<String> out = new ArrayList<>();
+        for (Split sp : buildSplits(floor)) out.add(sp.name());
+        return out;
+    }
+
     private static List<Split> buildSplits(String floor) {
         String n = floor.substring(1);
         List<Split> s = new ArrayList<>();
         s.add(new Split("Blood Open",  BLOOD_OPEN_KEY.get(n)));
         s.add(new Split("Blood Clear", WATCHER_CLEAR_KEY));
-        s.add(new Split("Portal",      PORTAL_KEY.get(n)));
+        s.add(new Split("Portal",      DungeonState.BOSS_ENTRY_SNIPPET.get(n)));
         switch (n) {
             case "6" -> {
                 s.add(new Split("Terracottas", TERRACOTTAS_KEY));
@@ -307,8 +169,8 @@ public class DungeonSplits {
 
     private static void seedSub(String floor, String topSplit, String sub, long ms) {
         DataStore.subSplitAverages
-                .computeIfAbsent(floor, k -> new java.util.HashMap<>())
-                .computeIfAbsent(topSplit, k -> new java.util.HashMap<>())
+                .computeIfAbsent(floor, k -> new HashMap<>())
+                .computeIfAbsent(topSplit, k -> new HashMap<>())
                 .computeIfAbsent(sub, k -> new double[]{ms / 1000.0, 1});
     }
 
@@ -334,26 +196,47 @@ public class DungeonSplits {
     private static int         splitIdx       = -1;
     private static long        splitStartMs   = 0;
     private static long[]      completedTimes = null;
-    private static boolean     runActive      = false;
+    private static long[]      completedTickMs = null;
+    private static volatile boolean runActive = false;
+    private static boolean     runFinished    = false;
 
-    private static String[]    currentSubs       = null;
-    private static int         subIdx            = -1;
-    private static long        subStartMs        = 0;
-    private static long[]      completedSubTimes = null;
+    private static final AtomicInteger globalTicks =
+            new AtomicInteger();
+    private static int          splitStartTick = 0;
+
+    private static String[] currentSubs       = null;
+    private static int      subIdx            = -1;
+    private static long     subStartMs        = 0;
+    private static long[]   completedSubTimes = null;
     private static int         maxorCrystalCount = 0;
     private static int         dragonRelicCount  = 0;
     private static int         dragonKillCount   = 0;
 
-    @SuppressWarnings("deprecation")
+    private static final long   TOTAL_ANNOUNCE_DELAY_MS = 1000;
+    private static long         pendingTotalAt   = 0;
+    private static String       pendingTotalLine = null;
+    private static String       pendingLagLine   = null;
+
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
-            if (!DataStore.settings.dungeonSplits || !runActive) return;
-            if (!ensureBlade()) return;
-            if (!bladeSplitsEnabled()) return;
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "dungeon_splits"), (g, delta) -> {
+            if (!DataStore.settings.dungeonSplits) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            render(g, mc);
+            render(g, mc, DataStore.splitsX, DataStore.splitsY, DataStore.splitsScale, false);
         });
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (pendingTotalAt == 0 || System.currentTimeMillis() < pendingTotalAt) return;
+            pendingTotalAt = 0;
+            if (pendingTotalLine != null) ChatUtil.msg(pendingTotalLine);
+            if (pendingLagLine   != null) ChatUtil.msg(pendingLagLine);
+            pendingTotalLine = null;
+            pendingLagLine   = null;
+        });
+    }
+
+    public static void onServerTick() {
+        if (runActive) globalTicks.incrementAndGet();
     }
 
     public static void onChatMessage(String raw) {
@@ -361,21 +244,28 @@ public class DungeonSplits {
         String msg = raw.trim();
 
         if (msg.contains("The Catacombs, Floor")) {
-            pendingFloor = parseFloor(msg);
+            pendingFloor = DungeonState.parseFloorKey(msg);
             LOG.info("[DungeonSplits] Floor entrance → pendingFloor={}", pendingFloor);
             return;
         }
 
-        if (msg.contains(MORT_KEY)) { startRun(); return; }
+        if (msg.contains(DungeonState.MORT_KEY)) {
+            if (runActive) LOG.info("[DungeonSplits] Ignored a second Mort line mid-run");
+            else startRun();
+            return;
+        }
 
         if (!runActive) return;
 
-        if (RUN_END_PATTERN.matcher(msg).find()) {
+        Matcher rem = RUN_END_PATTERN.matcher(msg);
+        if (rem.find()) {
             LOG.info("[DungeonSplits] Run end: {}", msg.trim());
             if (splitIdx >= 0 && splitIdx < activeSplits.size()) {
                 endCurrentSubSplitIfOpen(activeSplits.get(splitIdx).name());
             }
-            endSplit(); endRun(); return;
+            endSplit();
+            endRun(DataStore.timeToSeconds(rem.group(1).trim()));
+            return;
         }
 
         if (splitIdx < activeSplits.size()) {
@@ -388,20 +278,61 @@ public class DungeonSplits {
                 LOG.info("[DungeonSplits] Split: {} in {}ms", cur.name(), elapsed);
                 endCurrentSubSplitIfOpen(cur.name());
                 endSplit();
+                announceSplit(cur.name(), splitIdx);
                 splitIdx++;
-                splitStartMs = System.currentTimeMillis();
+                splitStartMs   = System.currentTimeMillis();
+                splitStartTick = globalTicks.get();
                 beginSubSplits(splitIdx < activeSplits.size() ? activeSplits.get(splitIdx).name() : null);
-                if (ensureBlade()) updateCache();
-                cachedFmt = null;
-                cachedLagFmt = null;
             }
         }
     }
 
-    public static void onSound(String soundId) {
+    private static void announceSplit(String name, int idx) {
+        boolean announce = DataStore.settings.splitsAnnounceChat;
+        boolean pbOnly   = DataStore.settings.splitsAnnouncePb;
+        if (!announce && !pbOnly) return;
+        if (completedTimes == null || idx < 0 || idx >= completedTimes.length) return;
+        long realMs = completedTimes[idx];
+        long tickMs = completedTickMs != null ? completedTickMs[idx] : 0;
+
+        long[] pb     = currentFloor != null ? DataStore.getSplitPB(currentFloor, name) : null;
+        long   pbMs   = pb != null ? pb[0] : 0;
+        long   pbTick = pb != null ? pb[1] : 0;
+        boolean isPb = realMs > 0 && pbMs > 0 && realMs < pbMs;
+
+        if (!announce && !(pbOnly && isPb)) return;
+
+        long tickCand = (realMs > 0 && tickMs > realMs + 1000) ? 0 : tickMs;
+        boolean isPbTick = tickCand > 0 && pbTick > 0 && tickCand < pbTick;
+
+        StringBuilder sb = new StringBuilder(chatColorFor(name) + name + (isPb ? " §d" : " §a") + TrackerSplits.fmtTime(realMs));
+        if (DataStore.settings.splitsShowSecond) {
+            boolean secPb = isPbTick && DataStore.settings.splitsTickType == 0;
+            sb.append(secPb ? " §d" : " §7").append(TrackerSplits.secondStr(realMs, tickMs));
+        }
+        if (pbOnly && isPb) sb.append(" §d§lPB!");
+
+        long bestReal = (pbMs   <= 0 || (realMs   > 0 && realMs   < pbMs))   ? realMs   : pbMs;
+        long bestTick = (pbTick <= 0 || (tickCand > 0 && tickCand < pbTick)) ? tickCand : pbTick;
+
+        StringBuilder h = new StringBuilder();
+        if (bestReal > 0) {
+            h.append("§bPersonal Best §a").append(TrackerSplits.fmtTime(bestReal));
+            if (bestTick > 0) h.append(" §7").append(TrackerSplits.fmtTime(bestTick));
+        } else {
+            h.append("§7No PB yet");
+        }
+        if (isPb) {
+            h.append("\n§7Previous §c").append(TrackerSplits.fmtTime(pbMs));
+            if (pbTick > 0) h.append(" §8").append(TrackerSplits.fmtTime(pbTick));
+            h.append(" §8(").append(TrackerSplits.fmtDiff(realMs - pbMs)).append(")");
+        }
+        ChatUtil.msgHover(sb.toString(), h.toString());
+    }
+
+    public static void onWitherDeath() {
         if (!runActive || activeSplits == null || splitIdx < 0 || splitIdx >= activeSplits.size()) return;
         if (!"Dragons".equals(activeSplits.get(splitIdx).name())) return;
-        if (!WITHER_DEATH_SOUNDS.contains(soundId)) return;
         if (dragonRelicCount >= 5) return;
         dragonRelicCount++;
         if (dragonRelicCount == 5 && "relics".equals(currentSubName())) {
@@ -430,7 +361,7 @@ public class DungeonSplits {
         if (subs == null) return;
         currentSubs       = subs;
         completedSubTimes = new long[subs.length];
-        java.util.Arrays.fill(completedSubTimes, -1);
+        Arrays.fill(completedSubTimes, -1);
         subIdx            = 0;
         subStartMs        = System.currentTimeMillis();
     }
@@ -472,7 +403,7 @@ public class DungeonSplits {
                     }
                 }
             }
-            default -> {  }
+            default -> { }
         }
     }
 
@@ -483,12 +414,10 @@ public class DungeonSplits {
         String name   = currentSubs[subIdx];
         completedSubTimes[subIdx] = elapsed;
         DataStore.addSubSplitAverage(currentFloor, topSplitName, name, elapsed);
-        DataStore.saveSubSplits();
+        subSplitsDirty = true;
         LOG.info("[DungeonSplits] Sub-split: {}/{} in {}ms", topSplitName, name, elapsed);
         subIdx++;
         subStartMs   = now;
-        cachedFmt    = null;
-        cachedLagFmt = null;
     }
 
     private static void endCurrentSubSplitIfOpen(String topSplitName) {
@@ -497,7 +426,7 @@ public class DungeonSplits {
         String name  = currentSubs[subIdx];
         completedSubTimes[subIdx] = elapsed;
         DataStore.addSubSplitAverage(currentFloor, topSplitName, name, elapsed);
-        DataStore.saveSubSplits();
+        subSplitsDirty = true;
         LOG.info("[DungeonSplits] Sub-split (final): {}/{} in {}ms", topSplitName, name, elapsed);
         subIdx = currentSubs.length;
     }
@@ -507,160 +436,387 @@ public class DungeonSplits {
             currentFloor = pendingFloor;
             pendingFloor = null;
         } else {
-            String sidebar = detectFloorFromSidebar();
+            String sidebar = DungeonState.sidebarFloorKey();
             currentFloor = sidebar != null ? sidebar : "F1";
         }
-        activeSplits   = buildSplits(currentFloor);
-        completedTimes = new long[activeSplits.size()];
+        activeSplits    = buildSplits(currentFloor);
+        completedTimes  = new long[activeSplits.size()];
+        completedTickMs = new long[activeSplits.size()];
         Arrays.fill(completedTimes, -1);
-        splitIdx     = 0;
-        splitStartMs = System.currentTimeMillis();
-        runActive    = true;
+        Arrays.fill(completedTickMs, -1);
+        splitIdx       = 0;
+        splitStartMs   = System.currentTimeMillis();
+        globalTicks.set(0);
+        splitStartTick = 0;
+        runActive      = true;
+        runFinished    = false;
+        pendingTotalAt = 0;
         beginSubSplits(activeSplits.get(0).name());
-        if (ensureBlade()) updateCache();
         LOG.info("[DungeonSplits] Run started: floor={} splits={}", currentFloor, activeSplits.size());
     }
 
     private static void endSplit() {
-        if (splitIdx >= 0 && splitIdx < completedTimes.length)
-            completedTimes[splitIdx] = System.currentTimeMillis() - splitStartMs;
+        if (splitIdx >= 0 && splitIdx < completedTimes.length) {
+            completedTimes[splitIdx]  = System.currentTimeMillis() - splitStartMs;
+            completedTickMs[splitIdx] = (long) Math.max(0, globalTicks.get() - splitStartTick) * TICK_MS;
+        }
     }
 
-    private static void endRun() {
+    private static void queueTotalAnnounce(long totalReal, long totalTick) {
+        if (!DataStore.settings.splitsAnnounceTotal || totalReal <= 0) return;
+        pendingTotalLine = "§bRun Time §a" + TrackerSplits.fmtTime(totalReal) + " §7" + TrackerSplits.fmtTime(totalTick);
+        pendingLagLine   = "§bLag §c"   + TrackerSplits.fmtTime(Math.max(0, totalReal - totalTick));
+        pendingTotalAt   = System.currentTimeMillis() + TOTAL_ANNOUNCE_DELAY_MS;
+    }
+
+    private static final long RUN_SHORTFALL_MS = 60_000L;
+    private static final long RUN_OVERRUN_MS   = 5_000L;
+
+    private static boolean runIsSane(long totalReal, long hypixelSecs) {
+        for (int i = 0; i < completedTimes.length; i++) {
+            if (completedTimes[i] <= 0) {
+                LOG.warn("[DungeonSplits] Discarding run: split '{}' never completed",
+                        activeSplits.get(i).name());
+                return false;
+            }
+        }
+        if (hypixelSecs <= 0) return true;
+
+        long hypixelMs = hypixelSecs * 1000L;
+        long floorMs   = Math.max(hypixelMs / 2, hypixelMs - RUN_SHORTFALL_MS);
+        if (totalReal > hypixelMs + RUN_OVERRUN_MS || totalReal < floorMs) {
+            LOG.warn("[DungeonSplits] Discarding run: splits total {}ms vs Hypixel's {}ms",
+                    totalReal, hypixelMs);
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean subSplitsDirty = false;
+
+    private static void flushSubSplits() {
+        if (!subSplitsDirty) return;
+        subSplitsDirty = false;
+        DataStore.saveSubSplits();
+    }
+
+    private static void endRun(long hypixelSecs) {
         if (currentFloor != null && activeSplits != null) {
+            long lagMs = 0;
+            long totalReal = 0, totalTick = 0;
             for (int i = 0; i < activeSplits.size(); i++) {
-                if (completedTimes[i] > 0)
-                    DataStore.addSplitAverage(currentFloor, activeSplits.get(i).name(), completedTimes[i]);
+                long real = completedTimes[i]  > 0 ? completedTimes[i]  : 0;
+                long tick = completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+                totalReal += real;
+                totalTick += tick;
+                if (real > 0) lagMs += Math.max(0, real - tick);
             }
-            java.util.Map<String, Long> tickMsByName = new java.util.HashMap<>();
-            if (phaseSplits != null && splitStartTimeField != null && splitEndTimeField != null && splitTickField != null) {
-                try {
-                    List<?> bladeSplits = (List<?>) phaseSplits.get(null);
-                    if (bladeSplits != null) {
-                        long lagMs = 0;
-                        for (Object s : bladeSplits) {
-                            if (!(boolean) splitEnded.invoke(s)) continue;
-                            long start    = splitStartTimeField.getLong(s);
-                            long end      = splitEndTimeField.getLong(s);
-                            long ticks    = splitTickField.getInt(s);
-                            long realMs   = end - start;
-                            long serverMs = ticks * 50L;
-                            lagMs += Math.max(0, realMs - serverMs);
-                            if (splitNameField != null) {
-                                try {
-                                    Object nameObj = splitNameField.get(s);
-                                    if (nameObj != null) tickMsByName.put(nameObj.toString(), serverMs);
-                                } catch (Exception ignored) {}
-                            }
-                        }
-                        LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
-                        if (lagMs > 0) DataStore.addSplitAverage(currentFloor, "Lag", lagMs);
+
+            boolean keep = runIsSane(totalReal, hypixelSecs);
+            if (keep) {
+                for (int i = 0; i < activeSplits.size(); i++) {
+                    String name = activeSplits.get(i).name();
+                    long real = completedTimes[i]  > 0 ? completedTimes[i]  : 0;
+                    long tick = completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+                    if (real > 0) {
+                        DataStore.addSplitAverage(currentFloor, name, real);
+                        if (!"Terminals".equals(name))
+                            DataStore.addSplitLagAverage(currentFloor, name, Math.max(0, real - tick), real);
                     }
-                } catch (Exception e) {
-                    LOG.warn("[DungeonSplits] Failed to compute lag: {}", e.getMessage());
+                    if (real > 0 || tick > 0)
+                        DataStore.updateSplitPB(currentFloor, name, real, tick);
                 }
+                DataStore.addLagAverage(currentFloor, lagMs, totalReal);
+                LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
             }
-            for (int i = 0; i < activeSplits.size(); i++) {
-                String name = activeSplits.get(i).name();
-                long real = completedTimes[i] > 0 ? completedTimes[i] : 0;
-                long tick = 0;
-                for (var e : tickMsByName.entrySet()) {
-                    if (e.getKey().equalsIgnoreCase(name) || e.getKey().contains(name)) {
-                        tick = e.getValue();
-                        break;
-                    }
-                }
-                if (real > 0 || tick > 0) DataStore.updateSplitPB(currentFloor, name, real, tick);
+            if (hypixelSecs > 0) queueTotalAnnounce(totalReal, totalTick);
+
+            long beReal = 0, beTick = 0;
+            boolean beComplete = keep && activeSplits.size() >= 3;
+            for (int i = 0; i < 3 && i < activeSplits.size(); i++) {
+                if (completedTimes[i] <= 0) { beComplete = false; break; }
+                beReal += completedTimes[i];
+                beTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
             }
-            DataStore.saveSplits();
-            DataStore.saveSplitPBs();
-            cachedLagFmt = null;
+            if (beComplete && beReal > 0) {
+                DataStore.addSplitAverage(currentFloor, "Boss Entry", beReal);
+                DataStore.updateSplitPB(currentFloor, "Boss Entry", beReal, beTick);
+            }
+            if (keep) {
+                DataStore.saveSplits();
+                DataStore.saveSplitPBs();
+                DataStore.saveSplitLag();
+            }
+            DataStore.lastRunFloor = currentFloor;
+            DataStore.saveData();
         }
         LOG.info("[DungeonSplits] Run saved: floor={}", currentFloor);
-        runActive = false;
+        flushSubSplits();
+        runActive   = false;
+        runFinished = true;
     }
 
-    private static final Pattern SIDEBAR_FLOOR = Pattern.compile("The Catacombs \\(([FM])(\\d)\\)");
-
-    private static String detectFloorFromSidebar() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return null;
-        Scoreboard sb = mc.level.getScoreboard();
-        Objective sidebar = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
-        if (sidebar == null) return null;
-        for (PlayerScoreEntry entry : sb.listPlayerScores(sidebar)) {
-            String owner = entry.owner();
-            PlayerTeam team = sb.getPlayersTeam(owner);
-            String line = team != null
-                    ? team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString()
-                    : owner;
-            Matcher m = SIDEBAR_FLOOR.matcher(line);
-            if (m.find()) return m.group(1) + m.group(2);
-        }
-        return null;
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
+        render(g, mc, DataStore.splitsX, DataStore.splitsY, DataStore.splitsScale, true);
     }
 
-    private static String parseFloor(String msg) {
-        boolean master = msg.contains("Master Mode") || msg.contains("MM ");
-        String prefix = master ? "M" : "F";
-        if (msg.contains("Floor VII")) return prefix + "7";
-        if (msg.contains("Floor VI"))  return prefix + "6";
-        if (msg.contains("Floor V"))   return prefix + "5";
-        if (msg.contains("Floor IV"))  return prefix + "4";
-        if (msg.contains("Floor III")) return prefix + "3";
-        if (msg.contains("Floor II"))  return prefix + "2";
-        if (msg.contains("Floor I"))   return prefix + "1";
-        return null;
+    public static int previewWidth()  { return HUD_W; }
+    public static int previewHeight() {
+        int rows = 14;
+        if (DataStore.settings.splitsShowTotal) rows++;
+        if (DataStore.settings.splitsShowEst)   rows++;
+        return rows * LINE_H;
     }
 
-    private static void render(GuiGraphics g, Minecraft mc) {
-        refreshLineCount();
-        if (cachedFmt == null) {
-            long est = estimateTotal();
-            cachedFmt = est > 0 ? fmt(est) : "";
+    private static int rowState(boolean completed, boolean ongoing) {
+        return completed ? 0 : ongoing ? 1 : 2;
+    }
+
+    private static void render(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale, boolean edit) {
+        boolean showRun = (runActive || runFinished) && activeSplits != null;
+        if (!edit && !showRun) return;
+
+        float sc = GuiUtil.clampScale(scale);
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(sc, sc);
+
+        int[] row = {0};
+        if (edit) {
+            renderSample(g, mc, row);
+        } else {
+            renderLive(g, mc, row);
         }
-        if (cachedFmt.isEmpty()) return;
-        if (cachedLagFmt == null) {
-            long est = estimateTotal();
-            long lag = DataStore.getSplitAverage(currentFloor, "Lag");
-            cachedLagFmt = (est > 0 && lag > 0) ? fmtSeconds(Math.max(0, est - lag)) : "";
-        }
-        try {
-            float sx    = ((Number) bladeGetX.invoke(bladeComponent)).floatValue();
-            float sy    = ((Number) bladeGetY.invoke(bladeComponent)).floatValue();
-            float scale = ((Number) bladeGetScale.invoke(bladeComponent)).floatValue();
-            var pose = g.pose();
-            pose.pushMatrix();
-            if (bladeIncludesTotalTimeField != null)
-                try { bladeIncludesTotalTime = (boolean) bladeIncludesTotalTimeField.get(null); } catch (Exception ignored) {}
-            int totalLines = bladeLinesCache - (bladeIncludesTotalTime ? 0 : 1);
-            pose.translate(sx, sy + totalLines * lineH * scale);
-            pose.scale(scale, scale);
-            if (bladeParenColorField    != null) try { parenColor      = 0xFF000000 | bladeParenColorField.getInt(null);    } catch (Exception ignored) {}
-            if (bladeServerColorField   != null) try { serverTimeColor = 0xFF000000 | bladeServerColorField.getInt(null);   } catch (Exception ignored) {}
-            if (bladeRealTimeColorField != null) try { realTimeColor   = 0xFF000000 | bladeRealTimeColorField.getInt(null); } catch (Exception ignored) {}
 
-            int hudW = ((Number) bladeGetWidth.invoke(bladeComponent)).intValue();
+        pose.popMatrix();
+    }
 
-            int tW  = mc.font.width(cachedFmt);
-            int oW  = mc.font.width("(");
-            int iW  = cachedLagFmt.isEmpty() ? 0 : mc.font.width(cachedLagFmt);
-            int cW  = mc.font.width(")");
+    private static void renderLive(GuiGraphicsExtractor g, Minecraft mc, int[] row) {
+        var s = DataStore.settings;
+        long totalReal = 0, totalTick = 0;
 
-            int closeX = hudW - cW;
-            int innerX = closeX - iW;
-            int openX  = innerX - oW;
-            int timeX  = openX - 4 - tW;
+        for (int i = 0; i < activeSplits.size(); i++) {
+            String name = activeSplits.get(i).name();
+            boolean completed = completedTimes[i] >= 0;
+            boolean ongoing   = runActive && i == splitIdx && !completed;
 
-            g.drawString(mc.font, "Est Run",    0,      0, COLOR_LABEL,   true);
-            g.drawString(mc.font, cachedFmt,    timeX,  0, realTimeColor, true);
-            if (!cachedLagFmt.isEmpty()) {
-                g.drawString(mc.font, "(",          openX,  0, parenColor,     true);
-                g.drawString(mc.font, cachedLagFmt, innerX, 0, serverTimeColor, true);
-                g.drawString(mc.font, ")",          closeX, 0, parenColor,     true);
+            long realMs, tickMs;
+            if (completed) {
+                realMs = completedTimes[i];
+                tickMs = completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+            } else if (ongoing) {
+                realMs = System.currentTimeMillis() - splitStartMs;
+                tickMs = (long) Math.max(0, globalTicks.get() - splitStartTick) * TICK_MS;
+            } else {
+                realMs = 0; tickMs = 0;
             }
-            pose.popMatrix();
-        } catch (Exception ignored) {}
+            totalReal += realMs;
+            totalTick += tickMs;
+
+            int state = rowState(completed, ongoing);
+            if (!(s.splitsOnlyActive && state == 2)) {
+                boolean pb     = completed && beatsPb(currentFloor, name, realMs);
+                boolean pbTick = completed && beatsPbTick(currentFloor, name, realMs, tickMs);
+                drawRow(g, mc, row, name, false, realMs, tickMs, state, pb, pbTick, false);
+            }
+
+            if (i == 2) renderBossEntryLive(g, mc, row);
+
+            if ("Terminals".equals(name)) renderTerminalSubsLive(g, mc, row, state);
+        }
+
+        if (s.splitsShowTotal)
+            drawRow(g, mc, row, "Run Time", false, totalReal, totalTick, 0, false, true);
+        if (s.splitsShowEst) {
+            if (!runActive) {
+                drawRow(g, mc, row, "Est Run", false, totalReal, totalTick, 0, false, true);
+            } else {
+                ensureEstimates(mc);
+                drawRow(g, mc, row, "Est Run", false, Math.max(0, estCachedReal), estCachedTick, 0, false, true);
+            }
+        }
+    }
+
+    private static void renderBossEntryLive(GuiGraphicsExtractor g, Minecraft mc, int[] row) {
+        long beReal = 0, beTick = 0;
+        for (int i = 0; i < 3 && i < activeSplits.size(); i++) {
+            if (completedTimes[i] >= 0) {
+                beReal += completedTimes[i];
+                beTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+            } else if (runActive && i == splitIdx) {
+                beReal += System.currentTimeMillis() - splitStartMs;
+                beTick += (long) Math.max(0, globalTicks.get() - splitStartTick) * TICK_MS;
+            }
+        }
+        boolean done = completedTimes.length > 2 && completedTimes[2] >= 0;
+        boolean pb     = done && beatsPb(currentFloor, "Boss Entry", beReal);
+        boolean pbTick = done && beatsPbTick(currentFloor, "Boss Entry", beReal, beTick);
+        drawRow(g, mc, row, "Boss Entry", false, beReal, beTick, done ? 0 : 1, pb, pbTick, false);
+    }
+
+    private static void renderTerminalSubsLive(GuiGraphicsExtractor g, Minecraft mc, int[] row, int termState) {
+        var s = DataStore.settings;
+        if (!s.splitsShowTermSections) return;
+        int cur = TerminalSplits.getCurrentSection();
+        for (int i = 0; i < 4; i++) {
+            boolean started = TerminalSplits.isSectionStarted(i);
+            boolean done    = TerminalSplits.isSectionDone(i);
+            boolean ongoing = runActive && started && !done && cur == i;
+
+            if (s.splitsTerminalMode == 0 && !started) continue;
+            if (s.splitsOnlyActive && !started) continue;
+
+            boolean timed = started && (done || runActive);
+            long realMs = timed ? Math.max(0, TerminalSplits.getSectionElapsedMs(i)) : 0;
+            long tickMs = timed ? Math.max(0, TerminalSplits.getSectionTickMs(i))    : 0;
+            int state = rowState(done, ongoing);
+            drawRow(g, mc, row, TERM_SECS[i], true, realMs, tickMs, state, false, false);
+        }
+    }
+
+    private static void renderSample(GuiGraphicsExtractor g, Minecraft mc, int[] row) {
+        var s = DataStore.settings;
+        drawRow(g, mc, row, "Blood Open",  false, 24810,  24000, 0, false, false);
+        drawRow(g, mc, row, "Blood Clear", false, 57300,  56100, 0, false, false);
+        drawRow(g, mc, row, "Portal",      false,  3940,   3900, 0, false, false);
+        drawRow(g, mc, row, "Boss Entry",  false, 86050,  84000, 0, false, false);
+        drawRow(g, mc, row, "Maxor",       false, 26100,  25400, 0, false, false);
+        drawRow(g, mc, row, "Storm",       false, 48550,  47100, 0, false, false);
+        drawRow(g, mc, row, "Terminals",   false, 32500,  31300, 1, false, false);
+        if (s.splitsShowTermSections) {
+            drawRow(g, mc, row, "S1", true, 12500, 11900, 0, false, false);
+            drawRow(g, mc, row, "S2", true,  9800,  9400, 0, true,  false);
+            drawRow(g, mc, row, "S3", true, 10200, 10000, 1, false, false);
+            drawRow(g, mc, row, "S4", true,     0,     0, 2, false, false);
+        }
+        drawRow(g, mc, row, "Goldor",      false,     0,     0, 2, false, false);
+        drawRow(g, mc, row, "Necron",      false,     0,     0, 2, false, false);
+        if (s.splitsShowTotal) drawRow(g, mc, row, "Run Time",  false, 215400, 209200, 0, false, true);
+        if (s.splitsShowEst)   drawRow(g, mc, row, "Est Run", false, 323600, 312100, 0, false, true);
+    }
+
+    private static void drawRow(GuiGraphicsExtractor g, Minecraft mc, int[] row, String name, boolean sub,
+                                long realMs, long tickMs, int state, boolean pb, boolean labelRow) {
+        drawRow(g, mc, row, name, sub, realMs, tickMs, state, pb, false, labelRow);
+    }
+
+    private static final int ROW_CACHE = 32;
+    private static final long[]   rcReal    = new long[ROW_CACHE];
+    private static final long[]   rcTick    = new long[ROW_CACHE];
+    private static final int[]    rcFlags   = new int[ROW_CACHE];
+    private static final String[] rcRealStr = new String[ROW_CACHE];
+    private static final String[] rcSecStr  = new String[ROW_CACHE];
+    private static final int[]    rcRealW   = new int[ROW_CACHE];
+    private static final int[]    rcSecW    = new int[ROW_CACHE];
+
+    private static void drawRow(GuiGraphicsExtractor g, Minecraft mc, int[] row, String name, boolean sub,
+                                long realMs, long tickMs, int state, boolean pb, boolean pbTick, boolean labelRow) {
+        var s = DataStore.settings;
+        int idx = row[0];
+        int y = idx * LINE_H;
+        row[0]++;
+
+        boolean inactive = state == 2;
+        int nameColor = labelRow ? s.splitsLabelColor
+                : (sub ? SUB_NAME_COLOR : splitNameColor(name));
+        g.text(mc.font, name, 0, y, nameColor, true);
+
+        boolean showSecond = s.splitsShowSecond;
+        int flags = (inactive ? 1 : 0) | (showSecond ? 2 : 0) | (s.splitsTickType << 2);
+
+        String realStr;
+        String secStr = null;
+        int realW;
+        int secW = 0;
+
+        if (idx < ROW_CACHE) {
+            if (rcRealStr[idx] == null || rcReal[idx] != realMs || rcTick[idx] != tickMs || rcFlags[idx] != flags) {
+                rcReal[idx]  = realMs;
+                rcTick[idx]  = tickMs;
+                rcFlags[idx] = flags;
+                rcRealStr[idx] = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
+                rcRealW[idx]   = mc.font.width(rcRealStr[idx]);
+                if (showSecond) {
+                    rcSecStr[idx] = inactive ? "0.00" : TrackerSplits.secondStr(realMs, tickMs);
+                    rcSecW[idx]   = mc.font.width(rcSecStr[idx]);
+                }
+            }
+            realStr = rcRealStr[idx];
+            realW   = rcRealW[idx];
+            if (showSecond) {
+                secStr = rcSecStr[idx];
+                secW   = rcSecW[idx];
+            }
+        } else {
+            realStr = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
+            realW   = mc.font.width(realStr);
+            if (showSecond) {
+                secStr = inactive ? "0.00" : TrackerSplits.secondStr(realMs, tickMs);
+                secW   = mc.font.width(secStr);
+            }
+        }
+
+        int realColor  = pb ? s.splitsPbColor
+                : state == 0 ? s.splitsRealCompleted
+                : state == 1 ? s.splitsRealOngoing
+                : s.splitsRealInactive;
+
+        if (showSecond) {
+            int secColor  = (pbTick && s.splitsTickType == 0) ? s.splitsPbColor
+                    : state == 0 ? s.splitsTickCompleted
+                    : state == 1 ? s.splitsTickOngoing
+                    : s.splitsTickInactive;
+            int secX = HUD_W - secW;
+            g.text(mc.font, secStr, secX, y, secColor, true);
+            int realRight = secX - 6;
+            g.text(mc.font, realStr, realRight - realW, y, realColor, true);
+        } else {
+            g.text(mc.font, realStr, HUD_W - realW, y, realColor, true);
+        }
+    }
+
+    public static String chatColorFor(String name) {
+        return switch (name) {
+            case "Blood Open", "Dragons"    -> "§4";
+            case "Blood Clear", "Necron"    -> "§c";
+            case "Boss Entry"               -> "§9";
+            case "Portal"                   -> "§d";
+            case "Terracottas", "Terminals" -> "§e";
+            case "Giants", "Goldor"         -> "§6";
+            case "Maxor"                    -> "§5";
+            default                         -> "§3";
+        };
+    }
+
+    private static int splitNameColor(String name) {
+        Integer rgb = ChatFormatting.getByCode(chatColorFor(name).charAt(1)).getColor();
+        return 0xFF000000 | (rgb == null ? 0 : rgb);
+    }
+
+    private static boolean beatsPbTick(String floor, String name, long realMs, long tickMs) {
+        if (tickMs <= 0) return false;
+        if (realMs > 0 && tickMs > realMs + 1000) return false;
+        long[] pb = DataStore.getSplitPB(floor, name);
+        return pb != null && pb[1] > 0 && tickMs <= pb[1];
+    }
+
+    private static boolean beatsPb(String floor, String name, long realMs) {
+        if (realMs <= 0) return false;
+        long[] pb = DataStore.getSplitPB(floor, name);
+        return pb != null && pb[0] > 0 && realMs <= pb[0];
+    }
+
+    private static int  estTick = Integer.MIN_VALUE;
+    private static long estCachedReal = 0;
+    private static long estCachedTick = 0;
+
+    private static void ensureEstimates(Minecraft mc) {
+        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        if (tick == estTick) return;
+        estTick = tick;
+        estCachedReal = estimateTotal();
+        estCachedTick = estimateTickTotal(estCachedReal);
     }
 
     private static long estimateTotal() {
@@ -681,19 +837,59 @@ public class DungeonSplits {
         return total;
     }
 
+    private static long estimateTickTotal(long estReal) {
+        if (activeSplits == null || currentFloor == null) return Math.max(0, estReal);
+
+        long total = 0;
+        for (int i = 0; i < activeSplits.size(); i++) {
+            String name = activeSplits.get(i).name();
+            if (completedTimes[i] >= 0) {
+                total += Math.max(0, completedTickMs[i]);
+                continue;
+            }
+            long real = (i == splitIdx) ? estimateActiveSplit(name) : estimateFutureSplit(name);
+            if (real > 0) total += Math.max(0, real - estimateSplitLag(name, real));
+        }
+        return total;
+    }
+
+    private static long estimateSplitLag(String name, long realEstimate) {
+        long avg;
+        if ("Terminals".equals(name)) {
+            avg = 0;
+            for (String sec : TERM_SECS) avg += Math.max(0, DataStore.getTerminalAverageLagMs(currentFloor, sec));
+        } else {
+            avg = DataStore.getSplitLagAverageMs(currentFloor, name);
+            if (avg < 0) avg = fallbackSplitLag(name);
+        }
+        return (avg > 0 && avg <= realEstimate * DataStore.MAX_LAG_FRACTION) ? avg : 0;
+    }
+
+    private static long fallbackSplitLag(String name) {
+        long floorLagAvg = DataStore.getSplitAverage(currentFloor, "Lag");
+        long splitAvg     = DataStore.getSplitAverage(currentFloor, name);
+        if (floorLagAvg <= 0 || splitAvg <= 0) return 0;
+
+        long floorRealAvg = 0;
+        for (Split sp : activeSplits) {
+            long a = DataStore.getSplitAverage(currentFloor, sp.name());
+            if (a > 0) floorRealAvg += a;
+        }
+        if (floorRealAvg <= 0) return 0;
+        return Math.round(floorLagAvg * (splitAvg / (double) floorRealAvg));
+    }
+
     private static long estimateActiveSplit(String name) {
-        long topLevelElapsed = System.currentTimeMillis() - splitStartMs;
+        long topLevelElapsed = Math.max(0, System.currentTimeMillis() - splitStartMs);
         long topLevelAvg     = DataStore.getSplitAverage(currentFloor, name);
+        long fallback        = topLevelAvg > 0 ? topLevelAvg : topLevelElapsed;
 
         if ("Terminals".equals(name)) {
             long est = estimateTerminalsActive();
-            if (est < 0) return Math.max(topLevelElapsed, topLevelAvg);
-            return Math.max(topLevelElapsed, est);
+            return est < 0 ? fallback : est;
         }
 
-        if (currentSubs == null) {
-            return Math.max(topLevelElapsed, topLevelAvg);
-        }
+        if (currentSubs == null) return fallback;
 
         long sum = 0;
         boolean haveAny = false;
@@ -701,24 +897,22 @@ public class DungeonSplits {
             if (completedSubTimes[i] > 0) { sum += completedSubTimes[i]; haveAny = true; }
         }
         if (subIdx >= 0 && subIdx < currentSubs.length) {
-            long subElapsed = System.currentTimeMillis() - subStartMs;
-            long subAvg     = DataStore.getSubSplitAverage(currentFloor, name, currentSubs[subIdx]);
-            sum += subAvg > 0 ? Math.max(subElapsed, subAvg) : subElapsed;
+            long subAvg = DataStore.getSubSplitAverage(currentFloor, name, currentSubs[subIdx]);
+            sum += subAvg > 0 ? subAvg : Math.max(0, System.currentTimeMillis() - subStartMs);
             haveAny = true;
             for (int i = subIdx + 1; i < currentSubs.length; i++) {
                 long avg = DataStore.getSubSplitAverage(currentFloor, name, currentSubs[i]);
                 if (avg > 0) sum += avg;
             }
         }
-        if (!haveAny) return Math.max(topLevelElapsed, topLevelAvg);
-        return Math.max(topLevelElapsed, sum);
+        return haveAny ? sum : fallback;
     }
 
     private static long estimateFutureSplit(String name) {
         if ("Terminals".equals(name)) {
             long sum = 0;
             boolean all = true;
-            for (String sec : new String[]{"S1", "S2", "S3", "S4"}) {
+            for (String sec : TERM_SECS) {
                 long avg = DataStore.getTerminalAverageRealMs(currentFloor, sec);
                 if (avg <= 0) { all = false; break; }
                 sum += avg;
@@ -729,13 +923,15 @@ public class DungeonSplits {
         if (subs == null) return DataStore.getSplitAverage(currentFloor, name);
         long sum = 0;
         boolean all = true;
-        for (String s : subs) {
-            long avg = DataStore.getSubSplitAverage(currentFloor, name, s);
+        for (String sub : subs) {
+            long avg = DataStore.getSubSplitAverage(currentFloor, name, sub);
             if (avg <= 0) { all = false; break; }
             sum += avg;
         }
         return all ? sum : DataStore.getSplitAverage(currentFloor, name);
     }
+
+    private static final String[] TERM_LABELS = { "S1", "S2", "S3", "S4" };
 
     private static long estimateTerminalsActive() {
         int cur = TerminalSplits.getCurrentSection();
@@ -746,38 +942,30 @@ public class DungeonSplits {
             if (done > 0) { sum += done; haveAny = true; continue; }
             if (i == cur) {
                 long elapsed = TerminalSplits.getSectionElapsedMs(i);
-                long avg     = DataStore.getTerminalAverageRealMs(currentFloor, "S" + (i + 1));
+                long avg     = DataStore.getTerminalAverageRealMs(currentFloor, TERM_LABELS[i]);
                 if (elapsed < 0) elapsed = 0;
-                sum += avg > 0 ? Math.max(elapsed, avg) : elapsed;
+                sum += avg > 0 ? avg : elapsed;
                 haveAny = true;
             } else if (i > cur) {
-                long avg = DataStore.getTerminalAverageRealMs(currentFloor, "S" + (i + 1));
+                long avg = DataStore.getTerminalAverageRealMs(currentFloor, TERM_LABELS[i]);
                 if (avg > 0) sum += avg;
             }
         }
         return haveAny ? sum : -1;
     }
 
-    private static String fmt(long ms) {
-        long totalSec = ms / 1000;
-        long min      = totalSec / 60;
-        long sec      = totalSec % 60;
-        long cs       = (ms % 1000) / 10;
-        return min + "m " + sec + "." + (cs < 10 ? "0" : "") + cs + "s";
-    }
-
-    private static String fmtSeconds(long ms) {
-        return String.format("%.2fs", ms / 1000.0);
-    }
-
     public static void onDisconnect() { onWorldLoad(); }
 
     public static void onWorldLoad() {
-        if (runActive) endRun();
+        if (runActive) endRun(0);
+        flushSubSplits();
         runActive    = false;
+        runFinished  = false;
         currentFloor = null;
         activeSplits = null;
         splitIdx     = -1;
+        globalTicks.set(0);
+        splitStartTick = 0;
         currentSubs       = null;
         completedSubTimes = null;
         subIdx            = -1;

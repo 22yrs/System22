@@ -1,0 +1,88 @@
+package com.system22.feature.general;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.system22.data.DataStore;
+import com.system22.util.ChatUtil;
+import com.system22.util.Garden;
+import com.system22.util.GuiUtil;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+
+public class MouseLock {
+
+    private static final String SPAWN_SET = "Your spawn location has been set!";
+    private static final String LABEL     = "Mouse Locked";
+
+    private static boolean locked = false;
+
+    public static void register() {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "mouse_lock"), (g, delta) -> {
+            if (!locked || !DataStore.settings.mouseLockIndicator) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.options.hideGui) return;
+            renderForEdit(g, mc);
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+    }
+
+    public static void registerCommand(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(ClientCommands.literal("mouselock").executes(ctx -> { toggle(); return 1; }));
+    }
+
+    public static boolean isLocked() {
+        return locked;
+    }
+
+    private static boolean isWarpGarden(String command) {
+        String[] parts = command.trim().split("\\s+");
+        return parts.length == 2 && parts[0].equalsIgnoreCase("warp") && parts[1].equalsIgnoreCase("garden");
+    }
+
+    public static void onCommand(String command) {
+        if (locked || !DataStore.settings.mouseLock) return;
+        if (!isWarpGarden(command)) return;
+        if (Garden.isOn()) setLocked(true);
+    }
+
+    public static void onChatMessage(String msg) {
+        if (locked && SPAWN_SET.equals(ChatFormatting.stripFormatting(msg).trim())) setLocked(false);
+    }
+
+    private static void tick() {
+        if (!locked) return;
+        if (!DataStore.settings.mouseLock || !Garden.isOn()) setLocked(false);
+    }
+
+    private static void toggle() {
+        if (!DataStore.settings.mouseLock) {
+            ChatUtil.msg("§cMouse Lock is turned off in the settings.");
+            return;
+        }
+        if (!locked && !Garden.isOn()) {
+            ChatUtil.msg("§cMouse Lock only works on the Garden.");
+            return;
+        }
+        setLocked(!locked);
+    }
+
+    private static void setLocked(boolean value) {
+        locked = value;
+        ChatUtil.msg(value ? "§aMouse locked. §7Type /mouselock to unlock." : "§eMouse unlocked.");
+    }
+
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
+        GuiUtil.drawScaled(g, mc, LABEL, DataStore.mouseLockX, DataStore.mouseLockY, DataStore.mouseLockScale,
+                DataStore.settings.mouseLockColor, false);
+    }
+
+    public static int previewWidth(Minecraft mc) {
+        return mc.font.width(LABEL);
+    }
+}

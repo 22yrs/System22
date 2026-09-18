@@ -1,26 +1,27 @@
 package com.system22.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.authlib.GameProfile;
+import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.util.CosmeticName;
-import com.system22.util.CosmeticTextReplacer;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(PlayerInfo.class)
 public class PlayerInfoMixin {
 
-    @Shadow @org.jetbrains.annotations.NotNull public native GameProfile getProfile();
+    @Shadow public native GameProfile getProfile();
 
-    @Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
-    private void system22$cosmeticTabName(CallbackInfoReturnable<Component> cir) {
+    @ModifyReturnValue(method = "getTabListDisplayName", at = @At("RETURN"))
+    private Component system22$cosmeticTabName(Component original) {
+        if (!CoreLoader.isLoaded() || CosmeticName.isBypassed()) return original;
         if (CosmeticName.isSelf(getProfile().id()) && CosmeticName.isActive()) {
-            cir.setReturnValue(CosmeticTextReplacer.buildComponent(DataStore.settings.cosmeticNameText));
+            return CosmeticName.tabName(DataStore.settings.cosmeticNameText);
         }
+        return original;
     }
 }

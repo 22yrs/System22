@@ -50,7 +50,7 @@ public class Instances {
     private static void handleInstance(String code, String replyTarget) {
         if (code == null) return;
         if (PartyUtil.isOnCooldown()) {
-            long rem = (PartyUtil.COOLDOWN_MS - (System.currentTimeMillis() - PartyUtil.cooldownStart)) / 1000;
+            long rem = PartyUtil.remainingCooldownMs() / 1000;
             ChatUtil.msg("§cInstance cooldown active §7(" + rem + "s)");
             return;
         }

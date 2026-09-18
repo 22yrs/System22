@@ -1,7 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: Read mod_version from gradle.properties
 for /f "tokens=2 delims==" %%a in ('findstr "^mod_version=" gradle.properties') do set MOD_VERSION=%%a
 for /f "tokens=2 delims==" %%a in ('findstr "^minecraft_version=" gradle.properties') do set MC_VERSION=%%a
 

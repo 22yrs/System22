@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.system22.feature.misc.partycommands.PartyUtil;
 import com.system22.util.ChatUtil;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,19 +26,9 @@ public class Secrets {
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             try {
                 JsonObject dungeons = member.getAsJsonObject("dungeons");
-                JsonObject types    = dungeons.getAsJsonObject("dungeon_types");
                 long secrets = dungeons.has("secrets") ? dungeons.get("secrets").getAsLong() : 0;
-                long runs = 0;
-                for (String dng : new String[]{"catacombs", "master_catacombs"}) {
-                    if (!types.has(dng)) continue;
-                    JsonObject d = types.getAsJsonObject(dng);
-                    if (!d.has("tier_completions")) continue;
-                    for (var e : d.getAsJsonObject("tier_completions").entrySet())
-                        if (e.getKey().chars().allMatch(Character::isDigit))
-                            runs += e.getValue().getAsLong();
-                }
-                String spr = runs == 0 ? "0" : String.format("%.1f", (double) secrets / runs);
-                PartyUtil.sendDelayed("pc " + ign + " has " + String.format("%,d", secrets) + " secrets. " + spr + " S/R", replyTarget);
+                String spr = PartyUtil.formatSecretsPerRun(member);
+                PartyUtil.sendDelayed("pc " + ign + " has " + String.format(Locale.US, "%,d", secrets) + " secrets. " + spr + " S/R", replyTarget);
             } catch (Exception ignored) {
                 PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no dungeon data"));
             }

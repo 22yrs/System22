@@ -2,6 +2,7 @@ package com.system22.feature.misc.partycommands.dungeons;
 
 import com.system22.feature.misc.partycommands.PartyUtil;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,14 +27,7 @@ public class ClassAverage {
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             double[] levels = new double[PartyUtil.CLASS_KEYS.length];
             for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) {
-                double xp = 0;
-                try {
-                    xp = member.getAsJsonObject("dungeons")
-                        .getAsJsonObject("player_classes")
-                        .getAsJsonObject(PartyUtil.CLASS_KEYS[i])
-                        .get("experience").getAsDouble();
-                } catch (Exception ignored) {}
-                levels[i] = PartyUtil.classLevel(xp);
+                levels[i] = PartyUtil.classLevel(PartyUtil.classXp(member, PartyUtil.CLASS_KEYS[i]));
             }
 
             double avg = 0;
@@ -43,11 +37,11 @@ public class ClassAverage {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < SHORT_NAMES.length; i++) {
                 if (i > 0) sb.append(", ");
-                sb.append(SHORT_NAMES[i]).append(' ').append(String.format("%.2f", levels[i]));
+                sb.append(SHORT_NAMES[i]).append(' ').append(String.format(Locale.US, "%.2f", levels[i]));
             }
 
             PartyUtil.sendDelayed("pc " + ign + " is Class Average "
-                + String.format("%.2f", avg) + ": " + sb, replyTarget);
+                + String.format(Locale.US, "%.2f", avg) + ": " + sb, replyTarget);
         });
     }
 }

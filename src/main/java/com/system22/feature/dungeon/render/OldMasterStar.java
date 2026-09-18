@@ -1,4 +1,3 @@
-// credit to devonian (https://github.com/Synnerz/Devonian)
 package com.system22.feature.dungeon.render;
 
 import com.system22.data.DataStore;
@@ -26,7 +25,7 @@ public final class OldMasterStar {
     private OldMasterStar() {}
 
     public static boolean isEnabled() {
-        return DataStore.settings != null && DataStore.settings.oldMasterStar;
+        return DataStore.settings.oldMasterStar;
     }
 
     public static void register() {
@@ -34,16 +33,29 @@ public final class OldMasterStar {
         ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> clearCache());
     }
 
-    public static synchronized void clearCache() { CACHE.clear(); }
+    public static void clearCache() { synchronized (CACHE) { CACHE.clear(); } }
 
     public static Component transformName(Component name) {
+        if (!couldBeStarred(name)) return name;
         synchronized (CACHE) {
             Component hit = CACHE.get(name);
             if (hit != null) return hit;
+            Component out = doTransform(name);
+            if (out != name) CACHE.put(name, out);
+            return out;
         }
-        Component out = doTransform(name);
-        synchronized (CACHE) { CACHE.put(name, out); }
-        return out;
+    }
+
+    private static boolean couldBeStarred(Component name) {
+        List<Component> sib = name.getSiblings();
+        int l = sib.size();
+        if (l < 2) return false;
+        String last = textOf(sib.get(l - 1));
+        if (last == null) return false;
+        if (MASTER_STARS.contains(last)) return true;
+        if (!"✦".equals(last) || l < 3) return false;
+        String prev = textOf(sib.get(l - 2));
+        return prev != null && MASTER_STARS.contains(prev.trim());
     }
 
     private static Component doTransform(Component name) {

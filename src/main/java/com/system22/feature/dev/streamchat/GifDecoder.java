@@ -1,0 +1,186 @@
+package com.system22.feature.dev.streamchat;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.system22.util.Warn;
+import org.w3c.dom.Node;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.stream.ImageInputStream;
+import java.awt.AlphaComposite;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+public final class GifDecoder {
+
+    private GifDecoder() {}
+
+    private static final int MAX_FRAMES = 160;
+
+    private static final int TARGET_HEIGHT = 32;
+
+    public record Result(int width, int height, List<NativeImage> frames, List<Integer> delaysMs) {}
+
+    public static Result decode(byte[] bytes) throws Exception {
+        Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
+        if (!readers.hasNext()) return null;
+        ImageReader reader = readers.next();
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            reader.setInput(in, false, false);
+            int count = reader.getNumImages(true);
+            if (count <= 0) return null;
+
+            int[] screen = readScreenSize(reader);
+            int w = screen[0], h = screen[1];
+            BufferedImage firstFrame = null;
+            if (w <= 0 || h <= 0) {
+                firstFrame = reader.read(0);
+                w = firstFrame.getWidth();
+                h = firstFrame.getHeight();
+            }
+
+            BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = canvas.createGraphics();
+
+            List<NativeImage> frames = new ArrayList<>();
+            List<Integer> delays = new ArrayList<>();
+            BufferedImage previous = null;
+
+            int limit = Math.min(count, MAX_FRAMES);
+            for (int i = 0; i < limit; i++) {
+                BufferedImage frame = (i == 0 && firstFrame != null) ? firstFrame : reader.read(i);
+                int[] meta = readFrameMeta(reader, i);
+                int left = meta[0], top = meta[1], delayCs = meta[2], disposal = meta[3];
+
+                if (disposal == DISPOSE_PREVIOUS) previous = copy(canvas);
+
+                g.drawImage(frame, left, top, null);
+                frames.add(toNativeImage(downscale(canvas)));
+                delays.add(delayCs <= 0 ? 100 : delayCs * 10);
+
+                if (disposal == DISPOSE_BACKGROUND) {
+                    var old = g.getComposite();
+                    g.setComposite(AlphaComposite.Clear);
+                    g.fillRect(left, top, frame.getWidth(), frame.getHeight());
+                    g.setComposite(old);
+                } else if (disposal == DISPOSE_PREVIOUS && previous != null) {
+                    var old = g.getComposite();
+                    g.setComposite(AlphaComposite.Src);
+                    g.drawImage(previous, 0, 0, null);
+                    g.setComposite(old);
+                }
+            }
+            g.dispose();
+            if (frames.isEmpty()) return null;
+            NativeImage first = frames.get(0);
+            return new Result(first.getWidth(), first.getHeight(), frames, delays);
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    private static final int DISPOSE_BACKGROUND = 2;
+    private static final int DISPOSE_PREVIOUS   = 3;
+
+    private static int[] readScreenSize(ImageReader reader) {
+        try {
+            IIOMetadata meta = reader.getStreamMetadata();
+            if (meta == null) return new int[]{ 0, 0 };
+            Node root = meta.getAsTree("javax_imageio_gif_stream_1.0");
+            Node lsd = findChild(root, "LogicalScreenDescriptor");
+            if (lsd == null) return new int[]{ 0, 0 };
+            return new int[]{
+                    attrInt(lsd, "logicalScreenWidth", 0),
+                    attrInt(lsd, "logicalScreenHeight", 0)
+            };
+        } catch (Exception e) {
+            return new int[]{ 0, 0 };
+        }
+    }
+
+    private static int[] readFrameMeta(ImageReader reader, int index) {
+        int left = 0, top = 0, delay = 0, disposal = 0;
+        try {
+            IIOMetadata meta = reader.getImageMetadata(index);
+            Node root = meta.getAsTree("javax_imageio_gif_image_1.0");
+            Node desc = findChild(root, "ImageDescriptor");
+            if (desc != null) {
+                left = attrInt(desc, "imageLeftPosition", 0);
+                top  = attrInt(desc, "imageTopPosition", 0);
+            }
+            Node gce = findChild(root, "GraphicControlExtension");
+            if (gce != null) {
+                delay = attrInt(gce, "delayTime", 0);
+                String d = attrStr(gce, "disposalMethod");
+                if ("restoreToBackgroundColor".equals(d)) disposal = DISPOSE_BACKGROUND;
+                else if ("restoreToPrevious".equals(d))   disposal = DISPOSE_PREVIOUS;
+            }
+        } catch (Exception t) {
+            Warn.once("GifDecoder", t);
+        }
+        return new int[]{ left, top, delay, disposal };
+    }
+
+    private static Node findChild(Node parent, String name) {
+        if (parent == null) return null;
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (name.equals(n.getNodeName())) return n;
+        }
+        return null;
+    }
+
+    private static String attrStr(Node n, String name) {
+        var attrs = n.getAttributes();
+        if (attrs == null) return null;
+        Node a = attrs.getNamedItem(name);
+        return a == null ? null : a.getNodeValue();
+    }
+
+    private static int attrInt(Node n, String name, int fallback) {
+        String s = attrStr(n, name);
+        if (s == null) return fallback;
+        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    private static BufferedImage copy(BufferedImage src) {
+        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setComposite(AlphaComposite.Src);
+        g.drawImage(src, 0, 0, null);
+        g.dispose();
+        return out;
+    }
+
+    private static BufferedImage downscale(BufferedImage src) {
+        int h = src.getHeight();
+        if (h <= TARGET_HEIGHT) return src;
+        int w = Math.max(1, Math.round(src.getWidth() * (TARGET_HEIGHT / (float) h)));
+        BufferedImage out = new BufferedImage(w, TARGET_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setComposite(AlphaComposite.Src);
+        g.drawImage(src, 0, 0, w, TARGET_HEIGHT, null);
+        g.dispose();
+        return out;
+    }
+
+    private static NativeImage toNativeImage(BufferedImage src) {
+        int w = src.getWidth(), h = src.getHeight();
+        NativeImage img = new NativeImage(w, h, false);
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            src.getRGB(0, y, w, 1, row, 0, w);
+            for (int x = 0; x < w; x++) {
+                img.setPixel(x, y, row[x]);
+            }
+        }
+        return img;
+    }
+}

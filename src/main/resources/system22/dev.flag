@@ -1,0 +1,5 @@
+Marks this build as UNENCRYPTED - the feature classes are present in plaintext and CoreLoader
+skips the authorization handshake entirely.
+
+The encryptCoreInJar step in build.gradle strips this file, so any jar that still contains it
+was built for the dev workspace or with -Pno_encrypt and must not be distributed.

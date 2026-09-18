@@ -1,42 +1,36 @@
 package com.system22.auth;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.system22.util.Background;
+import com.system22.util.Http;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.KeyFactory;
-import java.security.PublicKey;
-import java.security.Signature;
-import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class Whitelist {
 
     private static final String AUTH_URL = "https://system22-auth.22yrs.workers.dev/check";
 
-    private static final String PUBLIC_KEY_B64 = "+z5vrT+xI5WQYUMiivjPo5nb9MIIbd4p9YTQUEecBDI=";
-
-    private static final byte[] SPKI_PREFIX = new byte[] {
-            0x30, 0x2A, 0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x70, 0x03, 0x21, 0x00
-    };
-
     private static final long REFRESH_LEAD_MS = 10 * 60 * 1000L;
+    private static final long MIN_REFRESH_MS = 60 * 1000L;
+    private static final long MAX_BACKOFF_MS = 10 * 60 * 1000L;
 
     private static final AtomicReference<Boolean> state = new AtomicReference<>(null);
     private static final AtomicReference<Boolean> devState = new AtomicReference<>(null);
     private static final AtomicReference<String> tokenJson = new AtomicReference<>(null);
-    private static volatile boolean checkStarted = false;
+    private static boolean checkStarted = false;
     private static volatile ScheduledFuture<?> refreshTask;
 
     private Whitelist() {}
@@ -61,15 +55,13 @@ public final class Whitelist {
             return;
         }
 
-        Thread t = new Thread(() -> doRemoteCheck(uuid), "system22-auth-check");
+        Thread t = new Thread(() -> {
+            if (!doRemoteCheck(uuid)) scheduleRefresh(uuid, MIN_REFRESH_MS, MIN_REFRESH_MS * 2);
+        }, "system22-auth-check");
         t.setDaemon(true);
         t.start();
     }
 
-    /**
-     * Synchronously re-fetches a fresh token. Safe to call from any background thread
-     * (blocks on a network round-trip). Returns true if the refreshed token is allowed.
-     */
     public static boolean refreshNow() {
         String uuid = currentUuid();
         if (uuid == null) return false;
@@ -84,92 +76,72 @@ public final class Whitelist {
         } catch (Throwable t) {
             profileId = null;
         }
-        return profileId == null ? null : profileId.toString().replace("-", "").toLowerCase();
+        return profileId == null ? null : profileId.toString().replace("-", "").toLowerCase(Locale.ROOT);
     }
 
-    private static synchronized void scheduleProactiveRefresh(long expiresAt) {
+    private static synchronized void scheduleRefresh(String uuid, long delayMs, long backoffMs) {
         if (refreshTask != null) refreshTask.cancel(false);
-        long delay = Math.max(1000L, expiresAt - System.currentTimeMillis() - REFRESH_LEAD_MS);
-        final String uuid = currentUuid();
-        if (uuid == null) return;
-        refreshTask = Background.SCHEDULER.schedule(
-            () -> doRemoteCheck(uuid), delay, TimeUnit.MILLISECONDS);
+        refreshTask = Background.SCHEDULER.schedule(() -> {
+            if (!doRemoteCheck(uuid)) {
+                scheduleRefresh(uuid, backoffMs, Math.min(backoffMs * 2, MAX_BACKOFF_MS));
+            }
+        }, delayMs, TimeUnit.MILLISECONDS);
     }
 
-    private static void doRemoteCheck(String uuid) {
+    private static boolean doRemoteCheck(String uuid) {
         try {
-            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-            String body = "{\"uuid\":\"" + uuid + "\"}";
+            User user = Minecraft.getInstance().getUser();
+            JsonObject body = new JsonObject();
+            body.addProperty("uuid", uuid);
+            try {
+                body.add("proof", SessionProof.prove(uuid, user.getAccessToken(), "check"));
+            } catch (SessionProof.ProofException ignored) {
+            }
             HttpRequest req = HttpRequest.newBuilder(URI.create(AUTH_URL))
                     .timeout(Duration.ofSeconds(8))
                     .header("content-type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
                     .build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (resp.statusCode() != 200) return;
+            HttpResponse<String> resp = Http.CLIENT.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() != 200) return false;
             Decision d = parse(resp.body());
-            if (d == null) return;
-            if (!d.uuid.equalsIgnoreCase(uuid)) return;
-            if (!verify(d)) return;
-            state.set(d.allowed);
-            devState.set(d.dev);
+            if (d == null) return false;
+            if (!d.uuid().equalsIgnoreCase(uuid)) return false;
+            if (!verify(d)) return false;
+            state.set(d.allowed());
+            devState.set(d.dev());
             tokenJson.set(resp.body());
-            scheduleProactiveRefresh(d.expiresAt);
+            long delay = Math.max(MIN_REFRESH_MS, d.expiresAt() - System.currentTimeMillis() - REFRESH_LEAD_MS);
+            scheduleRefresh(uuid, delay, MIN_REFRESH_MS);
+            return true;
         } catch (Throwable ignored) {
-        }
-    }
-
-    private static boolean verify(Decision d) {
-        try {
-            byte[] raw = Base64.getDecoder().decode(PUBLIC_KEY_B64);
-            byte[] spki = new byte[SPKI_PREFIX.length + raw.length];
-            System.arraycopy(SPKI_PREFIX, 0, spki, 0, SPKI_PREFIX.length);
-            System.arraycopy(raw, 0, spki, SPKI_PREFIX.length, raw.length);
-            PublicKey pub = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
-            Signature sig = Signature.getInstance("Ed25519");
-            sig.initVerify(pub);
-            String payload = d.uuid + "|" + d.allowed + "|" + d.dev + "|" + d.issuedAt + "|" + d.expiresAt;
-            sig.update(payload.getBytes(StandardCharsets.UTF_8));
-            return sig.verify(Base64.getDecoder().decode(d.signature));
-        } catch (Throwable t) {
             return false;
         }
     }
 
-    private static final Pattern P_UUID    = Pattern.compile("\"uuid\"\\s*:\\s*\"([^\"]+)\"");
-    private static final Pattern P_ALLOWED = Pattern.compile("\"allowed\"\\s*:\\s*(true|false)");
-    private static final Pattern P_DEV     = Pattern.compile("\"dev\"\\s*:\\s*(true|false)");
-    private static final Pattern P_ISSUED  = Pattern.compile("\"issuedAt\"\\s*:\\s*(\\d+)");
-    private static final Pattern P_EXPIRES = Pattern.compile("\"expiresAt\"\\s*:\\s*(\\d+)");
-    private static final Pattern P_SIG     = Pattern.compile("\"signature\"\\s*:\\s*\"([^\"]+)\"");
+    private static boolean verify(Decision d) {
+        String payload = d.uuid() + "|" + d.allowed() + "|" + d.dev() + "|" + d.issuedAt() + "|" + d.expiresAt();
+        return CoreLoader.verifySignature(payload, d.signature());
+    }
 
     private static Decision parse(String json) {
         try {
-            Matcher u = P_UUID.matcher(json);    if (!u.find()) return null;
-            Matcher a = P_ALLOWED.matcher(json); if (!a.find()) return null;
-            Matcher dv = P_DEV.matcher(json);    if (!dv.find()) return null;
-            Matcher i = P_ISSUED.matcher(json);  if (!i.find()) return null;
-            Matcher e = P_EXPIRES.matcher(json); if (!e.find()) return null;
-            Matcher s = P_SIG.matcher(json);     if (!s.find()) return null;
-            Decision d = new Decision();
-            d.uuid      = u.group(1);
-            d.allowed   = Boolean.parseBoolean(a.group(1));
-            d.dev       = Boolean.parseBoolean(dv.group(1));
-            d.issuedAt  = Long.parseLong(i.group(1));
-            d.expiresAt = Long.parseLong(e.group(1));
-            d.signature = s.group(1);
-            return d;
+            JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+            if (!o.has("uuid") || !o.has("allowed") || !o.has("dev")
+                    || !o.has("issuedAt") || !o.has("expiresAt") || !o.has("signature")) {
+                return null;
+            }
+            return new Decision(o.get("uuid").getAsString(),
+                    o.get("allowed").getAsBoolean(),
+                    o.get("dev").getAsBoolean(),
+                    o.get("issuedAt").getAsLong(),
+                    o.get("expiresAt").getAsLong(),
+                    o.get("signature").getAsString());
         } catch (Throwable t) {
             return null;
         }
     }
 
-    private static final class Decision {
-        String uuid;
-        boolean allowed;
-        boolean dev;
-        long issuedAt;
-        long expiresAt;
-        String signature;
-    }
+    private record Decision(String uuid, boolean allowed, boolean dev,
+                           long issuedAt, long expiresAt, String signature) {}
 }

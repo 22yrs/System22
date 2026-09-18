@@ -1,0 +1,108 @@
+package com.system22.feature.dungeon;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.util.ChatUtil;
+import com.system22.util.ColorUtil;
+import com.system22.util.CosmeticName;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+
+public final class ClassMessage {
+
+    public static final int LIMIT = 240;
+
+    private static final int MAX_SEND = 256;
+
+    private static final String PARTY_PREFIX = "pc ";
+
+    private static final Map<String, String> TAGS = Map.of(
+            "healer",  "Healer",
+            "mage",    "Mage",
+            "berserk", "Berserk",
+            "bers",    "Berserk",
+            "archer",  "Archer",
+            "tank",    "Tank");
+
+    private static boolean held;
+
+    private ClassMessage() {}
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!DataStore.settings.classMessage) {
+                held = false;
+                return;
+            }
+            int key = DataStore.settings.classMessageKey;
+            if (key == GLFW.GLFW_KEY_UNKNOWN || mc.screen != null || mc.player == null) {
+                held = false;
+                return;
+            }
+            boolean down = InputConstants.isKeyDown(mc.getWindow(), key);
+            if (down && !held) send(mc);
+            held = down;
+        });
+    }
+
+    private static void send(Minecraft mc) {
+        if (!DataStore.settings.classMessage) return;
+        String text = DataStore.settings.classMessageText;
+        if (text == null || text.isBlank()) return;
+        if (!DungeonState.isInDungeon()) return;
+
+        String out = expand(text, classNames(mc));
+        if (out == null) return;
+        int budget = MAX_SEND - PARTY_PREFIX.length();
+        if (out.length() > budget) out = out.substring(0, budget);
+        ChatUtil.partyChat(out);
+    }
+
+    private static String expand(String text, Map<String, String> byClass) {
+        StringBuilder out = new StringBuilder(text.length() + 32);
+        int i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '<') {
+                int end = text.indexOf('>', i + 1);
+                if (end > i) {
+                    String cls = TAGS.get(text.substring(i + 1, end).toLowerCase(Locale.ROOT));
+                    if (cls != null) {
+                        String name = byClass.get(cls);
+                        if (name == null) return null;
+                        out.append(name);
+                        i = end + 1;
+                        continue;
+                    }
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    private static Map<String, String> classNames(Minecraft mc) {
+        Map<String, String> byClass = new HashMap<>(6);
+        ClientPacketListener conn = mc.getConnection();
+        if (conn == null) return byClass;
+        for (PlayerInfo info : conn.getOnlinePlayers()) {
+            Component disp = CosmeticName.rawTabName(info);
+            if (disp == null) continue;
+            Matcher m = DungeonState.TABLIST.matcher(ColorUtil.stripColors(disp.getString()));
+            if (!m.find()) continue;
+            byClass.putIfAbsent(m.group(3), m.group(2));
+        }
+        return byClass;
+    }
+}

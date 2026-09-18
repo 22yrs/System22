@@ -2,17 +2,17 @@ package com.system22.feature.general;
 
 import com.system22.data.DataStore;
 import com.system22.util.GuiUtil;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import com.system22.util.SoundUtil;
+import com.system22.util.Warn;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.Optional;
@@ -34,23 +34,10 @@ public class PetSwapTitle {
     private static String lastTriggerPlain = null;
     private static long   lastTriggerMs    = 0L;
 
-    public static final String[] SOUND_OPTIONS = {
-        "minecraft:block.note_block.bit",
-        "minecraft:block.note_block.pling",
-        "minecraft:block.note_block.bell",
-        "minecraft:block.note_block.chime",
-        "minecraft:entity.experience_orb.pickup",
-        "minecraft:entity.player.levelup"
-    };
-
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pet_swap_title"), (g, delta) -> {
             if (!DataStore.settings.petSwapTitle) return;
             Minecraft mc = Minecraft.getInstance();
-            if (DataStore.petSwapX < 0)
-                DataStore.petSwapX = mc.getWindow().getGuiScaledWidth() / 2f;
-            if (DataStore.petSwapY < 0)
-                DataStore.petSwapY = mc.getWindow().getGuiScaledHeight() / 3f;
             if (mc.options.hideGui || currentName == null) return;
 
             long now = System.currentTimeMillis();
@@ -85,7 +72,9 @@ public class PetSwapTitle {
             try {
                 int c = extractColor(message, petName);
                 if (c != 0) color = c;
-            } catch (Throwable ignored) {  }
+            } catch (Throwable t) {
+                Warn.once("PetSwapTitle.extractColor", t);
+            }
         }
 
         currentName  = petName;
@@ -102,57 +91,42 @@ public class PetSwapTitle {
     }
 
     private static int extractColor(Component root, String petName) {
-        StringBuilder legacy = new StringBuilder();
+        StringBuilder plain = new StringBuilder();
+        int[] colors = new int[root.getString().length()];
         root.visit((style, text) -> {
-            TextColor c = style.getColor();
-            if (c != null) {
-                char code = legacyCode(c.getValue() & 0xFFFFFF);
-                if (code != 0) legacy.append('§').append(code);
+            TextColor base = style.getColor();
+            int baseColor = base == null ? 0 : 0xFF000000 | base.getValue();
+            int color = baseColor;
+            for (int i = 0; i < text.length(); i++) {
+                char ch = text.charAt(i);
+                if (ch == '§' && i + 1 < text.length()) {
+                    ChatFormatting f = ChatFormatting.getByCode(text.charAt(++i));
+                    if (f == ChatFormatting.RESET) color = baseColor;
+                    else if (f != null && f.getColor() != null) color = 0xFF000000 | f.getColor();
+                    continue;
+                }
+                colors[plain.length()] = color;
+                plain.append(ch);
             }
-            if (text != null) legacy.append(text);
             return Optional.empty();
         }, Style.EMPTY);
 
-        String s = legacy.toString();
-        int idx = s.indexOf(petName);
+        int idx = plain.indexOf(petName);
         if (idx < 0) {
             String core = petName.replaceAll("[^A-Za-z0-9 ]", "").trim();
-            if (!core.isEmpty()) idx = s.indexOf(core);
+            if (!core.isEmpty()) idx = plain.indexOf(core);
         }
-        if (idx < 0) return 0;
-        for (int i = idx - 2; i >= 0; i--) {
-            if (s.charAt(i) == '§') return argbFromCode(s.charAt(i + 1));
-        }
+        for (int i = idx; i >= 0; i--) if (colors[i] != 0) return colors[i];
         return 0;
     }
 
-    private static char legacyCode(int rgb) {
-        return switch (rgb) {
-            case 0x000000 -> '0'; case 0x0000AA -> '1'; case 0x00AA00 -> '2'; case 0x00AAAA -> '3';
-            case 0xAA0000 -> '4'; case 0xAA00AA -> '5'; case 0xFFAA00 -> '6'; case 0xAAAAAA -> '7';
-            case 0x555555 -> '8'; case 0x5555FF -> '9'; case 0x55FF55 -> 'a'; case 0x55FFFF -> 'b';
-            case 0xFF5555 -> 'c'; case 0xFF55FF -> 'd'; case 0xFFFF55 -> 'e'; case 0xFFFFFF -> 'f';
-            default -> 0;
-        };
-    }
-
-    private static int argbFromCode(char code) {
-        return switch (Character.toLowerCase(code)) {
-            case '0' -> 0xFF000000; case '1' -> 0xFF0000AA; case '2' -> 0xFF00AA00; case '3' -> 0xFF00AAAA;
-            case '4' -> 0xFFAA0000; case '5' -> 0xFFAA00AA; case '6' -> 0xFFFFAA00; case '7' -> 0xFFAAAAAA;
-            case '8' -> 0xFF555555; case '9' -> 0xFF5555FF; case 'a' -> 0xFF55FF55; case 'b' -> 0xFF55FFFF;
-            case 'c' -> 0xFFFF5555; case 'd' -> 0xFFFF55FF; case 'e' -> 0xFFFFFF55; case 'f' -> 0xFFFFFFFF;
-            default -> 0;
-        };
-    }
-
-    public static void renderForEdit(GuiGraphics g, Minecraft mc) {
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         String preview = currentName != null ? currentName : "Golden Dragon";
         int    color   = currentName != null ? currentColor : 0xFFFFAA00;
         renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapScale, preview, color, 1f);
     }
 
-    private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale,
+    private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale,
                                   String name, int color, float alpha) {
         int argb = ((int) (alpha * 255f) << 24) | (color & 0x00FFFFFF);
         GuiUtil.drawScaled(g, mc, name, x, y, scale, argb, true);
@@ -171,21 +145,7 @@ public class PetSwapTitle {
     }
 
     public static void playConfiguredSound() {
-        Minecraft mc = Minecraft.getInstance();
-        SoundEvent sound = resolveSound(DataStore.settings.petSwapTitleSoundId);
-        if (sound == null) sound = SoundEvents.NOTE_BLOCK_BIT.value();
-        float vol   = Math.max(0f, Math.min(1f, DataStore.settings.petSwapTitleVolume));
-        float pitch = Math.max(0.5f, Math.min(2.0f, DataStore.settings.petSwapTitlePitch));
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, vol));
-    }
-
-    private static SoundEvent resolveSound(String id) {
-        try {
-            Identifier loc = Identifier.tryParse(id);
-            if (loc == null) return null;
-            return BuiltInRegistries.SOUND_EVENT.getOptional(loc).orElse(null);
-        } catch (Throwable t) {
-            return null;
-        }
+        SoundUtil.play(DataStore.settings.petSwapTitleSoundId, DataStore.settings.petSwapTitleVolume,
+                DataStore.settings.petSwapTitlePitch, SoundEvents.NOTE_BLOCK_BIT.value());
     }
 }

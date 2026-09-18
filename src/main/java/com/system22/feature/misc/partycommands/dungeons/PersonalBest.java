@@ -47,21 +47,13 @@ public class PersonalBest {
     }
 
     private static void handlePb(String ign, String floorArg, String replyTarget) {
-        final String dng, fl, lbl;
-        if (floorArg == null) {
-            dng = "master_catacombs"; fl = "7"; lbl = "M7";
-        } else {
-            String f = floorArg.toLowerCase();
-            if      (f.equals("e") || f.equals("entrance")) { dng = "catacombs";        fl = "0"; lbl = "Entrance";  }
-            else if (f.length() == 2 && f.charAt(0) == 'f') { dng = "catacombs";        fl = String.valueOf(f.charAt(1)); lbl = "F" + fl; }
-            else if (f.length() == 2 && f.charAt(0) == 'm') { dng = "master_catacombs"; fl = String.valueOf(f.charAt(1)); lbl = "M" + fl; }
-            else { ChatUtil.msg("§cInvalid floor — use e/entrance, f1–f7, or m1–m7"); return; }
-        }
+        PartyUtil.FloorRef ref = PartyUtil.floorRef(floorArg);
+        if (ref == null) { ChatUtil.msg("§cInvalid floor — use e/entrance, f1–f7, or m1–m7"); return; }
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
-            long[] pb = PartyUtil.extractPb(member, dng, fl);
+            long[] pb = PartyUtil.extractPb(member, ref.dungeon(), ref.tier());
             String out = pb[0] < 0
-                ? ign + " has no " + lbl + " PB"
-                : ign + " has a " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " " + lbl + " PB";
+                ? ign + " has no " + ref.label() + " PB"
+                : ign + " has a " + PartyUtil.formatTime(pb[0]) + PartyUtil.tierSuffix(pb[1]) + " " + ref.label() + " PB";
             PartyUtil.sendDelayed("pc " + out, replyTarget);
         });
     }

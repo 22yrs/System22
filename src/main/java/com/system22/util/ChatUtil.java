@@ -2,13 +2,17 @@ package com.system22.util;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 public class ChatUtil {
 
     private static final String PREFIX = "§f22 §b> §r";
 
+    private static final Pattern LINE_SPLIT = Pattern.compile("\\R");
     private static final Pattern COLOR_STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
 
     public static String stripColor(String s) {
@@ -20,7 +24,45 @@ public class ChatUtil {
         Minecraft mc = Minecraft.getInstance();
         Component line = Component.literal(PREFIX + message);
         if (mc.player != null) {
-            mc.player.displayClientMessage(line, false);
+            mc.player.sendSystemMessage(line);
         }
+    }
+
+    public static void raw(String message) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.sendSystemMessage(Component.literal(message));
+        }
+    }
+
+    public static String prefix() {
+        return PREFIX;
+    }
+
+    public static void sendCommandLater(String command, long delayMs) {
+        Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
+            var conn = Minecraft.getInstance().getConnection();
+            if (conn != null) conn.sendCommand(command);
+        }), delayMs, TimeUnit.MILLISECONDS);
+    }
+
+    public static void partyChat(String message) {
+        if (message == null) return;
+        long delayMs = ThreadLocalRandom.current().nextLong(50, 251);
+        for (String line : LINE_SPLIT.split(message)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) continue;
+            sendCommandLater("pc " + trimmed, delayMs);
+            delayMs += ThreadLocalRandom.current().nextLong(120, 261);
+        }
+    }
+
+    public static void msgHover(String message, String hoverText) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        Component hover = Component.literal(hoverText);
+        Component line = Component.literal(PREFIX + message)
+                .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(hover)));
+        mc.player.sendSystemMessage(line);
     }
 }

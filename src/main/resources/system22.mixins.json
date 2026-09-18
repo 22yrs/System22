@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.system22.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["ActionbarMixin", "DungeonBreakerMixin", "FontMixin", "GuiTitleMixin", "HideAbsorptionMixin", "HideXpBarMixin", "ItemStackMixin", "KeyMappingAccessor", "MinecraftAccessor", "PlayerDestroySpeedMixin", "PlayerInfoMixin", "ServerTickMixin", "RenderSectionRegionMixin", "SodiumLevelSliceMixin", "TitleScreenMixin", "SystemChatPacketMixin"],
+  "compatibilityLevel": "JAVA_25",
+  "client": ["DungeonBreakerMixin", "FontMixin", "GuiMixin", "HideXpBarMixin", "ItemStackMixin", "MapStateAccessor", "PlayerInfoMixin", "PlayerTabOverlayMixin", "ServerTickMixin", "RenderSectionRegionMixin", "SodiumLevelSliceMixin", "TitleScreenMixin", "MapDataPacketMixin", "SecretPacketMixin", "SecretInteractMixin", "ChatEmoteFocusedMixin", "ChatEmoteBackgroundMixin", "ChatPeekGuiMixin", "ChatPeekHeightMixin", "ChatPeekScrollMixin", "ChatStackMixin", "MouseLockMixin", "CommandSendMixin","BlazeNoRenderMixin", "ContainerPacketMixin"],
   "injectors": { "defaultRequire": 1 }
 }

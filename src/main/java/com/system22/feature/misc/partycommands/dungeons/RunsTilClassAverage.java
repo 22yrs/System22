@@ -2,59 +2,43 @@ package com.system22.feature.misc.partycommands.dungeons;
 
 import com.system22.feature.misc.partycommands.PartyUtil;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class RunsTilClassAverage {
 
     private static final Pattern RTCA_CMD = Pattern.compile(
-        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD + "(?i)rtca(?:\\s+(\\S+)(?:\\s+(\\S+))?)?$");
+        PartyUtil.PARTY_PFX + PartyUtil.SENDER + ": " + PartyUtil.CMD +
+        "(?i)rtca(?:\\s+(\\S+)(?:\\s+(\\S+)(?:\\s+(\\S+))?)?)?$");
 
     public static boolean tryHandle(String text, String replyTarget) {
         Matcher rt = RTCA_CMD.matcher(text);
         if (!rt.matches()) return false;
 
-        String sender = rt.group(1);
-        String arg2   = rt.group(2);
-        String arg3   = rt.group(3);
-
-        String ign; int targetCa;
-        if (arg2 == null) {
-            ign = sender; targetCa = 50;
-        } else if (arg3 != null) {
-            Integer n2 = tryParseInt(arg2), n3 = tryParseInt(arg3);
-            if      (n2 == null && n3 != null) { ign = arg2; targetCa = n3; }
-            else if (n2 != null && n3 == null) { ign = arg3; targetCa = n2; }
-            else return true;
-        } else {
-            try { targetCa = Integer.parseInt(arg2); ign = sender; }
-            catch (NumberFormatException e) { ign = arg2; targetCa = 50; }
-        }
-
+        PartyUtil.TargetArgs a = PartyUtil.parseTargetArgs(rt.group(1), rt.group(2), rt.group(3), rt.group(4));
+        int targetCa = a.level() == null ? 50 : a.level();
         if (targetCa > 1000) return true;
 
-        handleRtca(ign, targetCa, replyTarget);
+        int floorIdx = a.floorIdx() < 0 ? PartyUtil.M7_IDX : a.floorIdx();
+        if (!PartyUtil.hasTrackedXp(floorIdx, "Active")) return true;
+
+        handleRtca(a.ign(), targetCa, floorIdx, replyTarget);
         return true;
     }
 
-    private static Integer tryParseInt(String s) {
-        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
-    }
-
-    private static void handleRtca(String ign, int targetCa, String replyTarget) {
+    private static void handleRtca(String ign, int targetCa, int floorIdx, String replyTarget) {
         final int ca = Math.max(0, targetCa);
+        final double activeXp  = PartyUtil.activeClassXpPerRun(floorIdx);
+        final double passiveXp = PartyUtil.passiveClassXpPerRun(floorIdx);
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             double targetXp = PartyUtil.classLevelToXp(ca);
 
+            double diffXp    = activeXp - passiveXp;
+
             double[] deficits = new double[PartyUtil.CLASS_KEYS.length];
             for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) {
-                double classXp = 0;
-                try {
-                    classXp = member.getAsJsonObject("dungeons")
-                        .getAsJsonObject("player_classes")
-                        .getAsJsonObject(PartyUtil.CLASS_KEYS[i])
-                        .get("experience").getAsDouble();
-                } catch (Exception ignored) {}
+                double classXp = PartyUtil.classXp(member, PartyUtil.CLASS_KEYS[i]);
                 deficits[i] = Math.max(0, targetXp - classXp);
             }
 
@@ -66,10 +50,10 @@ public class RunsTilClassAverage {
                 double sumDef = 0; int k = 0;
                 for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) if (active[i]) { sumDef += deficits[i]; k++; }
                 if (k == 0) { T = 0; break; }
-                T = sumDef / (PartyUtil.CLASS_XP_DIFF + k * (double) PartyUtil.PASSIVE_CLASS_XP);
+                T = sumDef / (diffXp + k * passiveXp);
                 boolean changed = false;
                 for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) {
-                    if (active[i] && deficits[i] <= PartyUtil.PASSIVE_CLASS_XP * T) {
+                    if (active[i] && deficits[i] <= passiveXp * T) {
                         active[i] = false; changed = true;
                     }
                 }
@@ -80,18 +64,18 @@ public class RunsTilClassAverage {
             StringBuilder parts = new StringBuilder();
             for (int i = 0; i < PartyUtil.CLASS_KEYS.length; i++) {
                 if (!active[i]) continue;
-                long n = (long) Math.ceil((deficits[i] - PartyUtil.PASSIVE_CLASS_XP * T) / PartyUtil.CLASS_XP_DIFF);
+                long n = (long) Math.ceil((deficits[i] - passiveXp * T) / diffXp);
                 totalRuns += n;
                 if (parts.length() > 0) parts.append(" | ");
-                parts.append(PartyUtil.CLASS_NAMES[i]).append(' ').append(String.format("%,d", n));
+                parts.append(PartyUtil.CLASS_NAMES[i]).append(' ').append(String.format(Locale.US, "%,d", n));
             }
 
             if (totalRuns == 0) {
                 PartyUtil.sendDelayed("pc " + ign + " has Class Average " + ca, replyTarget);
                 return;
             }
-            PartyUtil.sendDelayed("pc " + ign + " is " + String.format("%,d", totalRuns) + " M7 away from CA " + ca
-                + " (" + parts + ")", replyTarget);
+            PartyUtil.sendDelayed("pc " + ign + " is " + String.format(Locale.US, "%,d", totalRuns)
+                + " " + PartyUtil.floorLabel(floorIdx) + " runs away from CA " + ca + " (" + parts + ")", replyTarget);
         });
     }
 }

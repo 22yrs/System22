@@ -3,15 +3,16 @@ package com.system22.feature.dungeon.puzzles;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.GuiUtil;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public class SimonSaysProgressDisplay {
 
-    @SuppressWarnings("deprecation")
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "simon_says_progress"), (g, delta) -> {
             if (!DataStore.settings.simonSaysProgress) return;
             if (!TerminalSplits.isInPhase1()) return;
             if (SimonSaysTracker.isPlayerInSSRange()) return;
@@ -40,7 +41,7 @@ public class SimonSaysProgressDisplay {
         });
     }
 
-    public static void renderForEdit(GuiGraphics g, Minecraft mc) {
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         renderAt(g, mc, formatProgress(3),
             DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
             DataStore.settings.ssProgressProgressColor);
@@ -50,10 +51,19 @@ public class SimonSaysProgressDisplay {
         return mc.font.width(formatProgress(3));
     }
 
+    private static String progressCache = "";
+    private static String progressTemplate;
+    private static int progressNumber = Integer.MIN_VALUE;
+
     private static String formatProgress(int n) {
         String t = DataStore.settings.ssProgressProgressText;
         if (t == null || t.isEmpty()) t = "SS at (n)/5";
-        return t.replace("(n)", Integer.toString(n));
+        if (n != progressNumber || !t.equals(progressTemplate)) {
+            progressNumber = n;
+            progressTemplate = t;
+            progressCache = t.replace("(n)", Integer.toString(n));
+        }
+        return progressCache;
     }
 
     private static String formatCompleted() {
@@ -66,7 +76,7 @@ public class SimonSaysProgressDisplay {
         return (t == null || t.isEmpty()) ? "SS RESET!" : t;
     }
 
-    private static void renderAt(GuiGraphics g, Minecraft mc, String text, float x, float y, float scale, int color) {
+    private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale, int color) {
         GuiUtil.drawScaled(g, mc, text, x, y, scale, color, true);
     }
 }

@@ -1,32 +1,30 @@
 package com.system22.feature.dungeon.splits;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dev.P3Sim;
+import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class TerminalTracker {
 
     public  static boolean inGoldorPhase = false;
-    private static int     phase         = 0;
     private static int     curProgress   = 0;
     private static int     maxProgress   = 7;
-    private static boolean awaitingGate  = false;
     private static String  displayText   = "";
     private static boolean active        = false;
     private static long    phaseDoneAt   = -1L;
 
-    public static boolean isInGoldorPhase() {
-        return inGoldorPhase;
-    }
-
-    @SuppressWarnings("deprecation")
     public static void register() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_tracker"), (g, delta) -> {
             if (!DataStore.settings.terminalTracker) return;
             if (!active) return;
             if (phaseDoneAt > 0 && System.currentTimeMillis() - phaseDoneAt > 3000) {
@@ -36,27 +34,28 @@ public class TerminalTracker {
             }
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
+            renderAt(g, mc, displayText, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
         });
     }
 
-    public static void renderForEdit(GuiGraphics g, Minecraft mc) {
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         String preview = displayText.isEmpty()
                 ? formatLabel("Terminal", 5, 7)
                 : displayText;
-        String saved = displayText;
-        displayText = preview;
-        renderAt(g, mc, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
-        displayText = saved;
+        renderAt(g, mc, preview, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
     }
 
-    private static void renderAt(GuiGraphics g, Minecraft mc, float x, float y, float scale) {
-        if (displayText.isEmpty()) return;
-        GuiUtil.drawScaled(g, mc, displayText, x, y, scale, 0xFFFFFFFF, true);
+    private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale) {
+        if (text.isEmpty()) return;
+        GuiUtil.drawScaled(g, mc, text, x, y, scale, 0xFFFFFFFF, true);
     }
 
-    public static void onChatMessage(String msg) {
-        if (msg.contains("[BOSS] Storm: I should have known that I stood no chance")) {
+    public static void onChatMessage(String raw) {
+        if (!DataStore.settings.terminalTracker) return;
+        if (!inGoldorPhase && raw.indexOf("[BOSS]") < 0 && raw.indexOf("entrance") < 0) return;
+        String msg = ColorUtil.stripColors(raw);
+        if (msg.contains("[BOSS] Storm: I should have known that I stood no chance")
+         || (msg.contains(TerminalSplits.GOLDOR_LINE) && P3Sim.isActive())) {
             inGoldorPhase = true;
             resetState();
             return;
@@ -76,11 +75,12 @@ public class TerminalTracker {
         handleProgressLine(msg);
     }
 
-    public static void onSubtitle(String text) {
+    public static void onSubtitle(String raw) {
+        if (!DataStore.settings.terminalTracker) return;
         if (!inGoldorPhase) return;
+        String text = ColorUtil.stripColors(raw);
         if (text.contains("The gate will open in")) {
             if (curProgress >= maxProgress) {
-                awaitingGate = true;
                 displayText  = labelColor("Break Gate") + "Break Gate";
                 active       = true;
                 phaseDoneAt  = -1L;
@@ -88,7 +88,6 @@ public class TerminalTracker {
             return;
         }
         if (text.contains("The gate has been destroyed")) {
-            awaitingGate = false;
             if (curProgress >= maxProgress) {
                 displayText = "\u00a7a\u00a7lPhase Done!";
                 phaseDoneAt = System.currentTimeMillis();
@@ -107,86 +106,47 @@ public class TerminalTracker {
 
     public static void onWorldLoad() {
         inGoldorPhase = false;
-        phase         = 0;
         curProgress   = 0;
         maxProgress   = 7;
-        awaitingGate  = false;
         active        = false;
         displayText   = "";
         phaseDoneAt   = -1L;
     }
 
     private static void resetState() {
-        phase        = 0;
         curProgress  = 0;
         maxProgress  = 7;
-        awaitingGate = false;
         active       = false;
         displayText  = "";
         phaseDoneAt  = -1L;
     }
 
+    private static final Pattern[] PROGRESS_PATS  = { TerminalPatterns.TERMINAL_PAT, TerminalPatterns.DEVICE_PAT, TerminalPatterns.LEVER_PAT };
+    private static final String[]  PROGRESS_LABELS = { "Terminal", "Device", "Lever" };
+
     private static void handleProgressLine(String text) {
-        Matcher m;
-
-        m = TerminalPatterns.TERMINAL_PAT.matcher(text);
-        if (m.find()) {
+        for (int i = 0; i < PROGRESS_PATS.length; i++) {
+            Matcher m = PROGRESS_PATS[i].matcher(text);
+            if (!m.find()) continue;
             int cur = Integer.parseInt(m.group(1));
             int max = Integer.parseInt(m.group(2));
             curProgress  = cur;
             maxProgress  = max;
-            awaitingGate = false;
             if (cur >= max) {
                 displayText = "\u00a7a\u00a7lPhase Done!";
                 phaseDoneAt = System.currentTimeMillis();
                 playPling();
             } else {
-                displayText = formatLabel("Terminal", cur, max);
+                displayText = formatLabel(PROGRESS_LABELS[i], cur, max);
                 phaseDoneAt = -1L;
             }
             active = true;
             return;
-        }
-
-        m = TerminalPatterns.DEVICE_PAT.matcher(text);
-        if (m.find()) {
-            int cur = Integer.parseInt(m.group(1));
-            int max = Integer.parseInt(m.group(2));
-            curProgress  = cur;
-            maxProgress  = max;
-            awaitingGate = false;
-            if (cur >= max) {
-                displayText = "\u00a7a\u00a7lPhase Done!";
-                phaseDoneAt = System.currentTimeMillis();
-                playPling();
-            } else {
-                displayText = formatLabel("Device", cur, max);
-                phaseDoneAt = -1L;
-            }
-            active = true;
-            return;
-        }
-
-        m = TerminalPatterns.LEVER_PAT.matcher(text);
-        if (m.find()) {
-            int cur = Integer.parseInt(m.group(1));
-            int max = Integer.parseInt(m.group(2));
-            curProgress  = cur;
-            maxProgress  = max;
-            awaitingGate = false;
-            if (cur >= max) {
-                displayText = "\u00a7a\u00a7lPhase Done!";
-                phaseDoneAt = System.currentTimeMillis();
-                playPling();
-            } else {
-                displayText = formatLabel("Lever", cur, max);
-                phaseDoneAt = -1L;
-            }
-            active = true;
         }
     }
 
     private static void playPling() {
+        if (!DataStore.settings.terminalTracker) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 2.0f);

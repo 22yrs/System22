@@ -1,12 +1,13 @@
 package com.system22.feature.misc.partycommands;
 
+import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -44,21 +45,31 @@ public final class PartyTracker {
         Pattern.compile("^You are not currently in a party\\.$")
     };
 
-    private static final List<String> MEMBERS = Collections.synchronizedList(new ArrayList<>());
-    private static volatile String partyLeader = null;
-    private static volatile boolean seededThisSession = false;
+    private static final List<String> MEMBERS = new ArrayList<>();
+    private static String partyLeader = null;
+    private static boolean seededThisSession = false;
     private static long lastQueryMs = 0L;
 
     private PartyTracker() {}
 
     public static void onWorldLoad() {
-        if (seededThisSession) return;
+        if (seededThisSession || !rosterNeeded()) return;
         seededThisSession = true;
         queryPartyListMs(ThreadLocalRandom.current().nextLong(1250, 1751));
     }
 
+    private static boolean rosterNeeded() {
+        var s = DataStore.settings;
+        return s.autoKick || s.chatCommands || (s.partyFinderJoinSound && s.partyFinderFullPartySound);
+    }
+
+    public static String partyFinderJoiner(String plain) {
+        Matcher m = PF_DUNGEON.matcher(plain);
+        return m.find() ? m.group(1) : null;
+    }
+
     public static void onDisconnect() {
-        synchronized (MEMBERS) { MEMBERS.clear(); }
+        MEMBERS.clear();
         partyLeader = null;
         seededThisSession = false;
     }
@@ -81,6 +92,12 @@ public final class PartyTracker {
     }
 
     public static void onChatMessage(String raw) {
+        if (!rosterNeeded()) return;
+        if (!seededThisSession) {
+            seededThisSession = true;
+            queryPartyListMs(ThreadLocalRandom.current().nextLong(1250, 1751));
+        }
+        if (raw.indexOf("arty") < 0 && raw.indexOf("Kicked") < 0) return;
         String msg = ChatUtil.stripColor(raw);
         Matcher m;
 
@@ -132,7 +149,8 @@ public final class PartyTracker {
             }
             return;
         }
-        if ((m = PF_DUNGEON.matcher(msg)).find()) { addMember(m.group(1)); return; }
+        String joiner = partyFinderJoiner(msg);
+        if (joiner != null) { addMember(joiner); return; }
         if ((m = PF_KUUDRA.matcher(msg)).find())  { addMember(m.group(1)); return; }
 
         for (Pattern p : DISBAND) {
@@ -161,22 +179,18 @@ public final class PartyTracker {
 
     private static void addMember(String name) {
         if (name == null) return;
-        synchronized (MEMBERS) {
-            for (String existing : MEMBERS) if (existing.equalsIgnoreCase(name)) return;
-            MEMBERS.add(name);
-        }
+        for (String existing : MEMBERS) if (existing.equalsIgnoreCase(name)) return;
+        MEMBERS.add(name);
     }
 
     private static void removeMember(String name) {
         if (name == null) return;
-        synchronized (MEMBERS) {
-            MEMBERS.removeIf(n -> n.equalsIgnoreCase(name));
-            if (MEMBERS.isEmpty()) partyLeader = null;
-        }
+        MEMBERS.removeIf(n -> n.equalsIgnoreCase(name));
+        if (MEMBERS.isEmpty()) partyLeader = null;
     }
 
     private static void disband() {
-        synchronized (MEMBERS) { MEMBERS.clear(); }
+        MEMBERS.clear();
         partyLeader = null;
     }
 
@@ -185,31 +199,23 @@ public final class PartyTracker {
         return self != null && partyLeader != null && partyLeader.equalsIgnoreCase(self);
     }
 
+    public static int size() {
+        return MEMBERS.size();
+    }
+
     public static String getLeader() {
         return partyLeader;
     }
 
-    public static String findMember(String partial) {
-        if (partial == null) return null;
-        synchronized (MEMBERS) {
-            for (String n : MEMBERS) if (n.equalsIgnoreCase(partial)) return n;
-            for (String n : MEMBERS) if (n.toLowerCase().contains(partial.toLowerCase())) return n;
-        }
-        return partial;
-    }
-
-    /** All members matching the partial. Exact name match wins outright (returns just that one). */
     public static List<String> findMembers(String partial) {
         List<String> out = new ArrayList<>();
         if (partial == null) return out;
-        synchronized (MEMBERS) {
-            for (String n : MEMBERS) if (n.equalsIgnoreCase(partial)) { out.add(n); return out; }
-            for (String n : MEMBERS) if (n.toLowerCase().contains(partial.toLowerCase())) out.add(n);
-        }
+        for (String n : MEMBERS) if (n.equalsIgnoreCase(partial)) { out.add(n); return out; }
+        for (String n : MEMBERS) if (n.toLowerCase(Locale.ROOT).contains(partial.toLowerCase(Locale.ROOT))) out.add(n);
         return out;
     }
 
-    private static String selfName() {
+    static String selfName() {
         var mc = Minecraft.getInstance();
         if (mc.player != null) return mc.player.getName().getString();
         if (mc.getUser() != null) return mc.getUser().getName();

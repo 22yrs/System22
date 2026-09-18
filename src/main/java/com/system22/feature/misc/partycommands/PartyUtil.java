@@ -6,14 +6,18 @@ import com.system22.auth.Whitelist;
 import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.Http;
+import com.system22.util.Warn;
 import net.minecraft.client.Minecraft;
 
+import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
 public class PartyUtil {
@@ -24,7 +28,7 @@ public class PartyUtil {
 
     public static final long   COOLDOWN_MS    = 29_750L;
     public static final long   DELAY_MS       = 200L;
-    public static       long   cooldownStart  = 0L;
+    private static      long   cooldownStart  = 0L;
 
     public static final String[] PB_FIELDS   = {"fastest_time_s_plus", "fastest_time_s", "fastest_time"};
     public static final String[] TIER_LABELS = {"S+", "S", ""};
@@ -38,96 +42,176 @@ public class PartyUtil {
     };
 
     public static final long CATA_LVL50_XP   = 569_809_640L;
-    public static final long CATA_OVERFLOW_XP = 200_000_000L;
-
-    public static final long CATA_XP_PER_RUN = 504_000L;
-
-    public static final long   ACTIVE_CLASS_XP  = 420_000L;
-    public static final long   PASSIVE_CLASS_XP = 84_000L;
-    public static final long   CLASS_XP_DIFF    = ACTIVE_CLASS_XP - PASSIVE_CLASS_XP;
-    public static final long   CLASS_OVERFLOW_XP = 200_000_000L;
+    public static final long OVERFLOW_XP = 200_000_000L;
 
     public static final String[] CLASS_NAMES = {"Healer", "Mage", "Berserk", "Archer", "Tank"};
     public static final String[] CLASS_KEYS  = {"healer", "mage", "berserk", "archer", "tank"};
 
-    static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(6))
-        .build();
+    public static final String[] FLOOR_LABELS = {
+        "Entrance", "F1", "F2", "F3", "F4", "F5", "F6", "F7",
+        "M1", "M2", "M3", "M4", "M5", "M6", "M7"
+    };
+
+    public static final double PASSIVE_RATIO = 0.2;
+
+    public static final int M7_IDX = 14;
+
+    public static int floorIndex(String arg) {
+        if (arg == null) return -1;
+        String f = arg.toLowerCase(Locale.ROOT);
+        if (f.equals("e")) return 0;
+        if (f.length() != 2) return -1;
+        char n = f.charAt(1);
+        if (n < '1' || n > '7') return -1;
+        if (f.charAt(0) == 'f') return n - '0';
+        if (f.charAt(0) == 'm') return 7 + (n - '0');
+        return -1;
+    }
+
+    public static String floorLabel(int idx) {
+        return idx < 0 ? null : FLOOR_LABELS[idx];
+    }
+
+    public record FloorRef(String dungeon, String tier, String label) {}
+
+    public static FloorRef floorRef(String arg) {
+        int idx = arg == null ? M7_IDX : "entrance".equalsIgnoreCase(arg) ? 0 : floorIndex(arg);
+        if (idx < 0) return null;
+        boolean master = idx > 7;
+        return new FloorRef(master ? "master_catacombs" : "catacombs",
+                String.valueOf(master ? idx - 7 : idx), floorLabel(idx));
+    }
+
+    public static Integer tryParseInt(String s) {
+        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
+    }
+
+    public record TargetArgs(String ign, Integer level, int floorIdx) {}
+
+    public static TargetArgs parseTargetArgs(String sender, String... args) {
+        String ign = null; Integer level = null; int floorIdx = -1;
+        for (String a : args) {
+            if (a == null) continue;
+            int fi = floorIndex(a);
+            if (fi >= 0 && floorIdx < 0) { floorIdx = fi; continue; }
+            Integer n = tryParseInt(a);
+            if (n != null && level == null) { level = n; continue; }
+            if (ign == null) ign = a;
+        }
+        return new TargetArgs(ign != null ? ign : sender, level, floorIdx);
+    }
+
+    public static double cataXpPerRun(int floorIdx) {
+        return DataStore.getFloorXp(FLOOR_LABELS[floorIdx], "Catacombs");
+    }
+
+    public static double activeClassXpPerRun(int floorIdx) {
+        return DataStore.getFloorXp(FLOOR_LABELS[floorIdx], "Active");
+    }
+
+    public static double passiveClassXpPerRun(int floorIdx) {
+        double active = activeClassXpPerRun(floorIdx);
+        double t = DataStore.getFloorXp(FLOOR_LABELS[floorIdx], "Passive");
+        return t > 0 && t < active ? t : active * PASSIVE_RATIO;
+    }
+
+    public static boolean hasTrackedXp(int floorIdx, String kind) {
+        if (DataStore.getFloorXp(FLOOR_LABELS[floorIdx], kind) > 0) return true;
+        String f = FLOOR_LABELS[floorIdx];
+        mc(() -> ChatUtil.msg("§cNo §f" + f + " §cXP tracked yet §8| §7Finish an §f" + f + " §7run to unlock this"));
+        return false;
+    }
 
     public static boolean isOnCooldown() {
         return cooldownStart > 0 && System.currentTimeMillis() - cooldownStart < COOLDOWN_MS;
+    }
+
+    public static void startCooldown() {
+        cooldownStart = System.currentTimeMillis();
+    }
+
+    public static long remainingCooldownMs() {
+        return Math.max(0, COOLDOWN_MS - (System.currentTimeMillis() - cooldownStart));
     }
 
     public static void sendDelayed(String cmd, String replyTarget) {
         String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
                 ? "msg " + replyTarget + " " + cmd.substring(3)
                 : cmd;
-        Background.SCHEDULER.schedule(() -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.getConnection() != null)
-                mc.execute(() -> mc.getConnection().sendCommand(finalCmd));
-        }, DELAY_MS, TimeUnit.MILLISECONDS);
+        ChatUtil.sendCommandLater(finalCmd, DELAY_MS);
     }
 
     public static void mc(Runnable r) { Minecraft.getInstance().execute(r); }
 
-    private static final String PROXY_URL = "https://system22-auth.22yrs.workers.dev/hypixel/profiles?uuid=";
+    private record CachedProfile(JsonObject member, long fetchedAt) {}
 
-    public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
-        fetchProfiles(ign, replyTarget, onMember, false);
+    private static final Map<String, CachedProfile> PROFILE_CACHE = new ConcurrentHashMap<>();
+    private static final long PROFILE_TTL_MS = 5 * 60 * 1000L;
+
+    private static JsonObject cachedProfile(String uuid) {
+        CachedProfile c = PROFILE_CACHE.get(uuid);
+        if (c == null) return null;
+        if (System.currentTimeMillis() - c.fetchedAt() > PROFILE_TTL_MS) {
+            PROFILE_CACHE.remove(uuid);
+            return null;
+        }
+        return c.member();
     }
 
-    private static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember, boolean retried) {
-        String token = Whitelist.getTokenB64();
-        if (token == null) {
+    private static void cacheProfile(String uuid, JsonObject member) {
+        long now = System.currentTimeMillis();
+        PROFILE_CACHE.values().removeIf(v -> now - v.fetchedAt() > PROFILE_TTL_MS);
+        PROFILE_CACHE.put(uuid, new CachedProfile(member, now));
+    }
+
+    private static final String PROXY_URL = "https://system22-auth.22yrs.workers.dev/hypixel/profiles?uuid=";
+
+    private record Lookup(String uuid, int code, JsonObject cached, String body) {}
+
+    public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
+        if (Whitelist.getTokenB64() == null) {
             mc(() -> ChatUtil.msg("§cNot whitelisted for API access."));
             return;
         }
 
-        HttpRequest uuidReq = HttpRequest.newBuilder()
-            .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + ign))
-            .timeout(Duration.ofSeconds(6)).build();
-
-        HTTP.sendAsync(uuidReq, HttpResponse.BodyHandlers.ofString())
-            .thenCompose(r -> {
-                if (r.statusCode() == 404) {
-                    throw new RuntimeException("skip");
+        CompletableFuture
+            .supplyAsync(() -> {
+                try {
+                    return Http.mojangUuid(ign);
+                } catch (IOException | InterruptedException e) {
+                    throw new RuntimeException(e.getMessage());
                 }
-                if (r.statusCode() != 200) throw new RuntimeException("Mojang error " + r.statusCode());
-                String uuid = JsonParser.parseString(r.body()).getAsJsonObject().get("id").getAsString();
-                return HTTP.sendAsync(
-                    HttpRequest.newBuilder()
+            }, Background.SCHEDULER)
+            .thenCompose(uuid -> {
+                if (uuid == null) return CompletableFuture.completedFuture(null);
+                JsonObject hit = cachedProfile(uuid);
+                if (hit != null)
+                    return CompletableFuture.completedFuture(new Lookup(uuid, 200, hit, null));
+                return Http.sendWithToken(token -> HttpRequest.newBuilder()
                         .uri(URI.create(PROXY_URL + uuid))
                         .header("X-Auth-Token", token)
-                        .header("User-Agent", "System22-Mod/1.0")
-                        .timeout(Duration.ofSeconds(6)).build(),
-                    HttpResponse.BodyHandlers.ofString()
-                ).thenApply(pr -> new String[]{uuid, String.valueOf(pr.statusCode()), pr.body()});
+                        .header("User-Agent", Http.USER_AGENT)
+                        .timeout(Duration.ofSeconds(6)).build())
+                    .thenApply(pr -> pr == null
+                        ? new Lookup(uuid, 403, null, null)
+                        : new Lookup(uuid, pr.statusCode(), null, pr.body()));
             })
-            .thenAccept(parts -> {
-                int code = Integer.parseInt(parts[1]);
-                if (code == 401) {
-                    if (!retried) {
-                        Background.SCHEDULER.execute(() -> {
-                            if (Whitelist.refreshNow())
-                                fetchProfiles(ign, replyTarget, onMember, true);
-                            else
-                                mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft"));
-                        });
-                    } else {
-                        mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft"));
-                    }
-                    return;
-                }
+            .thenAccept(result -> {
+                if (result == null) return;
+                String uuid = result.uuid();
+                int code = result.code();
+                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft")); return; }
                 if (code == 403) { mc(() -> ChatUtil.msg("§cNot whitelisted for API access.")); return; }
                 if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
-                JsonObject member = getMember(parts[2], parts[0]);
+                if (result.cached() != null) { onMember.accept(uuid, result.cached()); return; }
+                JsonObject member = getMember(result.body(), uuid);
                 if (member == null) { mc(() -> ChatUtil.msg("§c" + ign + " has no SkyBlock data")); return; }
-                onMember.accept(parts[0], member);
+                cacheProfile(uuid, member);
+                onMember.accept(uuid, member);
             })
             .exceptionally(e -> {
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
-                if (msg != null && !msg.equals("skip")) mc(() -> ChatUtil.msg("§cLookup failed: " + msg));
+                if (msg != null) mc(() -> ChatUtil.msg("§cLookup failed: " + msg));
                 return null;
             });
     }
@@ -156,7 +240,9 @@ public class PartyUtil {
                 JsonObject times = floorData.getAsJsonObject(PB_FIELDS[i]);
                 if (times.has(fl)) return new long[]{times.get(fl).getAsLong(), i};
             }
-        } catch (Exception ignored) {}
+        } catch (Exception t) {
+            Warn.once("PartyUtil", t);
+        }
         return new long[]{-1, -1};
     }
 
@@ -165,7 +251,7 @@ public class PartyUtil {
         long cs       = (ms % 1000) / 10;
         long mins     = totalSec / 60;
         long secs     = totalSec % 60;
-        return mins + ":" + String.format("%02d", secs) + ":" + String.format("%02d", cs);
+        return mins + ":" + String.format(Locale.US, "%02d", secs) + "." + String.format(Locale.US, "%02d", cs);
     }
 
     public static String tierSuffix(long tierIdx) {
@@ -173,25 +259,44 @@ public class PartyUtil {
         return label.isEmpty() ? "" : " " + label;
     }
 
+    private static String trimZeros(String s) {
+        int end = s.length();
+        while (end > 0 && s.charAt(end - 1) == '0') end--;
+        if (end > 0 && s.charAt(end - 1) == '.') end--;
+        return s.substring(0, end);
+    }
+
     public static String formatXp(double xp) {
         if (xp >= 1_000_000_000) {
-            String s = String.format("%.2f", xp / 1_000_000_000.0).replaceAll("0+$", "").replaceAll("\\.$", "");
-            return s + "b";
+            return trimZeros(String.format(Locale.US, "%.2f", xp / 1_000_000_000.0)) + "b";
         }
         if (xp >= 1_000_000) {
-            String s = String.format("%.1f", xp / 1_000_000.0).replaceAll("0+$", "").replaceAll("\\.$", "");
-            return s + "m";
+            return trimZeros(String.format(Locale.US, "%.1f", xp / 1_000_000.0)) + "m";
         }
-        return String.format("%.0f", xp);
+        return String.format(Locale.US, "%.0f", xp);
+    }
+
+    public static double classXp(JsonObject member, String classKey) {
+        try {
+            return member.getAsJsonObject("dungeons")
+                .getAsJsonObject("player_classes")
+                .getAsJsonObject(classKey)
+                .get("experience").getAsDouble();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public static double cataXp(JsonObject member) {
+        return member.getAsJsonObject("dungeons")
+            .getAsJsonObject("dungeon_types")
+            .getAsJsonObject("catacombs")
+            .get("experience").getAsDouble();
     }
 
     public static String formatCataLevel(JsonObject member) {
         try {
-            double xp = member.getAsJsonObject("dungeons")
-                .getAsJsonObject("dungeon_types")
-                .getAsJsonObject("catacombs")
-                .get("experience").getAsDouble();
-            return String.format("C%.2f", cataLevel(xp));
+            return String.format(Locale.US, "C%.2f", cataLevel(cataXp(member)));
         } catch (Exception e) { return "C?"; }
     }
 
@@ -210,7 +315,7 @@ public class PartyUtil {
                         runs += e.getValue().getAsLong();
             }
             if (runs == 0) return "0";
-            return String.format("%.1f", (double) secrets / runs);
+            return String.format(Locale.US, "%.1f", (double) secrets / runs);
         } catch (Exception e) { return "?"; }
     }
 
@@ -228,13 +333,21 @@ public class PartyUtil {
                 if (obj.has("highest_magical_power"))
                     return String.valueOf(obj.get("highest_magical_power").getAsInt());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception t) {
+            Warn.once("PartyUtil#2", t);
+        }
         return "?";
     }
 
-    public static double cataLevel(double xp) {
+    public static double cataLevel(double xp) { return levelForXp(xp, OVERFLOW_XP); }
+    public static double classLevel(double xp) { return levelForXp(xp, OVERFLOW_XP); }
+
+    public static double cataLevelToXp(int level) { return xpForLevel(level, OVERFLOW_XP); }
+    public static double classLevelToXp(int level) { return xpForLevel(level, OVERFLOW_XP); }
+
+    private static double levelForXp(double xp, long overflowXp) {
         if (xp >= CATA_LVL50_XP)
-            return 50.0 + (xp - CATA_LVL50_XP) / CATA_OVERFLOW_XP;
+            return 50.0 + (xp - CATA_LVL50_XP) / overflowXp;
         double remaining = xp;
         for (int i = 0; i < CATA_XP.length; i++) {
             long cost = CATA_XP[i];
@@ -244,31 +357,11 @@ public class PartyUtil {
         return 50.0;
     }
 
-    public static double cataLevelToXp(int level) {
+    private static double xpForLevel(int level, long overflowXp) {
         if (level <= 0) return 0;
-        if (level >= 50) return CATA_LVL50_XP + (level - 50) * (double) CATA_OVERFLOW_XP;
+        if (level >= 50) return CATA_LVL50_XP + (level - 50) * (double) overflowXp;
         long total = 0;
         for (int i = 0; i < level; i++) total += CATA_XP[i];
         return total;
-    }
-
-    public static double classLevelToXp(int level) {
-        if (level <= 0) return 0;
-        if (level >= 50) return CATA_LVL50_XP + (level - 50) * (double) CLASS_OVERFLOW_XP;
-        long total = 0;
-        for (int i = 0; i < level; i++) total += CATA_XP[i];
-        return total;
-    }
-
-    public static double classLevel(double xp) {
-        if (xp >= CATA_LVL50_XP)
-            return 50.0 + (xp - CATA_LVL50_XP) / CLASS_OVERFLOW_XP;
-        double remaining = xp;
-        for (int i = 0; i < CATA_XP.length; i++) {
-            long cost = CATA_XP[i];
-            if (remaining < cost) return i + (remaining / cost);
-            remaining -= cost;
-        }
-        return 50.0;
     }
 }
