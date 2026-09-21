@@ -222,7 +222,7 @@ public class DungeonSplits {
             if (!DataStore.settings.dungeonSplits) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            render(g, mc, DataStore.splitsX, DataStore.splitsY, DataStore.splitsScale, false);
+            render(g, mc, DataStore.dungeonSplitsHud.x, DataStore.dungeonSplitsHud.y, DataStore.dungeonSplitsHud.scale, false);
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -557,12 +557,12 @@ public class DungeonSplits {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        render(g, mc, DataStore.splitsX, DataStore.splitsY, DataStore.splitsScale, true);
+        render(g, mc, DataStore.dungeonSplitsHud.x, DataStore.dungeonSplitsHud.y, DataStore.dungeonSplitsHud.scale, true);
     }
 
     public static int previewWidth()  { return HUD_W; }
     public static int previewHeight() {
-        int rows = 14;
+        int rows = DataStore.settings.splitsShowTermSections ? 13 : 9;
         if (DataStore.settings.splitsShowTotal) rows++;
         if (DataStore.settings.splitsShowEst)   rows++;
         return rows * LINE_H;

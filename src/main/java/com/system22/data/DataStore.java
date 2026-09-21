@@ -36,17 +36,21 @@ public class DataStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_DIR           = FabricLoader.getInstance().getConfigDir().resolve("System22");
     private static final Path SETTINGS_FILE        = CONFIG_DIR.resolve("settings").resolve("settings.json");
+    private static final Path SETTINGS_BACKUP      = CONFIG_DIR.resolve("settings").resolve("settings.json.bak");
     private static final Path DATA_FILE            = CONFIG_DIR.resolve("data").resolve("data.json");
     private static final Path COMPOSTER_FILE       = CONFIG_DIR.resolve("data").resolve("composter.json");
-    private static final Path SPLITS_FILE          = CONFIG_DIR.resolve("dungeon").resolve("splits.json");
-    private static final Path SPLIT_LAG_FILE       = CONFIG_DIR.resolve("dungeon").resolve("split_lag.json");
-    private static final Path FLOOR_XP_FILE        = CONFIG_DIR.resolve("dungeon").resolve("floor_xp.json");
-    private static final Path TERMINAL_SPLITS_FILE = CONFIG_DIR.resolve("dungeon").resolve("terminal_splits.json");
-    private static final Path SUB_SPLITS_FILE      = CONFIG_DIR.resolve("dungeon").resolve("sub_splits.json");
-    private static final Path SPLITS_PB_FILE       = CONFIG_DIR.resolve("dungeon").resolve("splits_pb.json");
-    private static final Path ROOM_SECRETS_PB_FILE = CONFIG_DIR.resolve("dungeon").resolve("room_secrets_pb.json");
-    private static final Path SCORE_BEST_FILE      = CONFIG_DIR.resolve("dungeon").resolve("score_best.json");
-    private static final Path CROESUS_FILE         = CONFIG_DIR.resolve("dungeon").resolve("croesus.json");
+    private static final Path DUNGEON_DIR          = CONFIG_DIR.resolve("dungeon");
+    private static final Path SPLITS_DIR           = DUNGEON_DIR.resolve("splits");
+    private static final Path SPLITS_FILE          = SPLITS_DIR.resolve("splits.json");
+    private static final Path SPLIT_LAG_FILE       = SPLITS_DIR.resolve("split_lag.json");
+    private static final Path SUB_SPLITS_FILE      = SPLITS_DIR.resolve("sub_splits.json");
+    private static final Path SPLITS_PB_FILE       = SPLITS_DIR.resolve("splits_pb.json");
+    private static final Path TERMINAL_SPLITS_FILE = DUNGEON_DIR.resolve("terminal_splits.json");
+    private static final Path FLOOR_XP_FILE        = DUNGEON_DIR.resolve("floor_xp.json");
+    private static final Path ROOM_SECRETS_PB_FILE = DUNGEON_DIR.resolve("room_secrets_pb.json");
+    private static final Path SCORE_BEST_FILE      = DUNGEON_DIR.resolve("score_best.json");
+    private static final Path CROESUS_FILE         = DUNGEON_DIR.resolve("croesus.json");
+    private static final Path PBS_FILE             = DUNGEON_DIR.resolve("pbs.json");
 
     public static Settings settings = new Settings();
 
@@ -58,91 +62,52 @@ public class DataStore {
         "Lag"
     );
 
-    public static float puzzleX     = 100;
-    public static float puzzleY     = 100;
-    public static float puzzleScale = 1.0f;
+    public static final class HudPos {
+        public float x, y, scale;
+        final String key, legacy;
 
-    public static float clockX     = 100;
-    public static float clockY     = 100;
-    public static float clockScale = 1.0f;
-
-    public static float splitsX     = 100;
-    public static float splitsY     = 100;
-    public static float splitsScale = 1.0f;
-
-    public static float terminalX     = 100;
-    public static float terminalY     = 100;
-    public static float terminalScale = 1.0f;
-
-    public static float exploShotX     = 100;
-    public static float exploShotY     = 100;
-    public static float exploShotScale = 1.0f;
-
-    public static float termSplitX     = 100;
-    public static float termSplitY     = 100;
-    public static float termSplitScale = 1.0f;
-
-    public static float simonProgressX     = 100;
-    public static float simonProgressY     = 100;
-    public static float simonProgressScale = 1.0f;
-
-    public static float petSwapX     = 100;
-    public static float petSwapY     = 100;
-    public static float petSwapScale = 1.0f;
-
-    public static float tacticalX     = 100;
-    public static float tacticalY     = 100;
-    public static float tacticalScale = 1.0f;
-
-    public static float timerX     = 100;
-    public static float timerY     = 100;
-    public static float timerScale = 1.0f;
-
-    public static float timerPopupX     = -1;
-    public static float timerPopupY     = -1;
-    public static float timerPopupScale = 1.5f;
-
-    public static float pestTitleX     = -1;
-    public static float pestTitleY     = -1;
-    public static float pestTitleScale = 2.0f;
-
-    public static float mouseLockX     = 100;
-    public static float mouseLockY     = 100;
-    public static float mouseLockScale = 1.0f;
-
-    public static float stormDeathX     = 100;
-    public static float stormDeathY     = 100;
-    public static float stormDeathScale = 1.0f;
-
-    public static float secretsX     = 100;
-    public static float secretsY     = 100;
-    public static float secretsScale = 1.0f;
-
-    public static float mapX     = 100;
-    public static float mapY     = 100;
-    public static float mapScale = 1.5f;
-
-    public static float mapInfoX     = 100;
-    public static float mapInfoY     = 100;
-    public static float mapInfoScale = 1.0f;
-
-    public static float scoreTitleX     = -1;
-    public static float scoreTitleY     = -1;
-    public static float scoreTitleScale = 1.5f;
-    public static final Map<String, float[]> actionbarPos = new HashMap<>();
-    private static final String[] AB_DEFAULT_IDS = {
-        "health", "defense", "trueDefense", "mana", "manaUse", "skillXp",
-        "secrets", "termLaser", "armorStacks", "ragAxe", "bits", "vitality"
-    };
-    public static float[] getActionbarPos(String id) {
-        float[] p = actionbarPos.get(id);
-        if (p == null) {
-            int idx = Arrays.asList(AB_DEFAULT_IDS).indexOf(id);
-            if (idx < 0) idx = 0;
-            p = new float[]{ 100f, 100f + idx * 12f, 1.0f };
-            actionbarPos.put(id, p);
+        HudPos(String key, String legacy, float x, float y, float scale) {
+            this.key = key; this.legacy = legacy; this.x = x; this.y = y; this.scale = scale;
         }
+    }
+
+    private static final List<HudPos> HUDS = new ArrayList<>();
+
+    private static HudPos hud(String key, String legacy, float x, float y, float scale) {
+        HudPos p = new HudPos(key, legacy, x, y, scale);
+        HUDS.add(p);
         return p;
+    }
+
+    public static final HudPos clockHud             = hud("clock",             "clock",         100, 100, 1.0f);
+    public static final HudPos petSwapTitleHud      = hud("petSwapTitle",      "petSwap",       100, 100, 1.0f);
+    public static final HudPos timerHud             = hud("timer",             "timer",         100, 100, 1.0f);
+    public static final HudPos timerPopupHud        = hud("timerPopup",        "timerPopup",     -1,  -1, 1.5f);
+    public static final HudPos dungeonMapHud        = hud("dungeonMap",        "map",           100, 100, 1.5f);
+    public static final HudPos mapInfoHud           = hud("mapInfo",           "mapInfo",       100, 100, 1.0f);
+    public static final HudPos secretDisplayHud     = hud("secretDisplay",     "secrets",       100, 100, 1.0f);
+    public static final HudPos puzzleOverlayHud     = hud("puzzleOverlay",     "puzzle",        100, 100, 1.0f);
+    public static final HudPos dungeonSplitsHud     = hud("dungeonSplits",     "splits",        100, 100, 1.0f);
+    public static final HudPos terminalSplitsHud    = hud("terminalSplits",    "termSplit",     100, 100, 1.0f);
+    public static final HudPos scoreTitleHud        = hud("scoreTitle",        "scoreTitle",     -1,  -1, 1.5f);
+    public static final HudPos explosiveShotHud     = hud("explosiveShot",     "exploShot",     100, 100, 1.0f);
+    public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",   "stormDeath",    100, 100, 1.0f);
+    public static final HudPos terminalTrackerHud   = hud("terminalTracker",   "terminal",      100, 100, 1.0f);
+    public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", "simonProgress", 100, 100, 1.0f);
+    public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", "tactical",      100, 100, 1.0f);
+    public static final HudPos pestTimerHud         = hud("pestTimer",         "pestTitle",      -1,  -1, 2.0f);
+    public static final HudPos mouseLockHud         = hud("mouseLock",         "mouseLock",     100, 100, 1.0f);
+
+    private static final String[] AB_IDS = {
+        "health", "defense", "trueDefense", "mana", "vitality", "manaUse",
+        "skillXp", "termLaser", "armorStacks", "ragAxe", "bits"
+    };
+    public static final Map<String, HudPos> actionbarPos = new LinkedHashMap<>();
+    static {
+        for (int i = 0; i < AB_IDS.length; i++) actionbarPos.put(AB_IDS[i], new HudPos(AB_IDS[i], null, 100f, 100f + i * 12f, 1.0f));
+    }
+    public static HudPos getActionbarPos(String id) {
+        return actionbarPos.computeIfAbsent(id, k -> new HudPos(k, null, 100f, 100f, 1.0f));
     }
 
     private static final Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = Map.ofEntries(
@@ -215,7 +180,30 @@ public class DataStore {
         try (Reader r = Files.newBufferedReader(file)) {
             body.accept(JsonParser.parseReader(r).getAsJsonObject());
         } catch (Exception e) {
-            LOG.warn("Failed to load {}: {}", label, e.getMessage());
+            quarantine(file, e);
+        }
+    }
+
+    private static Settings readSettingsBackup() {
+        try {
+            Settings s = GSON.fromJson(Files.readString(SETTINGS_BACKUP), Settings.class);
+            if (s != null) {
+                LOG.warn("Restored settings from {}", SETTINGS_BACKUP.getFileName());
+                return s;
+            }
+        } catch (Exception e) {
+            LOG.warn("No usable settings backup: {}", e.getMessage());
+        }
+        return new Settings();
+    }
+
+    private static void moveIntoSplits(Path target) {
+        Path old = DUNGEON_DIR.resolve(target.getFileName());
+        if (!Files.exists(old) || Files.exists(target)) return;
+        try {
+            Files.move(old, target);
+        } catch (IOException e) {
+            LOG.warn("Failed to move {} into splits/: {}", old.getFileName(), e.getMessage());
         }
     }
 
@@ -223,44 +211,59 @@ public class DataStore {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
             Files.createDirectories(DATA_FILE.getParent());
-            Files.createDirectories(SPLITS_FILE.getParent());
+            Files.createDirectories(SPLITS_DIR);
         } catch (IOException e) {
             LOG.error("Could not create the System22 config directories - running on defaults this session", e);
             return;
         }
 
-        if (!Files.exists(SETTINGS_FILE)) {
+        boolean settingsExisted = Files.exists(SETTINGS_FILE);
+        String settingsRaw = null;
+        if (!settingsExisted) {
             settings.firstInstall = true;
         } else {
-            try (Reader r = Files.newBufferedReader(SETTINGS_FILE)) {
-                Settings loaded = GSON.fromJson(r, Settings.class);
-                if (loaded != null) settings = loaded;
-                if (settings.mapScoreCalc == 2) { settings.mapInfo = true; settings.mapScoreCalc = 0; }
-                if (settings.mapScoreCalc == 1 && !settings.mapInfoWords && !settings.mapInfoNoWords) {
-                    settings.mapInfoNoWords = true; settings.mapInfoMapTied = true;
-                }
-                if (settings.mapInfo) {
-                    if (!settings.mapInfoNoWords) settings.mapInfoWords = true;
-                    settings.mapInfoMapTied = false;
-                    settings.mapInfo = false;
-                }
-                if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
-                if (settings.blazeSolver || settings.ticTacToeSolver) {
-                    settings.puzzleSolver = true;
-                    settings.blazeSolver = settings.ticTacToeSolver = false;
-                }
-                if (settings.blazeLineWidth > 0f && settings.blazeLineWidth < 1f) {
-                    settings.blazeLineWidth = 5.0f;
-                    settings.blazeShowLines = true;
-                }
+            try {
+                settingsRaw = Files.readString(SETTINGS_FILE);
+                Settings loaded = GSON.fromJson(settingsRaw, Settings.class);
+                if (loaded == null) throw new IOException("settings.json is empty");
+                settings = loaded;
             } catch (Exception e) {
+                settingsRaw = null;
                 quarantine(SETTINGS_FILE, e);
-                settings = new Settings();
+                settings = readSettingsBackup();
+            }
+            if (settings.mapScoreCalc == 2) { settings.mapInfo = true; settings.mapScoreCalc = 0; }
+            if (settings.mapScoreCalc == 1 && !settings.mapInfoWords && !settings.mapInfoNoWords) {
+                settings.mapInfoNoWords = true; settings.mapInfoMapTied = true;
+            }
+            if (settings.mapInfo) {
+                if (!settings.mapInfoNoWords) settings.mapInfoWords = true;
+                settings.mapInfoMapTied = false;
+                settings.mapInfo = false;
+            }
+            if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
+            if (settings.blazeSolver || settings.ticTacToeSolver) {
+                settings.puzzleSolver = true;
+                settings.blazeSolver = settings.ticTacToeSolver = false;
+            }
+            if (settings.blazeLineWidth > 0f && settings.blazeLineWidth < 1f) {
+                settings.blazeLineWidth = 5.0f;
+                settings.blazeShowLines = true;
             }
         }
         if (settings.mapInfoEnabled == null) settings.mapInfoEnabled = settings.mapInfoWords || settings.mapInfoNoWords;
         if (!settings.mapInfoWords && !settings.mapInfoNoWords) settings.mapInfoWords = true;
         if (settings.activeTab < 0) settings.activeTab = 0;
+        if (settingsExisted) {
+            String json = GSON.toJson(settings);
+            if (!json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "settings");
+            if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "settings backup");
+        }
+
+        moveIntoSplits(SPLITS_FILE);
+        moveIntoSplits(SPLIT_LAG_FILE);
+        moveIntoSplits(SPLITS_PB_FILE);
+        moveIntoSplits(SUB_SPLITS_FILE);
 
         readJson(SPLITS_FILE, "splits.json", DataStore::loadSplitAverages);
 
@@ -292,84 +295,48 @@ public class DataStore {
             try { Files.delete(TERMINAL_SPLITS_FILE); } catch (IOException ignored) {}
         }
 
+        boolean pbsExisted = Files.exists(PBS_FILE);
+        readJson(PBS_FILE, "pbs.json", DataStore::loadPbs);
+
+        boolean dataRead = false, legacyData = false;
         if (Files.exists(DATA_FILE)) {
             try (Reader r = Files.newBufferedReader(DATA_FILE)) {
                 JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
-                if (json.has("puzzleX"))           puzzleX           = json.get("puzzleX").getAsFloat();
-                if (json.has("puzzleY"))           puzzleY           = json.get("puzzleY").getAsFloat();
-                if (json.has("puzzleScale"))       puzzleScale       = json.get("puzzleScale").getAsFloat();
-                if (json.has("clockX"))            clockX            = json.get("clockX").getAsFloat();
-                if (json.has("clockY"))            clockY            = json.get("clockY").getAsFloat();
-                if (json.has("clockScale"))        clockScale        = json.get("clockScale").getAsFloat();
-                if (json.has("splitsX"))           splitsX           = json.get("splitsX").getAsFloat();
-                if (json.has("splitsY"))           splitsY           = json.get("splitsY").getAsFloat();
-                if (json.has("splitsScale"))       splitsScale       = json.get("splitsScale").getAsFloat();
-                if (json.has("terminalX"))         terminalX         = json.get("terminalX").getAsFloat();
-                if (json.has("terminalY"))         terminalY         = json.get("terminalY").getAsFloat();
-                if (json.has("terminalScale"))     terminalScale     = json.get("terminalScale").getAsFloat();
-                if (json.has("exploShotX"))        exploShotX        = json.get("exploShotX").getAsFloat();
-                if (json.has("exploShotY"))        exploShotY        = json.get("exploShotY").getAsFloat();
-                if (json.has("exploShotScale"))    exploShotScale    = json.get("exploShotScale").getAsFloat();
-                if (json.has("termSplitX"))        termSplitX        = json.get("termSplitX").getAsFloat();
-                if (json.has("termSplitY"))        termSplitY        = json.get("termSplitY").getAsFloat();
-                if (json.has("termSplitScale"))    termSplitScale    = json.get("termSplitScale").getAsFloat();
-                if (json.has("simonProgressX"))    simonProgressX    = json.get("simonProgressX").getAsFloat();
-                if (json.has("simonProgressY"))    simonProgressY    = json.get("simonProgressY").getAsFloat();
-                if (json.has("simonProgressScale")) simonProgressScale = json.get("simonProgressScale").getAsFloat();
-                if (json.has("petSwapX"))          petSwapX          = json.get("petSwapX").getAsFloat();
-                if (json.has("petSwapY"))          petSwapY          = json.get("petSwapY").getAsFloat();
-                if (json.has("petSwapScale"))      petSwapScale      = json.get("petSwapScale").getAsFloat();
-                if (json.has("tacticalX"))         tacticalX         = json.get("tacticalX").getAsFloat();
-                if (json.has("tacticalY"))         tacticalY         = json.get("tacticalY").getAsFloat();
-                if (json.has("tacticalScale"))     tacticalScale     = json.get("tacticalScale").getAsFloat();
-                if (json.has("stormDeathX"))       stormDeathX       = json.get("stormDeathX").getAsFloat();
-                if (json.has("stormDeathY"))       stormDeathY       = json.get("stormDeathY").getAsFloat();
-                if (json.has("stormDeathScale"))   stormDeathScale   = json.get("stormDeathScale").getAsFloat();
-                if (json.has("secretsX"))          secretsX          = json.get("secretsX").getAsFloat();
-                if (json.has("secretsY"))          secretsY          = json.get("secretsY").getAsFloat();
-                if (json.has("secretsScale"))      secretsScale      = json.get("secretsScale").getAsFloat();
-                if (json.has("mapX"))              mapX              = json.get("mapX").getAsFloat();
-                if (json.has("mapY"))              mapY              = json.get("mapY").getAsFloat();
-                if (json.has("mapScale"))          mapScale          = json.get("mapScale").getAsFloat();
-                if (json.has("mapInfoX"))          mapInfoX          = json.get("mapInfoX").getAsFloat();
-                if (json.has("mapInfoY"))          mapInfoY          = json.get("mapInfoY").getAsFloat();
-                if (json.has("mapInfoScale"))      mapInfoScale      = json.get("mapInfoScale").getAsFloat();
-                if (json.has("scoreTitleX"))       scoreTitleX       = json.get("scoreTitleX").getAsFloat();
-                if (json.has("scoreTitleY"))       scoreTitleY       = json.get("scoreTitleY").getAsFloat();
-                if (json.has("scoreTitleScale"))   scoreTitleScale   = json.get("scoreTitleScale").getAsFloat();
-                if (json.has("timerX"))            timerX            = json.get("timerX").getAsFloat();
-                if (json.has("timerY"))            timerY            = json.get("timerY").getAsFloat();
-                if (json.has("timerScale"))        timerScale        = json.get("timerScale").getAsFloat();
-                if (json.has("timerPopupX"))       timerPopupX       = json.get("timerPopupX").getAsFloat();
-                if (json.has("timerPopupY"))       timerPopupY       = json.get("timerPopupY").getAsFloat();
-                if (json.has("timerPopupScale"))   timerPopupScale   = json.get("timerPopupScale").getAsFloat();
-                if (json.has("pestTitleX"))        pestTitleX        = json.get("pestTitleX").getAsFloat();
-                if (json.has("pestTitleY"))        pestTitleY        = json.get("pestTitleY").getAsFloat();
-                if (json.has("pestTitleScale"))    pestTitleScale    = json.get("pestTitleScale").getAsFloat();
-                if (json.has("mouseLockX"))        mouseLockX        = json.get("mouseLockX").getAsFloat();
-                if (json.has("mouseLockY"))        mouseLockY        = json.get("mouseLockY").getAsFloat();
-                if (json.has("mouseLockScale"))    mouseLockScale    = json.get("mouseLockScale").getAsFloat();
-                if (json.has("simonSaysPB"))       simonSaysPB       = json.get("simonSaysPB").getAsLong();
-                if (json.has("blazePB"))           blazePB           = json.get("blazePB").getAsLong();
-                if (json.has("ticTacToePB"))       ticTacToePB       = json.get("ticTacToePB").getAsLong();
-                if (json.has("stormDeathPbF7"))    stormDeathPbF7    = json.get("stormDeathPbF7").getAsLong();
-                if (json.has("stormDeathPbM7"))    stormDeathPbM7    = json.get("stormDeathPbM7").getAsLong();
-                if (json.has("exploShotPbF7"))     exploShotPbF7     = json.get("exploShotPbF7").getAsLong();
-                if (json.has("exploShotPbM7"))     exploShotPbM7     = json.get("exploShotPbM7").getAsLong();
+                dataRead = true;
+                legacyData = !json.has("hud");
+                if (legacyData) {
+                    for (HudPos p : HUDS) {
+                        if (json.has(p.legacy + "X"))     p.x     = json.get(p.legacy + "X").getAsFloat();
+                        if (json.has(p.legacy + "Y"))     p.y     = json.get(p.legacy + "Y").getAsFloat();
+                        if (json.has(p.legacy + "Scale")) p.scale = json.get(p.legacy + "Scale").getAsFloat();
+                    }
+                    if (json.has("actionbarPos")) {
+                        JsonObject abp = json.getAsJsonObject("actionbarPos");
+                        for (String k : abp.keySet()) {
+                            HudPos p = actionbarPos.get(k);
+                            var arr = abp.getAsJsonArray(k);
+                            if (p != null && arr.size() >= 3) {
+                                p.x = arr.get(0).getAsFloat(); p.y = arr.get(1).getAsFloat(); p.scale = arr.get(2).getAsFloat();
+                            }
+                        }
+                    }
+                } else {
+                    JsonObject hud = json.getAsJsonObject("hud");
+                    for (HudPos p : HUDS) if (hud.has(p.key)) readPos(hud.getAsJsonObject(p.key), p);
+                    if (json.has("actionbar")) {
+                        JsonObject ab = json.getAsJsonObject("actionbar");
+                        for (String k : ab.keySet()) {
+                            HudPos p = actionbarPos.get(k);
+                            if (p != null) readPos(ab.getAsJsonObject(k), p);
+                        }
+                    }
+                }
+                if (!pbsExisted) loadPbs(json);
+                if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong();
                 if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull())
                     lastRunFloor = json.get("lastRunFloor").getAsString();
                 if (json.has("splitsPbReset")) splitsPbReset = json.get("splitsPbReset").getAsBoolean();
                 if (json.has("lagAveragesCleaned")) lagAveragesCleaned = json.get("lagAveragesCleaned").getAsBoolean();
-                if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong();
-                if (json.has("actionbarPos")) {
-                    JsonObject abp = json.getAsJsonObject("actionbarPos");
-                    for (String k : abp.keySet()) {
-                        var arr = abp.getAsJsonArray(k);
-                        if (arr.size() >= 3) {
-                            actionbarPos.put(k, new float[]{ arr.get(0).getAsFloat(), arr.get(1).getAsFloat(), arr.get(2).getAsFloat() });
-                        }
-                    }
-                }
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
                     saveSplits();
@@ -383,15 +350,22 @@ public class DataStore {
                     saveComposter();
                     LOG.info("Migrated composter data to composter.json");
                 }
-            } catch (Exception e) { LOG.warn("Failed to load data.json: {}", e.getMessage()); }
+            } catch (Exception e) {
+                dataRead = legacyData = false;
+                quarantine(DATA_FILE, e);
+            }
         }
+        if (!pbsExisted) savePbs();
+        if (legacyData) saveData();
 
         if (!splitsPbReset) {
-            splitPBs.clear();
+            if (dataRead) {
+                splitPBs.clear();
+                saveSplitPBs();
+                LOG.info("Wiped legacy split PBs for the new tracking system");
+            }
             splitsPbReset = true;
-            saveSplitPBs();
             saveData();
-            LOG.info("Wiped legacy split PBs for the new tracking system");
         }
 
         if (!lagAveragesCleaned) {
@@ -408,7 +382,7 @@ public class DataStore {
                 if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
                 if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
                 if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
-            } catch (Exception e) { LOG.warn("Failed to load composter.json: {}", e.getMessage()); }
+            } catch (Exception e) { quarantine(COMPOSTER_FILE, e); }
         }
     }
 
@@ -458,7 +432,7 @@ public class DataStore {
         Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
         try {
             Files.move(file, bak);
-            LOG.error("Could not read {}; moved it to {} and fell back to defaults", file.getFileName(), bak.getFileName(), cause);
+            LOG.error("Could not read {}; moved it to {}", file.getFileName(), bak.getFileName(), cause);
         } catch (IOException e) {
             LOG.error("Could not read {} and could not back it up", file.getFileName(), e);
         }
@@ -532,72 +506,16 @@ public class DataStore {
 
     public static void saveData() {
         JsonObject o = new JsonObject();
-        o.addProperty("puzzleX", finite(puzzleX));
-        o.addProperty("puzzleY", finite(puzzleY));
-        o.addProperty("puzzleScale", finite(puzzleScale));
-        o.addProperty("clockX", finite(clockX));
-        o.addProperty("clockY", finite(clockY));
-        o.addProperty("clockScale", finite(clockScale));
-        o.addProperty("splitsX", finite(splitsX));
-        o.addProperty("splitsY", finite(splitsY));
-        o.addProperty("splitsScale", finite(splitsScale));
-        o.addProperty("terminalX", finite(terminalX));
-        o.addProperty("terminalY", finite(terminalY));
-        o.addProperty("terminalScale", finite(terminalScale));
-        o.addProperty("exploShotX", finite(exploShotX));
-        o.addProperty("exploShotY", finite(exploShotY));
-        o.addProperty("exploShotScale", finite(exploShotScale));
-        o.addProperty("termSplitX", finite(termSplitX));
-        o.addProperty("termSplitY", finite(termSplitY));
-        o.addProperty("termSplitScale", finite(termSplitScale));
-        o.addProperty("simonProgressX", finite(simonProgressX));
-        o.addProperty("simonProgressY", finite(simonProgressY));
-        o.addProperty("simonProgressScale", finite(simonProgressScale));
-        o.addProperty("petSwapX", finite(petSwapX));
-        o.addProperty("petSwapY", finite(petSwapY));
-        o.addProperty("petSwapScale", finite(petSwapScale));
-        o.addProperty("tacticalX", finite(tacticalX));
-        o.addProperty("tacticalY", finite(tacticalY));
-        o.addProperty("tacticalScale", finite(tacticalScale));
-        o.addProperty("stormDeathX", finite(stormDeathX));
-        o.addProperty("stormDeathY", finite(stormDeathY));
-        o.addProperty("stormDeathScale", finite(stormDeathScale));
-        o.addProperty("secretsX", finite(secretsX));
-        o.addProperty("secretsY", finite(secretsY));
-        o.addProperty("secretsScale", finite(secretsScale));
-        o.addProperty("mapX", finite(mapX));
-        o.addProperty("mapY", finite(mapY));
-        o.addProperty("mapScale", finite(mapScale));
-        o.addProperty("mapInfoX", finite(mapInfoX));
-        o.addProperty("mapInfoY", finite(mapInfoY));
-        o.addProperty("mapInfoScale", finite(mapInfoScale));
-        o.addProperty("scoreTitleX", finite(scoreTitleX));
-        o.addProperty("scoreTitleY", finite(scoreTitleY));
-        o.addProperty("scoreTitleScale", finite(scoreTitleScale));
-        o.addProperty("timerX", finite(timerX));
-        o.addProperty("timerY", finite(timerY));
-        o.addProperty("timerScale", finite(timerScale));
-        o.addProperty("timerPopupX", finite(timerPopupX));
-        o.addProperty("timerPopupY", finite(timerPopupY));
-        o.addProperty("timerPopupScale", finite(timerPopupScale));
-        o.addProperty("pestTitleX", finite(pestTitleX));
-        o.addProperty("pestTitleY", finite(pestTitleY));
-        o.addProperty("pestTitleScale", finite(pestTitleScale));
-        o.addProperty("mouseLockX", finite(mouseLockX));
-        o.addProperty("mouseLockY", finite(mouseLockY));
-        o.addProperty("mouseLockScale", finite(mouseLockScale));
-        o.addProperty("simonSaysPB", simonSaysPB);
-        o.addProperty("blazePB", blazePB);
-        o.addProperty("ticTacToePB", ticTacToePB);
-        o.addProperty("stormDeathPbF7", stormDeathPbF7);
-        o.addProperty("stormDeathPbM7", stormDeathPbM7);
-        o.addProperty("exploShotPbF7", exploShotPbF7);
-        o.addProperty("exploShotPbM7", exploShotPbM7);
+        JsonObject hud = new JsonObject();
+        for (HudPos p : HUDS) hud.add(p.key, posJson(p));
+        o.add("hud", hud);
+        JsonObject ab = new JsonObject();
+        for (HudPos p : actionbarPos.values()) ab.add(p.key, posJson(p));
+        o.add("actionbar", ab);
+        o.addProperty("chatFiltersDeleted", chatFiltersDeleted);
         o.addProperty("lastRunFloor", lastRunFloor);
         o.addProperty("splitsPbReset", splitsPbReset);
         o.addProperty("lagAveragesCleaned", lagAveragesCleaned);
-        o.addProperty("chatFiltersDeleted", chatFiltersDeleted);
-        o.add("actionbarPos", actionbarPosJson());
         writeAsync(DATA_FILE, GSON.toJson(o), "data");
     }
 
@@ -605,21 +523,44 @@ public class DataStore {
         return String.format(Locale.US, "%.2f", Double.isFinite(v) ? v : 0.0);
     }
 
-    private static float finite(float v) {
-        return Float.isFinite(v) ? v : 0f;
+    private static float round2(float v) {
+        return Float.isFinite(v) ? Math.round(v * 100) / 100f : 0f;
     }
 
-    private static JsonObject actionbarPosJson() {
+    private static JsonObject posJson(HudPos p) {
         JsonObject o = new JsonObject();
-        for (var e : actionbarPos.entrySet()) {
-            float[] v = e.getValue();
-            JsonArray arr = new JsonArray();
-            arr.add(finite(v[0]));
-            arr.add(finite(v[1]));
-            arr.add(finite(v[2]));
-            o.add(e.getKey(), arr);
-        }
+        o.addProperty("x", round2(p.x));
+        o.addProperty("y", round2(p.y));
+        o.addProperty("scale", round2(p.scale));
         return o;
+    }
+
+    private static void readPos(JsonObject o, HudPos p) {
+        if (o.has("x"))     p.x     = o.get("x").getAsFloat();
+        if (o.has("y"))     p.y     = o.get("y").getAsFloat();
+        if (o.has("scale")) p.scale = o.get("scale").getAsFloat();
+    }
+
+    private static void loadPbs(JsonObject json) {
+        if (json.has("blazePB"))        blazePB        = json.get("blazePB").getAsLong();
+        if (json.has("ticTacToePB"))    ticTacToePB    = json.get("ticTacToePB").getAsLong();
+        if (json.has("exploShotPbF7"))  exploShotPbF7  = json.get("exploShotPbF7").getAsLong();
+        if (json.has("exploShotPbM7"))  exploShotPbM7  = json.get("exploShotPbM7").getAsLong();
+        if (json.has("stormDeathPbF7")) stormDeathPbF7 = json.get("stormDeathPbF7").getAsLong();
+        if (json.has("stormDeathPbM7")) stormDeathPbM7 = json.get("stormDeathPbM7").getAsLong();
+        if (json.has("simonSaysPB"))    simonSaysPB    = json.get("simonSaysPB").getAsLong();
+    }
+
+    public static void savePbs() {
+        JsonObject o = new JsonObject();
+        o.addProperty("blazePB", blazePB);
+        o.addProperty("ticTacToePB", ticTacToePB);
+        o.addProperty("exploShotPbF7", exploShotPbF7);
+        o.addProperty("exploShotPbM7", exploShotPbM7);
+        o.addProperty("stormDeathPbF7", stormDeathPbF7);
+        o.addProperty("stormDeathPbM7", stormDeathPbM7);
+        o.addProperty("simonSaysPB", simonSaysPB);
+        writeAsync(PBS_FILE, GSON.toJson(o), "PBs");
     }
 
     public static void saveComposter() {

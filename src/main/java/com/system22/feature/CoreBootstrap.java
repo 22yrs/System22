@@ -36,6 +36,7 @@ import com.system22.feature.dungeon.map.MapHud;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.feature.dungeon.map.MapInfoHud;
 import com.system22.feature.dungeon.map.Mimic;
+import com.system22.feature.dungeon.map.MimicEsp;
 import com.system22.feature.dungeon.map.RoomSecretsTracker;
 import com.system22.feature.dungeon.map.Scan;
 import com.system22.feature.dungeon.map.ScoreMessages;
@@ -118,6 +119,7 @@ public final class CoreBootstrap {
         DungeonScore.register();
         ScoreMessages.register();
         Mimic.register();
+        MimicEsp.register();
         DoorEsp.register();
         MapImageLoader.init();
         DungeonBreaker.register();

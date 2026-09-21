@@ -89,7 +89,7 @@ public class TerminalSplits {
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderAt(g, mc,
-                DataStore.termSplitX, DataStore.termSplitY, DataStore.termSplitScale, false);
+                DataStore.terminalSplitsHud.x, DataStore.terminalSplitsHud.y, DataStore.terminalSplitsHud.scale, false);
         });
     }
 
@@ -299,14 +299,14 @@ public class TerminalSplits {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.termSplitX, DataStore.termSplitY, DataStore.termSplitScale, true);
+        renderAt(g, mc, DataStore.terminalSplitsHud.x, DataStore.terminalSplitsHud.y, DataStore.terminalSplitsHud.scale, true);
     }
 
     private static final long[] FAKE_REAL_MS = {12_500, 9_800, 10_200, 11_100};
     private static final long[] FAKE_TICK_MS = {11_900, 9_400,  9_900, 10_800};
 
     public static int previewWidth()  { return HUD_W; }
-    public static int previewHeight() { return 6 * LINE_H; }
+    public static int previewHeight() { return (DataStore.settings.terminalSplitsShowEst ? 6 : 5) * LINE_H; }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc,
                                   float x, float y, float scale, boolean editMode) {

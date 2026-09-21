@@ -4,7 +4,6 @@ import com.system22.System22;
 import com.system22.data.DataStore;
 import com.system22.feature.dev.streamchat.StreamChat;
 import com.system22.feature.dev.streamchat.StreamChatConfig;
-import com.system22.feature.dungeon.M7BlockOverlay;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
 import com.system22.feature.general.tablist.CompactTabList;
@@ -15,6 +14,7 @@ import com.system22.gui.dungeon.DungeonSplitsConfigScreen;
 import com.system22.gui.dungeon.GyroWandConfigScreen;
 import com.system22.gui.dungeon.MapConfigScreen;
 import com.system22.gui.dungeon.MapInfoConfigScreen;
+import com.system22.gui.dungeon.MimicConfigScreen;
 import com.system22.gui.dungeon.PuzzleOverlayConfigScreen;
 import com.system22.gui.dungeon.PuzzleSolverConfigScreen;
 import com.system22.gui.dungeon.RoomPBScreen;
@@ -356,6 +356,13 @@ public class SettingsScreen extends Screen {
                     () -> Minecraft.getInstance().setScreen(new DoorConfigScreen(this)),
                     () -> DataStore.settings.doorEsp || DataStore.settings.mapDoorEspNormal, 1)
             )),
+            new Section("mimic", List.of(
+                te("Mimic Chest ESP",
+                    () -> DataStore.settings.mimicEsp, v -> DataStore.settings.mimicEsp = v),
+                action("Configure Mimic Chest ESP",
+                    () -> Minecraft.getInstance().setScreen(new MimicConfigScreen(this)),
+                    () -> DataStore.settings.mimicEsp, 1)
+            )),
             new Section("secret display", List.of(
                 te("Secret Display",
                     () -> DataStore.settings.secretDisplay, v -> DataStore.settings.secretDisplay = v),
@@ -447,13 +454,6 @@ public class SettingsScreen extends Screen {
         );
 
         List<Section> f7m7 = List.of(
-            new Section("ss reset custom message", List.of(
-                te("SS Reset Custom Message",
-                    () -> DataStore.settings.classMessage, v -> DataStore.settings.classMessage = v),
-                action("Configure SS Reset Custom Message",
-                    () -> Minecraft.getInstance().setScreen(new ClassMessageScreen(this)),
-                    () -> DataStore.settings.classMessage, 1)
-            )),
             new Section("explosive shot", List.of(
                 te("Explosive Shot Per Enemy",
                     () -> DataStore.settings.explosiveShot, v -> DataStore.settings.explosiveShot = v),
@@ -505,15 +505,17 @@ public class SettingsScreen extends Screen {
                     () -> DataStore.settings.simonSaysChatAnnounce, v -> DataStore.settings.simonSaysChatAnnounce = v),
                 action("Configure Simon Says Chat Announce",
                     () -> Minecraft.getInstance().setScreen(new SimonSaysAnnounceScreen(this)),
-                    () -> DataStore.settings.simonSaysChatAnnounce, 1)
+                    () -> DataStore.settings.simonSaysChatAnnounce, 1),
+                te("SS Reset Custom Message",
+                    () -> DataStore.settings.classMessage, v -> DataStore.settings.classMessage = v),
+                action("Configure SS Reset Custom Message",
+                    () -> Minecraft.getInstance().setScreen(new ClassMessageScreen(this)),
+                    () -> DataStore.settings.classMessage, 1)
             )),
             new Section("3x3 platform overlay", List.of(
                 te("3x3 Platform Overlay",
                     () -> DataStore.settings.m7BlockOverlay,
-                    v -> {
-                        DataStore.settings.m7BlockOverlay = v;
-                        M7BlockOverlay.onToggle();
-                    }),
+                    v -> DataStore.settings.m7BlockOverlay = v),
                 action("Configure 3x3 Blocks",
                     () -> Minecraft.getInstance().setScreen(new M7BlockConfigScreen(this)),
                     () -> DataStore.settings.m7BlockOverlay, 1)

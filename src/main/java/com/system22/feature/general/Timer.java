@@ -31,7 +31,7 @@ public class Timer {
             if (!DataStore.settings.timerDisplay || endAtMs <= 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.timerX, DataStore.timerY, DataStore.timerScale, currentText());
+            renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, currentText());
         });
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_popup"), (g, delta) -> {
@@ -44,7 +44,7 @@ public class Timer {
             float alpha = (now >= fadeStartMs)
                     ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS)
                     : 1f;
-            renderPopupAt(g, mc, resolvedPopupX(mc), resolvedPopupY(mc), DataStore.timerPopupScale, alpha);
+            renderPopupAt(g, mc, resolvedPopupX(mc), resolvedPopupY(mc), DataStore.timerPopupHud.scale, alpha);
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -116,11 +116,11 @@ public class Timer {
     private static final String PREVIEW_TEXT = "Timer: 5m 0s";
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.timerX, DataStore.timerY, DataStore.timerScale, PREVIEW_TEXT);
+        renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, PREVIEW_TEXT);
     }
 
     public static void renderPopupForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderPopupAt(g, mc, resolvedPopupX(mc), resolvedPopupY(mc), DataStore.timerPopupScale, 1f);
+        renderPopupAt(g, mc, resolvedPopupX(mc), resolvedPopupY(mc), DataStore.timerPopupHud.scale, 1f);
     }
 
     public static int previewWidth(Minecraft mc) {
@@ -132,11 +132,11 @@ public class Timer {
     }
 
     public static float resolvedPopupX(Minecraft mc) {
-        return DataStore.timerPopupX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.timerPopupX;
+        return DataStore.timerPopupHud.x < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.timerPopupHud.x;
     }
 
     public static float resolvedPopupY(Minecraft mc) {
-        return DataStore.timerPopupY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.timerPopupY;
+        return DataStore.timerPopupHud.y < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.timerPopupHud.y;
     }
 
     public static void playConfiguredSound() {

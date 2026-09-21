@@ -34,7 +34,7 @@ public class TerminalTracker {
             }
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, displayText, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
+            renderAt(g, mc, displayText, DataStore.terminalTrackerHud.x, DataStore.terminalTrackerHud.y, DataStore.terminalTrackerHud.scale);
         });
     }
 
@@ -42,7 +42,7 @@ public class TerminalTracker {
         String preview = displayText.isEmpty()
                 ? formatLabel("Terminal", 5, 7)
                 : displayText;
-        renderAt(g, mc, preview, DataStore.terminalX, DataStore.terminalY, DataStore.terminalScale);
+        renderAt(g, mc, preview, DataStore.terminalTrackerHud.x, DataStore.terminalTrackerHud.y, DataStore.terminalTrackerHud.scale);
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale) {

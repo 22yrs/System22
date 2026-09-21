@@ -151,10 +151,10 @@ public class HudEditScreen extends Screen {
             posDirty = true;
         } else if (abSelectedIdx >= 0) {
             var st = ActionbarParser.STATS.get(abSelectedIdx);
-            float[] p = DataStore.getActionbarPos(st.id);
+            DataStore.HudPos p = DataStore.getActionbarPos(st.id);
             int[] b = abBox(abSelectedIdx, mc);
-            if (horiz) p[0] = width / 2f;
-            if (vert)  p[1] = Math.max(0, Math.min(height - b[3], height / 2f - b[3] / 2f));
+            if (horiz) p.x = width / 2f;
+            if (vert)  p.y = Math.max(0, Math.min(height - b[3], height / 2f - b[3] / 2f));
             posDirty = true;
         }
     }
@@ -168,10 +168,10 @@ public class HudEditScreen extends Screen {
             posDirty = true;
         } else if (abSelectedIdx >= 0) {
             var st = ActionbarParser.STATS.get(abSelectedIdx);
-            float[] p = DataStore.getActionbarPos(st.id);
+            DataStore.HudPos p = DataStore.getActionbarPos(st.id);
             int[] b = abBox(abSelectedIdx, mc);
-            p[0] = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p[0] + dx));
-            p[1] = Math.max(0, Math.min(height - b[3], p[1] + dy));
+            p.x = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p.x + dx));
+            p.y = Math.max(0, Math.min(height - b[3], p.y + dy));
             posDirty = true;
         }
     }
@@ -315,11 +315,11 @@ public class HudEditScreen extends Screen {
 
     private static int[] abBox(int idx, Minecraft mc) {
         var st = ActionbarParser.STATS.get(idx);
-        float[] p = DataStore.getActionbarPos(st.id);
-        float s = GuiUtil.clampScale(p[2]);
+        DataStore.HudPos p = DataStore.getActionbarPos(st.id);
+        float s = GuiUtil.clampScale(p.scale);
         int w = (int)(ActionbarParser.previewWidth(mc, st) * s);
         int h = (int)(mc.font.lineHeight * s);
-        return new int[]{ (int)(p[0] - w / 2f), (int) p[1], w, h };
+        return new int[]{ (int)(p.x - w / 2f), (int) p.y, w, h };
     }
 
     private static boolean abHit(int idx, double mx, double my, Minecraft mc) {
@@ -342,8 +342,7 @@ public class HudEditScreen extends Screen {
             var st = ActionbarParser.STATS.get(i);
             ActionbarParser.renderForEdit(g, mc, st);
             if (hov || drag || sel) {
-                float[] p = DataStore.getActionbarPos(st.id);
-                drawHudLabel(g, mc, b[0], b[1], b[2], b[3], st.label, String.format(Locale.US, "%.2fx", p[2]), "a" + i, false);
+                drawHudLabel(g, mc, b[0], b[1], b[2], b[3], st.label, String.format(Locale.US, "%.2fx", DataStore.getActionbarPos(st.id).scale), "a" + i, false);
             }
         }
     }
@@ -371,11 +370,10 @@ public class HudEditScreen extends Screen {
         if (abDragIdx >= 0) {
             Minecraft mc = Minecraft.getInstance();
             var st = ActionbarParser.STATS.get(abDragIdx);
-            float[] p = DataStore.getActionbarPos(st.id);
+            DataStore.HudPos p = DataStore.getActionbarPos(st.id);
             int[] b = abBox(abDragIdx, mc);
-            float nx = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p[0] + (float) mouseX));
-            float ny = Math.max(0, Math.min(height - b[3], p[1] + (float) mouseY));
-            p[0] = nx; p[1] = ny;
+            p.x = Math.max(b[2] / 2f, Math.min(width  - b[2] / 2f, p.x + (float) mouseX));
+            p.y = Math.max(0, Math.min(height - b[3], p.y + (float) mouseY));
             return true;
         }
         return false;
@@ -396,18 +394,30 @@ public class HudEditScreen extends Screen {
         if (k < 0) return false;
         if (k < Elem.COUNT) {
             Elem el = Elem.of(k, mc);
-            el.setScale(GuiUtil.clampScale(el.scale + (float)(sy * 0.05f)));
+            el.setScale(stepScale(el.scale, sy));
         } else {
-            float[] p = DataStore.getActionbarPos(ActionbarParser.STATS.get(k - Elem.COUNT).id);
-            p[2] = GuiUtil.clampScale(p[2] + (float)(sy * 0.05f));
+            DataStore.HudPos p = DataStore.getActionbarPos(ActionbarParser.STATS.get(k - Elem.COUNT).id);
+            p.scale = stepScale(p.scale, sy);
         }
         posDirty = true;
         return true;
     }
 
+    private static float stepScale(float scale, double sy) {
+        return GuiUtil.clampScale(Math.round((scale + sy * 0.05) * 20) / 20f);
+    }
+
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
         static final int COUNT = 18;
+
+        static final DataStore.HudPos[] POS = {
+            DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
+            DataStore.terminalSplitsHud, DataStore.simonSaysProgressHud, DataStore.petSwapTitleHud, DataStore.tacticalInsertionHud,
+            DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
+            DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
+            DataStore.pestTimerHud, DataStore.mouseLockHud
+        };
 
         static boolean isEnabled(int id) {
             return switch (id) {
@@ -435,7 +445,7 @@ public class HudEditScreen extends Screen {
         static Elem of(int id, Minecraft mc) {
             return switch (id) {
                 case 0 -> {
-                    float s = GuiUtil.clampScale(DataStore.puzzleScale);
+                    float s = GuiUtil.clampScale(DataStore.puzzleOverlayHud.scale);
                     int w = (int)(PuzzleOverlay.baseWidth(mc) * s);
                     int h = (int)(PuzzleOverlay.baseHeight(mc) * s);
                     float x, y;
@@ -443,25 +453,25 @@ public class HudEditScreen extends Screen {
                         float[] p = PuzzleOverlay.tiedPos(w, h);
                         x = p[0]; y = p[1];
                     } else {
-                        x = DataStore.puzzleX; y = DataStore.puzzleY;
+                        x = DataStore.puzzleOverlayHud.x; y = DataStore.puzzleOverlayHud.y;
                     }
                     yield new Elem(0, "Puzzle Overlay", s, (int) x, (int) y, w, h);
                 }
                 case 1 -> {
-                    float s = GuiUtil.clampScale(DataStore.clockScale);
+                    float s = GuiUtil.clampScale(DataStore.clockHud.scale);
                     yield new Elem(1, "Clock", s,
-                            (int) DataStore.clockX, (int) DataStore.clockY,
+                            (int) DataStore.clockHud.x, (int) DataStore.clockHud.y,
                             (int)(ClockOverlay.baseWidth(mc) * s), (int)(ClockOverlay.baseHeight(mc) * s));
                 }
                 case 2 -> {
-                    float s = GuiUtil.clampScale(DataStore.terminalScale);
+                    float s = GuiUtil.clampScale(DataStore.terminalTrackerHud.scale);
                     int previewW = (int)(mc.font.width("Terminal (5/7)") * s);
                     yield new Elem(2, "Terminal Tracker", s,
-                            (int)(DataStore.terminalX - previewW / 2f), (int) DataStore.terminalY,
+                            (int)(DataStore.terminalTrackerHud.x - previewW / 2f), (int) DataStore.terminalTrackerHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 3 -> {
-                    float s = GuiUtil.clampScale(DataStore.exploShotScale);
+                    float s = GuiUtil.clampScale(DataStore.explosiveShotHud.scale);
                     String preview = DataStore.settings.explosiveShotShowTotal
                             ? "32,502,983,688 | 4 Enemies"
                             : "8,125,745,922";
@@ -473,55 +483,55 @@ public class HudEditScreen extends Screen {
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 4 -> {
-                    float s = GuiUtil.clampScale(DataStore.termSplitScale);
+                    float s = GuiUtil.clampScale(DataStore.terminalSplitsHud.scale);
                     yield new Elem(4, "Terminal Splits", s,
-                            (int) DataStore.termSplitX, (int) DataStore.termSplitY,
+                            (int) DataStore.terminalSplitsHud.x, (int) DataStore.terminalSplitsHud.y,
                             (int)(TerminalSplits.previewWidth() * s),
                             (int)(TerminalSplits.previewHeight() * s));
                 }
                 case 5 -> {
-                    float s = GuiUtil.clampScale(DataStore.simonProgressScale);
+                    float s = GuiUtil.clampScale(DataStore.simonSaysProgressHud.scale);
                     int w = (int)(SimonSaysProgressDisplay.previewWidth(mc) * s);
                     yield new Elem(5, "SS Progress", s,
-                            (int)(DataStore.simonProgressX - w / 2f), (int) DataStore.simonProgressY,
+                            (int)(DataStore.simonSaysProgressHud.x - w / 2f), (int) DataStore.simonSaysProgressHud.y,
                             w, (int)(mc.font.lineHeight * s));
                 }
                 case 6 -> {
-                    float s = GuiUtil.clampScale(DataStore.petSwapScale);
+                    float s = GuiUtil.clampScale(DataStore.petSwapTitleHud.scale);
                     int previewW = (int)(PetSwapTitle.previewWidth(mc) * s);
                     yield new Elem(6, "Pet Swap Title", s,
                             (int)(PetSwapTitle.resolvedX(mc) - previewW / 2f), (int) PetSwapTitle.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 7 -> {
-                    float s = GuiUtil.clampScale(DataStore.tacticalScale);
+                    float s = GuiUtil.clampScale(DataStore.tacticalInsertionHud.scale);
                     int previewW = (int)(TacticalInsertionTimer.previewWidth(mc) * s);
                     yield new Elem(7, "Tactical Insertion", s,
-                            (int) DataStore.tacticalX, (int) DataStore.tacticalY,
+                            (int) DataStore.tacticalInsertionHud.x, (int) DataStore.tacticalInsertionHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 8 -> {
-                    float s = GuiUtil.clampScale(DataStore.mapScale);
+                    float s = GuiUtil.clampScale(DataStore.dungeonMapHud.scale);
                     yield new Elem(8, "Dungeon Map", s,
-                            (int) DataStore.mapX, (int) DataStore.mapY,
+                            (int) DataStore.dungeonMapHud.x, (int) DataStore.dungeonMapHud.y,
                             (int)(MapHud.baseSize() * s), (int)(MapHud.baseSize() * s));
                 }
                 case 9 -> {
-                    float s = GuiUtil.clampScale(DataStore.scoreTitleScale);
+                    float s = GuiUtil.clampScale(DataStore.scoreTitleHud.scale);
                     int previewW = (int)(ScoreMessages.previewWidth(mc) * s);
                     yield new Elem(9, "Score Title", s,
                             (int)(ScoreMessages.resolvedX(mc) - previewW / 2f), (int) ScoreMessages.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 10 -> {
-                    float s = GuiUtil.clampScale(DataStore.secretsScale);
+                    float s = GuiUtil.clampScale(DataStore.secretDisplayHud.scale);
                     int previewW = (int)(SecretsDisplay.previewWidth(mc) * s);
                     yield new Elem(10, "Secrets Display", s,
-                            (int)(DataStore.secretsX - previewW / 2f), (int) DataStore.secretsY,
+                            (int)(DataStore.secretDisplayHud.x - previewW / 2f), (int) DataStore.secretDisplayHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 11 -> {
-                    float s = GuiUtil.clampScale(DataStore.mapInfoScale);
+                    float s = GuiUtil.clampScale(DataStore.mapInfoHud.scale);
                     int w = (int)(MapInfoHud.baseWidth(mc) * s);
                     int h = (int)(MapInfoHud.baseHeight(mc) * s);
                     float x, y;
@@ -529,47 +539,47 @@ public class HudEditScreen extends Screen {
                         float[] a = MapHud.tiedAnchor();
                         x = a[0] - w / 2f; y = a[1];
                     } else {
-                        x = DataStore.mapInfoX; y = DataStore.mapInfoY;
+                        x = DataStore.mapInfoHud.x; y = DataStore.mapInfoHud.y;
                     }
                     yield new Elem(11, "Map Info", s, (int) x, (int) y, w, h);
                 }
                 case 12 -> {
-                    float s = GuiUtil.clampScale(DataStore.splitsScale);
+                    float s = GuiUtil.clampScale(DataStore.dungeonSplitsHud.scale);
                     yield new Elem(12, "Dungeon Splits", s,
-                            (int) DataStore.splitsX, (int) DataStore.splitsY,
+                            (int) DataStore.dungeonSplitsHud.x, (int) DataStore.dungeonSplitsHud.y,
                             (int)(DungeonSplits.previewWidth() * s),
                             (int)(DungeonSplits.previewHeight() * s));
                 }
                 case 13 -> {
-                    float s = GuiUtil.clampScale(DataStore.stormDeathScale);
+                    float s = GuiUtil.clampScale(DataStore.stormDeathTimerHud.scale);
                     yield new Elem(13, "Storm Death Timer", s,
-                            (int) DataStore.stormDeathX, (int) DataStore.stormDeathY,
+                            (int) DataStore.stormDeathTimerHud.x, (int) DataStore.stormDeathTimerHud.y,
                             (int)(StormDeathTime.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
                 case 14 -> {
-                    float s = GuiUtil.clampScale(DataStore.timerScale);
+                    float s = GuiUtil.clampScale(DataStore.timerHud.scale);
                     yield new Elem(14, "Timer", s,
-                            (int) DataStore.timerX, (int) DataStore.timerY,
+                            (int) DataStore.timerHud.x, (int) DataStore.timerHud.y,
                             (int)(Timer.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
                 case 15 -> {
-                    float s = GuiUtil.clampScale(DataStore.timerPopupScale);
+                    float s = GuiUtil.clampScale(DataStore.timerPopupHud.scale);
                     int previewW = (int)(Timer.popupPreviewWidth(mc) * s);
                     yield new Elem(15, "Timer Popup", s,
                             (int)(Timer.resolvedPopupX(mc) - previewW / 2f), (int) Timer.resolvedPopupY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 16 -> {
-                    float s = GuiUtil.clampScale(DataStore.pestTitleScale);
+                    float s = GuiUtil.clampScale(DataStore.pestTimerHud.scale);
                     int previewW = (int)(PestTimer.previewWidth(mc) * s);
                     yield new Elem(16, "Pest Timer Title", s,
                             (int)(PestTimer.resolvedX(mc) - previewW / 2f), (int) PestTimer.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 17 -> {
-                    float s = GuiUtil.clampScale(DataStore.mouseLockScale);
+                    float s = GuiUtil.clampScale(DataStore.mouseLockHud.scale);
                     yield new Elem(17, "Mouse Lock", s,
-                            (int) DataStore.mouseLockX, (int) DataStore.mouseLockY,
+                            (int) DataStore.mouseLockHud.x, (int) DataStore.mouseLockHud.y,
                             (int)(MouseLock.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
@@ -577,90 +587,36 @@ public class HudEditScreen extends Screen {
         }
 
         float storeX() {
+            Minecraft mc = Minecraft.getInstance();
             return switch (id) {
-                case 0 -> DataStore.puzzleX; case 1 -> DataStore.clockX; case 2 -> DataStore.terminalX;
-                case 3 -> ExplosiveShot.resolvedX(Minecraft.getInstance());
-                case 4 -> DataStore.termSplitX; case 5 -> DataStore.simonProgressX;
-                case 6 -> PetSwapTitle.resolvedX(Minecraft.getInstance());
-                case 7 -> DataStore.tacticalX;
-                case 8 -> DataStore.mapX;
-                case 9 -> ScoreMessages.resolvedX(Minecraft.getInstance());
-                case 10 -> DataStore.secretsX;
-                case 11 -> DataStore.mapInfoX;
-                case 12 -> DataStore.splitsX;
-                case 13 -> DataStore.stormDeathX;
-                case 14 -> DataStore.timerX;
-                case 15 -> Timer.resolvedPopupX(Minecraft.getInstance());
-                case 16 -> PestTimer.resolvedX(Minecraft.getInstance());
-                case 17 -> DataStore.mouseLockX;
-                default -> 0;
+                case 3 -> ExplosiveShot.resolvedX(mc);
+                case 6 -> PetSwapTitle.resolvedX(mc);
+                case 9 -> ScoreMessages.resolvedX(mc);
+                case 15 -> Timer.resolvedPopupX(mc);
+                case 16 -> PestTimer.resolvedX(mc);
+                default -> POS[id].x;
             };
         }
         float storeY() {
+            Minecraft mc = Minecraft.getInstance();
             return switch (id) {
-                case 0 -> DataStore.puzzleY; case 1 -> DataStore.clockY; case 2 -> DataStore.terminalY;
-                case 3 -> ExplosiveShot.resolvedY(Minecraft.getInstance());
-                case 4 -> DataStore.termSplitY; case 5 -> DataStore.simonProgressY;
-                case 6 -> PetSwapTitle.resolvedY(Minecraft.getInstance());
-                case 7 -> DataStore.tacticalY;
-                case 8 -> DataStore.mapY;
-                case 9 -> ScoreMessages.resolvedY(Minecraft.getInstance());
-                case 10 -> DataStore.secretsY;
-                case 11 -> DataStore.mapInfoY;
-                case 12 -> DataStore.splitsY;
-                case 13 -> DataStore.stormDeathY;
-                case 14 -> DataStore.timerY;
-                case 15 -> Timer.resolvedPopupY(Minecraft.getInstance());
-                case 16 -> PestTimer.resolvedY(Minecraft.getInstance());
-                case 17 -> DataStore.mouseLockY;
-                default -> 0;
+                case 3 -> ExplosiveShot.resolvedY(mc);
+                case 6 -> PetSwapTitle.resolvedY(mc);
+                case 9 -> ScoreMessages.resolvedY(mc);
+                case 15 -> Timer.resolvedPopupY(mc);
+                case 16 -> PestTimer.resolvedY(mc);
+                default -> POS[id].y;
             };
         }
 
         void setPos(float nx, float ny) {
-            switch (id) {
-                case 0 -> { DataStore.puzzleX        = nx; DataStore.puzzleY        = ny; }
-                case 1 -> { DataStore.clockX          = nx; DataStore.clockY          = ny; }
-                case 2 -> { DataStore.terminalX       = nx; DataStore.terminalY       = ny; }
-                case 3 -> { DataStore.exploShotX      = nx; DataStore.exploShotY      = ny; }
-                case 4 -> { DataStore.termSplitX      = nx; DataStore.termSplitY      = ny; }
-                case 5 -> { DataStore.simonProgressX  = nx; DataStore.simonProgressY  = ny; }
-                case 6 -> { DataStore.petSwapX = nx; DataStore.petSwapY = ny; }
-                case 7 -> { DataStore.tacticalX = nx; DataStore.tacticalY = ny; }
-                case 8 -> { DataStore.mapX = nx; DataStore.mapY = ny; }
-                case 9 -> { DataStore.scoreTitleX = nx; DataStore.scoreTitleY = ny; }
-                case 10 -> { DataStore.secretsX = nx; DataStore.secretsY = ny; }
-                case 11 -> { if (!DataStore.settings.mapInfoMapTied) { DataStore.mapInfoX = nx; DataStore.mapInfoY = ny; } }
-                case 12 -> { DataStore.splitsX = nx; DataStore.splitsY = ny; }
-                case 13 -> { DataStore.stormDeathX = nx; DataStore.stormDeathY = ny; }
-                case 14 -> { DataStore.timerX = nx; DataStore.timerY = ny; }
-                case 15 -> { DataStore.timerPopupX = nx; DataStore.timerPopupY = ny; }
-                case 16 -> { DataStore.pestTitleX = nx; DataStore.pestTitleY = ny; }
-                case 17 -> { DataStore.mouseLockX = nx; DataStore.mouseLockY = ny; }
-            }
+            if (id == 11 && DataStore.settings.mapInfoMapTied) return;
+            POS[id].x = nx;
+            POS[id].y = ny;
         }
 
         void setScale(float s) {
-            switch (id) {
-                case 0 -> DataStore.puzzleScale       = s;
-                case 1 -> DataStore.clockScale        = s;
-                case 2 -> DataStore.terminalScale     = s;
-                case 3 -> DataStore.exploShotScale    = s;
-                case 4 -> DataStore.termSplitScale    = s;
-                case 5 -> DataStore.simonProgressScale = s;
-                case 6 -> DataStore.petSwapScale      = s;
-                case 7 -> DataStore.tacticalScale     = s;
-                case 8 -> DataStore.mapScale          = s;
-                case 9 -> DataStore.scoreTitleScale   = s;
-                case 10 -> DataStore.secretsScale     = s;
-                case 11 -> DataStore.mapInfoScale     = s;
-                case 12 -> DataStore.splitsScale      = s;
-                case 13 -> DataStore.stormDeathScale  = s;
-                case 14 -> DataStore.timerScale       = s;
-                case 15 -> DataStore.timerPopupScale  = s;
-                case 16 -> DataStore.pestTitleScale   = s;
-                case 17 -> DataStore.mouseLockScale   = s;
-            }
+            POS[id].scale = s;
         }
 
         boolean hit(double mx, double my) {

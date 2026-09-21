@@ -251,8 +251,8 @@ public class ActionbarParser {
     }
 
     private static void drawStat(GuiGraphicsExtractor g, Minecraft mc, Stat st, String text) {
-        float[] pos = DataStore.getActionbarPos(st.id);
-        GuiUtil.drawScaled(g, mc, text, pos[0], pos[1], pos[2], 0xFFFFFFFF, true);
+        DataStore.HudPos pos = DataStore.getActionbarPos(st.id);
+        GuiUtil.drawScaled(g, mc, text, pos.x, pos.y, pos.scale, 0xFFFFFFFF, true);
     }
 
     public static int previewWidth(Minecraft mc, Stat st) {

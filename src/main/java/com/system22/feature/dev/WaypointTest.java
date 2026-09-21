@@ -42,7 +42,7 @@ public class WaypointTest {
 
     private static final float[] OPACITIES = { 0.10f, 0.25f, 0.50f, 0.75f, 1.00f };
 
-    private static final RenderType ESP_FILL = RenderType.create(
+    public static final RenderType ESP_FILL = RenderType.create(
         "system22:esp_fill",
         RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE)
             .setOutputTarget(OutputTarget.MAIN_TARGET)
@@ -63,7 +63,7 @@ public class WaypointTest {
             .build()
     );
 
-    private static final RenderType ESP_OUTLINE = RenderType.create(
+    public static final RenderType ESP_OUTLINE = RenderType.create(
         "system22:esp_outline",
         RenderSetup.builder(ESP_OUTLINE_PIPELINE)
             .setOutputTarget(OutputTarget.MAIN_TARGET)
@@ -129,7 +129,7 @@ public class WaypointTest {
         ps.popPose();
     }
 
-    private static void outlineBox(VertexConsumer vc, Matrix4f m, AABB box,
+    public static void outlineBox(VertexConsumer vc, Matrix4f m, AABB box,
                                     float r, float g, float b, float a) {
         float x0 = (float) box.minX, y0 = (float) box.minY, z0 = (float) box.minZ;
         float x1 = (float) box.maxX, y1 = (float) box.maxY, z1 = (float) box.maxZ;

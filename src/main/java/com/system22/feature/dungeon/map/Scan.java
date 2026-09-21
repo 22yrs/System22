@@ -49,7 +49,7 @@ public final class Scan {
     public static Room blood = null;
     public static int allSecrets = 0;
     public static List<Room> puzzles = new ArrayList<>();
-    public static BlockPos chest = null;
+    public static BlockPos mimicChest = null;
 
     private static boolean shouldScan = false;
 
@@ -95,7 +95,7 @@ public final class Scan {
         blood = null;
         allSecrets = 0;
         puzzles = new ArrayList<>();
-        chest = null;
+        mimicChest = null;
         shouldScan = false;
     }
 

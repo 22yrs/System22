@@ -40,7 +40,7 @@ public class TacticalInsertionTimer {
             if (timerEndTick.get() == 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.tacticalX, DataStore.tacticalY, DataStore.tacticalScale, false);
+            renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, false);
         });
     }
 
@@ -102,7 +102,7 @@ public class TacticalInsertionTimer {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.tacticalX, DataStore.tacticalY, DataStore.tacticalScale, true);
+        renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, true);
     }
 
     public static int previewWidth(Minecraft mc) { return mc.font.width("3.00"); }

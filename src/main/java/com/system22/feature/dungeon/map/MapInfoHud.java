@@ -57,7 +57,7 @@ public final class MapInfoHud {
         String l2 = cachedL2;
         if (l1.isEmpty() && l2.isEmpty()) return;
 
-        float s = GuiUtil.clampScale(DataStore.mapInfoScale);
+        float s = GuiUtil.clampScale(DataStore.mapInfoHud.scale);
         int lh = mc.font.lineHeight;
         var pose = g.pose();
 
@@ -73,7 +73,7 @@ public final class MapInfoHud {
 
         int blockW = Math.max(mc.font.width(l1), mc.font.width(l2));
         pose.pushMatrix();
-        pose.translate(DataStore.mapInfoX, DataStore.mapInfoY);
+        pose.translate(DataStore.mapInfoHud.x, DataStore.mapInfoHud.y);
         pose.scale(s, s);
         drawLines(g, mc, l1, l2, blockW / 2, lh);
         pose.popMatrix();

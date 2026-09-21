@@ -135,12 +135,12 @@ public final class SecretsDisplay {
         }
 
         GuiUtil.drawScaledComponent(g, mc, build(Math.min(f, cap), total),
-            DataStore.secretsX, DataStore.secretsY, DataStore.secretsScale, true);
+            DataStore.secretDisplayHud.x, DataStore.secretDisplayHud.y, DataStore.secretDisplayHud.scale, true);
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         GuiUtil.drawScaledComponent(g, mc, build(3, 4),
-            DataStore.secretsX, DataStore.secretsY, DataStore.secretsScale, true);
+            DataStore.secretDisplayHud.x, DataStore.secretDisplayHud.y, DataStore.secretDisplayHud.scale, true);
     }
 
     public static int previewWidth(Minecraft mc) {

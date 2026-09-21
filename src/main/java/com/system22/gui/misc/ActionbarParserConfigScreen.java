@@ -13,9 +13,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-
 public class ActionbarParserConfigScreen extends Screen {
 
     private static final int C_BG       = 0xFF0D0D0D;
@@ -40,24 +37,6 @@ public class ActionbarParserConfigScreen extends Screen {
     private final Screen parent;
     private int px, py, panelH;
 
-    private static final class HideRow {
-        final String label;
-        final BooleanSupplier get;
-        final Consumer<Boolean> set;
-        HideRow(String label, BooleanSupplier get, Consumer<Boolean> set) {
-            this.label = label; this.get = get; this.set = set;
-        }
-    }
-
-    private final HideRow[] extraRows = {
-        new HideRow("Absorption Hearts",
-            () -> DataStore.settings.hideAbsorption, v -> DataStore.settings.hideAbsorption = v),
-        new HideRow("XP Bar",
-            () -> DataStore.settings.hideXpBar, v -> DataStore.settings.hideXpBar = v),
-        new HideRow("Mounting Health Bar",
-            () -> DataStore.settings.hideMountHealth, v -> DataStore.settings.hideMountHealth = v)
-    };
-
     public ActionbarParserConfigScreen(Screen parent) {
         super(Component.literal("Actionbar Customizer"));
         this.parent = parent;
@@ -70,7 +49,7 @@ public class ActionbarParserConfigScreen extends Screen {
     protected void init() { recomputeLayout(); }
 
     private void recomputeLayout() {
-        int rows = ActionbarParser.STATS.size() + extraRows.length;
+        int rows = ActionbarParser.STATS.size();
         panelH = TITLE_H + PAD + 12  + rows * ROW_H + PAD + BTN_H + PAD + BTN_H + PAD;
         px = (width  - W) / 2;
         py = (height - panelH) / 2;
@@ -122,25 +101,6 @@ public class ActionbarParserConfigScreen extends Screen {
             }
         }
 
-        for (int i = 0; i < extraRows.length; i++) {
-            var row = extraRows[i];
-            int ry  = startY + (stats.size() + i) * ROW_H;
-            int textY = ry + (ROW_H - 8) / 2;
-
-            boolean rowHov = mx >= px + 2 && mx < px + W - 2 && my >= ry && my < ry + ROW_H;
-            if (rowHov) g.fill(px + 2, ry, px + W - 2, ry + ROW_H, 0xFF111111);
-
-            g.text(font, "*",       px + PAD,     textY, ACC,     false);
-            g.text(font, row.label, px + LABEL_X, textY, ACC_KEY, false);
-
-            boolean h  = row.get.getAsBoolean();
-            String  hs = h ? "ON" : "OFF";
-            int     hx = px + HIDE_X + (VAL_W - font.width(hs)) / 2;
-            boolean hHov = mx >= px + HIDE_X && mx < px + HIDE_X + VAL_W && my >= ry && my < ry + ROW_H;
-            g.text(font, hs, hx, textY, h ? C_VAL_ON : C_VAL_OFF, false);
-            if (hHov) g.fill(px + HIDE_X, ry + ROW_H - 2, px + HIDE_X + VAL_W, ry + ROW_H - 1, ACC);
-        }
-
         int doneY = py + panelH - PAD - BTN_H;
         int hudY  = doneY - PAD - BTN_H;
         GuiUtil.drawButton(g, font, px + PAD, hudY,  W - 2 * PAD, BTN_H, "HUD Editor", mx, my, ACC, C_BORDER, C_VAL_ON);
@@ -170,17 +130,6 @@ public class ActionbarParserConfigScreen extends Screen {
                 }
                 if (!st.id.equals("secrets") && mx >= px + CUST_X && mx < px + CUST_X + VAL_W) {
                     st.setCustom(!st.isCustom());
-                    DataStore.saveSettings();
-                    return true;
-                }
-            }
-
-            for (int i = 0; i < extraRows.length; i++) {
-                int ry = startY + (stats.size() + i) * ROW_H;
-                if (my < ry || my >= ry + ROW_H) continue;
-                var row = extraRows[i];
-                if (mx >= px + HIDE_X && mx < px + HIDE_X + VAL_W) {
-                    row.set.accept(!row.get.getAsBoolean());
                     DataStore.saveSettings();
                     return true;
                 }

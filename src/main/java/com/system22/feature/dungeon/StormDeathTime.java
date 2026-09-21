@@ -38,7 +38,7 @@ public final class StormDeathTime {
             if (!hudEnabled() || !showing()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.stormDeathX, DataStore.stormDeathY, DataStore.stormDeathScale, false);
+            renderAt(g, mc, DataStore.stormDeathTimerHud.x, DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, false);
         });
     }
 
@@ -129,7 +129,7 @@ public final class StormDeathTime {
     private static void setPb(String key, long ms) {
         if ("M7".equals(key)) DataStore.stormDeathPbM7 = ms;
         else                  DataStore.stormDeathPbF7 = ms;
-        DataStore.saveData();
+        DataStore.savePbs();
     }
 
     private static String currentText() {
@@ -143,7 +143,7 @@ public final class StormDeathTime {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.stormDeathX, DataStore.stormDeathY, DataStore.stormDeathScale, true);
+        renderAt(g, mc, DataStore.stormDeathTimerHud.x, DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, true);
     }
 
     public static int previewWidth(Minecraft mc) { return mc.font.width(PREVIEW); }

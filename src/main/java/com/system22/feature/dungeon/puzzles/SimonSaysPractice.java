@@ -421,7 +421,7 @@ public class SimonSaysPractice {
                     boolean isNewPB = prevPB < 0 || ms < prevPB;
                     if (isNewPB) {
                         DataStore.simonSaysPB = ms;
-                        DataStore.saveData();
+                        DataStore.savePbs();
                     }
                     long best = isNewPB ? ms : prevPB;
                     String message = "§fSimon Says Completed In §b" + formatTime(ms, false) + " §fseconds";

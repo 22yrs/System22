@@ -684,6 +684,14 @@ public class TrackerScreen extends Screen {
             right(g, TrackerSplits.fmt(v[2]), COL_PB_TICK,  y, DIM);
             y += SPLIT_H;
         }
+        long[] lag = f.splits.get(TrackerSplits.LAG);
+        if (lag != null && lag.length >= 3 && lag[0] > 0) {
+            g.text(font, "*", px + PAD, y, DIM, false);
+            g.text(font, TrackerSplits.LAG, px + PAD + 14, y, ACC_KEY, false);
+            right(g, TrackerSplits.fmt(lag[1] / lag[0]), COL_AVG_TICK, y, C_VAL_ON);
+            right(g, TrackerSplits.fmt(lag[2]),          COL_PB_TICK,  y, DIM);
+            y += SPLIT_H;
+        }
 
         if (f.teammates.isEmpty()) return y;
         if (f != teamFor || f.runs != teamRuns) {

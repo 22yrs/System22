@@ -43,7 +43,7 @@ public class ExplosiveShot {
                 return;
             }
             if (mc.options.hideGui) return;
-            renderAt(g, mc, displayText, resolvedX(mc), resolvedY(mc), DataStore.exploShotScale);
+            renderAt(g, mc, displayText, resolvedX(mc), resolvedY(mc), DataStore.explosiveShotHud.scale);
         });
     }
 
@@ -51,15 +51,15 @@ public class ExplosiveShot {
         String preview = DataStore.settings.explosiveShotShowTotal
                 ? "32,502,983,688 | 4 Enemies"
                 : "8,125,745,922";
-        renderAt(g, mc, preview, resolvedX(mc), resolvedY(mc), DataStore.exploShotScale);
+        renderAt(g, mc, preview, resolvedX(mc), resolvedY(mc), DataStore.explosiveShotHud.scale);
     }
 
     public static float resolvedX(Minecraft mc) {
-        return DataStore.exploShotX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.exploShotX;
+        return DataStore.explosiveShotHud.x < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.explosiveShotHud.x;
     }
 
     public static float resolvedY(Minecraft mc) {
-        return DataStore.exploShotY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.exploShotY;
+        return DataStore.explosiveShotHud.y < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.explosiveShotHud.y;
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale) {
@@ -133,7 +133,7 @@ public class ExplosiveShot {
     private static void setPb(String key, long dmg) {
         if ("M7".equals(key)) DataStore.exploShotPbM7 = dmg;
         else                  DataStore.exploShotPbF7 = dmg;
-        DataStore.saveData();
+        DataStore.savePbs();
     }
 
     private static String formatCommas(long n) {

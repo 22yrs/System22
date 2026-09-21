@@ -1,29 +1,28 @@
 package com.system22.feature.dungeon;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 public final class M7BlockOverlay {
 
-    public static final int OVERRIDE_Y = 63;
+    private static final int OVERRIDE_Y = 63;
 
-    public static final List<BlockPos> POSITIONS = List.of(
+    private static final List<BlockPos> POSITIONS = List.of(
             new BlockPos(53, OVERRIDE_Y, 113), new BlockPos(53, OVERRIDE_Y, 114), new BlockPos(53, OVERRIDE_Y, 115),
             new BlockPos(54, OVERRIDE_Y, 113), new BlockPos(54, OVERRIDE_Y, 114), new BlockPos(54, OVERRIDE_Y, 115),
             new BlockPos(55, OVERRIDE_Y, 113), new BlockPos(55, OVERRIDE_Y, 114), new BlockPos(55, OVERRIDE_Y, 115)
@@ -35,29 +34,15 @@ public final class M7BlockOverlay {
             "minecraft:polished_blackstone_bricks", "minecraft:polished_blackstone_bricks", "minecraft:polished_blackstone_bricks"
     };
 
-    public static volatile Map<BlockPos, BlockState> OVERRIDES = Map.of();
-
-    private static final List<int[]> DIRTY_SECTIONS = new ArrayList<>();
-
-    static {
-        Set<Long> seen = new HashSet<>();
-        for (BlockPos pos : POSITIONS) {
-            int sx = pos.getX() >> 4, sy = pos.getY() >> 4, sz = pos.getZ() >> 4;
-            if (seen.add(SectionPos.asLong(sx, sy, sz))) DIRTY_SECTIONS.add(new int[] { sx, sy, sz });
-        }
-    }
+    private static final BlockState[]            states  = new BlockState[9];
+    private static final BlockModelRenderState[] models  = new BlockModelRenderState[9];
+    private static final BlockState[]            sources = new BlockState[9];
 
     private M7BlockOverlay() {}
 
-    private static volatile boolean active = false;
-
     public static void register() {
         rebuildOverrides();
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> refresh());
-    }
-
-    public static boolean isActive() {
-        return active;
+        LevelRenderEvents.COLLECT_SUBMITS.register(M7BlockOverlay::render);
     }
 
     public static Block resolveBlockId(String id) {
@@ -71,37 +56,48 @@ public final class M7BlockOverlay {
         }
     }
 
-    public static void rebuildOverrides() {
+    public static void onBlocksChanged() {
+        rebuildOverrides();
+    }
+
+    private static void rebuildOverrides() {
         String[] configured = DataStore.settings.m7BlockIds;
-        Map<BlockPos, BlockState> next = new HashMap<>();
-        for (int i = 0; i < POSITIONS.size(); i++) {
+        for (int i = 0; i < 9; i++) {
             String id = (configured != null && i < configured.length) ? configured[i] : null;
             Block block = resolveBlockId(id);
             if (block == null) block = resolveBlockId(DEFAULT_BLOCK_IDS[i]);
-            next.put(POSITIONS.get(i), block != null ? block.defaultBlockState() : Blocks.AIR.defaultBlockState());
+            states[i] = block == null ? null : block.defaultBlockState();
         }
-        OVERRIDES = Map.copyOf(next);
     }
 
-    public static void onBlocksChanged() {
-        rebuildOverrides();
-        if (active) markDirty();
-    }
+    private static void render(LevelRenderContext ctx) {
+        if (!DataStore.settings.m7BlockOverlay) return;
+        if (DungeonState.floorNumber() != 7) return;
 
-    private static void refresh() {
-        boolean now = DataStore.settings.m7BlockOverlay
-                   && DungeonState.isInDungeon()
-                   && DungeonState.floorNumber() == 7;
-        if (now == active) return;
-        active = now;
-        markDirty();
-    }
-
-    private static void markDirty() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.levelRenderer == null) return;
-        for (int[] sec : DIRTY_SECTIONS) mc.levelRenderer.setSectionDirty(sec[0], sec[1], sec[2]);
-    }
+        if (mc.level == null) return;
 
-    public static void onToggle() { refresh(); }
+        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        PoseStack ps = ctx.poseStack();
+        BlockDisplayContext displayContext = null;
+
+        for (int i = 0; i < 9; i++) {
+            BlockState state = states[i];
+            if (state == null || state.isAir()) continue;
+
+            BlockModelRenderState model = models[i];
+            if (model == null) model = models[i] = new BlockModelRenderState();
+            if (sources[i] != state) {
+                if (displayContext == null) displayContext = BlockDisplayContext.create();
+                mc.blockModelResolver.update(model, state, displayContext);
+                sources[i] = state;
+            }
+
+            BlockPos pos = POSITIONS.get(i);
+            ps.pushPose();
+            ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
+            model.submit(ps, ctx.submitNodeCollector(), 15728880, OverlayTexture.NO_OVERLAY, 0);
+            ps.popPose();
+        }
+    }
 }

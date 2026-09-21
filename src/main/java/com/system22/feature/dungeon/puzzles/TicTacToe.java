@@ -251,7 +251,7 @@ public final class TicTacToe {
             long took = System.currentTimeMillis() - enteredAt;
             long prev = DataStore.ticTacToePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb) { DataStore.ticTacToePB = took; DataStore.saveData(); }
+            if (isPb) { DataStore.ticTacToePB = took; DataStore.savePbs(); }
             String line = String.format(Locale.US, "Tic Tac Toe solved in §b%.2fs", took / 1000.0);
             ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));
         } else {

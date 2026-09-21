@@ -39,7 +39,7 @@ public final class ScoreMessages {
             float alpha = (now >= fadeStartMs)
                     ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS)
                     : 1f;
-            renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.scoreTitleScale, currentText, alpha);
+            renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.scoreTitleHud.scale, currentText, alpha);
         });
     }
 
@@ -129,7 +129,7 @@ public final class ScoreMessages {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.scoreTitleScale, previewText(), 1f);
+        renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.scoreTitleHud.scale, previewText(), 1f);
     }
 
     private static String previewText() {
@@ -148,11 +148,11 @@ public final class ScoreMessages {
     }
 
     public static float resolvedX(Minecraft mc) {
-        return DataStore.scoreTitleX < 0 ? mc.getWindow().getGuiScaledWidth() / 2f : DataStore.scoreTitleX;
+        return DataStore.scoreTitleHud.x < 0 ? mc.getWindow().getGuiScaledWidth() / 2f : DataStore.scoreTitleHud.x;
     }
 
     public static float resolvedY(Minecraft mc) {
-        return DataStore.scoreTitleY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f - 12f : DataStore.scoreTitleY;
+        return DataStore.scoreTitleHud.y < 0 ? mc.getWindow().getGuiScaledHeight() / 3f - 12f : DataStore.scoreTitleHud.y;
     }
 
     public static void playConfiguredSound() {

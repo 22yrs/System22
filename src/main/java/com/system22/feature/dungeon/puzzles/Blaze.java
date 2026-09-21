@@ -186,7 +186,7 @@ public final class Blaze {
             long took = now - start;
             long prev = DataStore.blazePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb) { DataStore.blazePB = took; DataStore.saveData(); }
+            if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
             String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r. First killed at §b%.2fs",
                 took / 1000.0, (kill - blazeEntered) / 1000.0);
             ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));

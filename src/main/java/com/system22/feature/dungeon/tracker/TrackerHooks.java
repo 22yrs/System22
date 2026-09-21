@@ -341,6 +341,7 @@ public final class TrackerHooks {
         long runMs   = hypixelSecs > 0 ? hypixelSecs * 1000L : wallMs;
         long runTick = (long) (ticks.get() - runStartTick) * TICK_MS;
         splitDone.put(TrackerSplits.RUN, runMs);
+        if (runTick > 0) splitDone.put(TrackerSplits.LAG, Math.max(0, runMs - runTick));
         attribute(TrackerSplits.RUN, runMs, runTick);
 
         endSecs    = secs;

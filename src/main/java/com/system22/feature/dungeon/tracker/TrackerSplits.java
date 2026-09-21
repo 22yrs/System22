@@ -23,6 +23,7 @@ public final class TrackerSplits {
     public static final String SADAN       = "Sadan";
     public static final String SCORE_300   = "300 score";
     public static final String STORM_KILL  = "Storm Kill";
+    public static final String LAG         = "Lag";
 
     private static final String[] SEVENS =
         { BLOOD_RUSH, CAMP, SCORE_300, STORM_KILL, SS, TERMS, RUN };

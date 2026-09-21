@@ -8,6 +8,7 @@ import com.system22.util.ChatUtil;
 import com.system22.util.Http;
 import com.system22.util.Roman;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -76,14 +77,60 @@ public final class CroesusPrices {
     private static volatile Map<String, Double> instasell = Map.of();
     private static volatile Map<String, Double> sellOffer = Map.of();
     private static volatile Map<String, Double> lbin      = Map.of();
+    private static volatile Map<String, CroesusIcons.Look> looks = Map.of();
 
     private static final AtomicInteger VERSION = new AtomicInteger();
-    private static volatile long itemsAt, bazaarAt, lbinAt;
+    private static final AtomicInteger DOWN = new AtomicInteger();
+    private static final String[] SOURCES = {"items", "bazaar", "LBIN"};
+    private static volatile long itemsAt, bazaarAt, lbinAt, pricedAt;
 
     private interface Parser { void read(JsonReader r) throws IOException; }
 
     public static int version() {
         return VERSION.get();
+    }
+
+    public static long pricedAt() {
+        return pricedAt;
+    }
+
+    public static int down() {
+        return DOWN.get();
+    }
+
+    public static String downNames(int mask) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < SOURCES.length; i++) {
+            if ((mask & 1 << i) == 0) continue;
+            if (!sb.isEmpty()) sb.append(", ");
+            sb.append(SOURCES[i]);
+        }
+        return sb.toString();
+    }
+
+    private static void up(int bit, boolean ok) {
+        DOWN.getAndUpdate(v -> ok ? v & ~bit : v | bit);
+    }
+
+    public static String displayName(String name) {
+        Matcher m = BOOK.matcher(name);
+        return m.matches() ? m.group(1) + " " + m.group(2) : name;
+    }
+
+    static Map<String, CroesusIcons.Look> looks() {
+        return looks;
+    }
+
+    static CroesusIcons.Look look(String name) {
+        return looks.get(id(name));
+    }
+
+    public static String category(String name) {
+        if (ESSENCE.matcher(name).matches()) return "ESSENCE";
+        if (BOOK.matcher(name).matches()) return "BOOK";
+        if (id(name).startsWith("SHARD_")) return "SHARD";
+        CroesusIcons.Look l = look(name);
+        return l == null || l.tier() == null ? "OTHER" : l.tier();
     }
 
     public static void refresh() {
@@ -94,11 +141,11 @@ public final class CroesusPrices {
         }
         if (now - bazaarAt > PRICE_TTL_MS) {
             bazaarAt = now;
-            fetch(BAZAAR_URL, CroesusPrices::readBazaar, () -> bazaarAt = 0);
+            fetch(BAZAAR_URL, CroesusPrices::readBazaar, () -> { bazaarAt = 0; up(2, false); });
         }
         if (now - lbinAt > PRICE_TTL_MS) {
             lbinAt = now;
-            fetch(LBIN_URL, CroesusPrices::readLbin, () -> lbinAt = 0);
+            fetch(LBIN_URL, CroesusPrices::readLbin, () -> { lbinAt = 0; up(4, false); });
         }
     }
 
@@ -113,7 +160,7 @@ public final class CroesusPrices {
         return p == null ? 0 : p;
     }
 
-    private static String id(String name) {
+    static String id(String name) {
         String id = REPLACEMENTS.get(name);
         if (id != null) return id;
         Matcher m = BOOK.matcher(name);
@@ -178,10 +225,10 @@ public final class CroesusPrices {
                     Files.move(ITEMS_TMP, ITEMS_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                     readItemsFile();
                 } catch (Exception e) {
-                    fail(ITEMS_URL, e, () -> itemsAt = 0);
+                    fail(ITEMS_URL, e, () -> { itemsAt = 0; up(1, false); });
                 }
             })
-            .exceptionally(t -> { fail(ITEMS_URL, t, () -> itemsAt = 0); return null; });
+            .exceptionally(t -> { fail(ITEMS_URL, t, () -> { itemsAt = 0; up(1, false); }); return null; });
     }
 
     private static void readItemsFile() throws IOException {
@@ -193,12 +240,16 @@ public final class CroesusPrices {
     private static void readItems(JsonReader r) throws IOException {
         Map<String, String> n = new HashMap<>();
         Map<String, Double> p = new HashMap<>();
+        Map<String, CroesusIcons.Look> l = new HashMap<>();
         r.beginObject();
         while (r.hasNext()) {
             if (!r.nextName().equals("items")) { r.skipValue(); continue; }
             r.beginArray();
             while (r.hasNext()) {
-                String id = null, name = null;
+                String id = null, name = null, tier = null, material = null, texture = null, color = null;
+                Identifier model = null;
+                int damage = 0;
+                boolean glow = false;
                 double sell = 0;
                 r.beginObject();
                 while (r.hasNext()) {
@@ -206,6 +257,13 @@ public final class CroesusPrices {
                         case "id"             -> id = r.nextString();
                         case "name"           -> name = r.nextString();
                         case "npc_sell_price" -> sell = r.nextDouble();
+                        case "tier"           -> tier = r.nextString().intern();
+                        case "material"       -> material = r.nextString().intern();
+                        case "durability"     -> damage = r.nextInt();
+                        case "skin"           -> texture = readSkin(r);
+                        case "item_model"     -> model = Identifier.tryParse(r.nextString());
+                        case "color"          -> color = r.nextString();
+                        case "glowing"        -> glow = r.peek() == JsonToken.BOOLEAN ? r.nextBoolean() : skip(r);
                         default               -> r.skipValue();
                     }
                 }
@@ -213,6 +271,7 @@ public final class CroesusPrices {
                 if (id == null) continue;
                 if (name != null && !id.startsWith("STARRED_")) n.put(ChatUtil.stripColor(name).trim(), id);
                 if (sell > 0) p.put(id, sell);
+                if (material != null) l.put(id, new CroesusIcons.Look(tier, material, damage, texture, model, rgb(color), glow));
             }
             r.endArray();
         }
@@ -220,7 +279,40 @@ public final class CroesusPrices {
         if (n.isEmpty()) throw new IOException("no items");
         names = n;
         npc = p;
+        looks = l;
+        up(1, true);
         VERSION.incrementAndGet();
+    }
+
+    private static boolean skip(JsonReader r) throws IOException {
+        r.skipValue();
+        return false;
+    }
+
+    private static String readSkin(JsonReader r) throws IOException {
+        if (r.peek() != JsonToken.BEGIN_OBJECT) {
+            r.skipValue();
+            return null;
+        }
+        String value = null;
+        r.beginObject();
+        while (r.hasNext()) {
+            if (r.nextName().equals("value") && r.peek() == JsonToken.STRING) value = r.nextString();
+            else r.skipValue();
+        }
+        r.endObject();
+        return value == null ? null : CroesusIcons.texture(value);
+    }
+
+    private static int rgb(String color) {
+        if (color == null) return -1;
+        String[] c = color.split(",");
+        if (c.length != 3) return -1;
+        try {
+            return Integer.parseInt(c[0].trim()) << 16 | Integer.parseInt(c[1].trim()) << 8 | Integer.parseInt(c[2].trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static void readBazaar(JsonReader r) throws IOException {
@@ -253,6 +345,8 @@ public final class CroesusPrices {
         if (sell.isEmpty()) throw new IOException("no products");
         instasell = sell;
         sellOffer = buy;
+        pricedAt = System.currentTimeMillis();
+        up(2, true);
         VERSION.incrementAndGet();
     }
 
@@ -267,6 +361,8 @@ public final class CroesusPrices {
         r.endObject();
         if (m.isEmpty()) throw new IOException("no prices");
         lbin = m;
+        pricedAt = System.currentTimeMillis();
+        up(4, true);
         VERSION.incrementAndGet();
     }
 }

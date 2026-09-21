@@ -21,14 +21,14 @@ public class SimonSaysProgressDisplay {
             if (SimonSaysTracker.isCompletedDisplayActive()) {
                 if (!DataStore.settings.ssProgressShowCompleted) return;
                 renderAt(g, mc, formatCompleted(),
-                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                    DataStore.simonSaysProgressHud.x, DataStore.simonSaysProgressHud.y, DataStore.simonSaysProgressHud.scale,
                     DataStore.settings.ssProgressCompletedColor);
                 return;
             }
             if (SimonSaysTracker.isResetDisplayActive()) {
                 if (!DataStore.settings.ssProgressShowReset) return;
                 renderAt(g, mc, formatReset(),
-                    DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                    DataStore.simonSaysProgressHud.x, DataStore.simonSaysProgressHud.y, DataStore.simonSaysProgressHud.scale,
                     DataStore.settings.ssProgressResetColor);
                 return;
             }
@@ -36,14 +36,14 @@ public class SimonSaysProgressDisplay {
             int total = SimonSaysTracker.getSolutionTotal();
             if (total <= 0) return;
             renderAt(g, mc, formatProgress(total),
-                DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+                DataStore.simonSaysProgressHud.x, DataStore.simonSaysProgressHud.y, DataStore.simonSaysProgressHud.scale,
                 DataStore.settings.ssProgressProgressColor);
         });
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         renderAt(g, mc, formatProgress(3),
-            DataStore.simonProgressX, DataStore.simonProgressY, DataStore.simonProgressScale,
+            DataStore.simonSaysProgressHud.x, DataStore.simonSaysProgressHud.y, DataStore.simonSaysProgressHud.scale,
             DataStore.settings.ssProgressProgressColor);
     }
 

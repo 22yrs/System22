@@ -78,7 +78,7 @@ public class MouseLock {
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        GuiUtil.drawScaled(g, mc, LABEL, DataStore.mouseLockX, DataStore.mouseLockY, DataStore.mouseLockScale,
+        GuiUtil.drawScaled(g, mc, LABEL, DataStore.mouseLockHud.x, DataStore.mouseLockHud.y, DataStore.mouseLockHud.scale,
                 DataStore.settings.mouseLockColor, false);
     }
 

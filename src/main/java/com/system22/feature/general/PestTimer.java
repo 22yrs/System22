@@ -92,7 +92,7 @@ public class PestTimer {
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float alpha) {
         int argb = ((int) (alpha * 255f) << 24) | (DataStore.settings.pestTimerColor & 0x00FFFFFF);
-        GuiUtil.drawScaled(g, mc, text, resolvedX(mc), resolvedY(mc), DataStore.pestTitleScale, argb, true);
+        GuiUtil.drawScaled(g, mc, text, resolvedX(mc), resolvedY(mc), DataStore.pestTimerHud.scale, argb, true);
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -104,11 +104,11 @@ public class PestTimer {
     }
 
     public static float resolvedX(Minecraft mc) {
-        return DataStore.pestTitleX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.pestTitleX;
+        return DataStore.pestTimerHud.x < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.pestTimerHud.x;
     }
 
     public static float resolvedY(Minecraft mc) {
-        return DataStore.pestTitleY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.pestTitleY;
+        return DataStore.pestTimerHud.y < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.pestTimerHud.y;
     }
 
     public static void playConfiguredSound() {

@@ -45,7 +45,7 @@ public class PetSwapTitle {
             float alpha = (now >= fadeStartMs)
                     ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS)
                     : 1f;
-            renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapScale,
+            renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapTitleHud.scale,
                      currentName, currentColor, alpha);
         });
     }
@@ -123,7 +123,7 @@ public class PetSwapTitle {
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
         String preview = currentName != null ? currentName : "Golden Dragon";
         int    color   = currentName != null ? currentColor : 0xFFFFAA00;
-        renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapScale, preview, color, 1f);
+        renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapTitleHud.scale, preview, color, 1f);
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale,
@@ -137,11 +137,11 @@ public class PetSwapTitle {
     }
 
     public static float resolvedX(Minecraft mc) {
-        return DataStore.petSwapX < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.petSwapX;
+        return DataStore.petSwapTitleHud.x < 0 ? mc.getWindow().getGuiScaledWidth()  / 2f : DataStore.petSwapTitleHud.x;
     }
 
     public static float resolvedY(Minecraft mc) {
-        return DataStore.petSwapY < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.petSwapY;
+        return DataStore.petSwapTitleHud.y < 0 ? mc.getWindow().getGuiScaledHeight() / 3f : DataStore.petSwapTitleHud.y;
     }
 
     public static void playConfiguredSound() {

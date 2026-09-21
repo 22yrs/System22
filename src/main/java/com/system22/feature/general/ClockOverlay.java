@@ -21,12 +21,12 @@ public class ClockOverlay {
             if (!DataStore.settings.clockDisplay) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            renderAt(g, mc, DataStore.clockX, DataStore.clockY, DataStore.clockScale);
+            renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
         });
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.clockX, DataStore.clockY, DataStore.clockScale);
+        renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale) {

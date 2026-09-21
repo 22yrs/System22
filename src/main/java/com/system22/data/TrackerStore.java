@@ -111,7 +111,7 @@ public final class TrackerStore {
                     }
                 }
             } catch (Exception e) {
-                LOG.warn("Failed to load players.json: {}", e.getMessage());
+                DataStore.quarantine(PLAYERS_FILE, e);
             }
         }
 
@@ -121,7 +121,7 @@ public final class TrackerStore {
                 Type t = new TypeToken<Map<String, Map<String, FloorAgg>>>(){}.getType();
                 loadedFloors = GSON.fromJson(r, t);
             } catch (Exception e) {
-                LOG.warn("Failed to load floors.json: {}", e.getMessage());
+                DataStore.quarantine(FLOORS_FILE, e);
             }
         }
 

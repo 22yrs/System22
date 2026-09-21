@@ -191,10 +191,10 @@ public class PuzzleOverlay {
     private static void renderLines(GuiGraphicsExtractor gfx, Minecraft mc, List<Component> lines) {
         if (lines.isEmpty()) return;
 
-        float scale = GuiUtil.clampScale(DataStore.puzzleScale);
+        float scale = GuiUtil.clampScale(DataStore.puzzleOverlayHud.scale);
         int   lh    = mc.font.lineHeight + 2;
 
-        float x = DataStore.puzzleX, y = DataStore.puzzleY;
+        float x = DataStore.puzzleOverlayHud.x, y = DataStore.puzzleOverlayHud.y;
         if (DataStore.settings.puzzleMapTied) {
             int max = 0;
             for (Component c : lines) max = Math.max(max, mc.font.width(c));

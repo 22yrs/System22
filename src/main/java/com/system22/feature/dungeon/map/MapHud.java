@@ -19,12 +19,12 @@ public final class MapHud {
             if (mc.options.hideGui) return;
             if (!DungeonState.isInDungeon()) return;
             if (DungeonState.isInBoss() && !MapColors.peeking()) return;
-            renderAt(g, mc, DataStore.mapX, DataStore.mapY, DataStore.mapScale, false);
+            renderAt(g, mc, DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y, DataStore.dungeonMapHud.scale, false);
         });
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.mapX, DataStore.mapY, DataStore.mapScale, true);
+        renderAt(g, mc, DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y, DataStore.dungeonMapHud.scale, true);
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale, boolean edit) {
@@ -96,8 +96,8 @@ public final class MapHud {
         MapVec2i mapSize = DungeonMap.calculateMapSize();
         int roomsX = mapSize.getX() * 16 + (mapSize.getX() - 1) * 4;
         int roomsZ = mapSize.getZ() * 16 + (mapSize.getZ() - 1) * 4;
-        float scale = DataStore.mapScale;
-        return new float[]{ DataStore.mapX, DataStore.mapY,
+        float scale = DataStore.dungeonMapHud.scale;
+        return new float[]{ DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y,
                 (roomsX + bg * 2) * scale, (roomsZ + bg * 2) * scale, scale };
     }
 
