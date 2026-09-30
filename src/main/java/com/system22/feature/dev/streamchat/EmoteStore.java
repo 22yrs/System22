@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.system22.util.Http;
+import com.system22.util.ErrorReport;
 import com.system22.util.Warn;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -260,6 +261,14 @@ public final class EmoteStore {
     }
 
     private static byte[] fetchCached(Emote e) {
+        if (e.url().startsWith("/assets/")) {
+            try (var in = EmoteStore.class.getResourceAsStream(e.url())) {
+                return in == null ? null : in.readAllBytes();
+            } catch (Exception t) {
+                ErrorReport.send("E512", "Stream Chat Platform Logo", t);
+                return null;
+            }
+        }
         String safe = e.key().replaceAll("[^A-Za-z0-9._-]", "_");
         Path file = CACHE_DIR.resolve(safe);
         try {
@@ -333,7 +342,7 @@ public final class EmoteStore {
                 DynamicTexture tex = new DynamicTexture(id::toString, img);
                 Minecraft.getInstance().getTextureManager().register(id, tex);
             } catch (Exception t) {
-                Warn.once("EmoteStore#8", t);
+                ErrorReport.send("E504", "Emote Loading", t);
             }
         });
         return id;

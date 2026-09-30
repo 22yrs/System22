@@ -3,7 +3,7 @@ package com.system22.feature.general;
 import com.system22.data.DataStore;
 import com.system22.util.GuiUtil;
 import com.system22.util.SoundUtil;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
@@ -35,7 +35,7 @@ public class PetSwapTitle {
     private static long   lastTriggerMs    = 0L;
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pet_swap_title"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pet_swap_title"), ErrorReport.hud("E768", "Pet Swap Title HUD", (g, delta) -> {
             if (!DataStore.settings.petSwapTitle) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui || currentName == null) return;
@@ -47,7 +47,7 @@ public class PetSwapTitle {
                     : 1f;
             renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.petSwapTitleHud.scale,
                      currentName, currentColor, alpha);
-        });
+        }));
     }
 
     public static void onChatMessage(Component message) {
@@ -73,7 +73,7 @@ public class PetSwapTitle {
                 int c = extractColor(message, petName);
                 if (c != 0) color = c;
             } catch (Throwable t) {
-                Warn.once("PetSwapTitle.extractColor", t);
+                ErrorReport.send("E404", "Pet Swap Title", t);
             }
         }
 

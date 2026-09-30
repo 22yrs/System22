@@ -7,6 +7,7 @@ import com.system22.feature.dungeon.map.MapHud;
 import com.system22.feature.dungeon.map.Room;
 import com.system22.feature.dungeon.map.RoomData;
 import com.system22.feature.dungeon.map.Scan;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -76,10 +77,10 @@ public class PuzzleOverlay {
     }
 
     public static final List<String> ANCHORS = List.of(
-        "Above Left", "Above Center", "Above Right",
-        "Top Left",    "Middle Left",  "Bottom Left",
-        "Top Right",   "Middle Right", "Bottom Right",
-        "Below Left", "Below Center", "Below Right"
+        "Above, left",     "Above, center",     "Above, right",
+        "Left side, top",  "Left side, middle", "Left side, bottom",
+        "Right side, top", "Right side, middle", "Right side, bottom",
+        "Below, left",     "Below, center",     "Below, right"
     );
 
     public static float[] tiedPos(float w, float h) {
@@ -131,7 +132,7 @@ public class PuzzleOverlay {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E723", "Puzzle Overlay", client -> {
             if (!DataStore.settings.puzzleOverlay || puzzleStopped) return;
             if (++tick % 15 != 0) return;
             if (!DungeonState.isInDungeon()) {
@@ -139,9 +140,9 @@ public class PuzzleOverlay {
                 return;
             }
             scanTab(Minecraft.getInstance());
-        });
+        }));
 
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "puzzle_overlay"), (gfx, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "puzzle_overlay"), ErrorReport.hud("E757", "Puzzle Overlay HUD", (gfx, delta) -> {
             if (!DataStore.settings.puzzleOverlay) return;
             if (!DungeonState.isInDungeon()) return;
             if (DataStore.settings.puzzleMapTied && !DataStore.settings.mapEnabled) return;
@@ -156,7 +157,7 @@ public class PuzzleOverlay {
                 active = bossHoldLines;
             }
             renderLines(gfx, Minecraft.getInstance(), reveal(active));
-        });
+        }));
     }
 
     private static void scanTab(Minecraft mc) {

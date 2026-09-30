@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.CosmeticName;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,7 +28,7 @@ public class CoreTimes {
     private static final double MIN_Y = 112, MAX_Y = 155.5;
     private static final double MIN_Z = 54, MAX_Z = 118;
 
-    private static final Pattern PARTY_LINE = Pattern.compile(
+    static final Pattern PARTY_LINE = Pattern.compile(
         "(\\w{2,16})(?: [^\\s()]+)? \\((Healer|Mage|Berserk|Berserker|Tank|Archer)\\b");
 
     private static final Pattern NECRON_RESET = Pattern.compile(
@@ -44,7 +45,7 @@ public class CoreTimes {
     private static final Map<String, Double> playerTimes = new LinkedHashMap<>();
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(CoreTimes::tick);
+        ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E711", "Core Times", CoreTimes::tick));
     }
 
     public static void onWorldLoad() { resetState(); }
@@ -141,7 +142,7 @@ public class CoreTimes {
     private static int alive = 0;
     private static int tabTicks = 0;
 
-    private static String partyText(PlayerInfo info) {
+    static String partyText(PlayerInfo info) {
         var disp = CosmeticName.rawTabName(info);
         return disp == null ? null : ChatUtil.stripColor(disp.getString());
     }

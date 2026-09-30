@@ -62,14 +62,58 @@ public final class CroesusPrices {
             Map.entry("Power Dragon Shard", "SHARD_POWER_DRAGON"),
             Map.entry("Scarf Shard", "SHARD_SCARF"),
             Map.entry("Necron Dye", "DYE_NECRON"),
-            Map.entry("Livid Dye", "DYE_LIVID"));
+            Map.entry("Livid Dye", "DYE_LIVID"),
+            Map.entry("Tentacle Dye", "TENTACLE_DYE"));
 
     private static final Set<String> ULTIMATES = Set.of(
             "Bank", "Bobbin Time", "Chimera", "Combo", "Duplex", "Fatal Tempo", "Flash",
             "Habanero Tactics", "Inferno", "Last Stand", "Legion", "No Pain No Gain", "One For All",
             "Rend", "Soul Eater", "Swarm", "The One", "Ultimate Jerry", "Ultimate Wise", "Wisdom");
 
-    private static final Pattern BOOK    = Pattern.compile("Enchanted Book \\(([\\w' ]+) ([IVX]+|\\d+)\\)");
+    private static final Set<String> DROPS = Set.of(
+            "ESSENCE_WITHER", "ESSENCE_UNDEAD", "ESSENCE_CRIMSON",
+            "ENCHANTMENT_ULTIMATE_BANK", "ENCHANTMENT_ULTIMATE_COMBO", "ENCHANTMENT_ULTIMATE_JERRY",
+            "ENCHANTMENT_ULTIMATE_LAST_STAND", "ENCHANTMENT_ULTIMATE_LEGION", "ENCHANTMENT_ULTIMATE_NO_PAIN_NO_GAIN",
+            "ENCHANTMENT_ULTIMATE_ONE_FOR_ALL", "ENCHANTMENT_ULTIMATE_REND", "ENCHANTMENT_ULTIMATE_SOUL_EATER",
+            "ENCHANTMENT_ULTIMATE_SWARM", "ENCHANTMENT_ULTIMATE_WISE", "ENCHANTMENT_ULTIMATE_WISDOM",
+            "ENCHANTMENT_ULTIMATE_FATAL_TEMPO", "ENCHANTMENT_ULTIMATE_INFERNO",
+            "ENCHANTMENT_FEATHER_FALLING", "ENCHANTMENT_INFINITE_QUIVER", "ENCHANTMENT_LETHALITY",
+            "ENCHANTMENT_OVERLOAD", "ENCHANTMENT_REJUVENATE", "ENCHANTMENT_THUNDERLORD",
+            "ENCHANTMENT_HARDENED_MANA", "ENCHANTMENT_STRONG_MANA", "ENCHANTMENT_MANA_VAMPIRE", "ENCHANTMENT_FEROCIOUS_MANA",
+            "ADAPTIVE_BELT", "STONE_BLADE", "ADAPTIVE_HELMET", "ADAPTIVE_CHESTPLATE", "ADAPTIVE_LEGGINGS", "ADAPTIVE_BOOTS",
+            "AUTO_RECOMBOBULATOR", "RECOMBOBULATOR_3000", "FUMING_POTATO_BOOK", "HOT_POTATO_BOOK", "BALLOON_SNAKE",
+            "BONZO_MASK", "BONZO_STAFF", "RED_NOSE", "RED_SCARF", "SCARF_STUDIES",
+            "NECROMANCER_LORD_HELMET", "NECROMANCER_LORD_CHESTPLATE", "NECROMANCER_LORD_LEGGINGS", "NECROMANCER_LORD_BOOTS",
+            "NECROMANCER_SWORD", "NECROMANCER_BROOCH", "SADAN_BROOCH", "SUMMONING_RING", "FEL_SKULL", "GIANT_TOOTH",
+            "GIANTS_SWORD", "PRECURSOR_EYE", "SOULWEAVER_GLOVES", "LIVID_DAGGER", "SHADOW_FURY",
+            "SHADOW_ASSASSIN_HELMET", "SHADOW_ASSASSIN_CHESTPLATE", "SHADOW_ASSASSIN_LEGGINGS", "SHADOW_ASSASSIN_BOOTS",
+            "SHADOW_ASSASSIN_CLOAK", "LAST_BREATH", "SPIRIT_BONE", "SPIRIT_WING", "SPIRIT_DECOY", "SPIRIT_SWORD",
+            "ITEM_SPIRIT_BOW", "THORNS_BOOTS", "SPIRIT_MASK", "SPIRIT;3", "SPIRIT;4", "AOTE_STONE", "DARK_ORB",
+            "SUSPICIOUS_VIAL", "PRECURSOR_GEAR", "WITHER_BLOOD", "WITHER_CATALYST", "WITHER_CLOAK",
+            "WITHER_HELMET", "WITHER_CHESTPLATE", "WITHER_LEGGINGS", "WITHER_BOOTS", "NECRON_HANDLE",
+            "IMPLOSION_SCROLL", "SHADOW_WARP_SCROLL", "WITHER_SHIELD_SCROLL", "DARK_CLAYMORE",
+            "MAXOR_THE_FISH", "STORM_THE_FISH", "GOLDOR_THE_FISH", "DYE_NECRON", "DYE_LIVID",
+            "DUNGEON_DISC_1", "DUNGEON_DISC_2", "DUNGEON_DISC_3", "DUNGEON_DISC_4", "DUNGEON_DISC_5",
+            "FIRST_MASTER_STAR", "SECOND_MASTER_STAR", "THIRD_MASTER_STAR", "FOURTH_MASTER_STAR", "FIFTH_MASTER_STAR",
+            "MASTER_SKULL_TIER_1", "MASTER_SKULL_TIER_2", "MASTER_SKULL_TIER_3", "MASTER_SKULL_TIER_4", "MASTER_SKULL_TIER_5",
+            "SHARD_WITHER", "SHARD_THORN", "SHARD_SCARF", "SHARD_BONZO", "SHARD_POWER_DRAGON", "SHARD_APEX_DRAGON",
+            "KUUDRA_TEETH", "KUUDRA_MANDIBLE", "KUUDRA_TENTACLE", "BURNING_KUUDRA_CORE", "TENTACLE_DYE", "HEAVY_PEARL",
+            "MANDRAA", "TORMENTOR", "WHEEL_OF_FATE", "ANANKE_FEATHER", "NETHER_FORTRESS_BOSS_TRAVEL_SCROLL",
+            "RUNIC_STAFF", "HOLLOW_WAND", "HELLSTORM_STAFF", "MOLTEN_BELT", "MOLTEN_CLOAK", "MOLTEN_BRACELET", "MOLTEN_NECKLACE",
+            "CRIMSON_HELMET", "CRIMSON_CHESTPLATE", "CRIMSON_LEGGINGS", "CRIMSON_BOOTS",
+            "AURORA_HELMET", "AURORA_CHESTPLATE", "AURORA_LEGGINGS", "AURORA_BOOTS",
+            "TERROR_HELMET", "TERROR_CHESTPLATE", "TERROR_LEGGINGS", "TERROR_BOOTS",
+            "HOLLOW_HELMET", "HOLLOW_CHESTPLATE", "HOLLOW_LEGGINGS", "HOLLOW_BOOTS",
+            "FERVOR_HELMET", "FERVOR_CHESTPLATE", "FERVOR_LEGGINGS", "FERVOR_BOOTS",
+            "SHARD_ANANKE", "SHARD_BARBARIAN_DUKE_X", "SHARD_BEZAL", "SHARD_CINDER_BAT", "SHARD_DAEMON", "SHARD_FIRE_EEL",
+            "SHARD_FLARE", "SHARD_HELLWISP", "SHARD_KADA_KNIGHT", "SHARD_KRAKEN", "SHARD_LAVA_FLAME", "SHARD_LORD_JAWBUS",
+            "SHARD_MAGMA_SLUG", "SHARD_MATCHO", "SHARD_MOLTENFISH", "SHARD_TAURUS", "SHARD_WITHER_SPECTER", "SHARD_XYZ");
+
+    private static boolean drop(String id) {
+        return DROPS.contains(id.startsWith("ENCHANTMENT_") ? id.substring(0, id.lastIndexOf('_')) : id);
+    }
+
+    private static final Pattern BOOK    =Pattern.compile("Enchanted Book \\(([\\w' ]+) ([IVX]+|\\d+)\\)");
     private static final Pattern ESSENCE = Pattern.compile("(\\w+) Essence");
 
     private static volatile Map<String, String> names     = Map.of();
@@ -123,6 +167,25 @@ public final class CroesusPrices {
 
     static CroesusIcons.Look look(String name) {
         return looks.get(id(name));
+    }
+
+    private static final Map<String, String> SHARD_TIERS = Map.of(
+            "SHARD_WITHER", "RARE",
+            "SHARD_THORN", "EPIC",
+            "SHARD_SCARF", "EPIC",
+            "SHARD_POWER_DRAGON", "LEGENDARY",
+            "SHARD_APEX_DRAGON", "LEGENDARY");
+
+    public static String tier(String name) {
+        String id = id(name);
+        String shard = SHARD_TIERS.get(id);
+        if (shard != null) return shard;
+        CroesusIcons.Look l = look(name);
+        return l == null ? null : l.tier();
+    }
+
+    public static boolean ultimateBook(String name) {
+        return id(name).startsWith("ENCHANTMENT_ULTIMATE_");
     }
 
     public static String category(String name) {
@@ -270,7 +333,7 @@ public final class CroesusPrices {
                 r.endObject();
                 if (id == null) continue;
                 if (name != null && !id.startsWith("STARRED_")) n.put(ChatUtil.stripColor(name).trim(), id);
-                if (sell > 0) p.put(id, sell);
+                if (sell > 0 && drop(id)) p.put(id, sell);
                 if (material != null) l.put(id, new CroesusIcons.Look(tier, material, damage, texture, model, rgb(color), glow));
             }
             r.endArray();
@@ -324,6 +387,7 @@ public final class CroesusPrices {
             r.beginObject();
             while (r.hasNext()) {
                 String id = r.nextName();
+                if (!drop(id)) { r.skipValue(); continue; }
                 r.beginObject();
                 while (r.hasNext()) {
                     if (!r.nextName().equals("quick_status")) { r.skipValue(); continue; }
@@ -355,7 +419,7 @@ public final class CroesusPrices {
         r.beginObject();
         while (r.hasNext()) {
             String id = r.nextName();
-            if (r.peek() == JsonToken.NUMBER) m.put(id, r.nextDouble());
+            if (drop(id) && r.peek() == JsonToken.NUMBER) m.put(id, r.nextDouble());
             else r.skipValue();
         }
         r.endObject();

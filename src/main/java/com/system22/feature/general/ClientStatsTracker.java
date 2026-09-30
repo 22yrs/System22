@@ -1,5 +1,6 @@
 package com.system22.feature.general;
 
+import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
@@ -13,7 +14,7 @@ public class ClientStatsTracker {
     private static long lastSampleMs = 0;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E731", "Client Stats", mc -> {
             long now = System.currentTimeMillis();
             if (now - lastSampleMs < 1_000) return;
             lastSampleMs = now;
@@ -21,7 +22,7 @@ public class ClientStatsTracker {
             fpsSamples[fpsHead % SAMPLES] = mc.getFps();
             fpsHead++;
             if (fpsCount < SAMPLES) fpsCount++;
-        });
+        }));
     }
 
     public static int getCurrentFps() {

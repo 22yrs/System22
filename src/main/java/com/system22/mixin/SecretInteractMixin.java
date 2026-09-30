@@ -3,7 +3,7 @@ package com.system22.mixin;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.map.SecretAttribution;
 import com.system22.feature.dungeon.puzzles.TicTacToe;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -28,7 +28,7 @@ public class SecretInteractMixin {
             SecretAttribution.onBlockUse(hit.getBlockPos(), player.getItemInHand(hand));
             TicTacToe.onBlockUse(hit.getBlockPos());
         } catch (Throwable t) {
-            Warn.once("SecretInteractMixin", t);
+            ErrorReport.send("E301", "Secret and Tic Tac Toe Clicks", t);
         }
     }
 

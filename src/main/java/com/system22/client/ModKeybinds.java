@@ -1,5 +1,6 @@
 package com.system22.client;
 
+import com.system22.util.ErrorReport;
 import com.system22.command.OpenGuiCommand;
 import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
 import com.system22.feature.general.ChatPeek;
@@ -39,7 +40,7 @@ public final class ModKeybinds {
             new KeyMapping("key.system22.chat_peek", GLFW.GLFW_KEY_Z, CATEGORY)
         );
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E701", "Keybinds", client -> {
             ChatPeek.tick();
             while (PRACTICE_SS.consumeClick()) {
                 SimonSaysPractice.toggle();
@@ -47,6 +48,6 @@ public final class ModKeybinds {
             while (OPEN_GUI.consumeClick()) {
                 OpenGuiCommand.openSettings();
             }
-        });
+        }));
     }
 }

@@ -44,19 +44,19 @@ public final class FeedbackSender {
                 .POST(HttpRequest.BodyPublishers.ofString(o.toString(), StandardCharsets.UTF_8))
                 .build())
             .thenAccept(resp -> {
-                if (resp == null) { mc(() -> onDone.accept("Not authorized.")); return; }
+                if (resp == null) { mc(() -> onDone.accept("Not authorized")); return; }
                 int code = resp.statusCode();
                 if (code == 200) {
                     mc(() -> onDone.accept(null));
                     return;
                 }
-                if (code == 401) { mc(() -> onDone.accept("Session expired. Restart MC.")); return; }
-                if (code == 403) { mc(() -> onDone.accept("Not authorized.")); return; }
-                if (code == 429) { mc(() -> onDone.accept("Too many. Wait a minute.")); return; }
-                mc(() -> onDone.accept("Server error " + code + "."));
+                if (code == 401) { mc(() -> onDone.accept("Session expired | restart Minecraft")); return; }
+                if (code == 403) { mc(() -> onDone.accept("Not authorized")); return; }
+                if (code == 429) { mc(() -> onDone.accept("Too many requests | wait a minute")); return; }
+                mc(() -> onDone.accept("Server error " + code));
             })
             .exceptionally(e -> {
-                mc(() -> onDone.accept("No connection."));
+                mc(() -> onDone.accept("No connection"));
                 return null;
             });
     }

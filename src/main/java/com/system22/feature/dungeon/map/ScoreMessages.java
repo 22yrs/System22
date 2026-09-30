@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
 import com.system22.util.SoundUtil;
@@ -30,7 +31,7 @@ public final class ScoreMessages {
     private static long   fadeStartMs    = 0L;
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "score_messages"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "score_messages"), ErrorReport.hud("E755", "Score Messages HUD", (g, delta) -> {
             if (!DataStore.settings.mapScoreMessages) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui || currentText == null) return;
@@ -40,7 +41,7 @@ public final class ScoreMessages {
                     ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS)
                     : 1f;
             renderAt(g, mc, resolvedX(mc), resolvedY(mc), DataStore.scoreTitleHud.scale, currentText, alpha);
-        });
+        }));
     }
 
     public static void reset() {
@@ -96,7 +97,9 @@ public final class ScoreMessages {
     private static void sendClientMessage(String raw, String time, boolean is300) {
         String  key     = pbKey(is300);
         String  prev    = key != null ? DataStore.getScoreBest(key) : null;
-        boolean newBest = key != null && DataStore.updateScoreBest(key, time);
+        boolean newBest = key != null && (DungeonState.onAlpha() ? DataStore.beatsScoreBest(key, time) : DataStore.updateScoreBest(key, time));
+        if (key != null && DungeonState.onAlpha())
+            ErrorReport.alpha("E1015", "Score Messages", key + " time " + time + " not saved" + (newBest ? " (personal best shown, saved: " + prev + ")" : ""));
         String  best    = newBest ? time : prev;
 
         String msg = (raw == null ? "" : raw).replace("<time>", time).replace('&', '§');

@@ -2,12 +2,12 @@ package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.system22.auth.Whitelist;
 import com.system22.feature.dev.WaypointTest;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.SettingsScreen;
-import com.system22.gui.dungeon.CroesusScreen;
 import com.system22.gui.dungeon.TrackerScreen;
-import com.system22.gui.misc.AutoKickScreen;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.DevMode;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -17,44 +17,37 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 public class OpenGuiCommand {
 
     private static boolean pending         = false;
-    private static boolean pendingAutoKick = false;
     private static boolean pendingHud      = false;
     private static boolean pendingTracker  = false;
     private static String  trackerTarget   = null;
     private static boolean pendingCroesus  = false;
+    private static boolean pendingUpdate   = false;
 
-    public static void openAutoKick() { pendingAutoKick = true; }
     public static void openSettings() { pending = true; }
     public static void openTracker()  { pendingTracker = true; }
     public static void openTracker(String ign) { trackerTarget = ign; pendingTracker = true; }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (String alias : new String[]{"22", "s22", "system22"}) {
-            dispatcher.register(ClientCommands.literal(alias)
+            ErrorReport.command("E429", "Settings Command", dispatcher.register(ClientCommands.literal(alias)
                 .executes(ctx -> { pending = true; return 1; })
-                .then(ClientCommands.literal("dev").executes(ctx -> { DevMode.toggle(); return 1; }))
+                .then(ClientCommands.literal("dev").requires(src -> Whitelist.isDev()).executes(ctx -> { DevMode.toggle(); return 1; }))
                 .then(ClientCommands.literal("hud").executes(ctx -> { pendingHud = true; return 1; }))
+                .then(ClientCommands.literal("update").executes(ctx -> { pendingUpdate = true; return 1; }))
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
-                    .executes(ctx -> { pending = true; return 1; })));
+                    .executes(ctx -> { pending = true; return 1; }))));
         }
-        dispatcher.register(ClientCommands.literal("loot").executes(ctx -> { pendingCroesus = true; return 1; }));
-        dispatcher.register(ClientCommands.literal("wptoggle").executes(ctx -> {
-            if (DevMode.isActive()) {
-                WaypointTest.enabled = !WaypointTest.enabled;
-                ChatUtil.msg("Waypoint test: " + (WaypointTest.enabled ? "§aON" : "§cOFF"));
-            }
+        ErrorReport.command("E430", "Loot Command", dispatcher.register(ClientCommands.literal("loot").executes(ctx -> { pendingCroesus = true; return 1; })));
+        ErrorReport.command("E511", "Waypoint Test Command", dispatcher.register(ClientCommands.literal("wptoggle").requires(src -> DevMode.isActive()).executes(ctx -> {
+            WaypointTest.enabled = !WaypointTest.enabled;
+            ChatUtil.msg("Waypoint test: " + (WaypointTest.enabled ? "§aON" : "§cOFF"));
             return 1;
-        }));
+        })));
     }
 
     public static void registerTickHandler() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E702", "Open Settings Command", client -> {
             if (client.player == null) return;
-            if (pendingAutoKick) {
-                pendingAutoKick = false;
-                client.setScreen(new AutoKickScreen(client.screen));
-                return;
-            }
             if (pendingHud) {
                 pendingHud = false;
                 client.setScreen(new HudEditScreen(client.screen));
@@ -64,12 +57,19 @@ public class OpenGuiCommand {
                 pendingTracker = false;
                 String target = trackerTarget;
                 trackerTarget = null;
-                client.setScreen(new TrackerScreen(client.screen, target));
+                client.setScreen(new TrackerScreen(client.screen, target, target == null ? -1 : TrackerScreen.TAB_PLAYERS));
                 return;
             }
             if (pendingCroesus) {
                 pendingCroesus = false;
-                client.setScreen(new CroesusScreen(client.screen));
+                client.setScreen(new TrackerScreen(client.screen, null, TrackerScreen.TAB_LOOT));
+                return;
+            }
+            if (pendingUpdate) {
+                pendingUpdate = false;
+                SettingsScreen s = new SettingsScreen();
+                client.setScreen(s);
+                s.openPage("update");
                 return;
             }
             if (!pending) return;
@@ -79,6 +79,6 @@ public class OpenGuiCommand {
             } else {
                 client.setScreen(new SettingsScreen());
             }
-        });
+        }));
     }
 }

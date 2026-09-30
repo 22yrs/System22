@@ -4,10 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.system22.util.Background;
+import com.system22.util.ErrorReport;
+import com.system22.util.Http;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -27,17 +27,18 @@ public final class TrackerStore {
 
     private TrackerStore() {}
 
-    private static final Logger LOG = LoggerFactory.getLogger("System22/Tracker");
-
     private static final Gson GSON = new GsonBuilder().create();
 
     private static final Path DIR          = FabricLoader.getInstance().getConfigDir()
                                                .resolve("System22").resolve("tracker");
     private static final Path PLAYERS_FILE = DIR.resolve("players.json");
     private static final Path FLOORS_FILE  = DIR.resolve("floors.json");
+    private static final Path BEST_FILE    = DIR.resolve("best_runs.json");
     public  static final Path SESSIONS_DIR = DIR.resolve("sessions");
 
     private static final long FLUSH_DELAY_MS = 2000L;
+    private static final long NAME_LOOKUP_GAP_MS = 300L;
+    private static boolean namesQueued = false;
 
     public static final Map<String, TrackerPlayer> players = new LinkedHashMap<>();
 
@@ -67,16 +68,32 @@ public final class TrackerStore {
         }
     }
 
+    public static final Map<String, BestRun> bestRuns = new LinkedHashMap<>();
+
+    public static final class BestRun {
+        public long     at;
+        public int      score;
+        public long     real;
+        public long     tick;
+        public String[] names;
+        public long[]   reals;
+        public long[]   ticks;
+        public Map<String, String> party = new LinkedHashMap<>();
+    }
+
     public static int floorsVersion = 0;
 
     private static boolean dirtyPlayers = false;
     private static boolean dirtyFloors  = false;
+    private static boolean dirtyBest    = false;
     private static ScheduledFuture<?> pending    = null;
 
-    private record Loaded(Map<String, TrackerPlayer> players, Map<String, Map<String, FloorAgg>> floors) {}
+    private record Loaded(Map<String, TrackerPlayer> players, Map<String, Map<String, FloorAgg>> floors,
+                          Map<String, BestRun> best) {}
 
     public static void load() {
         apply(read());
+        fillDisplayNames();
     }
 
     public static void reload(Runnable onDone) {
@@ -84,6 +101,7 @@ public final class TrackerStore {
             Loaded loaded = read();
             Minecraft.getInstance().execute(() -> {
                 apply(loaded);
+                fillDisplayNames();
                 onDone.run();
             });
         });
@@ -94,7 +112,7 @@ public final class TrackerStore {
             Files.createDirectories(DIR);
             Files.createDirectories(SESSIONS_DIR);
         } catch (IOException e) {
-            LOG.warn("Could not create tracker dirs: {}", e.getMessage());
+            ErrorReport.send("E104", "Tracker Folder", e);
             return null;
         }
 
@@ -125,7 +143,17 @@ public final class TrackerStore {
             }
         }
 
-        return new Loaded(loadedPlayers, loadedFloors);
+        Map<String, BestRun> loadedBest = null;
+        if (Files.exists(BEST_FILE)) {
+            try (Reader r = Files.newBufferedReader(BEST_FILE)) {
+                Type t = new TypeToken<Map<String, BestRun>>(){}.getType();
+                loadedBest = GSON.fromJson(r, t);
+            } catch (Exception e) {
+                DataStore.quarantine(BEST_FILE, e);
+            }
+        }
+
+        return new Loaded(loadedPlayers, loadedFloors, loadedBest);
     }
 
     private static void apply(Loaded loaded) {
@@ -138,6 +166,17 @@ public final class TrackerStore {
             floors.clear();
             floors.putAll(loaded.floors());
             floorsVersion++;
+        }
+        if (loaded.best() != null) {
+            bestRuns.clear();
+            for (Map.Entry<String, BestRun> e : loaded.best().entrySet()) {
+                BestRun b = e.getValue();
+                if (b == null || b.names == null || b.reals == null || b.ticks == null
+                        || b.reals.length != b.names.length || b.ticks.length != b.names.length) continue;
+                if (b.party == null) b.party = new LinkedHashMap<>();
+                String k = e.getKey();
+                bestRuns.put(k.indexOf('/') < 0 ? bestKey(k, b.party.size()) : k, b);
+            }
         }
         evictStale();
     }
@@ -155,6 +194,37 @@ public final class TrackerStore {
         }
         for (String k : gone) players.remove(k);
         if (!gone.isEmpty()) markPlayersDirty();
+    }
+
+    private static void fillDisplayNames() {
+        if (namesQueued) return;
+        List<String> todo = new ArrayList<>();
+        for (TrackerPlayer p : players.values()) {
+            if (p.display == null && p.name != null && p.name.matches("\\w{1,16}")) todo.add(p.name);
+        }
+        if (todo.isEmpty()) return;
+        namesQueued = true;
+        Thread.ofVirtual().name("System22-Names").start(() -> {
+            for (String n : todo) {
+                String cased;
+                try {
+                    cased = Http.mojangCasedName(n);
+                } catch (InterruptedException e) {
+                    break;
+                } catch (Exception e) {
+                    continue;
+                }
+                String shown = cased != null && cased.equalsIgnoreCase(n) ? cased : n;
+                Minecraft.getInstance().execute(() -> {
+                    TrackerPlayer p = players.get(n);
+                    if (p == null || p.display != null) return;
+                    p.display = shown;
+                    markPlayersDirty();
+                });
+                try { Thread.sleep(NAME_LOOKUP_GAP_MS); } catch (InterruptedException e) { break; }
+            }
+            Minecraft.getInstance().execute(() -> namesQueued = false);
+        });
     }
 
     public static TrackerPlayer get(String name) {
@@ -192,6 +262,37 @@ public final class TrackerStore {
         markFloorsDirty();
     }
 
+    public static boolean offerBestRun(String floor, long real, long tick, String[] names, long[] reals,
+                                       long[] ticks, Map<String, String> party, int score) {
+        if (floor == null || real <= 0) return false;
+        String key = bestKey(floor, party.size());
+        BestRun cur = bestRuns.get(key);
+        if (cur != null && cur.real <= real) return false;
+        BestRun b = new BestRun();
+        b.at    = System.currentTimeMillis();
+        b.score = Math.max(0, score);
+        b.real  = real;
+        b.tick  = tick;
+        b.names = names;
+        b.reals = reals;
+        b.ticks = ticks;
+        b.party = new LinkedHashMap<>(party);
+        bestRuns.put(key, b);
+        markBestDirty();
+        return true;
+    }
+
+    public static String bestKey(String floor, int partySize) { return floor + "/" + partySize; }
+
+    public static BestRun bestRun(String floor, int partySize) { return bestRuns.get(bestKey(floor, partySize)); }
+
+    public static void setBestRunScore(String floor, int partySize, int score) {
+        BestRun b = bestRun(floor, partySize);
+        if (b == null || score <= 0 || b.score > 0) return;
+        b.score = score;
+        markBestDirty();
+    }
+
     public static FloorAgg floorAgg(String floor, int partySize) {
         Map<String, FloorAgg> f = floors.get(floor);
         return f == null ? null : f.get(String.valueOf(partySize));
@@ -199,6 +300,7 @@ public final class TrackerStore {
 
     public static void markPlayersDirty() { dirtyPlayers = true; schedule(); }
     public static void markFloorsDirty()  { dirtyFloors  = true; floorsVersion++; schedule(); }
+    public static void markBestDirty()    { dirtyBest    = true; floorsVersion++; schedule(); }
 
     private static synchronized void schedule() {
         if (pending != null && !pending.isDone()) return;
@@ -207,11 +309,13 @@ public final class TrackerStore {
     }
 
     public static void flush() {
-        boolean wp = dirtyPlayers, wf = dirtyFloors;
+        boolean wp = dirtyPlayers, wf = dirtyFloors, wb = dirtyBest;
         dirtyPlayers = false;
         dirtyFloors  = false;
-        if (wp) write(PLAYERS_FILE, GSON.toJson(players), "players.json");
-        if (wf) write(FLOORS_FILE,  GSON.toJson(floors),  "floors.json");
+        dirtyBest    = false;
+        if (wp) write(PLAYERS_FILE, GSON.toJson(players),  "players.json");
+        if (wf) write(FLOORS_FILE,  GSON.toJson(floors),   "floors.json");
+        if (wb) write(BEST_FILE,    GSON.toJson(bestRuns), "best_runs.json");
     }
 
     public static void flushNow() {
@@ -223,7 +327,7 @@ public final class TrackerStore {
             try {
                 DataStore.writeAtomic(file, json);
             } catch (Exception e) {
-                LOG.warn("Failed to save {}: {}", label, e.getMessage());
+                ErrorReport.send("E105", label + " Save", e);
             }
         });
     }

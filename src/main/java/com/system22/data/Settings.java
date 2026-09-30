@@ -63,6 +63,8 @@ public class Settings {
     public boolean mapInsightLegit = false;
     public int     mapBackgroundColor = 0x46000000;
     public float   mapBackgroundSize  = 5.0f;
+    public int     mapBorderColor     = 0xFFFFFFFF;
+    public int     mapBorderWidth     = 1;
     public String  mapImageSelection  = "";
     public int     mapImageAlpha      = 255;
     public float   mapTextScaling      = 0.45f;
@@ -134,10 +136,14 @@ public class Settings {
 
     public boolean mimicEsp             = false;
     public boolean mimicEspThroughWalls = true;
+    public boolean mimicEspMob          = true;
     public boolean mimicEspOutline      = true;
     public int     mimicEspOutlineColor = 0xFFBA4234;
     public boolean mimicEspFill         = true;
     public int     mimicEspFillColor    = 0x55BA4234;
+    public boolean mimicEspLine         = true;
+    public int     mimicEspLineColor    = 0xFFFF0000;
+    public boolean mimicEspMobLine      = true;
 
     public boolean secretDisplay     = false;
     public String  secretDisplayText = "<color><found>&f/&a<total>";
@@ -166,9 +172,9 @@ public class Settings {
     public boolean blazeShowLines       = true;
     public float   blazeLineWidth       = 5.0f;
     public int     blazeFirstColor      = 0xFF00FF00;
-    public int     blazeSecondColor     = 0xFFFF0000;
-    public int     blazeThirdColor      = 0xFF0000FF;
-    public int     blazeOtherColor      = 0xFFFFFFFF;
+    public int     blazeSecondColor     = 0xFFFFA500;
+    public int     blazeThirdColor      = 0xFFFF0000;
+    public int     blazeOtherColor      = 0xFF000000;
     public boolean ticTacToeEnabled             = true;
     public boolean ticTacToeSendComplete        = false;
     public String  ticTacToeCompleteMessage     = "Tic Tac Toe Done!";
@@ -183,6 +189,7 @@ public class Settings {
     public boolean splitsAnnounceChat = false;
     public boolean splitsAnnouncePb   = false;
     public boolean splitsAnnounceTotal = false;
+    public boolean splitsAnnounceAllEnd = false;
     public boolean splitsOnlyActive   = false;
     public boolean splitsShowSecond   = true;
     public boolean splitsShowTermSections = true;
@@ -194,11 +201,13 @@ public class Settings {
     public int     splitsTickCompleted = 0xFFAAAAAA;
     public int     splitsTickOngoing   = 0xFFFFAA00;
     public int     splitsTickInactive  = 0xFF555555;
-    public int     splitsPbColor       = 0xFFFFD700;
-    public int     splitsLabelColor    = 0xFF55FFFF;
     public boolean terminalSplits     = false;
     public boolean terminalSplitsShowEst = true;
     public int     terminalSplitsMode = 2;
+    public boolean terminalSplitsAnnounce   = false;
+    public boolean terminalSplitsAnnouncePb = false;
+    public Map<String, Integer> splitsNameColors = new LinkedHashMap<>();
+    public int     splitsPbColor       = 0xFFFFD700;
 
     public boolean mapScoreMessages               = false;
     public boolean mapScore270MessageEnabled      = false;
@@ -222,25 +231,44 @@ public class Settings {
 
     public boolean tracker            = false;
     public boolean trackerAutoSession = true;
-    public int     trackerSessionIdleMins = 20;
+    public int     trackerSessionIdleMins = 30;
     public int     trackerKeepDays    = 60;
 
     public boolean croesusTracker   = false;
     public int     croesusPriceMode = 0;
 
+    public boolean potionTracker = false;
+
     public boolean autoKick = false;
     public Map<String, String> kickList = new LinkedHashMap<>();
+    public Map<String, Long>   kickListAdded = new LinkedHashMap<>();
+    public boolean autoKickClientMessage = true;
+    public boolean autoKickClientReason  = true;
+    public boolean autoKickPartyMessage  = false;
+    public boolean autoKickSound         = false;
+    public boolean autoKickSoundCustom   = false;
+    public String  autoKickSoundId       = "minecraft:entity.villager.no";
+    public float   autoKickSoundVolume   = 1.0f;
+    public float   autoKickSoundPitch    = 1.0f;
 
     public boolean partyFinderJoinSound       = false;
     public String  partyFinderJoinSoundId     = "minecraft:block.note_block.pling";
     public float   partyFinderJoinSoundVolume = 1.0f;
     public float   partyFinderJoinSoundPitch  = 1.0f;
+    public float   partyFinderJoinSoundDelay  = 2.0f;
     public boolean partyFinderFullPartySound       = false;
     public String  partyFinderFullPartySoundId     = "minecraft:entity.player.levelup";
     public float   partyFinderFullPartyVolume      = 1.0f;
     public float   partyFinderFullPartyPitch       = 1.0f;
     public int     partyFinderFullPartyRepeats     = 3;
     public float   partyFinderFullPartyRepeatDelay = 0.3f;
+    public boolean partyFinderJoinMessage          = false;
+    public String  partyFinderJoinMessageText      = "&b{name} &8| &f{runs} {class} {floor} Runs";
+    public boolean partyFinderJoinMessageFresh     = true;
+    public String  partyFinderJoinMessageFreshText = "&fNo runs tracked with &b{name}";
+    public boolean partyFinderJoinMessageNote      = true;
+    public boolean partyFinderJoinMessageTick      = true;
+    public Map<String, List<String>> partyFinderJoinMessageStats = new LinkedHashMap<>();
 
     public boolean deathMessage            = false;
     public String  deathMessageText        = "";
@@ -257,6 +285,21 @@ public class Settings {
 
     public boolean terminalTracker   = false;
 
+    public boolean positionalAlerts      = false;
+    public boolean positionalAlertsClass = false;
+    public String  positionalAlertsSoundId         = "minecraft:block.note_block.pling";
+    public int     positionalAlertsRepeats         = 3;
+    public float   positionalAlertsRepeatDelay     = 0.1f;
+    public float   positionalAlertsVolume          = 1.0f;
+    public float   positionalAlertsPitch           = 1.0f;
+    public boolean positionalAlertsSafeSound       = true;
+    public String  positionalAlertsSafeSoundId     = "minecraft:block.note_block.bit";
+    public int     positionalAlertsSafeRepeats     = 5;
+    public float   positionalAlertsSafeRepeatDelay = 0.1f;
+    public float   positionalAlertsSafeVolume      = 1.0f;
+    public float   positionalAlertsSafePitch       = 1.0f;
+    public List<String> positionalAlertsOff = new ArrayList<>();
+
     public boolean simonSaysPractice = false;
     public int ssSolverColor1 = 0x9900FF00;
     public int ssSolverColor2 = 0x99FF8000;
@@ -271,7 +314,7 @@ public class Settings {
     public float   ssPracticeCompletionPitch   = 1.0f;
     public boolean simonSaysProgress     = false;
     public boolean ssProgressShowProgress  = true;
-    public String  ssProgressProgressText  = "SS at (n)/5";
+    public String  ssProgressProgressText  = "SS at <progress>/5";
     public int ssProgressProgressColor   = 0xFFFFFFFF;
     public boolean ssProgressShowCompleted = true;
     public String  ssProgressCompletedText = "SS Completed";
@@ -329,6 +372,11 @@ public class Settings {
     public float   gyroWandRingHeight = 0.1f;
 
     public boolean tacticalInsertionTimer = false;
+    public boolean nowPlaying             = false;
+    public int     nowPlayingStyle        = 0;
+    public boolean nowPlayingExpandOnHover = true;
+    public boolean lavaAsWater             = false;
+    public int     lavaAsWaterColor        = 0xFF3F76E4;
 
     public boolean cosmeticName     = false;
     public String  cosmeticNameText = "";
@@ -345,7 +393,7 @@ public class Settings {
     public boolean pestTimer            = false;
     public int     pestTimerCooldown    = 300;
     public int     pestTimerWarning     = 30;
-    public String  pestTimerText        = "Swap Loadouts! {time}";
+    public String  pestTimerText        = "Swap Loadouts! <time>";
     public int     pestTimerColor       = 0xFFFFFF55;
     public float   pestTimerTime        = 3.0f;
     public boolean pestTimerSound       = true;
@@ -372,6 +420,8 @@ public class Settings {
     public int trapperLastBoxColor  = 0x66FFFF00;
     public int trapperLastLineColor = 0xFFFFFF00;
 
+    public LegitSaved legitSaved = new LegitSaved();
+
     public boolean p3SimEnabled      = false;
     public boolean devMode = false;
 
@@ -382,6 +432,13 @@ public class Settings {
     public int     guiH           = -1;
     public int     guiX           = -1;
     public int     guiY           = -1;
+    public int     uiTheme        = 2;
+    public int     uiAutoMode     = 0;
+    public int     uiLightAt      = 14;
+    public int     uiDarkAt       = 38;
+    public int     uiGlass        = 0;
+    public int     uiAccent       = 0;
+    public int     uiIconSize     = 1;
     public int     trackerTab         = 0;
     public int     trackerFloorIdx    = 13;
     public int     trackerPartySize   = 5;
@@ -391,4 +448,10 @@ public class Settings {
     public boolean ticTacToeSolver              = false;
     public int     mapScoreCalc                   = 0;
     public boolean mapInfo                        = false;
+
+    public static final class LegitSaved {
+        public boolean mapLegitMode, mapInsightLegit, trapperEsp, composterAutoDeposit, dungeonBreakerBlacklist;
+        public boolean mimicEspThroughWalls = true, mapRoomAdditionsMimic = true, mapMimicOnInsight = true;
+        public int mapDoorEsp = 1;
+    }
 }

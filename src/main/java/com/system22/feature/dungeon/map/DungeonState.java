@@ -2,15 +2,19 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.util.ColorUtil;
 import com.system22.util.Roman;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
+import com.system22.util.PacketClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Locale;
 import java.util.Map;
@@ -26,8 +30,11 @@ public final class DungeonState {
 
     private static int chatFloor = -1;
 
+    private static final Logger LOG = LoggerFactory.getLogger("System22/Map");
+
     private static boolean inBoss = false;
     private static boolean started = false;
+    private static long startedAt = 0;
 
     public static final Map<String, String> BOSS_ENTRY_SNIPPET = Map.of(
         "1", "I'm basically unbeatable",
@@ -46,6 +53,9 @@ public final class DungeonState {
     }
 
     public static final String MORT_KEY = "found this map when I first entered";
+    public static final String ALPHA_BLOOD_OPEN = "As I foresaw";
+
+    private static boolean alphaDialogue = false;
 
     public static final Pattern TABLIST =
             Pattern.compile("^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$");
@@ -67,6 +77,17 @@ public final class DungeonState {
 
     public static boolean isInBoss() { return inBoss; }
     public static boolean hasStarted() { return started; }
+    public static long startedAt() { return startedAt; }
+
+    // alpha rules (4-round Simon Says): the alpha server, or the Watcher's alpha blood line this run, so it flips on its own at release
+    public static boolean alphaRules() {
+        return alphaDialogue || onAlpha();
+    }
+
+    public static boolean onAlpha() {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+        return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).startsWith("alpha.");
+    }
 
     public static void onChatMessage(String msg) {
         if (msg == null) return;
@@ -79,8 +100,16 @@ public final class DungeonState {
             }
         }
         String plain = ColorUtil.stripColors(msg);
-        if (plain.contains(MORT_KEY)) started = true;
-        if (isBossEntry(plain)) inBoss = true;
+        if (plain.startsWith("[BOSS] The Watcher") && plain.contains(ALPHA_BLOOD_OPEN)) alphaDialogue = true;
+        if (plain.contains(MORT_KEY) && !started) {
+            started = true;
+            startedAt = PacketClock.ms();
+        }
+        if (!inBoss && (started ? isBossEntry(plain)
+                    : plain.startsWith("[BOSS] ") && !plain.startsWith("[BOSS] The Watcher"))) {
+            inBoss = true;
+            LOG.info("[DungeonMap] Boss flag set (started={}) by: {}", started, plain);
+        }
     }
 
     private static int parseRomanFloor(String s) {
@@ -95,6 +124,7 @@ public final class DungeonState {
     public static void reset() {
         inBoss = false;
         started = false;
+        alphaDialogue = false;
         chatFloor = -1;
         cacheTick    = Integer.MIN_VALUE;
         cachedInCata = false;
@@ -118,7 +148,10 @@ public final class DungeonState {
         return cachedMaster;
     }
 
+    public static final String ENTRANCE = "Entrance";
+
     public static String parseFloorKey(String msg) {
+        if (msg.contains("The Catacombs, Entrance")) return ENTRANCE;
         String prefix = (msg.contains("Master Mode") || msg.contains("MM ")) ? "M" : "F";
         if (msg.contains("Floor VII")) return prefix + "7";
         if (msg.contains("Floor VI"))  return prefix + "6";
@@ -133,6 +166,7 @@ public final class DungeonState {
     public static String sidebarFloorKey() {
         refresh();
         int f = cachedFloor;
+        if (f == 0) return ENTRANCE;
         if (f < 1 || f > 7) return null;
         return (cachedMaster ? "M" : "F") + f;
     }
@@ -161,7 +195,7 @@ public final class DungeonState {
                 if (plain(display).contains("Dungeon: Catacombs")) return true;
             }
         } catch (Exception t) {
-            Warn.once("DungeonState.scan", t);
+            ErrorReport.send("E203", "Dungeon Detection", t);
         }
         return false;
     }
@@ -181,7 +215,6 @@ public final class DungeonState {
                         String raw = team != null
                                 ? team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString()
                                 : owner;
-                        if (raw.indexOf("Catacombs") < 0) continue;
                         Matcher m = SIDEBAR_FLOOR.matcher(plain(raw));
                         if (m.find()) {
                             String f = m.group(2);
@@ -197,7 +230,7 @@ public final class DungeonState {
                 }
             }
         } catch (Exception t) {
-            Warn.once("DungeonState.scan#2", t);
+            ErrorReport.send("E204", "Floor Detection", t);
         }
         cachedFloor  = floor;
         cachedMaster = master;

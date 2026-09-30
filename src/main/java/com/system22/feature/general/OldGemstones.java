@@ -1,5 +1,6 @@
 package com.system22.feature.general;
 
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.network.chat.Component;
@@ -15,7 +16,7 @@ public class OldGemstones {
     private static final String PREFIX = "Gemstones:";
 
     public static void register() {
-        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> modifyTooltip(lines));
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> ErrorReport.run("E913", "Old Gemstones", () -> modifyTooltip(lines)));
     }
 
     private static boolean startsWithPrefix(Component line) {

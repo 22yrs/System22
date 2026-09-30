@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.general.tablist.CompactTabList;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,8 +25,12 @@ public class PlayerTabOverlayMixin {
                                          Scoreboard scoreboard, Objective objective,
                                          CallbackInfo ci) {
         if (!CoreLoader.isLoaded()) return;
-        if (CompactTabList.render(g, header, footer)) {
-            ci.cancel();
+        try {
+            if (CompactTabList.render(g, header, footer)) {
+                ci.cancel();
+            }
+        } catch (Throwable t) {
+            ErrorReport.send("E904", "Compact Tab List", t);
         }
     }
 }

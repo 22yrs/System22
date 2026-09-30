@@ -1,7 +1,7 @@
 package com.system22.feature.dev.streamchat;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import org.w3c.dom.Node;
 
 import javax.imageio.ImageIO;
@@ -122,7 +122,7 @@ public final class GifDecoder {
                 else if ("restoreToPrevious".equals(d))   disposal = DISPOSE_PREVIOUS;
             }
         } catch (Exception t) {
-            Warn.once("GifDecoder", t);
+            ErrorReport.send("E503", "Animated Emotes", t);
         }
         return new int[]{ left, top, delay, disposal };
     }

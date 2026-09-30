@@ -134,6 +134,7 @@ public class ComposterConfigScreen extends Screen {
         GuiUtil.drawPanelChrome(g, px, py, W, panelH, TITLE_H, C_BORDER, C_BG, C_TITLEBAR);
         g.text(font, "// Composter", px + 54, py + (TITLE_H - 8) / 2, 0xFFFF79C6, false);
 
+        intervalRowY = -1;
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
             Row r = v.get(i);

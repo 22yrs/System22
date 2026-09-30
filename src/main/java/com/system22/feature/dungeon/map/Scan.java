@@ -1,7 +1,7 @@
 package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.core.BlockPos;
@@ -52,6 +52,7 @@ public final class Scan {
     public static BlockPos mimicChest = null;
 
     private static boolean shouldScan = false;
+    private static final Set<Integer> unknownCores = new HashSet<>();
 
     private static final Block[] BLACKLISTED = { Blocks.CHEST, Blocks.TRAPPED_CHEST };
 
@@ -67,9 +68,10 @@ public final class Scan {
                 try {
                     scan(world);
                 } catch (Throwable t) {
-                    Warn.once("Scan.scan", t);
+                    ErrorReport.send("E202", "Dungeon Room Scan", t);
                 }
             }
+            ErrorReport.run("E209", "Dungeon Map Check", DungeonMap::checkHealth);
             if (!DungeonState.hasStarted() && DataStore.settings.mapEnabled && !rooms.isEmpty()) {
                 Room.Tile t = DungeonMap.roomPlayerIn();
                 if (t != null && t.getOwner() != null) t.getOwner().setPrevisited(true);
@@ -97,6 +99,7 @@ public final class Scan {
         puzzles = new ArrayList<>();
         mimicChest = null;
         shouldScan = false;
+        unknownCores.clear();
     }
 
     public static void scan(Level world) {
@@ -220,7 +223,12 @@ public final class Scan {
                 if (coreHash == EMPTY_COLUMN_HASH) continue;
 
                 RoomData rd = RoomData.getRoomData(coreHash);
-                if (rd == null) continue;
+                if (rd == null) {
+                    if (DungeonState.onAlpha() && unknownCores.add(coreHash))
+                        ErrorReport.alpha("E1005", "Dungeon Room Scan", "unknown room core " + coreHash
+                                + " at x=" + curr.getX() + " z=" + curr.getZ() + " (changed room layout, add it to rooms.json)");
+                    continue;
+                }
 
                 Room found = null;
                 for (Room r : rooms) {

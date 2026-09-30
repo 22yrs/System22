@@ -1,6 +1,7 @@
 package com.system22.feature.general;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.SoundUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,14 +28,14 @@ public class Timer {
     private static String cachedText = "";
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_hud"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_hud"), ErrorReport.hud("E769", "Timer HUD", (g, delta) -> {
             if (!DataStore.settings.timerDisplay || endAtMs <= 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, currentText());
-        });
+        }));
 
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_popup"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_popup"), ErrorReport.hud("E770", "Timer Popup HUD", (g, delta) -> {
             if (!DataStore.settings.timerDisplay || !popupActive) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
@@ -45,11 +46,11 @@ public class Timer {
                     ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS)
                     : 1f;
             renderPopupAt(g, mc, resolvedPopupX(mc), resolvedPopupY(mc), DataStore.timerPopupHud.scale, alpha);
-        });
+        }));
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E735", "Timer", client -> {
             if (endAtMs > 0 && System.currentTimeMillis() >= endAtMs) fire();
-        });
+        }));
     }
 
     public static void start(long durationMs) {

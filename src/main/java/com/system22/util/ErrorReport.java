@@ -1,0 +1,202 @@
+package com.system22.util;
+
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.tree.CommandNode;
+import com.system22.System22;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+
+public final class ErrorReport {
+
+    private static final Logger LOG = LoggerFactory.getLogger("System22");
+    private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
+    private static final List<Component> PENDING = new ArrayList<>();
+    private static final Field COMMAND = commandField();
+
+    public static final int GRAY = 0x8E8E93;
+    public static final int DIM = 0x555555;
+    public static final int BLUE = 0x409CFF;
+    public static final int WHITE = 0xFFFFFF;
+
+    static {
+        ClientPlayConnectionEvents.JOIN.register((h, s, client) -> {
+            if (client.player == null) return;
+            for (Component line : PENDING) client.player.sendSystemMessage(line);
+            PENDING.clear();
+        });
+    }
+
+    private ErrorReport() {}
+
+    public static void send(String code, String feature, Throwable t) {
+        if (!SEEN.add(code + feature)) return;
+        String report = report(code, feature, t);
+        LOG.error("[{}] {} failed\n{}", code, feature, report, t);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        mc.execute(() -> {
+            Component line = line(code, feature, t, report);
+            if (mc.player != null) mc.player.sendSystemMessage(line);
+            else PENDING.add(line);
+        });
+    }
+
+    // expected game text never came (Hypixel changed a line); log only, the owner reads latest.log
+    public static void textMissed(String code, String feature, String detail) {
+        LOG.warn("[{}] {} missed its game text\n{}", code, feature, detail);
+    }
+
+    public static void alpha(String code, String feature, String detail) {
+        LOG.warn("[{}] {} (alpha server): {}", code, feature, detail);
+    }
+
+    public static void run(String code, String feature, Runnable body) {
+        try { body.run(); } catch (Throwable t) { send(code, feature, t); }
+    }
+
+    public static void chat(String code, String feature, Consumer<String> handler, String msg) {
+        try { handler.accept(msg); } catch (Throwable t) { send(code, feature, t); }
+    }
+
+    public static ClientTickEvents.StartTick startTick(String code, String feature, ClientTickEvents.StartTick body) {
+        return mc -> { try { body.onStartTick(mc); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static ClientTickEvents.EndTick endTick(String code, String feature, ClientTickEvents.EndTick body) {
+        return mc -> { try { body.onEndTick(mc); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static ClientTickEvents.EndLevelTick levelTick(String code, String feature, ClientTickEvents.EndLevelTick body) {
+        return level -> { try { body.onEndTick(level); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static LevelRenderEvents.EndMain endMain(String code, String feature, LevelRenderEvents.EndMain body) {
+        return ctx -> { try { body.endMain(ctx); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static LevelRenderEvents.BeforeGizmos beforeGizmos(String code, String feature, LevelRenderEvents.BeforeGizmos body) {
+        return ctx -> { try { body.beforeGizmos(ctx); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static LevelRenderEvents.CollectSubmits collectSubmits(String code, String feature, LevelRenderEvents.CollectSubmits body) {
+        return ctx -> { try { body.collectSubmits(ctx); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    public static HudElement hud(String code, String feature, HudElement body) {
+        return (g, delta) -> { try { body.extractRenderState(g, delta); } catch (Throwable t) { send(code, feature, t); } };
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <S> void command(String code, String feature, CommandNode<S> node) {
+        Command<S> body = node.getCommand();
+        if (body != null && COMMAND != null) {
+            try {
+                COMMAND.set(node, (Command<S>) ctx -> {
+                    try { return body.run(ctx); }
+                    catch (CommandSyntaxException e) { throw e; }
+                    catch (Throwable t) { send(code, feature, t); return 0; }
+                });
+            } catch (Throwable t) { Warn.once("ErrorReport.command", t); }
+        }
+        for (CommandNode<S> child : node.getChildren()) command(code, feature, child);
+    }
+
+    private static Field commandField() {
+        try {
+            Field f = CommandNode.class.getDeclaredField("command");
+            f.setAccessible(true);
+            return f;
+        } catch (Throwable t) {
+            Warn.once("ErrorReport.commandField", t);
+            return null;
+        }
+    }
+
+    public static boolean ours(Screen s) {
+        return s != null && s.getClass().getName().startsWith("com.system22.");
+    }
+
+    public static void screen(String code, Screen s, Throwable t) {
+        String name = s.getClass().getSimpleName().replaceAll("(?<=[a-z])(?=[A-Z])", " ");
+        send(code, name.isEmpty() ? "System22 Menu" : name, t);
+    }
+
+    private static Component line(String code, String feature, Throwable t, String report) {
+        String title = feature + " Hit a Bug";
+        String error = "Error " + code.substring(1);
+        Component hover = Component.empty()
+                .append(Component.literal(title + " | " + error + "\n").withColor(WHITE))
+                .append(Component.literal(where(t) + "\n\n").withColor(GRAY))
+                .append(Component.literal("Click to copy the report, then open /22,\n").withColor(GRAY))
+                .append(Component.literal("go to the Suggestion tab, pick Bug Report and paste it").withColor(GRAY));
+        String divider = divider();
+        return Component.empty()
+                .append(Component.literal(divider).withStyle(s -> s.withStrikethrough(true).withColor(DIM)))
+                .append(Component.literal("\n  " + title + "\n").withColor(WHITE))
+                .append(Component.literal("  " + error).withColor(GRAY))
+                .append(Component.literal(" | ").withColor(DIM))
+                .append(Component.literal("Paste in Suggestions Tab\n").withColor(GRAY))
+                .append(Component.literal("  [ Copy Report ]\n").withColor(BLUE))
+                .append(Component.literal(divider).withStyle(s -> s.withStrikethrough(true).withColor(DIM)))
+                .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(hover))
+                        .withClickEvent(new ClickEvent.CopyToClipboard(report)));
+    }
+
+    public static String divider() {
+        var o = Minecraft.getInstance().options;
+        int px = (int) (ChatComponent.getWidth(o.chatWidth().get()) / Math.max(0.1, o.chatScale().get()));
+        return " ".repeat(Math.max(8, (px - 8) / 4));
+    }
+
+    private static String where(Throwable t) {
+        StackTraceElement top = firstOwnFrame(t);
+        String name = t.getClass().getSimpleName();
+        return top == null ? name : name + " at " + top.getFileName() + ":" + top.getLineNumber();
+    }
+
+    static String report(String code, String feature, Throwable t) {
+        StringBuilder sb = new StringBuilder("Error ").append(code.substring(1)).append(" | ").append(feature).append(" Hit a Bug")
+                .append("\nSystem22 ").append(code).append(" | v").append(System22.MOD_VERSION).append(" | MC ").append(System22.MC_VERSION);
+        int depth = 0;
+        for (Throwable c = t; c != null && depth++ < 3; c = c.getCause()) {
+            String msg = c.getMessage() == null ? "" : c.getMessage().strip().lines().findFirst().orElse("");
+            if (c != t && !msg.isEmpty() && sb.indexOf(msg) >= 0) continue;
+            sb.append(c == t ? "\n" : "\nCaused by ").append(c.getClass().getSimpleName());
+            if (!msg.isEmpty()) sb.append(": ").append(msg.length() > 200 ? msg.substring(0, 200) + "..." : msg);
+            int frames = 0;
+            for (StackTraceElement e : c.getStackTrace()) {
+                if (!e.getClassName().startsWith("com.system22.")) continue;
+                sb.append(frames == 0 ? "\nat " : " < ")
+                  .append(e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1))
+                  .append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+                if (++frames == 3) break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static StackTraceElement firstOwnFrame(Throwable t) {
+        for (StackTraceElement e : t.getStackTrace()) {
+            if (e.getClassName().startsWith("com.system22.")) return e;
+        }
+        return null;
+    }
+}

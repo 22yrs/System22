@@ -1,6 +1,7 @@
 package com.system22.feature.dev;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import com.system22.util.DevMode;
@@ -27,10 +28,10 @@ public class P3Sim {
     }
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(
+        ErrorReport.command("E509", "P3 Sim Command", dispatcher.register(
                 ClientCommands.literal("p3sim")
+                        .requires(src -> DevMode.isActive())
                         .executes(ctx -> {
-                            if (!DevMode.isActive()) return 1;
                             DataStore.settings.p3SimEnabled = !DataStore.settings.p3SimEnabled;
                             DataStore.saveSettings();
                             if (!DataStore.settings.p3SimEnabled) {
@@ -42,6 +43,6 @@ public class P3Sim {
                             }
                             return 1;
                         })
-        );
+        ));
     }
 }

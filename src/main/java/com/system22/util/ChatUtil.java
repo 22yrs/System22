@@ -10,7 +10,12 @@ import java.util.regex.Pattern;
 
 public class ChatUtil {
 
-    private static final String PREFIX = "§f22 §b> §r";
+    private static final String PREFIX = "§f22 §b» §r";
+    private static final int SPACE_W = 4;
+    private static final int BOLD_SPACE_W = 5;
+
+    /** Longest /pc body: the vanilla chat box caps at 256 including "/pc ". */
+    public static final int MAX_PC = 252;
 
     private static final Pattern LINE_SPLIT = Pattern.compile("\\R");
     private static final Pattern COLOR_STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
@@ -39,6 +44,22 @@ public class ChatUtil {
         return PREFIX;
     }
 
+    public static int width(String s) {
+        return Minecraft.getInstance().font.width(stripColor(s));
+    }
+
+    public static String filler(int px) {
+        if (px < SPACE_W) return "";
+        int n = px / SPACE_W;
+        int bold = Math.min(px - n * SPACE_W, n * (BOLD_SPACE_W - SPACE_W));
+        return "§l" + " ".repeat(bold) + "§r" + " ".repeat(n - bold);
+    }
+
+    public static void send(Component line) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.sendSystemMessage(line);
+    }
+
     public static void sendCommandLater(String command, long delayMs) {
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
             var conn = Minecraft.getInstance().getConnection();
@@ -52,6 +73,7 @@ public class ChatUtil {
         for (String line : LINE_SPLIT.split(message)) {
             String trimmed = line.trim();
             if (trimmed.isEmpty()) continue;
+            if (trimmed.length() > MAX_PC) trimmed = trimmed.substring(0, MAX_PC);
             sendCommandLater("pc " + trimmed, delayMs);
             delayMs += ThreadLocalRandom.current().nextLong(120, 261);
         }

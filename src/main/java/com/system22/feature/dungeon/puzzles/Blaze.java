@@ -5,8 +5,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
 import com.system22.feature.dungeon.map.DungeonMap;
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.map.Room;
 import com.system22.feature.dungeon.map.RoomData;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -67,14 +69,13 @@ public final class Blaze {
     private static boolean failed;
     private static int lastBlazeCount = 0;
     private static long blazeEntered;
-    private static long solveStart;
     private static long firstKill;
     private static boolean isLowerBlaze;
     private static boolean inBlazeRoom;
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(Blaze::tick);
-        LevelRenderEvents.END_MAIN.register(Blaze::render);
+        ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E721", "Blaze Solver", Blaze::tick));
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E722", "Blaze Solver Render", Blaze::render));
     }
 
     public static void reset() {
@@ -83,7 +84,6 @@ public final class Blaze {
         failed = false;
         lastBlazeCount = 0;
         blazeEntered = 0L;
-        solveStart = 0L;
         firstKill = 0L;
         isLowerBlaze = false;
         inBlazeRoom = false;
@@ -108,10 +108,12 @@ public final class Blaze {
             return;
         }
         String name = roomName();
-        boolean in = "Lower Blaze".equals(name) || "Higher Blaze".equals(name);
+        boolean in = !DungeonState.isInBoss() && ("Lower Blaze".equals(name) || "Higher Blaze".equals(name));
 
         if (in && !inBlazeRoom) {
             isLowerBlaze = "Lower Blaze".equals(name);
+            // Stale count from a previous visit (left with 1 blaze up) would read 0 loaded blazes as solved.
+            lastBlazeCount = 0;
             if (blazeEntered == 0L) blazeEntered = System.currentTimeMillis();
         }
         inBlazeRoom = in;
@@ -142,7 +144,6 @@ public final class Blaze {
             if (!m.find()) continue;
             int hp = parseHp(m.group(2));
             if (hp < 0) continue;
-            if (solveStart == 0L && parseHp(m.group(1)) < hp) solveStart = System.currentTimeMillis();
             hpMap.put(stand, hp);
             blazes.add(stand);
         }
@@ -176,17 +177,17 @@ public final class Blaze {
 
         if (firstKill == 0L && !blazes.isEmpty() && blazes.size() < lastBlazeCount) {
             firstKill = System.currentTimeMillis();
-            if (solveStart == 0L) solveStart = firstKill;
         }
 
         if (blazes.isEmpty() && lastBlazeCount == 1 && !failed) {
             long now = System.currentTimeMillis();
-            long start = solveStart == 0L ? blazeEntered : solveStart;
             long kill = firstKill == 0L ? now : firstKill;
-            long took = now - start;
+            long took = now - blazeEntered;
             long prev = DataStore.blazePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
+            if (isPb && DungeonState.onAlpha())
+                ErrorReport.alpha("E1011", "Blaze Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
+            else if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
             String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r. First killed at §b%.2fs",
                 took / 1000.0, (kill - blazeEntered) / 1000.0);
             ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));

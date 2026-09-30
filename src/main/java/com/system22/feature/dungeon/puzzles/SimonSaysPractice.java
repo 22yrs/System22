@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.SoundUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -132,9 +133,9 @@ public class SimonSaysPractice {
     private static final boolean[] gridValid = new boolean[COLS * ROWS];
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(SimonSaysPractice::tick);
-        LevelRenderEvents.COLLECT_SUBMITS.register(SimonSaysPractice::renderBlocks);
-        LevelRenderEvents.END_MAIN.register(SimonSaysPractice::renderHighlights);
+        ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E724", "Simon Says Practice", SimonSaysPractice::tick));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E725", "Simon Says Practice Blocks", SimonSaysPractice::renderBlocks));
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E726", "Simon Says Practice Render", SimonSaysPractice::renderHighlights));
     }
 
     public static void toggle() {

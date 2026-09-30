@@ -1,6 +1,7 @@
 package com.system22.gui;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.PositionalAlerts;
 import com.system22.feature.dungeon.SecretsDisplay;
 import com.system22.feature.dungeon.StormDeathTime;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
@@ -15,6 +16,7 @@ import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
+import com.system22.feature.misc.NowPlaying;
 import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.general.Timer;
@@ -60,12 +62,12 @@ public class HudEditScreen extends Screen {
     }
 
     private static final String[] HINTS = {
-        "Drag to Move",
-        "Scroll to Resize",
-        "Tab to Swap Selected HUD",
-        "Arrows for Precision Move",
-        "Ctrl+H to Center Horizontally",
-        "Ctrl+V to Center Vertically"
+        "Drag to move",
+        "Scroll to resize",
+        "Tab to swap the selected HUD",
+        "Arrow keys to nudge",
+        "Ctrl+H to center horizontally",
+        "Ctrl+V to center vertically"
     };
 
     @Override public boolean isPauseScreen()    { return false; }
@@ -231,6 +233,9 @@ public class HudEditScreen extends Screen {
             case 15 -> Timer.renderPopupForEdit(g, mc);
             case 16 -> PestTimer.renderForEdit(g, mc);
             case 17 -> MouseLock.renderForEdit(g, mc);
+            case 18 -> PositionalAlerts.renderForEdit(g, mc);
+            case 19 -> NowPlaying.renderCardForEdit(g, mc);
+            case 20 -> NowPlaying.renderIslandForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -409,14 +414,14 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 18;
+        static final int COUNT = 21;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
             DataStore.terminalSplitsHud, DataStore.simonSaysProgressHud, DataStore.petSwapTitleHud, DataStore.tacticalInsertionHud,
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
-            DataStore.pestTimerHud, DataStore.mouseLockHud
+            DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud
         };
 
         static boolean isEnabled(int id) {
@@ -438,6 +443,9 @@ public class HudEditScreen extends Screen {
                 case 14, 15 -> DataStore.settings.timerDisplay;
                 case 16 -> DataStore.settings.pestTimer;
                 case 17 -> DataStore.settings.mouseLock && DataStore.settings.mouseLockIndicator;
+                case 18 -> DataStore.settings.positionalAlerts;
+                case 19 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 0;
+                case 20 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 1;
                 default -> false;
             };
         }
@@ -459,7 +467,7 @@ public class HudEditScreen extends Screen {
                 }
                 case 1 -> {
                     float s = GuiUtil.clampScale(DataStore.clockHud.scale);
-                    yield new Elem(1, "Clock", s,
+                    yield new Elem(1, "Clock Display", s,
                             (int) DataStore.clockHud.x, (int) DataStore.clockHud.y,
                             (int)(ClockOverlay.baseWidth(mc) * s), (int)(ClockOverlay.baseHeight(mc) * s));
                 }
@@ -478,7 +486,7 @@ public class HudEditScreen extends Screen {
                     int previewW = (int)(mc.font.width(preview) * s);
                     float ex = ExplosiveShot.resolvedX(mc);
                     float ey = ExplosiveShot.resolvedY(mc);
-                    yield new Elem(3, "Explosive Shot", s,
+                    yield new Elem(3, "Explosive Shot Tracker", s,
                             (int)(ex - previewW / 2f), (int) ey,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
@@ -492,7 +500,7 @@ public class HudEditScreen extends Screen {
                 case 5 -> {
                     float s = GuiUtil.clampScale(DataStore.simonSaysProgressHud.scale);
                     int w = (int)(SimonSaysProgressDisplay.previewWidth(mc) * s);
-                    yield new Elem(5, "SS Progress", s,
+                    yield new Elem(5, "Simon Says Progress", s,
                             (int)(DataStore.simonSaysProgressHud.x - w / 2f), (int) DataStore.simonSaysProgressHud.y,
                             w, (int)(mc.font.lineHeight * s));
                 }
@@ -506,7 +514,7 @@ public class HudEditScreen extends Screen {
                 case 7 -> {
                     float s = GuiUtil.clampScale(DataStore.tacticalInsertionHud.scale);
                     int previewW = (int)(TacticalInsertionTimer.previewWidth(mc) * s);
-                    yield new Elem(7, "Tactical Insertion", s,
+                    yield new Elem(7, "Tactical Insertion Timer", s,
                             (int) DataStore.tacticalInsertionHud.x, (int) DataStore.tacticalInsertionHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
@@ -519,14 +527,14 @@ public class HudEditScreen extends Screen {
                 case 9 -> {
                     float s = GuiUtil.clampScale(DataStore.scoreTitleHud.scale);
                     int previewW = (int)(ScoreMessages.previewWidth(mc) * s);
-                    yield new Elem(9, "Score Title", s,
+                    yield new Elem(9, "270/300 Score", s,
                             (int)(ScoreMessages.resolvedX(mc) - previewW / 2f), (int) ScoreMessages.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
                 case 10 -> {
                     float s = GuiUtil.clampScale(DataStore.secretDisplayHud.scale);
                     int previewW = (int)(SecretsDisplay.previewWidth(mc) * s);
-                    yield new Elem(10, "Secrets Display", s,
+                    yield new Elem(10, "Secret Display", s,
                             (int)(DataStore.secretDisplayHud.x - previewW / 2f), (int) DataStore.secretDisplayHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
                 }
@@ -552,7 +560,7 @@ public class HudEditScreen extends Screen {
                 }
                 case 13 -> {
                     float s = GuiUtil.clampScale(DataStore.stormDeathTimerHud.scale);
-                    yield new Elem(13, "Storm Death Timer", s,
+                    yield new Elem(13, "Storm Death Time", s,
                             (int) DataStore.stormDeathTimerHud.x, (int) DataStore.stormDeathTimerHud.y,
                             (int)(StormDeathTime.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
@@ -572,7 +580,7 @@ public class HudEditScreen extends Screen {
                 case 16 -> {
                     float s = GuiUtil.clampScale(DataStore.pestTimerHud.scale);
                     int previewW = (int)(PestTimer.previewWidth(mc) * s);
-                    yield new Elem(16, "Pest Timer Title", s,
+                    yield new Elem(16, "Pest Timer", s,
                             (int)(PestTimer.resolvedX(mc) - previewW / 2f), (int) PestTimer.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s));
                 }
@@ -581,6 +589,26 @@ public class HudEditScreen extends Screen {
                     yield new Elem(17, "Mouse Lock", s,
                             (int) DataStore.mouseLockHud.x, (int) DataStore.mouseLockHud.y,
                             (int)(MouseLock.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
+                }
+                case 18 -> {
+                    float s = GuiUtil.clampScale(DataStore.positionalAlertsHud.scale);
+                    int previewW = (int)(PositionalAlerts.previewWidth(mc) * s);
+                    yield new Elem(18, "Positional Alerts", s,
+                            (int)(PositionalAlerts.resolvedX(mc) - previewW / 2f), (int) PositionalAlerts.resolvedY(mc),
+                            previewW, (int)(mc.font.lineHeight * s * PositionalAlerts.previewLines()));
+                }
+                case 19 -> {
+                    float s = NowPlaying.cardScale();
+                    yield new Elem(19, "Spotify Player", s,
+                            (int) NowPlaying.cardX(mc), (int) NowPlaying.cardY(mc),
+                            (int)(NowPlaying.cardWidth() * s), (int)(NowPlaying.cardHeight() * s));
+                }
+                case 20 -> {
+                    float s = NowPlaying.islandScale();
+                    int w = (int)(NowPlaying.islandWidth() * s);
+                    yield new Elem(20, "Spotify Player", s,
+                            (int)(NowPlaying.islandX(mc) - w / 2f), (int) NowPlaying.islandY(mc),
+                            w, (int)(NowPlaying.islandHeight() * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
@@ -594,6 +622,9 @@ public class HudEditScreen extends Screen {
                 case 9 -> ScoreMessages.resolvedX(mc);
                 case 15 -> Timer.resolvedPopupX(mc);
                 case 16 -> PestTimer.resolvedX(mc);
+                case 18 -> PositionalAlerts.resolvedX(mc);
+                case 19 -> NowPlaying.cardX(mc);
+                case 20 -> NowPlaying.islandX(mc);
                 default -> POS[id].x;
             };
         }
@@ -605,12 +636,16 @@ public class HudEditScreen extends Screen {
                 case 9 -> ScoreMessages.resolvedY(mc);
                 case 15 -> Timer.resolvedPopupY(mc);
                 case 16 -> PestTimer.resolvedY(mc);
+                case 18 -> PositionalAlerts.resolvedY(mc);
+                case 19 -> NowPlaying.cardY(mc);
+                case 20 -> NowPlaying.islandY(mc);
                 default -> POS[id].y;
             };
         }
 
         void setPos(float nx, float ny) {
             if (id == 11 && DataStore.settings.mapInfoMapTied) return;
+            if (id == 0 && DataStore.settings.puzzleMapTied) return;
             POS[id].x = nx;
             POS[id].y = ny;
         }

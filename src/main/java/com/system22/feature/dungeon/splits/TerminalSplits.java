@@ -4,15 +4,16 @@ import com.system22.data.DataStore;
 import com.system22.feature.dev.P3Sim;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
+import com.system22.util.PacketClock;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 
 public class TerminalSplits {
@@ -21,7 +22,6 @@ public class TerminalSplits {
     public  static final int HUD_W    = 160;
     private static final int LINE_H   = 10;
 
-    private static final int COLOR_SECTION  = 0xFF00AA00;
 
     private static final String[] SEC_NAMES = {"S1", "S2", "S3", "S4"};
 
@@ -32,14 +32,13 @@ public class TerminalSplits {
     private static String  pendingFloor         = null;
     private static String  currentFloor         = null;
 
-    private static volatile boolean bossActive  = false;
+    private static volatile boolean bossActive = false;
     private static boolean terminalPhaseStarted = false;
     private static boolean terminalsEnded       = false;
 
-    private static final AtomicInteger globalTicks =
-            new AtomicInteger();
 
     private static int currentSection           = -1;
+    private static int lastMessageSection       = -1;
 
     private static final long[]    secStartMs   = new long[4];
     private static final long[]    secEndMs     = new long[4];
@@ -62,6 +61,8 @@ public class TerminalSplits {
 
     public static int getCurrentSection() { return currentSection; }
 
+    public static int lastMessageSection() { return lastMessageSection; }
+
     public static long getCompletedSectionMs(int idx) {
         if (idx < 0 || idx >= 4 || !secDone[idx]) return -1;
         return secEndMs[idx] - secStartMs[idx];
@@ -70,7 +71,7 @@ public class TerminalSplits {
     public static long getSectionElapsedMs(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartMs[idx] < 0) return -1;
         if (secDone[idx]) return secEndMs[idx] - secStartMs[idx];
-        return System.currentTimeMillis() - secStartMs[idx];
+        return PacketClock.ms() - secStartMs[idx];
     }
 
     public static boolean isSectionStarted(int idx) { return idx >= 0 && idx < 4 && secStarted[idx]; }
@@ -78,19 +79,19 @@ public class TerminalSplits {
 
     public static long getSectionTickMs(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartTick[idx] < 0) return -1;
-        int ticks = secDone[idx] ? (secEndTick[idx] - secStartTick[idx]) : (globalTicks.get() - secStartTick[idx]);
+        int ticks = secDone[idx] ? (secEndTick[idx] - secStartTick[idx]) : (PacketClock.ticks() - secStartTick[idx]);
         return Math.max(0, ticks) * (long) TICK_MS;
     }
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_splits"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_splits"), ErrorReport.hud("E761", "Terminal Splits HUD", (g, delta) -> {
             if (!DataStore.settings.terminalSplits) return;
             if (!shouldDisplay()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderAt(g, mc,
                 DataStore.terminalSplitsHud.x, DataStore.terminalSplitsHud.y, DataStore.terminalSplitsHud.scale, false);
-        });
+        }));
     }
 
     private static boolean shouldDisplay() {
@@ -105,7 +106,8 @@ public class TerminalSplits {
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
-                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce) return;
+                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
+                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
         if (!bossActive && raw.indexOf("Catacombs") < 0 && raw.indexOf("[BOSS]") < 0) return;
         String msg = ColorUtil.stripColors(raw);
 
@@ -165,6 +167,7 @@ public class TerminalSplits {
 
         if (c < 0) return;
 
+        lastMessageSection = Math.max(0, currentSection);
         if (currentSection == -1) {
             startSection(0);
         } else if (!secDone[currentSection] && c >= t && currentSection < 3) {
@@ -178,7 +181,8 @@ public class TerminalSplits {
 
     public static void onSubtitle(String raw) {
         if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
-                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce) return;
+                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
+                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
         if (!terminalPhaseStarted || terminalsEnded) return;
         if (currentSection < 0 || currentSection >= 3) return;
         if (raw.indexOf("gate") < 0) return;
@@ -192,11 +196,11 @@ public class TerminalSplits {
     }
 
     private static void startBoss() {
-        globalTicks.set(0);
         bossActive           = true;
         terminalPhaseStarted = false;
         terminalsEnded       = false;
         currentSection       = -1;
+        lastMessageSection   = -1;
         awaitingGate         = false;
         gateFiredEarly       = false;
         simRun               = false;
@@ -212,8 +216,8 @@ public class TerminalSplits {
     private static void startSection(int idx) {
         if (idx < 0 || idx >= 4) return;
         currentSection    = idx;
-        secStartMs[idx]   = System.currentTimeMillis();
-        secStartTick[idx] = globalTicks.get();
+        secStartMs[idx]   = PacketClock.ms();
+        secStartTick[idx] = PacketClock.ticks();
         secDone[idx]      = false;
         secStarted[idx]   = true;
         updateEstCache();
@@ -221,9 +225,13 @@ public class TerminalSplits {
 
     private static void endSection(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx]) return;
-        secEndMs[idx]   = System.currentTimeMillis();
-        secEndTick[idx] = globalTicks.get();
+        secEndMs[idx]   = PacketClock.ms();
+        secEndTick[idx] = PacketClock.ticks();
         secDone[idx]    = true;
+        if (DataStore.settings.terminalSplits)
+            DungeonSplits.announce(currentFloor, SEC_NAMES[idx], secEndMs[idx] - secStartMs[idx],
+                    (long) (secEndTick[idx] - secStartTick[idx]) * TICK_MS,
+                    DataStore.settings.terminalSplitsAnnounce, DataStore.settings.terminalSplitsAnnouncePb);
     }
 
     private static void advanceSection() {
@@ -238,14 +246,26 @@ public class TerminalSplits {
     private static void saveAverages() {
         if (simRun) return;
         if (currentFloor == null) return;
+        var s = DataStore.settings;
+        if (!s.terminalSplits && !s.dungeonSplits && !s.simonSaysProgress && !s.simonSaysChatAnnounce && !s.positionalAlerts) return;
+        if (DungeonState.onAlpha()) {
+            StringBuilder secs = new StringBuilder();
+            for (int i = 0; i < 4; i++)
+                if (secDone[i] && secStartTick[i] >= 0 && secEndTick[i] > secStartTick[i])
+                    secs.append(secs.length() > 0 ? ", " : "").append(SEC_NAMES[i]).append(' ').append(secEndMs[i] - secStartMs[i]).append("ms");
+            ErrorReport.alpha("E1016", "Terminal Splits", "section averages and personal bests not saved: floor=" + currentFloor + " " + secs);
+            return;
+        }
         for (int i = 0; i < 4; i++) {
             if (secDone[i] && secStartTick[i] >= 0 && secEndTick[i] > secStartTick[i]) {
                 int  ticks  = secEndTick[i] - secStartTick[i];
                 long realMs = secEndMs[i]   - secStartMs[i];
                 DataStore.addTerminalAverage(currentFloor, SEC_NAMES[i], ticks, realMs);
+                DataStore.updateSplitPB(currentFloor, SEC_NAMES[i], realMs, (long) ticks * TICK_MS);
             }
         }
         DataStore.saveSubSplits();
+        DataStore.saveSplitPBs();
     }
 
     private static void updateEstCache() {
@@ -280,7 +300,7 @@ public class TerminalSplits {
         terminalPhaseStarted = false;
         terminalsEnded       = false;
         currentSection       = -1;
-        globalTicks.set(0);
+        lastMessageSection   = -1;
         currentFloor         = null;
         awaitingGate         = false;
         gateFiredEarly       = false;
@@ -292,10 +312,6 @@ public class TerminalSplits {
             secDone[i]    = false;
             secStarted[i] = false;
         }
-    }
-
-    public static void onServerTick() {
-        if (bossActive) globalTicks.incrementAndGet();
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -326,7 +342,7 @@ public class TerminalSplits {
             boolean active  = !editMode && !secDone[i] && currentSection == i && secStarted[i];
             boolean started = editMode || secStarted[i];
 
-            g.text(mc.font, SEC_NAMES[i], 0, row * LINE_H, COLOR_SECTION, true);
+            g.text(mc.font, SEC_NAMES[i], 0, row * LINE_H, DungeonSplits.splitNameColor(SEC_NAMES[i]), true);
 
             long realMs = 0, tickMs = 0;
             if (editMode) {
@@ -337,8 +353,8 @@ public class TerminalSplits {
                     realMs = secEndMs[i] - secStartMs[i];
                     tickMs = (long) (secEndTick[i] - secStartTick[i]) * TICK_MS;
                 } else {
-                    realMs = System.currentTimeMillis() - secStartMs[i];
-                    tickMs = (long) Math.max(0, globalTicks.get() - secStartTick[i]) * TICK_MS;
+                    realMs = PacketClock.ms() - secStartMs[i];
+                    tickMs = (long) Math.max(0, PacketClock.ticks() - secStartTick[i]) * TICK_MS;
                 }
             }
 
@@ -360,15 +376,15 @@ public class TerminalSplits {
                     sumRealMs += secEndMs[i] - secStartMs[i];
                     sumTickMs += (long) (secEndTick[i] - secStartTick[i]) * TICK_MS;
                 } else {
-                    sumRealMs += System.currentTimeMillis() - secStartMs[i];
-                    sumTickMs += (long) Math.max(0, globalTicks.get() - secStartTick[i]) * TICK_MS;
+                    sumRealMs += PacketClock.ms() - secStartMs[i];
+                    sumTickMs += (long) Math.max(0, PacketClock.ticks() - secStartTick[i]) * TICK_MS;
                     liveSum   = true;
                     break;
                 }
             }
         }
 
-        g.text(mc.font, "Terminal Time", 0, row * LINE_H, DataStore.settings.splitsLabelColor, true);
+        g.text(mc.font, "Terminal Time", 0, row * LINE_H, DungeonSplits.splitNameColor("Terminal Time"), true);
         if (editMode) {
             drawTimes(g, mc, 43_600, 42_000, row * LINE_H, 0);
         } else if (anyData) {
@@ -377,7 +393,7 @@ public class TerminalSplits {
         row++;
 
         if ((editMode || !terminalsEnded) && DataStore.settings.terminalSplitsShowEst) {
-            g.text(mc.font, "Est Time", 0, row * LINE_H, DataStore.settings.splitsLabelColor, true);
+            g.text(mc.font, "Est Time", 0, row * LINE_H, DungeonSplits.splitNameColor("Estimated Terminal Time"), true);
             if (editMode) {
                 drawTimes(g, mc, 46_000, 45_000, row * LINE_H, 0);
             } else if (cachedEstValid) {

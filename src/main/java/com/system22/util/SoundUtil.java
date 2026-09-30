@@ -112,7 +112,7 @@ public final class SoundUtil {
             format = ogg.getFormat().getChannels() == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16;
             rate = (int) ogg.getFormat().getSampleRate();
         } catch (Exception e) {
-            Warn.once("SoundUtil.decode", e);
+            ErrorReport.send("E108", "Custom Sound", e);
         }
         final ByteBuffer data = pcm;
         final int fmt = format;

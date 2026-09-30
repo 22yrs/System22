@@ -3,6 +3,7 @@ package com.system22.feature.dungeon.map;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.SecretsDisplay;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -55,7 +56,7 @@ public final class RoomSecretsTracker {
     private static int  budget;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> onClientTick());
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E719", "Room Secrets Tracker", client -> onClientTick()));
     }
 
     public static void onWorldLoad()  { reset(); }
@@ -325,10 +326,15 @@ public final class RoomSecretsTracker {
     private static void onCompleted(String roomName, long realMs, long tickMs) {
         long[] existing = DataStore.getRoomSecretPB(roomName);
         long prevReal = existing != null ? existing[0] : 0;
+        boolean alpha = DungeonState.onAlpha();
         boolean wasPb = prevReal <= 0 || realMs < prevReal;
 
-        DataStore.updateRoomSecretPB(roomName, realMs, tickMs);
-        DataStore.saveRoomSecretPBs();
+        if (alpha) ErrorReport.alpha("E1014", "Room Secrets", roomName + " " + realMs + "ms not saved"
+                + (wasPb ? " (personal best shown, saved: " + prevReal + "ms)" : ""));
+        if (!alpha) {
+            DataStore.updateRoomSecretPB(roomName, realMs, tickMs);
+            DataStore.saveRoomSecretPBs();
+        }
 
         if (wasPb || !DataStore.settings.roomSecretsAnnouncePbOnly) {
             announce(roomName, realMs, wasPb, prevReal);

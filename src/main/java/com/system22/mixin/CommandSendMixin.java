@@ -2,7 +2,7 @@ package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
 import com.system22.feature.general.MouseLock;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ public class CommandSendMixin {
         try {
             MouseLock.onCommand(command);
         } catch (Throwable t) {
-            Warn.once("CommandSendMixin", t);
+            ErrorReport.send("E401", "Mouse Lock", t);
         }
     }
 }

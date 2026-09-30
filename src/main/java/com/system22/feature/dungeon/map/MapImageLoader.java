@@ -3,10 +3,14 @@ package com.system22.feature.dungeon.map;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import com.system22.util.Warn;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -29,7 +33,7 @@ public final class MapImageLoader {
     private static final Path IMAGES_PATH =
             FabricLoader.getInstance().getConfigDir().resolve("System22").resolve("map_images");
 
-    private record ImageData(Identifier id, DynamicTexture texture, long stamp) {}
+    public record ImageData(Identifier id, DynamicTexture texture, long stamp, int w, int h) {}
 
     private static final Map<String, ImageData> LOADED = new ConcurrentHashMap<>();
     private static final Map<String, Path> AVAILABLE = new ConcurrentHashMap<>();
@@ -64,7 +68,7 @@ public final class MapImageLoader {
                 }
             }
         } catch (Exception e) {
-            Warn.once("MapImageLoader.rescan", e);
+            ErrorReport.send("E207", "Map Images", e);
             return;
         }
         for (String name : new ArrayList<>(LOADED.keySet())) {
@@ -77,8 +81,7 @@ public final class MapImageLoader {
     private static void requestLoad(String name) {
         Path file = AVAILABLE.get(name);
         if (file == null) return;
-        Long failedStamp = FAILED.get(name);
-        if (failedStamp != null && failedStamp.equals(STAMPS.get(name))) return;
+        if (failed(name)) return;
         if (!LOADING.add(name)) return;
         Background.IO.execute(() -> loadImage(name, file));
     }
@@ -101,16 +104,17 @@ public final class MapImageLoader {
                 var textures = Minecraft.getInstance().getTextureManager();
                 DynamicTexture tex = new DynamicTexture(id::toString, img);
                 textures.register(id, tex);
-                ImageData old = LOADED.put(fileName, new ImageData(id, tex, fileStamp));
+                ImageData old = LOADED.put(fileName, new ImageData(id, tex, fileStamp, w, h));
                 if (old != null) textures.release(old.id());
                 LOADING.remove(fileName);
-                ChatUtil.msg("§a[Map] Loaded image: §f" + fileName + " §7(" + w + "x" + h + ")");
             });
         } catch (Exception e) {
             FAILED.put(fileName, fileStamp);
             Minecraft.getInstance().execute(() -> {
                 LOADING.remove(fileName);
-                ChatUtil.msg("§c[Map] Failed to load image '" + fileName + "': " + e.getMessage());
+                ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load map image §f" + fileName + " §8| §7Not a valid PNG")
+                        .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(IMAGES_PATH.toFile()))
+                                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the images folder")))));
             });
         }
     }
@@ -126,10 +130,19 @@ public final class MapImageLoader {
     }
 
     public static Identifier getImageId(String name) {
+        ImageData d = getImage(name);
+        return d == null ? null : d.id();
+    }
+
+    public static ImageData getImage(String name) {
         ImageData d = LOADED.get(name);
-        if (d != null) return d.id();
-        requestLoad(name);
-        return null;
+        if (d == null) requestLoad(name);
+        return d;
+    }
+
+    public static boolean failed(String name) {
+        Long stamp = FAILED.get(name);
+        return stamp != null && stamp.equals(STAMPS.get(name));
     }
 
     public static List<String> getImageNames() {

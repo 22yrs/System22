@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dev.streamchat.ChatEmoteRenderer;
 import com.system22.feature.dev.streamchat.StreamChat;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.FormattedCharSequence;
@@ -26,7 +26,7 @@ public class ChatEmoteBackgroundMixin {
         try {
             ChatEmoteRenderer.draw(this.graphics, Minecraft.getInstance().font, textTop, opacity, message);
         } catch (Throwable t) {
-            Warn.once("ChatEmoteBackgroundMixin", t);
+            ErrorReport.send("E501", "Chat Emotes", t);
         }
         return original;
     }

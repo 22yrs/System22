@@ -1,5 +1,6 @@
 package com.system22.feature.misc;
 
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -17,7 +18,7 @@ public class FirstInstallMessage {
     };
 
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ErrorReport.run("E838", "First Install Message", () -> {
             if (!DataStore.settings.firstInstall || client.player == null) return;
 
             Font font = client.font;
@@ -33,6 +34,6 @@ public class FirstInstallMessage {
 
             DataStore.settings.firstInstall = false;
             DataStore.saveSettings();
-        });
+        }));
     }
 }

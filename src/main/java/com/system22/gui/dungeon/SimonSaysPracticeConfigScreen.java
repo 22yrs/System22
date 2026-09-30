@@ -218,6 +218,7 @@ public class SimonSaysPracticeConfigScreen extends Screen {
         GuiUtil.drawPanelChrome(g, px, py, W, panelH, TITLE_H, C_BORDER, C_BG, C_TITLEBAR);
         g.text(font, "// Simon Says Practice", px + 54, py + (TITLE_H - 8) / 2, 0xFFFFB86C, false);
 
+        soundRowYSolver = soundRowYCompletion = -1;
         List<Row> v = visibleRows();
         for (int i = 0; i < v.size(); i++) {
             Row r = v.get(i);

@@ -61,7 +61,7 @@ public class StreamChatConfigScreen extends Screen {
         StreamChatConfig c = StreamChatConfig.get();
         rows.clear();
 
-        rows.add(Row.toggle("Stream Chat", () -> c.enabled, v -> c.enabled = v, null));
+        rows.add(Row.toggle("Stream Chat", () -> c.enabled, v -> { c.enabled = v; StreamChat.reload(); }, null));
 
         rows.add(Row.header("twitch"));
         rows.add(Row.toggle("Read Twitch Chat", () -> c.twitchEnabled, v -> c.twitchEnabled = v, null));

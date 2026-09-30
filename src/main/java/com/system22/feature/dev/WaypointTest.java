@@ -7,6 +7,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.*;
+import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -71,8 +72,8 @@ public class WaypointTest {
     );
 
     public static void register() {
-        LevelRenderEvents.BEFORE_GIZMOS.register(WaypointTest::renderHighlight);
-        LevelRenderEvents.END_MAIN.register(WaypointTest::renderEsp);
+        LevelRenderEvents.BEFORE_GIZMOS.register(ErrorReport.beforeGizmos("E707", "Waypoint Test Highlight", WaypointTest::renderHighlight));
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E708", "Waypoint Test Render", WaypointTest::renderEsp));
     }
 
     private static void renderHighlight(LevelRenderContext ctx) {

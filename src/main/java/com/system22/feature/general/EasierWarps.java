@@ -2,6 +2,7 @@ package com.system22.feature.general;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
 import com.system22.util.ItemUtil;
@@ -88,14 +89,14 @@ public class EasierWarps {
     }
 
     private static void add(CommandDispatcher<FabricClientCommandSource> dispatcher, String label, String command, BooleanSupplier enabled) {
-        dispatcher.register(ClientCommands.literal(label)
+        ErrorReport.command("E427", "Easier Warps", dispatcher.register(ClientCommands.literal(label)
             .requires(src -> enabled.getAsBoolean())
             .executes(ctx -> { run(command); return 1; })
             .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                 .executes(ctx -> {
                     run(command + " " + StringArgumentType.getString(ctx, "args"));
                     return 1;
-                })));
+                }))));
     }
 
     private static List<String> labels(Warp warp) {

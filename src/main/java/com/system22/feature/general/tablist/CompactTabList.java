@@ -45,7 +45,7 @@ public final class CompactTabList {
     private static String lastIp = null;
     private static boolean lastIpHypixel = false;
 
-    private static boolean onHypixel(Minecraft mc) {
+    public static boolean onHypixel(Minecraft mc) {
         ServerData server = mc.getCurrentServer();
         String ip = server == null ? null : server.ip;
         if (ip == null) return false;

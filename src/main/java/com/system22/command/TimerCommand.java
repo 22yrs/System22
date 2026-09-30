@@ -2,6 +2,7 @@ package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.system22.util.ErrorReport;
 import com.system22.feature.general.Timer;
 import com.system22.util.ChatUtil;
 import com.system22.util.TimeParseUtil;
@@ -13,7 +14,7 @@ public class TimerCommand {
     private static final long MAX_DURATION_MS = 24L * 60 * 60 * 1000;
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(
+        ErrorReport.command("E424", "Timer Command", dispatcher.register(
             ClientCommands.literal("timer")
                 .executes(ctx -> { usage(); return 1; })
                 .then(ClientCommands.literal("set")
@@ -27,7 +28,7 @@ public class TimerCommand {
                     .executes(ctx -> { show(); return 1; }))
                 .then(ClientCommands.literal("stop")
                     .executes(ctx -> { stop(); return 1; }))
-        );
+        ));
     }
 
     private static void usage() {

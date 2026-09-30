@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.util.ErrorReport;
 import com.system22.util.Background;
 import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.Http;
@@ -13,7 +14,6 @@ import com.system22.util.NameFilter;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 
 import java.net.URI;
@@ -22,7 +22,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -45,14 +44,13 @@ public final class CosmeticNameRegistry {
     private static String lastLocalText = null;
     private static boolean lastGlobalOn = false;
     private static Map<String, String> lastPublished = null;
-    private static int lastPlayerCount = -1;
     private static String lastSelfName = null;
 
     private CosmeticNameRegistry() {}
 
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((h, s, c) -> scheduleFetch(FIRST_FETCH_DELAY_MS));
-        ClientTickEvents.END_CLIENT_TICK.register(c -> onTick());
+        ClientPlayConnectionEvents.JOIN.register((h, s, c) -> ErrorReport.run("E842", "Cosmetic Name Sync", () -> scheduleFetch(FIRST_FETCH_DELAY_MS)));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E736", "Cosmetic Name Sync", c -> onTick()));
     }
 
     public static NeedleSet needles() {
@@ -80,21 +78,18 @@ public final class CosmeticNameRegistry {
     private static boolean inputsChanged(Settings s) {
         Minecraft mc = Minecraft.getInstance();
         String selfName = mc.player == null ? null : mc.player.getGameProfile().name();
-        int players = mc.getConnection() == null ? -1 : mc.getConnection().getOnlinePlayers().size();
 
         boolean changed = s.cosmeticName != lastLocalOn
                 || s.cosmeticNameGlobal != lastGlobalOn
                 || !Objects.equals(s.cosmeticNameText, lastLocalText)
                 || !Objects.equals(selfName, lastSelfName)
-                || published != lastPublished
-                || players != lastPlayerCount;
+                || published != lastPublished;
 
         lastLocalOn     = s.cosmeticName;
         lastGlobalOn    = s.cosmeticNameGlobal;
         lastLocalText   = s.cosmeticNameText;
         lastSelfName    = selfName;
         lastPublished   = published;
-        lastPlayerCount = players;
         return changed;
     }
 
@@ -109,14 +104,8 @@ public final class CosmeticNameRegistry {
             }
         }
 
-        if (s.cosmeticNameGlobal && mc.getConnection() != null && !published.isEmpty()) {
-            for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
-                String ign = info.getProfile().name();
-                if (ign == null || ign.isEmpty() || out.containsKey(ign)) continue;
-                String text = published.get(ign.toLowerCase(Locale.ROOT));
-                if (text == null || text.isEmpty() || !NameFilter.isClean(text)) continue;
-                out.put(ign, CosmeticTextReplacer.buildComponent(text));
-            }
+        if (s.cosmeticNameGlobal) {
+            for (var e : published.entrySet()) out.putIfAbsent(e.getKey(), CosmeticTextReplacer.buildComponent(e.getValue()));
         }
 
         needles = out.isEmpty() ? null : new NeedleSet(out);
@@ -166,7 +155,7 @@ public final class CosmeticNameRegistry {
                 if (v == null || !v.isJsonPrimitive()) continue;
                 String text = v.getAsString();
                 if (text == null || text.isEmpty() || !NameFilter.isClean(text)) continue;
-                out.put(e.getKey().toLowerCase(Locale.ROOT), text);
+                out.put(e.getKey(), text);
             }
         } catch (Throwable t) {
             return Map.of();

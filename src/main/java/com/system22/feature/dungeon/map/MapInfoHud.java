@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -17,7 +18,7 @@ public final class MapInfoHud {
     }
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "map_info_hud"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "map_info_hud"), ErrorReport.hud("E754", "Map Info HUD", (g, delta) -> {
             if (!enabled()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
@@ -29,7 +30,7 @@ public final class MapInfoHud {
                 if (DungeonState.isInBoss() && DataStore.settings.mapScoreStandaloneHideInBoss && !MapColors.peeking()) return;
             }
             render(g, mc, false);
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -152,7 +153,7 @@ public final class MapInfoHud {
 
     private static String batPiece(boolean example) {
         if (!DataStore.settings.mapInfoShowBat) return "";
-        String b = example ? "§c✖" : (DungeonScore.batKilled ? "§a✔" : "§c✖");
+        String b = example ? "§c✖" : (DungeonScore.bats() > 0 ? "§a✔" : "§c✖");
         return (DataStore.settings.mapInfoNoWords ? "§7B: " : "§fB: ") + b;
     }
 

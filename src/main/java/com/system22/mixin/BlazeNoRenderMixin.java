@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.util.ErrorReport;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.puzzles.Blaze;
@@ -17,6 +18,11 @@ public class BlazeNoRenderMixin {
                                        double camX, double camY, double camZ) {
         if (!original) return false;
         if (!CoreLoader.isLoaded()) return true;
-        return !Blaze.shouldHide(entity);
+        try {
+            return !Blaze.shouldHide(entity);
+        } catch (Throwable t) {
+            ErrorReport.send("E912", "Don't Render Blazes", t);
+            return true;
+        }
     }
 }

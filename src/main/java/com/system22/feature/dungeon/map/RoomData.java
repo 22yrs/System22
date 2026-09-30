@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.reflect.TypeToken;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.core.BlockPos;
 
 import java.io.InputStream;
@@ -71,6 +71,11 @@ public final class RoomData {
 
     public static boolean isLoaded() { return loaded; }
 
+    public static RoomData byName(String name) {
+        for (RoomData rd : roomMap.values()) if (name.equals(rd.name)) return rd;
+        return null;
+    }
+
     public static boolean isPuzzle(String name) {
         for (RoomData rd : roomMap.values()) {
             if (rd.type == Room.Type.PUZZLE && rd.name != null && rd.name.equals(name)) return true;
@@ -85,7 +90,7 @@ public final class RoomData {
             roomMap = built;
             loaded = true;
         } catch (Exception e) {
-            Warn.once("RoomData.load", e);
+            ErrorReport.send("E206", "Room Data", e);
         }
     }
 

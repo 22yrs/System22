@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.CosmeticName;
 import com.system22.util.ItemUtil;
@@ -91,7 +92,7 @@ public final class GyroWandOverlay {
     private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  NO_DEPTH_TEST, true));
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(GyroWandOverlay::render);
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E729", "Gyro Wand Overlay", GyroWandOverlay::render));
     }
 
     public static void onChatMessage(String msg) {

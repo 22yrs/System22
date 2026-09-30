@@ -1,6 +1,7 @@
 package com.system22.feature.dev;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
@@ -67,7 +68,7 @@ public class ComposterTracker {
     private static int     tick             = 0;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E703", "Composter Tracker", client -> {
             if (!DevMode.isActive() || !DataStore.settings.composterTracker) return;
             ++tick;
             Minecraft mc = Minecraft.getInstance();
@@ -82,7 +83,7 @@ public class ComposterTracker {
 
             if (onGarden && tick % 10 == 0) checkContainer(mc);
             if (onGarden && tick % 100 == 0) scanTab(mc);
-        });
+        }));
     }
 
     public static void onDisconnect() {

@@ -3,6 +3,7 @@ package com.system22.feature.dungeon.map;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -44,8 +45,8 @@ public final class DoorEsp {
     private static final Set<BlockPos> doorBlockPositions = new LinkedHashSet<>();
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(DoorEsp::render);
-        ClientTickEvents.END_CLIENT_TICK.register(DoorEsp::tickRefreshDoorBlocks);
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E713", "Door ESP Render", DoorEsp::render));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E714", "Door ESP", DoorEsp::tickRefreshDoorBlocks));
     }
 
     public static void reset() {
@@ -58,10 +59,11 @@ public final class DoorEsp {
 
     private static void tickRefreshDoorBlocks(Minecraft client) {
         if (!DataStore.settings.doorEsp && !DataStore.settings.mapDoorEspNormal) return;
-        if (doorCount >= Scan.doors.size()) return;
         var level = client.level;
         if (level == null) return;
         if (!DungeonState.isInDungeon()) return;
+        if (!bloodOpened) checkBloodOpened(level);
+        if (doorCount >= Scan.doors.size()) return;
 
         for (Door door : Scan.doors) {
             if (door.getType() == Door.Type.NORMAL || !door.getLocked()) {
@@ -88,6 +90,16 @@ public final class DoorEsp {
         doorCount = Scan.doors.size();
     }
 
+    private static void checkBloodOpened(net.minecraft.world.level.Level level) {
+        for (Door door : Scan.doors) {
+            if (door.getType() != Door.Type.BLOOD || !door.getLocked()) continue;
+            BlockPos pos = new BlockPos(door.getPos().getX(), 69, door.getPos().getZ());
+            if (!level.isLoaded(pos) || !level.getBlockState(pos).isAir()) continue;
+            bloodOpened = true;
+            door.setLocked(false);
+        }
+    }
+
     public static void onChatMessage(String msg) {
         if (msg == null) return;
         if (msg.indexOf("Key") < 0 && msg.indexOf("door") < 0 && msg.indexOf("DOOR") < 0) return;
@@ -111,7 +123,7 @@ public final class DoorEsp {
         boolean witherBloodOn = DataStore.settings.doorEsp;
         boolean normalOn = DataStore.settings.mapDoorEspNormal;
         if (!witherBloodOn && !normalOn) return;
-        if (!DungeonState.isInDungeon()) return;
+        if (!DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
@@ -122,6 +134,8 @@ public final class DoorEsp {
         ps.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f matrix = ps.last().pose();
         VertexConsumer fill = buffers.getBuffer(FILL);
+        Room.Tile playerTile = DungeonMap.roomPlayerIn();
+        Room playerRoom = playerTile != null ? playerTile.getOwner() : null;
 
         if (witherBloodOn) {
             int mode = DataStore.settings.mapDoorEsp;
@@ -157,8 +171,6 @@ public final class DoorEsp {
 
         if (normalOn) {
             float normalWidth = DataStore.settings.mapDoorEspNormalWidth;
-            Room.Tile playerTile = DungeonMap.roomPlayerIn();
-            Room playerRoom = playerTile != null ? playerTile.getOwner() : null;
             if (playerRoom != null && playerRoom.getType() != Room.Type.ENTRANCE) {
                 for (Door door : new ArrayList<>(playerRoom.getDoors())) {
                     if (door.getType() != Door.Type.NORMAL && door.getLocked()) continue;

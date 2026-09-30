@@ -4,6 +4,7 @@ import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonMap;
 import com.system22.feature.dungeon.map.Room;
 import com.system22.feature.dungeon.map.RoomData;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.GuiUtil;
@@ -33,12 +34,12 @@ public final class SecretsDisplay {
     private static long lastSeen  = 0L;
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "secrets_display"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "secrets_display"), ErrorReport.hud("E759", "Secrets Display HUD", (g, delta) -> {
             if (!DataStore.settings.secretDisplay) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui || mc.player == null) return;
             render(g, mc);
-        });
+        }));
     }
 
     public static void onWorldLoad() {

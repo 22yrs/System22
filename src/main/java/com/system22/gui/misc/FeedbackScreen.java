@@ -172,6 +172,9 @@ public class FeedbackScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
 
+        int dy = py + TITLE_H / 2;
+        if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
+
         if (!sent) {
             int cy = cardsY(), w = cardW();
             if (my >= cy && my < cy + CARD_H) {

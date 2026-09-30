@@ -5,10 +5,14 @@ import com.system22.data.Settings;
 import com.system22.feature.general.ClientStatsTracker;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
+import com.system22.feature.general.tablist.TabListParser;
 import com.system22.feature.misc.partycommands.dungeons.*;
+import com.system22.mixin.PlayerTabOverlayAccessor;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import java.time.LocalTime;
 import java.util.Locale;
@@ -66,14 +70,14 @@ public class PartyCommands {
         switch (word) {
             case "time", "clock" -> { if (bare && en(priv, s.partyTime, s.privTime)) sendTime(replyTarget); }
             case "ai", "allinv" -> {
-                if (bare && en(priv, s.partyAllInvite, s.privAllInvite)) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
+                if (bare && en(priv, s.partyAllInvite, s.privAllInvite) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
             }
             case "disband", "d", "dis" -> {
-                if (bare && en(priv, s.partyDisband, s.privDisband)) PartyUtil.sendDelayed("p disband", replyTarget);
+                if (bare && en(priv, s.partyDisband, s.privDisband) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p disband", replyTarget);
             }
             case "kick", "k" -> { if (en(priv, s.partyKick, s.privKick)) Kick.tryHandle(text, replyTarget); }
             case "inv" -> {
-                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite)) PartyUtil.sendDelayed("p " + rest, replyTarget);
+                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p " + rest, replyTarget);
             }
             case "fps" -> {
                 if (bare && en(priv, s.partyFps, s.privFps)) {
@@ -94,7 +98,7 @@ public class PartyCommands {
                 }
             }
             case "cookie" -> {
-                if (bare && en(priv, s.partyCookie, s.privCookie)) PartyUtil.sendDelayed("pc " + sender + " gets a cookie", replyTarget);
+                if (bare && en(priv, s.partyCookie, s.privCookie)) ErrorReport.run("E422", "Cookie Command", () -> sendCookie(replyTarget));
             }
             case "racism" -> {
                 if (bare && en(priv, s.partyRacism, s.privRacism)) {
@@ -115,6 +119,12 @@ public class PartyCommands {
         if (h == 0) h = 12;
         PartyUtil.sendDelayed(String.format(Locale.US, "pc %d:%02d:%02d %s",
                 h, t.getMinute(), t.getSecond(), t.getHour() >= 12 ? "PM" : "AM"), replyTarget);
+    }
+
+    private static void sendCookie(String replyTarget) {
+        Component footer = ((PlayerTabOverlayAccessor) Minecraft.getInstance().gui.getTabList()).getFooter();
+        String buff = TabListParser.cookieBuff(footer);
+        PartyUtil.sendDelayed("pc Cookie Buff: " + (buff == null ? "N/A" : buff), replyTarget);
     }
 
     private static void sendPing(String replyTarget) {

@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.splits;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dev.P3Sim;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -24,7 +25,7 @@ public class TerminalTracker {
     private static long    phaseDoneAt   = -1L;
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_tracker"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_tracker"), ErrorReport.hud("E762", "Terminal Tracker HUD", (g, delta) -> {
             if (!DataStore.settings.terminalTracker) return;
             if (!active) return;
             if (phaseDoneAt > 0 && System.currentTimeMillis() - phaseDoneAt > 3000) {
@@ -35,7 +36,7 @@ public class TerminalTracker {
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderAt(g, mc, displayText, DataStore.terminalTrackerHud.x, DataStore.terminalTrackerHud.y, DataStore.terminalTrackerHud.scale);
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {

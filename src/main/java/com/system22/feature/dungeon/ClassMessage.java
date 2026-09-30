@@ -3,6 +3,7 @@ package com.system22.feature.dungeon;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
 import com.system22.util.CosmeticName;
@@ -20,11 +21,9 @@ import java.util.regex.Matcher;
 
 public final class ClassMessage {
 
-    public static final int LIMIT = 240;
+    public static final int LIMIT = ChatUtil.MAX_PC;
 
-    private static final int MAX_SEND = 256;
-
-    private static final String PARTY_PREFIX = "pc ";
+    private static final int MAX_IGN = 16;
 
     private static final Map<String, String> TAGS = Map.of(
             "healer",  "Healer",
@@ -39,7 +38,7 @@ public final class ClassMessage {
     private ClassMessage() {}
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E709", "Class Message", mc -> {
             if (!DataStore.settings.classMessage) {
                 held = false;
                 return;
@@ -52,7 +51,7 @@ public final class ClassMessage {
             boolean down = InputConstants.isKeyDown(mc.getWindow(), key);
             if (down && !held) send(mc);
             held = down;
-        });
+        }));
     }
 
     private static void send(Minecraft mc) {
@@ -63,9 +62,15 @@ public final class ClassMessage {
 
         String out = expand(text, classNames(mc));
         if (out == null) return;
-        int budget = MAX_SEND - PARTY_PREFIX.length();
-        if (out.length() > budget) out = out.substring(0, budget);
         ChatUtil.partyChat(out);
+    }
+
+    /** True if the text stays within {@link #LIMIT} with every class tag as a 16-char IGN. */
+    public static boolean fits(String text) {
+        Map<String, String> worst = new HashMap<>(6);
+        for (String cls : TAGS.values()) worst.put(cls, "x".repeat(MAX_IGN));
+        String out = expand(text, worst);
+        return out != null && out.length() <= LIMIT;
     }
 
     private static String expand(String text, Map<String, String> byClass) {

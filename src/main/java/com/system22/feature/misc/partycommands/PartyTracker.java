@@ -1,15 +1,12 @@
 package com.system22.feature.misc.partycommands;
 
-import com.system22.data.DataStore;
-import com.system22.util.Background;
+import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,22 +42,18 @@ public final class PartyTracker {
         Pattern.compile("^You are not currently in a party\\.$")
     };
 
+    private static final long OFFLINE_RESET_MS = 300_000L;
+
     private static final List<String> MEMBERS = new ArrayList<>();
     private static String partyLeader = null;
-    private static boolean seededThisSession = false;
-    private static long lastQueryMs = 0L;
+    private static long offlineSinceMs = 0L;
 
     private PartyTracker() {}
 
     public static void onWorldLoad() {
-        if (seededThisSession || !rosterNeeded()) return;
-        seededThisSession = true;
-        queryPartyListMs(ThreadLocalRandom.current().nextLong(1250, 1751));
-    }
-
-    private static boolean rosterNeeded() {
-        var s = DataStore.settings;
-        return s.autoKick || s.chatCommands || (s.partyFinderJoinSound && s.partyFinderFullPartySound);
+        if (offlineSinceMs == 0L || !CompactTabList.onHypixel(Minecraft.getInstance())) return;
+        if (System.currentTimeMillis() - offlineSinceMs >= OFFLINE_RESET_MS) disband();
+        offlineSinceMs = 0L;
     }
 
     public static String partyFinderJoiner(String plain) {
@@ -69,34 +62,10 @@ public final class PartyTracker {
     }
 
     public static void onDisconnect() {
-        MEMBERS.clear();
-        partyLeader = null;
-        seededThisSession = false;
-    }
-
-    public static void requestSeed(long delaySeconds) {
-        queryPartyListMs(delaySeconds * 1000L);
-    }
-
-    private static void queryPartyListMs(long delayMs) {
-        long now = System.currentTimeMillis();
-        if (now - lastQueryMs < 3_000) return;
-        lastQueryMs = now;
-        Background.SCHEDULER.schedule(() -> {
-            var mc = Minecraft.getInstance();
-            mc.execute(() -> {
-                var conn = mc.getConnection();
-                if (conn != null) conn.sendCommand("p list");
-            });
-        }, delayMs, TimeUnit.MILLISECONDS);
+        if (offlineSinceMs == 0L) offlineSinceMs = System.currentTimeMillis();
     }
 
     public static void onChatMessage(String raw) {
-        if (!rosterNeeded()) return;
-        if (!seededThisSession) {
-            seededThisSession = true;
-            queryPartyListMs(ThreadLocalRandom.current().nextLong(1250, 1751));
-        }
         if (raw.indexOf("arty") < 0 && raw.indexOf("Kicked") < 0) return;
         String msg = ChatUtil.stripColor(raw);
         Matcher m;
@@ -136,7 +105,7 @@ public final class PartyTracker {
 
         if ((m = PARTY_CHAT.matcher(msg)).matches())     { addMember(m.group(1)); return; }
         if ((m = PARTY_INVITE.matcher(msg)).matches()) {
-            addMember(m.group(2));
+            addMember(m.group(1));
             if (partyLeader == null) partyLeader = m.group(1);
             return;
         }
@@ -199,8 +168,17 @@ public final class PartyTracker {
         return self != null && partyLeader != null && partyLeader.equalsIgnoreCase(self);
     }
 
+    public static boolean someoneElseLeads() {
+        return partyLeader != null && !isLeader();
+    }
+
     public static int size() {
         return MEMBERS.size();
+    }
+
+    public static boolean isMember(String name) {
+        for (String n : MEMBERS) if (n.equalsIgnoreCase(name)) return true;
+        return false;
     }
 
     public static String getLeader() {
@@ -215,7 +193,7 @@ public final class PartyTracker {
         return out;
     }
 
-    static String selfName() {
+    public static String selfName() {
         var mc = Minecraft.getInstance();
         if (mc.player != null) return mc.player.getName().getString();
         if (mc.getUser() != null) return mc.getUser().getName();

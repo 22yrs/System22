@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -33,7 +34,7 @@ public class ExplosiveShot {
     }
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "explosive_shot"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "explosive_shot"), ErrorReport.hud("E751", "Explosive Shot HUD", (g, delta) -> {
             if (!DataStore.settings.explosiveShot) return;
             Minecraft mc = Minecraft.getInstance();
             if (displayText.isEmpty()) return;
@@ -44,7 +45,7 @@ public class ExplosiveShot {
             }
             if (mc.options.hideGui) return;
             renderAt(g, mc, displayText, resolvedX(mc), resolvedY(mc), DataStore.explosiveShotHud.scale);
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -104,7 +105,9 @@ public class ExplosiveShot {
         String  key  = DungeonState.isMasterMode() ? "M7" : "F7";
         long    prev = getPb(key);
         boolean isPb = perEnemy > 0 && perEnemy > prev;
-        if (isPb) setPb(key, perEnemy);
+        if (isPb && DungeonState.onAlpha())
+            ErrorReport.alpha("E1013", "Explosive Shot", key + " personal best " + perEnemy + " shown but not saved (saved: " + prev + ")");
+        else if (isPb) setPb(key, perEnemy);
 
         String line = "§fExplosive Shot §b" + formatCommas(perEnemy) + " §7per enemy";
         if (isPb) line += " §d§lPB!";

@@ -1,6 +1,7 @@
 package com.system22.feature.general;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.Garden;
 import com.system22.util.GuiUtil;
 import com.system22.util.SoundUtil;
@@ -33,7 +34,7 @@ public class PestTimer {
     private static String cachedText     = "";
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pest_timer_title"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pest_timer_title"), ErrorReport.hud("E767", "Pest Timer Title HUD", (g, delta) -> {
             if (displayUntilMs == 0L || !DataStore.settings.pestTimer) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
@@ -41,8 +42,8 @@ public class PestTimer {
             if (now >= displayUntilMs) { displayUntilMs = 0L; return; }
             float alpha = now >= fadeStartMs ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS) : 1f;
             renderAt(g, mc, text(now), alpha);
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        }));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E733", "Pest Timer", client -> tick()));
     }
 
     public static void onChatMessage(String msg) {
@@ -86,7 +87,7 @@ public class PestTimer {
         if (sec == cachedSecond && template.equals(cachedTemplate)) return cachedText;
         cachedSecond   = sec;
         cachedTemplate = template;
-        cachedText     = template.replace("{time}", String.format(Locale.US, "%d:%02d", sec / 60, sec % 60));
+        cachedText     = template.replace("<time>", String.format(Locale.US, "%d:%02d", sec / 60, sec % 60));
         return cachedText;
     }
 

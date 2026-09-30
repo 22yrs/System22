@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import net.minecraft.ChatFormatting;
@@ -31,6 +32,16 @@ public class ChatStackMixin {
         at = @At("HEAD"), argsOnly = true)
     private Component system22$stack(Component msg) {
         if (!CoreLoader.isLoaded() || !DataStore.settings.chatStacking) return msg;
+        try {
+            return system22$stackInner(msg);
+        } catch (Throwable t) {
+            ErrorReport.send("E905", "Chat Stacking", t);
+            return msg;
+        }
+    }
+
+    @Unique
+    private Component system22$stackInner(Component msg) {
         String key = msg.getString();
         if (system22$separator(key)) return msg;
         int now = minecraft.gui.getGuiTicks();

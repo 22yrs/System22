@@ -9,6 +9,7 @@ public class TrackerPlayer {
     public static final int RING = 8;
 
     public String name;
+    public String display;
     public String clazz;
     public String note;
     public int    runs;
@@ -16,13 +17,21 @@ public class TrackerPlayer {
     public int    pre4Hit;
     public int    pre4Total;
     public long   lastRun;
+    public boolean runBestChecked;
 
     public Map<String, Map<String, Agg>> splits = new LinkedHashMap<>();
     public Map<String, Integer> runsByFloor = new LinkedHashMap<>();
 
     public TrackerPlayer() {}
 
-    public TrackerPlayer(String name) { this.name = name; }
+    public TrackerPlayer(String name) {
+        this.name = name;
+        this.runBestChecked = true;
+    }
+
+    public String shown() {
+        return display != null && !display.isBlank() ? display : name;
+    }
 
     public static final class Agg {
         public int    n;
@@ -126,6 +135,12 @@ public class TrackerPlayer {
                 if (a.ring  == null || a.ring.length  != RING) a.ring  = new long[RING];
                 if (a.tring == null || a.tring.length != RING) a.tring = new long[RING];
             }
+            Agg run = runBestChecked ? null : f.get("Run");
+            if (run != null && run.min > 0 && run.min % 1000 == 0) {
+                run.min = 0;
+                for (long v : run.ring) if (v > 0 && v % 1000 != 0 && (run.min == 0 || v < run.min)) run.min = v;
+            }
         }
+        runBestChecked = true;
     }
 }

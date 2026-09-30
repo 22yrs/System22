@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.system22.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["DungeonBreakerMixin", "FontMixin", "GuiMixin", "HideXpBarMixin", "ItemStackMixin", "MapStateAccessor", "PlayerInfoMixin", "PlayerTabOverlayMixin", "ServerTickMixin", "TitleScreenMixin", "MapDataPacketMixin", "SecretPacketMixin", "SecretInteractMixin", "ChatEmoteFocusedMixin", "ChatEmoteBackgroundMixin", "ChatPeekGuiMixin", "ChatPeekHeightMixin", "ChatPeekScrollMixin", "ChatStackMixin", "MouseLockMixin", "CommandSendMixin","BlazeNoRenderMixin", "ContainerPacketMixin"],
+  "client": ["DungeonBreakerMixin", "FontMixin", "GuiMixin", "HideXpBarMixin", "ItemStackMixin", "MapStateAccessor", "PlayerTabOverlayAccessor", "PlayerInfoMixin", "PlayerTabOverlayMixin", "ServerTickMixin", "PacketArrivalMixin", "RenderSectionRegionMixin", "SodiumLevelSliceMixin", "TitleScreenMixin", "MapDataPacketMixin", "SecretPacketMixin", "SecretInteractMixin", "ChatEmoteFocusedMixin", "ChatEmoteBackgroundMixin", "ChatPeekGuiMixin", "ChatPeekHeightMixin", "ChatPeekScrollMixin", "ChatStackMixin", "MouseLockMixin", "CommandSendMixin","BlazeNoRenderMixin", "ContainerPacketMixin", "LavaModelMixin", "ScreenRenderGuardMixin", "ScreenMouseGuardMixin", "ScreenKeyGuardMixin", "ScreenLifecycleGuardMixin", "ChatCommandHintsMixin"],
   "injectors": { "defaultRequire": 1 }
 }

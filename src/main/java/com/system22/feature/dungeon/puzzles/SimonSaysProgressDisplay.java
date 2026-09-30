@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.splits.TerminalSplits;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -12,7 +13,7 @@ import net.minecraft.resources.Identifier;
 public class SimonSaysProgressDisplay {
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "simon_says_progress"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "simon_says_progress"), ErrorReport.hud("E758", "Simon Says Progress HUD", (g, delta) -> {
             if (!DataStore.settings.simonSaysProgress) return;
             if (!TerminalSplits.isInPhase1()) return;
             if (SimonSaysTracker.isPlayerInSSRange()) return;
@@ -38,7 +39,7 @@ public class SimonSaysProgressDisplay {
             renderAt(g, mc, formatProgress(total),
                 DataStore.simonSaysProgressHud.x, DataStore.simonSaysProgressHud.y, DataStore.simonSaysProgressHud.scale,
                 DataStore.settings.ssProgressProgressColor);
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -54,14 +55,16 @@ public class SimonSaysProgressDisplay {
     private static String progressCache = "";
     private static String progressTemplate;
     private static int progressNumber = Integer.MIN_VALUE;
+    private static int progressRounds;
 
     private static String formatProgress(int n) {
         String t = DataStore.settings.ssProgressProgressText;
-        if (t == null || t.isEmpty()) t = "SS at (n)/5";
-        if (n != progressNumber || !t.equals(progressTemplate)) {
+        if (t == null || t.isEmpty()) t = "SS at <progress>/5";
+        if (n != progressNumber || !t.equals(progressTemplate) || progressRounds != SimonSaysTracker.rounds()) {
+            progressRounds = SimonSaysTracker.rounds();
             progressNumber = n;
             progressTemplate = t;
-            progressCache = t.replace("(n)", Integer.toString(n));
+            progressCache = SimonSaysTracker.outOf(t.replace("<progress>", Integer.toString(n)));
         }
         return progressCache;
     }

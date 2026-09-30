@@ -27,6 +27,11 @@ public final class SmoothShapes {
         rect(g, x0, y0, x1, y1, r, r, r, r, from, to, horizontal, 0f);
     }
 
+    public static void gradient(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r,
+                                int from, int to, boolean horizontal, float reach) {
+        rect(g, x0, y0, x1, y1, r, r, r, r, from, to, horizontal, 0f, reach);
+    }
+
     public static void glow(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r, int color, float spread) {
         float s = spread / 2f;
         rect(g, x0 - s, y0 - s, x1 + s, y1 + s, r + s, r + s, r + s, r + s, color, color, false, spread);
@@ -35,6 +40,12 @@ public final class SmoothShapes {
     public static void rect(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1,
                             float rTL, float rTR, float rBR, float rBL,
                             int from, int to, boolean horizontal, float feather) {
+        rect(g, x0, y0, x1, y1, rTL, rTR, rBR, rBL, from, to, horizontal, feather, 1f);
+    }
+
+    private static void rect(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1,
+                             float rTL, float rTR, float rBR, float rBL,
+                             int from, int to, boolean horizontal, float feather, float reach) {
         if (x1 <= x0 || y1 <= y0) return;
         Matrix3x2f pose = new Matrix3x2f(g.pose());
         float px = pixel(pose);
@@ -45,7 +56,78 @@ public final class SmoothShapes {
         if (bounds == null) return;
         g.guiRenderState.addGuiElement(new RoundRect(pose, x0, y0, x1, y1,
                 corner(rTL, max, f), corner(rTR, max, f), corner(rBR, max, f), corner(rBL, max, f),
-                from, to, horizontal, f, px, scissor, bounds));
+                from, to, horizontal, reach, f, px, scissor, bounds));
+    }
+
+    public static void stroke(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r, float w, int color) {
+        stroke(g, x0, y0, x1, y1, r, w, color, color, 0f);
+    }
+
+    public static void stroke(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r, float w,
+                              int top, int bottom, float reach) {
+        int color = reach > 0f ? 0xFFFFFFFF : top;
+        if (x1 <= x0 || y1 <= y0 || w <= 0f) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        float px = pixel(pose), h = px / 2f;
+        int clear = fade(color, 0f);
+        float rr = r <= 0f ? 0f : Math.max(r, w + h);
+        float[] offs;
+        int[] cols;
+        if (w >= px) {
+            offs = new float[]{-w - h, -w + h, -h, h};
+            cols = new int[]{clear, color, color, clear};
+        } else {
+            offs = new float[]{-w - h, -w / 2f, h};
+            cols = new int[]{clear, fade(color, w / px), clear};
+        }
+        band(g, pose, x0, y0, x1, y1, rr, offs, cols, px, h, top, bottom, reach);
+    }
+
+    public static void halo(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r, float spread, int color) {
+        if (x1 <= x0 || y1 <= y0 || spread <= 0f) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        band(g, pose, x0, y0, x1, y1, r, new float[]{0f, spread}, new int[]{color, fade(color, 0f)}, pixel(pose), spread, 0, 0, 0f);
+    }
+
+    private static void band(GuiGraphicsExtractor g, Matrix3x2f pose, float x0, float y0, float x1, float y1, float r,
+                             float[] offs, int[] cols, float px, float reach, int top, int bottom, float fade) {
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = bounds(x0 - reach, y0 - reach, x1 + reach, y1 + reach, pose, scissor);
+        if (bounds == null) return;
+        g.guiRenderState.addGuiElement(new RoundBand(pose, x0, y0, x1, y1, r, offs, cols, px, top, bottom, fade, scissor, bounds));
+    }
+
+    public static void radial(GuiGraphicsExtractor g, float cx, float cy, float rx, float ry, int color) {
+        if (rx <= 0f || ry <= 0f || color >>> 24 == 0) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = bounds(cx - rx, cy - ry, cx + rx, cy + ry, pose, scissor);
+        if (bounds == null) return;
+        g.guiRenderState.addGuiElement(new Radial(pose, cx, cy, rx, ry, color, scissor, bounds));
+    }
+
+    public static void line(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float w, int color) {
+        float dx = x1 - x0, dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len <= 0f) return;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x0, y0);
+        pose.rotate((float) Math.atan2(dy, dx));
+        rect(g, -w / 2f, -w / 2f, len + w / 2f, w / 2f, w / 2f, color);
+        pose.popMatrix();
+    }
+
+    public static void triangle(GuiGraphicsExtractor g, float ax, float ay, float bx, float by, float cx, float cy, int color) {
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = bounds(Math.min(ax, Math.min(bx, cx)), Math.min(ay, Math.min(by, cy)),
+                Math.max(ax, Math.max(bx, cx)), Math.max(ay, Math.max(by, cy)), pose, scissor);
+        if (bounds == null) return;
+        boolean flip = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > 0f;
+        g.guiRenderState.addGuiElement(flip
+                ? new Tri(pose, ax, ay, cx, cy, bx, by, color, scissor, bounds)
+                : new Tri(pose, ax, ay, bx, by, cx, cy, color, scissor, bounds));
     }
 
     public static void disc(GuiGraphicsExtractor g, float cx, float cy, float r, int color) {
@@ -103,12 +185,12 @@ public final class SmoothShapes {
 
     private record RoundRect(Matrix3x2f pose, float x0, float y0, float x1, float y1,
                              float rTL, float rTR, float rBR, float rBL,
-                             int from, int to, boolean horizontal, float feather, float px,
+                             int from, int to, boolean horizontal, float reach, float feather, float px,
                              ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 
         private int color(float x, float y) {
             if (from == to) return from;
-            float t = horizontal ? (x - x0) / (x1 - x0) : (y - y0) / (y1 - y0);
+            float t = horizontal ? (x - x0) / ((x1 - x0) * reach) : (y - y0) / ((y1 - y0) * reach);
             return lerp(from, to, t < 0f ? 0f : Math.min(t, 1f));
         }
 
@@ -164,6 +246,106 @@ public final class SmoothShapes {
             vc.addVertexWith2DPose(pose, aix, aiy).setColor(ai);
             vc.addVertexWith2DPose(pose, bix, biy).setColor(bi);
             vc.addVertexWith2DPose(pose, box, boy).setColor(fade(color(box, boy), 0f));
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record RoundBand(Matrix3x2f pose, float x0, float y0, float x1, float y1, float r,
+                             float[] offs, int[] cols, float px, int top, int bottom, float fade,
+                             ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        private int color(int c, float y) {
+            if (fade <= 0f) return c;
+            float t = (y - y0) / ((y1 - y0) * fade);
+            return SmoothShapes.fade(lerp(top, bottom, t < 0f ? 0f : Math.min(t, 1f)), (c >>> 24) / 255f);
+        }
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            float fx = 0, fy = 0, fnx = 0, fny = 0, lx = 0, ly = 0, lnx = 0, lny = 0;
+            boolean first = true;
+            for (int c = 0; c < 4; c++) {
+                float sx = c == 0 || c == 3 ? -1f : 1f, sy = c < 2 ? -1f : 1f;
+                float ex = sx < 0 ? x0 : x1, ey = sy < 0 ? y0 : y1;
+                int n = r > 0f ? Math.min(24, Math.max(1, (int) Math.ceil(r / px * 0.63f))) : 0;
+                double start = Math.PI * (c + 2) / 2.0;
+                for (int j = 0; j <= n; j++) {
+                    float x, y, nx, ny;
+                    if (n == 0) {
+                        x = ex;
+                        y = ey;
+                        nx = sx;
+                        ny = sy;
+                    } else {
+                        double a = start + (Math.PI / 2.0) * j / n;
+                        nx = (float) Math.cos(a);
+                        ny = (float) Math.sin(a);
+                        x = ex - sx * r + nx * r;
+                        y = ey - sy * r + ny * r;
+                    }
+                    if (first) {
+                        fx = x; fy = y; fnx = nx; fny = ny;
+                        first = false;
+                    } else {
+                        segment(vc, lx, ly, lnx, lny, x, y, nx, ny);
+                    }
+                    lx = x; ly = y; lnx = nx; lny = ny;
+                }
+            }
+            segment(vc, lx, ly, lnx, lny, fx, fy, fnx, fny);
+        }
+
+        private void segment(VertexConsumer vc, float ax, float ay, float anx, float any,
+                             float bx, float by, float bnx, float bny) {
+            for (int k = 0; k + 1 < offs.length; k++) {
+                float di = offs[k], dO = offs[k + 1];
+                vc.addVertexWith2DPose(pose, ax + anx * dO, ay + any * dO).setColor(color(cols[k + 1], ay + any * dO));
+                vc.addVertexWith2DPose(pose, ax + anx * di, ay + any * di).setColor(color(cols[k], ay + any * di));
+                vc.addVertexWith2DPose(pose, bx + bnx * di, by + bny * di).setColor(color(cols[k], by + bny * di));
+                vc.addVertexWith2DPose(pose, bx + bnx * dO, by + bny * dO).setColor(color(cols[k + 1], by + bny * dO));
+            }
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record Radial(Matrix3x2f pose, float cx, float cy, float rx, float ry, int color,
+                          ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        private static final int STEPS = 72;
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            int rim = fade(color, 0f);
+            float ax = cx + rx, ay = cy;
+            for (int i = 1; i <= STEPS; i++) {
+                double a = TAU * i / (double) STEPS;
+                float bx = cx + rx * (float) Math.cos(a), by = cy + ry * (float) Math.sin(a);
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                vc.addVertexWith2DPose(pose, bx, by).setColor(rim);
+                vc.addVertexWith2DPose(pose, ax, ay).setColor(rim);
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                ax = bx;
+                ay = by;
+            }
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record Tri(Matrix3x2f pose, float ax, float ay, float bx, float by, float cx, float cy, int color,
+                       ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            vc.addVertexWith2DPose(pose, ax, ay).setColor(color);
+            vc.addVertexWith2DPose(pose, bx, by).setColor(color);
+            vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+            vc.addVertexWith2DPose(pose, ax, ay).setColor(color);
         }
 
         @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }

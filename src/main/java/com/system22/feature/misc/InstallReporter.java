@@ -1,6 +1,7 @@
 package com.system22.feature.misc;
 
 import com.google.gson.JsonObject;
+import com.system22.util.ErrorReport;
 import com.system22.System22;
 import com.system22.auth.Whitelist;
 import com.system22.data.DataStore;
@@ -40,10 +41,10 @@ public final class InstallReporter {
     private InstallReporter() {}
 
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> onJoin());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ErrorReport.run("E839", "Install Reporter", InstallReporter::onJoin));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ErrorReport.run("E840", "Install Reporter Flush", () -> {
             if (pending.get() > 0) flushNow();
-        });
+        }));
         schedule(FIRST_FLUSH_DELAY_MS);
     }
 

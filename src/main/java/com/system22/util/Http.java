@@ -41,15 +41,25 @@ public final class Http {
             });
     }
 
-    private record CachedUuid(String uuid, long fetchedAt) {}
+    private record CachedUuid(String uuid, String name, long fetchedAt) {}
 
     private static final Map<String, CachedUuid> UUID_CACHE = new ConcurrentHashMap<>();
     private static final long UUID_TTL_MS = 10 * 60 * 1000L;
 
     public static String mojangUuid(String ign) throws IOException, InterruptedException {
+        CachedUuid c = mojangProfile(ign);
+        return c == null ? null : c.uuid();
+    }
+
+    public static String mojangCasedName(String ign) throws IOException, InterruptedException {
+        CachedUuid c = mojangProfile(ign);
+        return c == null ? null : c.name();
+    }
+
+    private static CachedUuid mojangProfile(String ign) throws IOException, InterruptedException {
         String key = ign.toLowerCase(Locale.ROOT);
         CachedUuid c = UUID_CACHE.get(key);
-        if (c != null && System.currentTimeMillis() - c.fetchedAt() < UUID_TTL_MS) return c.uuid();
+        if (c != null && System.currentTimeMillis() - c.fetchedAt() < UUID_TTL_MS) return c;
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + ign))
                 .timeout(Duration.ofSeconds(6))
@@ -57,11 +67,13 @@ public final class Http {
         HttpResponse<String> resp = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() == 404 || resp.statusCode() == 204) return null;
         if (resp.statusCode() != 200) throw new IOException("Mojang error " + resp.statusCode());
-        String uuid = JsonParser.parseString(resp.body()).getAsJsonObject().get("id").getAsString();
+        var o = JsonParser.parseString(resp.body()).getAsJsonObject();
+        String name = o.has("name") ? o.get("name").getAsString() : ign;
         long now = System.currentTimeMillis();
         UUID_CACHE.values().removeIf(v -> now - v.fetchedAt() >= UUID_TTL_MS);
-        UUID_CACHE.put(key, new CachedUuid(uuid, now));
-        return uuid;
+        CachedUuid out = new CachedUuid(o.get("id").getAsString(), name, now);
+        UUID_CACHE.put(key, out);
+        return out;
     }
 
     public static String mojangName(String uuid) throws IOException, InterruptedException {

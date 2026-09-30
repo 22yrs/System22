@@ -1,6 +1,6 @@
 package com.system22.feature.dungeon.map;
 
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -25,7 +25,7 @@ public final class Mimic {
             try {
                 detect();
             } catch (Throwable t) {
-                Warn.once("Mimic.tick", t);
+                ErrorReport.send("E205", "Mimic Detection", t);
             }
         });
     }

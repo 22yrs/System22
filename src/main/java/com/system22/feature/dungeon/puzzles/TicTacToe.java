@@ -6,6 +6,8 @@ import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonMap;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.map.Room;
+import com.system22.feature.dungeon.map.RoomData;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -17,13 +19,16 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
@@ -64,6 +69,20 @@ public final class TicTacToe {
     private static final List<BlockPos> blockHighlights = new ArrayList<>();
     private static final List<BlockPos> solutionButtons = new ArrayList<>();
 
+    private static final int    ALPHA_SEARCH_TICKS   = 10;
+    private static final double ALPHA_SEARCH_RANGE_SQ = 48 * 48;
+    private static final long   ALPHA_NO_BOARD_MS    = 30_000L;
+    private static final long   ALPHA_UNREAD_MS      = 5_000L;
+
+    private static BlockPos  gridTop;
+    private static Direction gridFacing;
+    private static Direction gridCol;
+    private static int       searchTick;
+    private static Room.Tile alphaWaitTile;
+    private static long      alphaWaitSince;
+    private static boolean   alphaNoBoardLogged;
+    private static long      alphaUnreadSince;
+
     private static Move[] newEmptyBoard() {
         Move[] m = new Move[9];
         Arrays.fill(m, Move.None);
@@ -71,12 +90,15 @@ public final class TicTacToe {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(TicTacToe::tick);
-        LevelRenderEvents.END_MAIN.register(TicTacToe::render);
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E727", "Tic Tac Toe Solver", TicTacToe::tick));
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E728", "Tic Tac Toe Solver Render", TicTacToe::render));
     }
 
     public static void reset() {
         enteredAt = 0L;
+        gridTop = null;
+        alphaWaitTile = null;
+        alphaUnreadSince = 0L;
         resetBoard();
     }
 
@@ -98,7 +120,12 @@ public final class TicTacToe {
 
     private static void tick(Minecraft mc) {
         if (!DataStore.settings.puzzleSolver || !DataStore.settings.ticTacToeEnabled || mc.level == null || !DungeonState.isInDungeon()) {
-            if (enteredAt != 0L || !blockHighlights.isEmpty() || !solutionButtons.isEmpty()) reset();
+            if (enteredAt != 0L || gridTop != null || !blockHighlights.isEmpty() || !solutionButtons.isEmpty()) reset();
+            return;
+        }
+
+        if (DungeonState.onAlpha()) {
+            alphaTick(mc);
             return;
         }
 
@@ -151,6 +178,14 @@ public final class TicTacToe {
 
     public static void onBlockUse(BlockPos pos) {
         if (enteredAt == 0L) return;
+        if (gridTop != null) {
+            for (int i = 0; i < 9; i++) {
+                if (!cell(i).equals(pos)) continue;
+                if (board[i] == Move.None) clickedIndex = i;
+                return;
+            }
+            return;
+        }
         Room room = roomAt(pos);
         BlockPos local = room == null ? null : room.getOffset(pos);
         if (local == null || local.getX() != 8) return;
@@ -178,6 +213,143 @@ public final class TicTacToe {
             case MAP_COLOUR_O -> Move.O;
             default -> Move.None;
         };
+    }
+
+    private static void alphaTick(Minecraft mc) {
+        if (mc.player == null || DungeonState.isInBoss()) {
+            if (gridTop != null || !solutionButtons.isEmpty()) reset();
+            return;
+        }
+
+        if (gridTop == null) {
+            watchForMissingBoard();
+            if (++searchTick % ALPHA_SEARCH_TICKS != 0 || !findGrid(mc)) return;
+        }
+
+        Room.Tile gridTile = DungeonMap.roomIn(gridTop.getX(), gridTop.getZ());
+        if (gridTile == null || gridTile != DungeonMap.roomPlayerIn()) return;
+
+        Move[] next = newEmptyBoard();
+        int framesSeen = 0, marksRead = 0, buttons = 0;
+        for (int i = 0; i < 9; i++) {
+            BlockPos cell = cell(i);
+            if (mc.level.getBlockState(cell).getBlock() instanceof ButtonBlock) { buttons++; continue; }
+            ItemFrame frame = mapFrameAt(mc.level, cell);
+            if (frame == null) continue;
+            framesSeen++;
+            Move move = readMark(mc.level, frame.getItem());
+            if (move == Move.None) continue;
+            next[i] = move;
+            marksRead++;
+        }
+
+        if (framesSeen + buttons < 9) {
+            if (enteredAt != 0L && !solvedAnnounced)
+                ErrorReport.alpha("E1019", "Tic Tac Toe Solver", "board at " + gridTop.toShortString() + " lost mid-puzzle: "
+                        + framesSeen + " frames + " + buttons + " buttons of 9, board was " + Arrays.toString(board));
+            reset();
+            return;
+        }
+        if (enteredAt == 0L) enteredAt = System.currentTimeMillis();
+
+        if (marksRead != framesSeen) {
+            if (alphaUnreadSince == 0L) alphaUnreadSince = System.currentTimeMillis();
+            else if (alphaUnreadSince > 0L && System.currentTimeMillis() - alphaUnreadSince > ALPHA_UNREAD_MS) {
+                ErrorReport.alpha("E1020", "Tic Tac Toe Solver", (framesSeen - marksRead) + " map frame(s) on the board have no readable X/O for "
+                        + ALPHA_UNREAD_MS / 1000 + "s (map colours changed?) at " + gridTop.toShortString());
+                alphaUnreadSince = -1L;
+            }
+            return;
+        }
+        if (alphaUnreadSince > 0L) alphaUnreadSince = 0L;
+        if (Arrays.equals(next, board)) return;
+
+        board = next;
+        solve(null);
+    }
+
+    private static void watchForMissingBoard() {
+        Room.Tile tile = DungeonMap.roomPlayerIn();
+        Room owner = tile == null ? null : tile.getOwner();
+        boolean suspect = owner != null && (owner.getData() == null
+                ? owner.getType() == Room.Type.PUZZLE
+                : ROOM_NAME.equals(owner.getData().getName()));
+        if (!suspect) {
+            alphaWaitTile = null;
+            return;
+        }
+        if (tile != alphaWaitTile) {
+            alphaWaitTile = tile;
+            alphaWaitSince = System.currentTimeMillis();
+            alphaNoBoardLogged = false;
+            return;
+        }
+        if (!alphaNoBoardLogged && System.currentTimeMillis() - alphaWaitSince > ALPHA_NO_BOARD_MS) {
+            alphaNoBoardLogged = true;
+            ErrorReport.alpha("E1018", "Tic Tac Toe Solver", "in a puzzle room at " + tile.getPos() + " for "
+                    + ALPHA_NO_BOARD_MS / 1000 + "s with no 3x3 board of buttons and map frames found (room: "
+                    + (owner.getData() == null ? "unknown core" : owner.getData().getName()) + ")");
+        }
+    }
+
+    private static boolean findGrid(Minecraft mc) {
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof ItemFrame frame) || !frame.getItem().is(Items.FILLED_MAP)) continue;
+            if (frame.distanceToSqr(mc.player) > ALPHA_SEARCH_RANGE_SQ) continue;
+            if (readMark(mc.level, frame.getItem()) == Move.None) continue;
+            Direction facing = frame.getDirection();
+            if (!facing.getAxis().isHorizontal()) continue;
+            Direction col = facing.getClockWise();
+            BlockPos p = frame.blockPosition();
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
+                    BlockPos top = p.above(r).relative(col, -c);
+                    if (!isGrid(mc.level, top, facing, col)) continue;
+                    gridTop = top;
+                    gridFacing = facing;
+                    gridCol = col;
+                    board = newEmptyBoard();
+                    clearHighlights();
+                    alphaWaitTile = null;
+                    nameUnknownRoom(top);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isGrid(ClientLevel level, BlockPos top, Direction facing, Direction col) {
+        for (int i = 0; i < 9; i++) {
+            BlockPos cell = top.below(i / 3).relative(col, i % 3);
+            if (level.getBlockState(cell).getBlock() instanceof ButtonBlock) continue;
+            ItemFrame frame = mapFrameAt(level, cell);
+            if (frame == null || frame.getDirection() != facing) return false;
+        }
+        return true;
+    }
+
+    private static void nameUnknownRoom(BlockPos top) {
+        Room.Tile tile = DungeonMap.roomIn(top.getX(), top.getZ());
+        Room owner = tile == null ? null : tile.getOwner();
+        if (owner == null || owner.getData() != null) return;
+        RoomData rd = RoomData.byName(ROOM_NAME);
+        if (rd == null) return;
+        owner.setData(rd);
+        owner.setType(rd.getType());
+        ErrorReport.textMissed("E1006", "Tic Tac Toe Solver", "board at " + top.toShortString()
+                + " is in a room the scan didn't know, named it Tic Tac Toe (its core is in E1005)");
+    }
+
+    private static ItemFrame mapFrameAt(ClientLevel level, BlockPos pos) {
+        for (ItemFrame f : level.getEntitiesOfClass(ItemFrame.class, new AABB(pos))) {
+            if (f.blockPosition().equals(pos) && f.getItem().is(Items.FILLED_MAP)) return f;
+        }
+        return null;
+    }
+
+    private static BlockPos cell(int index) {
+        return gridTop.below(index / 3).relative(gridCol, index % 3);
     }
 
     private static void solve(Room room) {
@@ -251,7 +423,9 @@ public final class TicTacToe {
             long took = System.currentTimeMillis() - enteredAt;
             long prev = DataStore.ticTacToePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb) { DataStore.ticTacToePB = took; DataStore.savePbs(); }
+            if (isPb && DungeonState.onAlpha())
+                ErrorReport.alpha("E1010", "Tic Tac Toe Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
+            else if (isPb) { DataStore.ticTacToePB = took; DataStore.savePbs(); }
             String line = String.format(Locale.US, "Tic Tac Toe solved in §b%.2fs", took / 1000.0);
             ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));
         } else {
@@ -314,6 +488,12 @@ public final class TicTacToe {
     }
 
     private static void addButton(Room room, int index) {
+        if (room == null) {
+            BlockPos button = cell(index);
+            solutionButtons.add(button);
+            blockHighlights.add(button.relative(gridFacing.getOpposite()));
+            return;
+        }
         BlockPos localButton = localButton(index);
         BlockPos buttonWorld = room.offset(localButton);
         BlockPos blockWorld  = room.offset(localButton.offset(-1, 0, 0));
@@ -340,17 +520,20 @@ public final class TicTacToe {
 
         var s = DataStore.settings;
         double o = BLOCK_OUTSET;
+        boolean alphaGrid = gridTop != null;
 
         for (int i = 0; i < solutionButtons.size(); i++) {
             BlockPos button = solutionButtons.get(i);
-            if (!level.getBlockState(button).is(Blocks.STONE_BUTTON)) continue;
+            if (alphaGrid ? !(level.getBlockState(button).getBlock() instanceof ButtonBlock)
+                          : !level.getBlockState(button).is(Blocks.STONE_BUTTON)) continue;
             boolean gamble = i >= certainCount;
             int buttonColor = gamble ? s.ticTacToeGambleColor   : s.ticTacToeCorrectColor;
             int blockColor  = gamble ? s.ticTacToeGambleBgColor : s.ticTacToeCorrectBgColor;
             BlockPos block = blockHighlights.get(i);
             RenderUtil.fillBox(vc, matrix, block.getX() - o, block.getY() - o, block.getZ() - o,
                                 block.getX() + 1 + o, block.getY() + 1 + o, block.getZ() + 1 + o, blockColor);
-            fillBlockOverlay(vc, matrix, level, button, buttonColor);
+            if (alphaGrid) fillButton(vc, matrix, button, buttonColor);
+            else           fillBlockOverlay(vc, matrix, level, button, buttonColor);
         }
 
         buffers.endBatch(fill);
@@ -364,5 +547,19 @@ public final class TicTacToe {
         shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> RenderUtil.fillBox(vc, m,
             pos.getX() + minX - i, pos.getY() + minY - i, pos.getZ() + minZ - i,
             pos.getX() + maxX + i, pos.getY() + maxY + i, pos.getZ() + maxZ + i, argb));
+    }
+
+    private static final double BUTTON_HALF_W = 3 / 16.0;
+    private static final double BUTTON_DEPTH  = 2 / 16.0;
+
+    private static void fillButton(VertexConsumer vc, Matrix4f m, BlockPos pos, int argb) {
+        double i = BUTTON_INFLATE;
+        double cx = pos.getX() + 0.5, cz = pos.getZ() + 0.5;
+        double wallX = cx - gridFacing.getStepX() * 0.5, wallZ = cz - gridFacing.getStepZ() * 0.5;
+        double outX = wallX + gridFacing.getStepX() * BUTTON_DEPTH, outZ = wallZ + gridFacing.getStepZ() * BUTTON_DEPTH;
+        double sideX = Math.abs(gridCol.getStepX()) * BUTTON_HALF_W, sideZ = Math.abs(gridCol.getStepZ()) * BUTTON_HALF_W;
+        RenderUtil.fillBox(vc, m,
+            Math.min(wallX, outX) - sideX - i, pos.getY() + 6 / 16.0 - i, Math.min(wallZ, outZ) - sideZ - i,
+            Math.max(wallX, outX) + sideX + i, pos.getY() + 10 / 16.0 + i, Math.max(wallZ, outZ) + sideZ + i, argb);
     }
 }

@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.ItemUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -30,18 +31,19 @@ public class TacticalInsertionTimer {
     public static void register() {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!DataStore.settings.tacticalInsertionTimer) return InteractionResult.PASS;
-            ItemStack stack = player.getItemInHand(hand);
-            if (isTacticalInsertion(stack)) lastClickTick.set(globalTick.get());
+            ErrorReport.run("E741", "Tactical Insertion Timer Click", () -> {
+                if (isTacticalInsertion(player.getItemInHand(hand))) lastClickTick.set(globalTick.get());
+            });
             return InteractionResult.PASS;
         });
 
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "tactical_insertion_timer"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "tactical_insertion_timer"), ErrorReport.hud("E752", "Tactical Insertion Timer HUD", (g, delta) -> {
             if (!DataStore.settings.tacticalInsertionTimer) return;
             if (timerEndTick.get() == 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, false);
-        });
+        }));
     }
 
     public static void onServerTick() {

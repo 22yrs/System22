@@ -5,9 +5,12 @@ import com.system22.data.TrackerPlayer;
 import com.system22.data.TrackerStore;
 import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.feature.dungeon.splits.DungeonSplits;
+import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
 import com.system22.util.CosmeticName;
+import com.system22.util.PacketClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
@@ -16,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,7 +33,7 @@ public final class TrackerHooks {
     private static final long PRE4_WINDOW_MS = 17_000L;
 
     private static final Pattern RUN_END       = Pattern.compile("Defeated .+ in ([\\dhms ]+)");
-    private static final Pattern DEVICE_DONE   = Pattern.compile("(\\w{1,16}) completed a device!");
+    private static final Pattern DEVICE_DONE   = Pattern.compile("^(\\w{1,16}) completed a device!");
     private static final Pattern DEATH         = Pattern.compile("\\u2620\\s+(\\w{1,16}|You)\\s+.*");
     private static final Pattern TEAM_SCORE    = Pattern.compile("Team Score: (\\d+)");
     private static final Pattern XP_GAIN       =
@@ -54,14 +56,14 @@ public final class TrackerHooks {
     private static String  floor     = null;
     private static String  pendingFloor = null;
     private static long    runStartMs   = 0;
+    private static long    runClockMs   = 0;
     private static int     teamScore    = 0;
     private static boolean ssDone       = false;
     private static boolean pre4Done     = false;
     private static boolean score300Done = false;
 
-    private static final AtomicInteger ticks =
-            new AtomicInteger();
-    private static int          runStartTick = 0;
+    private static volatile int ticks   = 0;
+    private static int     runStartTick = 0;
 
     private static long lastRosterTry = 0;
     private static final long ROSTER_RETRY_MS = 1000L;
@@ -79,8 +81,11 @@ public final class TrackerHooks {
     private static final List<Runnable> pending = new ArrayList<>();
     private static boolean awaitingXp = false;
     private static long    endSecs    = 0;
+    private static DungeonSplits.LastRun lastSplits = null;
+    private static boolean lateBest   = false;
 
     private static final Map<String, String>  party      = new LinkedHashMap<>();
+    private static final Map<String, String>  partyNames = new LinkedHashMap<>();
     private static final Map<String, Long>    splitStart = new LinkedHashMap<>();
     private static final Map<String, Integer> splitTick  = new LinkedHashMap<>();
     private static final Map<String, Long>    splitDone  = new LinkedHashMap<>();
@@ -106,15 +111,17 @@ public final class TrackerHooks {
         pre4Done     = false;
         score300Done = false;
         awaitingXp   = false;
+        lastSplits   = null;
         pending.clear();
         party.clear();
+        partyNames.clear();
         splitStart.clear();
         splitTick.clear();
         splitDone.clear();
     }
 
     public static void onServerTick() {
-        if (runActive) ticks.incrementAndGet();
+        if (runActive) ticks++;
     }
 
     private static long lastIdleCheck = 0;
@@ -149,8 +156,8 @@ public final class TrackerHooks {
         if (score300Done) return;
         if (DungeonScore.score < SCORE_300) return;
         score300Done = true;
-        long ms   = System.currentTimeMillis() - runStartMs;
-        long tkMs = (long) (ticks.get() - runStartTick) * TICK_MS;
+        long ms   = PacketClock.ms() - runClockMs;
+        long tkMs = (long) (ticks - runStartTick) * TICK_MS;
         splitDone.put(TrackerSplits.SCORE_300, ms);
         attribute(TrackerSplits.SCORE_300, ms, tkMs);
     }
@@ -180,13 +187,17 @@ public final class TrackerHooks {
 
         String msg = ChatUtil.stripColor(raw).trim();
 
-        if (msg.contains("The Catacombs, Floor") || msg.contains("Master Mode The Catacombs")) {
+        if (msg.contains("The Catacombs, Floor") || msg.contains("Master Mode The Catacombs")
+                || msg.contains("The Catacombs, Entrance")) {
             String f = DungeonState.parseFloorKey(msg);
             if (f != null) pendingFloor = f;
             return;
         }
 
-        if (msg.contains(DungeonState.MORT_KEY)) { startRun(); return; }
+        if (msg.contains(DungeonState.MORT_KEY)) {
+            if (!runActive) startRun();
+            return;
+        }
 
         Matcher tsm = TEAM_SCORE.matcher(msg);
         if (tsm.find()) {
@@ -239,7 +250,7 @@ public final class TrackerHooks {
                 else splitStart.remove(TrackerSplits.BLOOD_RUSH);
             } else {
                 finish(TrackerSplits.BLOOD_CLEAR);
-                if (n != '6') begin(TrackerSplits.PORTAL);
+                if (n != '6' && !DungeonState.ENTRANCE.equals(floor)) begin(TrackerSplits.PORTAL);
             }
             return true;
         }
@@ -294,10 +305,11 @@ public final class TrackerHooks {
         if (floor == null) floor = "F1";
 
         runStartMs    = System.currentTimeMillis();
+        runClockMs    = PacketClock.ms();
         lastRosterTry = 0;
-        ticks.set(0);
-        runStartTick = 0;
-        runActive    = true;
+        ticks         = 0;
+        runStartTick  = 0;
+        runActive     = true;
         scanRoster();
 
         char n = floor.charAt(1);
@@ -324,10 +336,11 @@ public final class TrackerHooks {
         if (!runActive) return;
         runActive = false;
 
-        long wallMs = System.currentTimeMillis() - runStartMs;
+        long wallMs = PacketClock.ms() - runClockMs;
         long secs   = hypixelSecs > 0 ? hypixelSecs : wallMs / 1000L;
 
-        if (secs < MIN_RUN_SECS) {
+        DungeonSplits.LastRun split = DungeonSplits.takeLastRun();
+        if (secs < MIN_RUN_SECS || split == null) {
             resetRun();
             return;
         }
@@ -338,13 +351,14 @@ public final class TrackerHooks {
         if (n == '6')      finish(TrackerSplits.SADAN);
         else if (n != '7') finish(TrackerSplits.BOSS);
 
-        long runMs   = hypixelSecs > 0 ? hypixelSecs * 1000L : wallMs;
-        long runTick = (long) (ticks.get() - runStartTick) * TICK_MS;
+        long runMs   = split.real();
+        long runTick = split.tick();
         splitDone.put(TrackerSplits.RUN, runMs);
         if (runTick > 0) splitDone.put(TrackerSplits.LAG, Math.max(0, runMs - runTick));
         attribute(TrackerSplits.RUN, runMs, runTick);
 
         endSecs    = secs;
+        lastSplits = split;
         awaitingXp = true;
     }
 
@@ -361,10 +375,15 @@ public final class TrackerHooks {
             TrackerPlayer p = TrackerStore.getOrCreate(e.getKey());
             if (p == null) continue;
             p.clazz = e.getValue();
+            String shown = partyNames.get(e.getKey());
+            if (shown != null) p.display = shown;
             p.countRun(floor);
         }
 
         TrackerStore.recordFloorRun(floor, party.size(), secs, teamScore);
+        DungeonSplits.LastRun ls = lastSplits;
+        boolean best = ls != null && TrackerStore.offerBestRun(floor, ls.real(), ls.tick(),
+                ls.names(), ls.reals(), ls.ticks(), party, teamScore);
         if (session != null) {
             session.endRun(secs, teamScore, floor, party, splitDone);
             session.saveAsync();
@@ -374,6 +393,7 @@ public final class TrackerHooks {
             lateParty = new LinkedHashMap<>(party);
             lateFloor = floor;
             lateUntil = System.currentTimeMillis() + 15_000L;
+            lateBest  = best;
         } else {
             lateParty = null;
         }
@@ -388,20 +408,22 @@ public final class TrackerHooks {
         if (lateParty == null || score <= 0 || System.currentTimeMillis() > lateUntil) return;
         TrackerStore.recordFloorScore(lateFloor, lateParty.size(), score);
         if (session != null) session.applyScore(lateFloor, score);
+        if (lateBest) TrackerStore.setBestRunScore(lateFloor, lateParty.size(), score);
         lateParty = null;
+        lateBest  = false;
     }
 
     private static void begin(String split) {
-        splitStart.put(split, System.currentTimeMillis());
-        splitTick.put(split, ticks.get());
+        splitStart.put(split, PacketClock.ms());
+        splitTick.put(split, ticks);
     }
 
     private static void finish(String split) {
         Long start = splitStart.remove(split);
         Integer st = splitTick.remove(split);
         if (start == null || splitDone.containsKey(split)) return;
-        long ms   = System.currentTimeMillis() - start;
-        long tkMs = st == null ? 0 : (long) (ticks.get() - st) * TICK_MS;
+        long ms   = PacketClock.ms() - start;
+        long tkMs = st == null ? 0 : (long) (ticks - st) * TICK_MS;
         if (!TrackerSplits.plausible(split, ms)) return;
         splitDone.put(split, ms);
         attribute(split, ms, tkMs);
@@ -412,12 +434,12 @@ public final class TrackerHooks {
         Integer st = splitTick.remove(TrackerSplits.STORM_KILL);
         splitStart.remove(TrackerSplits.STORM_KILL);
         if (st == null || splitDone.containsKey(TrackerSplits.STORM_KILL)) return;
-        long tkMs = (long) (ticks.get() - st) * TICK_MS;
+        long tkMs = (long) (ticks - st) * TICK_MS;
         if (!TrackerSplits.plausible(TrackerSplits.STORM_KILL, tkMs)) return;
         splitDone.put(TrackerSplits.STORM_KILL, tkMs);
         String f = floor;
         for (Map.Entry<String, String> e : party.entrySet()) {
-            if (!"Archer".equals(e.getValue())) continue;
+            if (!solo() && !"Archer".equals(e.getValue())) continue;
             String name = e.getKey();
             pending.add(() -> {
                 TrackerPlayer p = TrackerStore.getOrCreate(name);
@@ -437,7 +459,7 @@ public final class TrackerHooks {
         for (Map.Entry<String, String> e : party.entrySet()) {
             String cls = e.getValue();
             boolean take;
-            if (TrackerSplits.isPartyWide(split))            take = true;
+            if (solo() || TrackerSplits.isPartyWide(split))  take = true;
             else if (TrackerSplits.CAMP.equals(split))        take = "Mage".equals(cls);
             else if (TrackerSplits.BLOOD_CLEAR.equals(split))  take = "Mage".equals(cls);
             else if (TrackerSplits.BLOOD_RUSH.equals(split))   take = "Mage".equals(cls) || "Archer".equals(cls);
@@ -454,14 +476,16 @@ public final class TrackerHooks {
     private static void handleDevice(String name) {
         if (party.isEmpty()) scanRoster();
         String cls = party.get(name);
+        if (cls == null) return;
         Long termsStart = splitStart.get(TrackerSplits.TERMS);
 
-        if (!ssDone && "Healer".equals(cls) && termsStart != null) {
+        if (!ssDone && (solo() || "Healer".equals(cls)) && termsStart != null
+                && TerminalSplits.lastMessageSection() == 0) {
             ssDone = true;
-            long ms = System.currentTimeMillis() - termsStart;
+            long ms = PacketClock.ms() - termsStart;
             if (!TrackerSplits.plausible(TrackerSplits.SS, ms)) return;
             Integer ts = splitTick.get(TrackerSplits.TERMS);
-            long raw = ts == null ? 0 : (long) (ticks.get() - ts) * TICK_MS;
+            long raw = ts == null ? 0 : (long) (ticks - ts) * TICK_MS;
             long tkMs = raw > 0 && raw < TrackerSplits.minMs(TrackerSplits.SS) ? 0 : raw;
             String f = floor;
             splitDone.put(TrackerSplits.SS, ms);
@@ -473,7 +497,7 @@ public final class TrackerHooks {
         }
 
         if (pre4Done || termsStart == null) return;
-        long since = System.currentTimeMillis() - termsStart;
+        long since = PacketClock.ms() - termsStart;
 
         if ("Berserk".equals(cls)) {
             recordPre4(name, since < PRE4_WINDOW_MS);
@@ -518,6 +542,8 @@ public final class TrackerHooks {
         }
     }
 
+    private static boolean solo() { return party.size() == 1; }
+
     private static void scanRoster() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return;
@@ -530,6 +556,7 @@ public final class TrackerHooks {
             String name = m.group(2).toLowerCase(Locale.ROOT);
             String cls  = m.group(3);
             if ("EMPTY".equals(cls)) continue;
+            partyNames.put(name, m.group(2));
             if ("DEAD".equals(cls)) { party.putIfAbsent(name, "Unknown"); continue; }
             party.put(name, cls);
         }

@@ -33,20 +33,25 @@ public final class MapWeb {
                         JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
                         JsonObject mayor = root.getAsJsonObject("mayor");
                         if (mayor == null) return false;
-                        JsonElement name = mayor.get("name");
-                        if (name == null || !"Paul".equals(name.getAsString())) return false;
                         JsonArray perks = mayor.getAsJsonArray("perks");
-                        if (perks == null) return false;
-                        for (JsonElement p : perks) {
-                            JsonElement pn = p.getAsJsonObject().get("name");
-                            if (pn != null && "EZPZ".equals(pn.getAsString())) return true;
+                        if (perks != null) {
+                            for (JsonElement p : perks) {
+                                if (isEzpz(p.getAsJsonObject())) return true;
+                            }
                         }
-                        return false;
+                        JsonObject minister = mayor.getAsJsonObject("minister");
+                        return minister != null && isEzpz(minister.getAsJsonObject("perk"));
                     } catch (Exception e) {
                         return false;
                     }
                 })
                 .exceptionally(t -> false)
                 .thenAccept(callback);
+    }
+
+    private static boolean isEzpz(JsonObject perk) {
+        if (perk == null) return false;
+        JsonElement name = perk.get("name");
+        return name != null && "EZPZ".equals(name.getAsString());
     }
 }

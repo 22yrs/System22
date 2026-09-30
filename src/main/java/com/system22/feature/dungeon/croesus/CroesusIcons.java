@@ -65,7 +65,19 @@ public final class CroesusIcons {
             Map.entry("BOOK_AND_QUILL", "writable_book"),
             Map.entry("RAW_BEEF", "beef"),
             Map.entry("PORK", "porkchop"),
-            Map.entry("SKULL", "skeleton_skull"));
+            Map.entry("SKULL", "skeleton_skull"),
+            Map.entry("GOLD_RECORD", "music_disc_13"),
+            Map.entry("GREEN_RECORD", "music_disc_cat"),
+            Map.entry("RECORD_3", "music_disc_blocks"),
+            Map.entry("RECORD_4", "music_disc_chirp"),
+            Map.entry("RECORD_5", "music_disc_far"),
+            Map.entry("RECORD_6", "music_disc_mall"),
+            Map.entry("RECORD_7", "music_disc_mellohi"),
+            Map.entry("RECORD_8", "music_disc_stal"),
+            Map.entry("RECORD_9", "music_disc_strad"),
+            Map.entry("RECORD_10", "music_disc_ward"),
+            Map.entry("RECORD_11", "music_disc_11"),
+            Map.entry("RECORD_12", "music_disc_wait"));
 
     private static final Map<String, String> TEXTURES = Map.of(
             "Wither Essence", "c4db4adfa9bf48ff5d41707ae34ea78bd2371659fcd8cd8934749af4cce9b",

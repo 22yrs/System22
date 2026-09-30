@@ -38,6 +38,7 @@ public class TrackerSession {
         public Map<String, Long>    xp        = new LinkedHashMap<>();
         public Map<String, long[]>  splits    = new LinkedHashMap<>();
         public Map<String, Integer> teammates = new LinkedHashMap<>();
+        public Map<String, long[]>  mateRuns  = new LinkedHashMap<>();
     }
 
     public void endRun(long secs, int score, String runFloor,
@@ -50,8 +51,16 @@ public class TrackerSession {
         f.totalRunSecs += secs;
         lastRunAt = System.currentTimeMillis();
         credit(f, score);
+        Long runMs = splitTimes == null ? null : splitTimes.get(TrackerSplits.RUN);
         if (party != null) {
-            for (String name : party.keySet()) f.teammates.merge(name, 1, Integer::sum);
+            for (String name : party.keySet()) {
+                f.teammates.merge(name, 1, Integer::sum);
+                if (runMs == null || runMs <= 0) continue;
+                long[] a = f.mateRuns.computeIfAbsent(name, k -> new long[3]);
+                a[0]++;
+                a[1] += runMs;
+                if (a[2] == 0 || runMs < a[2]) a[2] = runMs;
+            }
         }
         if (splitTimes != null) {
             for (Map.Entry<String, Long> e : splitTimes.entrySet()) {
@@ -93,7 +102,7 @@ public class TrackerSession {
             List<String> l = new ArrayList<>(floors.keySet());
             l.sort(Comparator.comparingInt((String k) -> floors.get(k).runs).reversed());
             sorted     = l;
-            label      = l.isEmpty() ? "--" : String.join(" ", l);
+            label      = l.isEmpty() ? "-" : String.join(" ", l);
             sortedRuns = runs;
         }
         return sorted;

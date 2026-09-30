@@ -2,6 +2,7 @@ package com.system22.feature.general;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.Garden;
 import com.system22.util.GuiUtil;
@@ -23,17 +24,17 @@ public class MouseLock {
     private static boolean locked = false;
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "mouse_lock"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "mouse_lock"), ErrorReport.hud("E766", "Mouse Lock HUD", (g, delta) -> {
             if (!locked || !DataStore.settings.mouseLockIndicator) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
             renderForEdit(g, mc);
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
+        }));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E732", "Mouse Lock", client -> tick()));
     }
 
     public static void registerCommand(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(ClientCommands.literal("mouselock").executes(ctx -> { toggle(); return 1; }));
+        ErrorReport.command("E428", "Mouse Lock Command", dispatcher.register(ClientCommands.literal("mouselock").executes(ctx -> { toggle(); return 1; })));
     }
 
     public static boolean isLocked() {

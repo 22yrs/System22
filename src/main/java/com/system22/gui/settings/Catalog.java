@@ -1,0 +1,872 @@
+package com.system22.gui.settings;
+
+import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
+import com.system22.data.Settings;
+import com.system22.feature.dev.streamchat.StreamChat;
+import com.system22.feature.dev.streamchat.StreamChatConfig;
+import com.system22.feature.dungeon.ClassMessage;
+import com.system22.feature.dungeon.PositionalAlerts;
+import com.system22.feature.dungeon.splits.DungeonSplits;
+import com.system22.feature.dungeon.map.MapImageLoader;
+import com.system22.feature.dungeon.map.ScoreMessages;
+import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
+import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
+import com.system22.feature.general.PestTimer;
+import com.system22.feature.general.PetSwapTitle;
+import com.system22.feature.general.Timer;
+import com.system22.feature.general.actionbar.ActionbarParser;
+import com.system22.feature.general.tablist.CompactTabList;
+import com.system22.feature.misc.CosmeticNameRegistry;
+import com.system22.feature.misc.LavaAsWater;
+import com.system22.gui.HudEditScreen;
+import com.system22.gui.dungeon.TrackerScreen;
+import com.system22.gui.settings.Model.Button;
+import com.system22.gui.settings.Model.Category;
+import com.system22.gui.settings.Model.Choice;
+import com.system22.gui.settings.Model.Color;
+import com.system22.gui.settings.Model.Custom;
+import com.system22.gui.settings.Model.Dual;
+import com.system22.gui.settings.Model.Feature;
+import com.system22.gui.settings.Model.Group;
+import com.system22.gui.settings.Model.Info;
+import com.system22.gui.settings.Model.Key;
+import com.system22.gui.settings.Model.Num;
+import com.system22.gui.settings.Model.Opt;
+import com.system22.gui.settings.Model.Section;
+import com.system22.gui.settings.Model.Text;
+import com.system22.gui.settings.Model.Toggle;
+import com.system22.util.DevMode;
+import com.system22.util.SoundUtil;
+import com.system22.util.TimeParseUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.Util;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.ObjDoubleConsumer;
+import java.util.function.ObjIntConsumer;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
+
+public final class Catalog {
+
+    public interface Nav {
+        Screen self();
+        void openPage(String id);
+    }
+
+    public static boolean splitsResetArmed;
+
+    private Catalog() {}
+
+    public static List<Category> build(Nav nav) {
+        List<Category> out = new ArrayList<>();
+        out.add(new Category("General", "general", 0, general(nav)));
+        out.add(new Category("Dungeon", "dungeon", 1, dungeon(nav)));
+        out.add(new Category("F7/M7", "boss", 2, f7m7(nav)));
+        out.add(new Category("Party", "party", 5, party()));
+        out.add(new Category("Chat", "chat", 6, chat()));
+        out.add(new Category("Miscellaneous", "misc", 3, misc(nav)));
+        if (DevMode.isActive()) out.add(new Category("Developer", "dev", 4, dev().stream().filter(g -> !g.features().isEmpty()).toList()));
+        for (Category c : out) for (Feature f : c.features()) f.icon = ICONS.get(f.name);
+        return out;
+    }
+
+    private static final java.util.Map<String, String> ICONS = java.util.Map.ofEntries(
+        java.util.Map.entry("Clock Display", "clock"), java.util.Map.entry("Action Bar Customizer", "hud"),
+        java.util.Map.entry("Timer", "stopwatch"), java.util.Map.entry("Pet Swap Title", "title"),
+        java.util.Map.entry("Hide XP Bar", "eyeSlash"), java.util.Map.entry("Hide Absorption Hearts", "eyeSlash"),
+        java.util.Map.entry("Hide Mounting Health Bar", "eyeSlash"), java.util.Map.entry("Compact Tab List", "list"),
+        java.util.Map.entry("Easier Warps", "prompt"), java.util.Map.entry("Easier Calls", "prompt"),
+        java.util.Map.entry("Old Master Star", "star"), java.util.Map.entry("Old Gemstones", "gem"),
+        java.util.Map.entry("Dungeon Map", "map"), java.util.Map.entry("Map Info", "bars"),
+        java.util.Map.entry("Box Wither and Blood Doors", "door"), java.util.Map.entry("Normal Door Outline", "door"),
+        java.util.Map.entry("Mimic Highlight", "eye"), java.util.Map.entry("Secret Display", "key"),
+        java.util.Map.entry("Room Secrets Timer", "stopwatch"), java.util.Map.entry("Puzzle Overlay", "grid"),
+        java.util.Map.entry("Puzzle Solver", "grid"), java.util.Map.entry("Dungeon Splits", "stopwatch"),
+        java.util.Map.entry("270/300 Score", "flag"), java.util.Map.entry("Core Entry Times", "clock"),
+        java.util.Map.entry("Custom Death Message", "bubble"), java.util.Map.entry("Dungeon Tracker", "list"),
+        java.util.Map.entry("Track Runs", "list"), java.util.Map.entry("Track Croesus Loot", "coins"),
+        java.util.Map.entry("Potion Tracker", "flask"), java.util.Map.entry("Auto Kick", "personMinus"),
+        java.util.Map.entry("Join Sound", "bell"), java.util.Map.entry("Join Message", "bubble"),
+        java.util.Map.entry("Explosive Shot Tracker", "target"), java.util.Map.entry("Storm Death Time", "clock"),
+        java.util.Map.entry("Terminal Tracker", "bars"), java.util.Map.entry("Positional Alerts", "bell"),
+        java.util.Map.entry("Simon Says Practice", "play"), java.util.Map.entry("Simon Says Progress", "bars"),
+        java.util.Map.entry("Simon Says Chat Announce", "bubble"), java.util.Map.entry("Simon Says Reset Message", "bubble"),
+        java.util.Map.entry("3x3 Blocks", "grid"), java.util.Map.entry("Chat Commands", "prompt"),
+        java.util.Map.entry("Chat Peek", "eye"), java.util.Map.entry("Chat Stacking", "bubble"),
+        java.util.Map.entry("Hide Boss Dialogue", "eyeSlash"), java.util.Map.entry("Chat Filters", "funnel"),
+        java.util.Map.entry("Pest Timer", "stopwatch"), java.util.Map.entry("Mouse Lock", "lock"),
+        java.util.Map.entry("Gyro Wand Overlay", "target"), java.util.Map.entry("Tactical Insertion Timer", "stopwatch"),
+        java.util.Map.entry("Spotify Player", "note"), java.util.Map.entry("Lava as Water", "drop"),
+        java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
+        java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
+        java.util.Map.entry("Stream Chat", "bubble"));
+
+    private static Toggle tog(String l, Function<Settings, Boolean> g, BiConsumer<Settings, Boolean> s) { return new Toggle(l, g, s); }
+
+    private static Choice choice(String l, List<String> o, ToIntFunction<Settings> g, ObjIntConsumer<Settings> s) {
+        List<String> t = o.stream().map(Model::title).toList();
+        return new Choice(l, () -> t, g, s);
+    }
+
+    private static Num num(String l, double min, double max, double step, ToDoubleFunction<Settings> g,
+                           ObjDoubleConsumer<Settings> s, int dec, String unit) {
+        return new Num(l, min, max, step, g, s, v -> String.format(Locale.US, "%." + dec + "f", v) + unit);
+    }
+
+    private static Num vol(ToDoubleFunction<Settings> g, ObjDoubleConsumer<Settings> s) {
+        return new Num("Volume", 0, 1, 0.1, g, s, v -> Math.round(v * 100) + "%");
+    }
+
+    private static Num pitch(ToDoubleFunction<Settings> g, ObjDoubleConsumer<Settings> s) {
+        return num("Pitch", 0.5, 2, 0.1, g, s, 1, "");
+    }
+
+    private static Color col(String l, ToIntFunction<Settings> g, ObjIntConsumer<Settings> s, boolean alpha) { return new Color(l, g, s, alpha); }
+
+    private static Color nameCol(String n) {
+        return col(n, s -> s.splitsNameColors.getOrDefault(n, DungeonSplits.defaultNameColor(n)), (s, v) -> s.splitsNameColors.put(n, v), false);
+    }
+
+    private static Opt[] splitColors() {
+        return Stream.concat(Stream.of("Blood Open", "Blood Clear", "Portal", "Boss Entry", "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
+                "Terracottas", "Giants", "Sadan", "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons").map(Catalog::nameCol),
+            Stream.of(
+                col("Personal best", s -> s.splitsPbColor, (s, v) -> s.splitsPbColor = v, false),
+                nameCol("Run Time"),
+                nameCol("Estimated Run Time")))
+            .toArray(Opt[]::new);
+    }
+
+    private static Opt[] terminalColors() {
+        return Stream.concat(
+                Stream.of("Terminal Time", "Estimated Terminal Time").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits)),
+                Stream.of("S1", "S2", "S3", "S4").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits || s.splitsShowTermSections)))
+            .toArray(Opt[]::new);
+    }
+
+    private static Text text(String l, Function<Settings, String> g, BiConsumer<Settings, String> s, int max) { return new Text(l, g, s, max); }
+
+    private static Text sound(Function<Settings, String> g, BiConsumer<Settings, String> s) {
+        return new Text("Sound", g, s, 128).sound().valid(Catalog::isSoundId);
+    }
+
+    private static List<String> customSounds = List.of();
+    private static long customSoundsAt;
+
+    public static boolean isSoundId(String v) {
+        if (v == null || v.isBlank()) return false;
+        long now = System.currentTimeMillis();
+        if (now - customSoundsAt > 5000) { customSounds = SoundUtil.customSoundFiles(); customSoundsAt = now; }
+        if (customSounds.contains(v)) return true;
+        net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(v);
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(id);
+    }
+
+    private static Button btn(String l, String t, Runnable r) { return new Button(l, () -> t, r); }
+
+    private static Info info(String t) { return new Info(() -> t, s -> false); }
+
+    private static Section sec(String title, Opt... opts) { return new Section(title, List.of(opts)); }
+
+    private static Feature feat(String name, String desc, Toggle master, Section... sections) {
+        Feature f = new Feature(name, desc);
+        f.master = master;
+        f.sections.addAll(Arrays.asList(sections));
+        return f;
+    }
+
+    private static Toggle m(Function<Settings, Boolean> g, BiConsumer<Settings, Boolean> s) { return tog("", g, s); }
+
+    private static Button move(Nav nav) {
+        return btn("Position on screen", "Move", () -> Minecraft.getInstance().setScreen(new HudEditScreen(nav.self())));
+    }
+
+    private static Button test(String l, Runnable r) { return btn(l, "Play", r); }
+
+    private static List<Group> general(Nav nav) {
+        List<Opt> ab = new ArrayList<>();
+        for (ActionbarParser.Stat st : ActionbarParser.STATS) {
+            if (st.id.equals("secrets")) continue;
+            ab.add(new Dual(st.label, "Hide", "Custom HUD",
+                    s -> st.isHide(), (s, v) -> st.setHide(v),
+                    s -> st.isCustom(), (s, v) -> st.setCustom(v)).noReset());
+        }
+        ab.add(move(nav));
+
+        return List.of(
+            new Group("HUD", List.of(
+                feat("Clock display", "Shows the real time on your HUD",
+                    m(s -> s.clockDisplay, (s, v) -> s.clockDisplay = v),
+                    sec(null,
+                        tog("24 hour clock", s -> s.clock24Hour, (s, v) -> s.clock24Hour = v),
+                        col("Color", s -> s.clockColor, (s, v) -> s.clockColor = v, false),
+                        move(nav))),
+                feat("Action bar customizer", "Hides action bar stats or moves them to their own HUD",
+                    m(s -> s.actionbarParser, (s, v) -> s.actionbarParser = v),
+                    new Section("Stats", ab)),
+                feat("Timer", "A HUD timer with a popup when it ends | Start it with /timer",
+                    m(s -> s.timerDisplay, (s, v) -> s.timerDisplay = v),
+                    sec(null,
+                        col("HUD color", s -> s.timerColor, (s, v) -> s.timerColor = v, false),
+                        move(nav)),
+                    sec("Popup",
+                        text("Popup text", s -> s.timerPopupText, (s, v) -> s.timerPopupText = v, 64),
+                        num("Popup display time", 0.5, 10, 0.5, s -> s.timerPopupTime, (s, v) -> s.timerPopupTime = (float) v, 1, "s"),
+                        col("Popup color", s -> s.timerPopupColor, (s, v) -> s.timerPopupColor = v, false)),
+                    sec("Sound",
+                        tog("Play sound", s -> s.timerPopupSound, (s, v) -> s.timerPopupSound = v),
+                        sound(s -> s.timerPopupSoundId, (s, v) -> s.timerPopupSoundId = v).when(s -> s.timerPopupSound),
+                        vol(s -> s.timerPopupVolume, (s, v) -> s.timerPopupVolume = (float) v).when(s -> s.timerPopupSound),
+                        pitch(s -> s.timerPopupPitch, (s, v) -> s.timerPopupPitch = (float) v).when(s -> s.timerPopupSound),
+                        test("Test sound", Timer::playConfiguredSound).when(s -> s.timerPopupSound))),
+                feat("Pet swap title", "Title with the pet name when you swap pets",
+                    m(s -> s.petSwapTitle, (s, v) -> s.petSwapTitle = v),
+                    sec(null,
+                        num("Display time", 0.1, 2, 0.1, s -> s.petSwapTitleTime, (s, v) -> s.petSwapTitleTime = (float) v, 1, "s"),
+                        tog("Use rarity color", s -> s.petSwapTitleUseRarity, (s, v) -> s.petSwapTitleUseRarity = v),
+                        col("Title color", s -> s.petSwapTitleColor, (s, v) -> s.petSwapTitleColor = v, false).when(s -> !s.petSwapTitleUseRarity),
+                        move(nav)),
+                    sec("Sound",
+                        tog("Play sound", s -> s.petSwapTitleSound, (s, v) -> s.petSwapTitleSound = v),
+                        sound(s -> s.petSwapTitleSoundId, (s, v) -> s.petSwapTitleSoundId = v).when(s -> s.petSwapTitleSound),
+                        vol(s -> s.petSwapTitleVolume, (s, v) -> s.petSwapTitleVolume = (float) v).when(s -> s.petSwapTitleSound),
+                        pitch(s -> s.petSwapTitlePitch, (s, v) -> s.petSwapTitlePitch = (float) v).when(s -> s.petSwapTitleSound),
+                        test("Test sound", PetSwapTitle::playConfiguredSound).when(s -> s.petSwapTitleSound))))),
+            new Group("Hide HUD elements", List.of(
+                feat("Hide XP bar", "Removes the experience bar above the hotbar",
+                    m(s -> s.hideXpBar, (s, v) -> s.hideXpBar = v)),
+                feat("Hide absorption hearts", "Hides the golden hearts from absorption",
+                    m(s -> s.hideAbsorption, (s, v) -> s.hideAbsorption = v)),
+                feat("Hide mounting health bar", "Hides the health bar of whatever you are riding",
+                    m(s -> s.hideMountHealth, (s, v) -> s.hideMountHealth = v)))),
+            new Group("Tab list and commands", List.of(
+                feat("Compact tab list", "Smaller tab list without the empty lines",
+                    m(s -> s.compactTabList, (s, v) -> { s.compactTabList = v; CompactTabList.reset(); }),
+                    sec(null, tog("Show player heads", s -> s.compactTabPlayerHeads, (s, v) -> { s.compactTabPlayerHeads = v; CompactTabList.reset(); }))),
+                feat("Easier warps", "Short commands for warps",
+                    m(s -> s.easierWarps, (s, v) -> s.easierWarps = v)),
+                feat("Easier calls", "Short /call commands for abiphone contacts",
+                    m(s -> s.easierCalls, (s, v) -> s.easierCalls = v)))),
+            new Group("Item tooltips", List.of(
+                feat("Old master star", "Master stars show the old way in item names",
+                    m(s -> s.oldMasterStar, (s, v) -> s.oldMasterStar = v)),
+                feat("Old gemstones", "Gemstone slots show the old way in tooltips",
+                    m(s -> s.oldGemstones, (s, v) -> s.oldGemstones = v))))
+        );
+    }
+
+    private static List<String> mapImages() {
+        List<String> n = MapImageLoader.getImageNames();
+        return n == null || n.isEmpty() ? List.of("No image") : n;
+    }
+
+    private static List<Group> dungeon(Nav nav) {
+        return List.of(
+            new Group("Map", List.of(
+                feat("Dungeon map", "Live map with rooms, doors and players",
+                    m(s -> s.mapEnabled, (s, v) -> s.mapEnabled = v),
+                    sec(null,
+                        tog("Legit mode", s -> s.mapLegitMode, (s, v) -> s.mapLegitMode = v).when(s -> s.legitSaved == null),
+                        tog("Legit insight", s -> s.mapInsightLegit, (s, v) -> s.mapInsightLegit = v).when(s -> s.legitSaved == null),
+                        col("Background color", s -> s.mapBackgroundColor, (s, v) -> s.mapBackgroundColor = v, true),
+                        num("Background size", 0, 100, 1, s -> s.mapBackgroundSize, (s, v) -> s.mapBackgroundSize = (float) v, 0, "px"),
+                        col("Border color", s -> s.mapBorderColor, (s, v) -> s.mapBorderColor = v, true),
+                        num("Border thickness", 0, 10, 1, s -> s.mapBorderWidth, (s, v) -> s.mapBorderWidth = (int) Math.round(v), 0, "px"),
+                        move(nav)),
+                    sec("Background image",
+                        new Choice("Image", () -> mapImages().stream().map(n -> n.equals("No image") ? "No Image" : n).toList(),
+                            s -> Math.max(0, mapImages().indexOf(s.mapImageSelection)),
+                            (s, i) -> { List<String> n = mapImages(); s.mapImageSelection = n.get(Math.max(0, Math.min(n.size() - 1, i))); }),
+                        new Custom("mapImage")
+                            .when(s -> s.mapImageSelection != null && !s.mapImageSelection.isEmpty() && !s.mapImageSelection.equals("No image")),
+                        num("Image opacity", 0, 255, 5, s -> s.mapImageAlpha, (s, v) -> s.mapImageAlpha = (int) Math.round(v), 0, "")
+                            .when(s -> s.mapImageSelection != null && !s.mapImageSelection.isEmpty() && !s.mapImageSelection.equals("No image")),
+                        btn("Images folder", "Open", () -> { MapImageLoader.rescan(); Util.getPlatform().openPath(MapImageLoader.getImagesPath()); })),
+                    sec("Text",
+                        num("Text scale", 0, 1.5, 0.05, s -> s.mapTextScaling, (s, v) -> s.mapTextScaling = (float) v, 2, "x"),
+                        tog("Center text", s -> s.mapTextCenter, (s, v) -> s.mapTextCenter = v),
+                        tog("Question marks on unopened rooms", s -> s.mapUglyQuestionMarks, (s, v) -> s.mapUglyQuestionMarks = v)),
+                    sec("Player heads",
+                        col("Outline color", s -> s.mapPlayerHeadBackground, (s, v) -> s.mapPlayerHeadBackground = v, true).when(s -> !s.mapPlayerUglyPointer),
+                        col("Own outline color", s -> s.mapPlayerHeadOwnBackground, (s, v) -> s.mapPlayerHeadOwnBackground = v, true).when(s -> !s.mapPlayerUglyPointer),
+                        num("Outline size", 0, 5, 1, s -> s.mapPlayerHeadBackgroundSize, (s, v) -> s.mapPlayerHeadBackgroundSize = (int) Math.round(v), 0, "px").when(s -> !s.mapPlayerUglyPointer),
+                        tog("Draw own head last", s -> s.mapPlayerHeadDrawOwnLast, (s, v) -> s.mapPlayerHeadDrawOwnLast = v),
+                        tog("Arrow player pointer", s -> s.mapPlayerUglyPointer, (s, v) -> s.mapPlayerUglyPointer = v),
+                        num("Player name scale", 0, 1.5, 0.05, s -> s.mapPlayerNamesScaling, (s, v) -> s.mapPlayerNamesScaling = (float) v, 2, "x"),
+                        col("Player name color", s -> s.mapPlayerNameColor, (s, v) -> s.mapPlayerNameColor = v, true)),
+                    sec("Rooms",
+                        tog("Render prince crown", s -> s.mapRoomAdditionsPrince, (s, v) -> s.mapRoomAdditionsPrince = v),
+                        tog("Render mimic room color", s -> s.mapRoomAdditionsMimic, (s, v) -> s.mapRoomAdditionsMimic = v).when(s -> s.legitSaved == null),
+                        tog("Mimic room on insight", s -> s.mapMimicOnInsight, (s, v) -> s.mapMimicOnInsight = v).when(s -> s.legitSaved == null && s.mapLegitMode && s.mapInsightLegit),
+                        num("Darken multiplier", 0, 1, 0.05, s -> s.mapDarkenMultiplier, (s, v) -> s.mapDarkenMultiplier = (float) v, 2, "")),
+                    sec("Room colors",
+                        col("Unopened room", s -> s.mapUnopenedRoomColor, (s, v) -> s.mapUnopenedRoomColor = v, true),
+                        col("Normal room", s -> s.mapNormalRoomColor, (s, v) -> s.mapNormalRoomColor = v, true),
+                        col("Puzzle room", s -> s.mapPuzzleRoomColor, (s, v) -> s.mapPuzzleRoomColor = v, true),
+                        col("Trap room", s -> s.mapTrapRoomColor, (s, v) -> s.mapTrapRoomColor = v, true),
+                        col("Blood room", s -> s.mapBloodRoomColor, (s, v) -> s.mapBloodRoomColor = v, true),
+                        col("Champion room", s -> s.mapChampionRoomColor, (s, v) -> s.mapChampionRoomColor = v, true),
+                        col("Fairy room", s -> s.mapFairyRoomColor, (s, v) -> s.mapFairyRoomColor = v, true),
+                        col("Entrance room", s -> s.mapEntranceRoomColor, (s, v) -> s.mapEntranceRoomColor = v, true),
+                        col("Rare room", s -> s.mapRareRoomColor, (s, v) -> s.mapRareRoomColor = v, true),
+                        col("Mimic room", s -> s.mapMimicRoomColor, (s, v) -> s.mapMimicRoomColor = v, true)),
+                    sec("Map doors",
+                        num("Door thickness", 0, 10, 1, s -> s.mapDoorThickness, (s, v) -> s.mapDoorThickness = (float) v, 0, "px"),
+                        tog("Single color door", s -> s.mapDoorGay, (s, v) -> s.mapDoorGay = v),
+                        col("Door color", s -> s.mapNormalDoorColor, (s, v) -> s.mapNormalDoorColor = v, true).when(s -> s.mapDoorGay),
+                        col("Unopened door", s -> s.mapUnopenedDoorColor, (s, v) -> s.mapUnopenedDoorColor = v, true),
+                        col("Normal door", s -> s.mapNormalDoorColor, (s, v) -> s.mapNormalDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Wither door", s -> s.mapWitherDoorColor, (s, v) -> s.mapWitherDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Blood door", s -> s.mapBloodDoorColor, (s, v) -> s.mapBloodDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Puzzle door", s -> s.mapPuzzleDoorColor, (s, v) -> s.mapPuzzleDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Champion door", s -> s.mapChampionDoorColor, (s, v) -> s.mapChampionDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Trap door", s -> s.mapTrapDoorColor, (s, v) -> s.mapTrapDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Entrance door", s -> s.mapEntranceDoorColor, (s, v) -> s.mapEntranceDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Fairy door", s -> s.mapFairyDoorColor, (s, v) -> s.mapFairyDoorColor = v, true).when(s -> !s.mapDoorGay),
+                        col("Rare door", s -> s.mapRareDoorColor, (s, v) -> s.mapRareDoorColor = v, true).when(s -> !s.mapDoorGay))),
+                feat("Map info", "Score, secrets, deaths and crypts",
+                    m(s -> Boolean.TRUE.equals(s.mapInfoEnabled), (s, v) -> s.mapInfoEnabled = v),
+                    sec(null,
+                        choice("Style", List.of("Words", "No words"), s -> s.mapInfoNoWords ? 1 : 0,
+                            (s, i) -> { s.mapInfoNoWords = i == 1; s.mapInfoWords = i == 0; }),
+                        tog("Tie to map", s -> s.mapInfoMapTied, (s, v) -> s.mapInfoMapTied = v),
+                        tog("Hide in boss", s -> s.mapScoreStandaloneHideInBoss, (s, v) -> s.mapScoreStandaloneHideInBoss = v).when(s -> !s.mapInfoMapTied),
+                        move(nav).when(s -> !s.mapInfoMapTied)),
+                    sec("Score",
+                        choice("Paul bonus", List.of("Auto", "Always", "Never"), s -> s.mapScorePaul, (s, i) -> s.mapScorePaul = i),
+                        tog("Max bonus for missing or needed", s -> s.mapScoreMaxBonusMissing, (s, v) -> s.mapScoreMaxBonusMissing = v),
+                        tog("Show needed instead of missing", s -> s.mapScoreNeededInsteadOfMissing, (s, v) -> s.mapScoreNeededInsteadOfMissing = v)),
+                    sec("Show",
+                        tog("Secrets", s -> s.mapInfoShowSecrets, (s, v) -> s.mapInfoShowSecrets = v),
+                        tog("Score", s -> s.mapInfoShowScore, (s, v) -> s.mapInfoShowScore = v),
+                        tog("Deaths", s -> s.mapInfoShowDeaths, (s, v) -> s.mapInfoShowDeaths = v),
+                        tog("Mimic", s -> s.mapInfoShowMimic, (s, v) -> s.mapInfoShowMimic = v),
+                        tog("Prince", s -> s.mapInfoShowPrince, (s, v) -> s.mapInfoShowPrince = v),
+                        tog("Bat", s -> s.mapInfoShowBat, (s, v) -> s.mapInfoShowBat = v),
+                        tog("Crypts", s -> s.mapInfoShowCrypts, (s, v) -> s.mapInfoShowCrypts = v))),
+                feat("Box wither and blood doors", "Boxes the locked wither and blood doors and marks the fairy room door",
+                    m(s -> s.doorEsp, (s, v) -> s.doorEsp = v),
+                    sec(null,
+                        choice("Mode", List.of("Full ESP", "Highlight and fairy ESP", "Legit"),
+                            s -> Math.max(0, Math.min(2, s.mapDoorEsp - 1)), (s, i) -> s.mapDoorEsp = i + 1).when(s -> s.legitSaved == null),
+                        num("Line width", 1, 10, 0.5, s -> s.mapDoorEspWidth, (s, v) -> s.mapDoorEspWidth = (float) v, 1, "px")),
+                    sec("Colors",
+                        col("Locked outline", s -> s.mapDoorEspColor, (s, v) -> s.mapDoorEspColor = v, true),
+                        col("Locked fill", s -> s.mapDoorEspColorFilled, (s, v) -> s.mapDoorEspColorFilled = v, true),
+                        col("Openable outline", s -> s.mapDoorOpenableColor, (s, v) -> s.mapDoorOpenableColor = v, true),
+                        col("Openable fill", s -> s.mapDoorOpenableColorFilled, (s, v) -> s.mapDoorOpenableColorFilled = v, true),
+                        col("Fairy room outline", s -> s.mapDoorFairyColor, (s, v) -> s.mapDoorFairyColor = v, true).when(s -> s.mapDoorEsp == 2),
+                        col("Fairy room fill", s -> s.mapDoorFairyColorFilled, (s, v) -> s.mapDoorFairyColorFilled = v, true).when(s -> s.mapDoorEsp == 2))),
+                feat("Normal door outline", "Outlines the normal doors in a dungeon",
+                    m(s -> s.mapDoorEspNormal, (s, v) -> s.mapDoorEspNormal = v),
+                    sec(null,
+                        num("Line width", 1, 10, 0.5, s -> s.mapDoorEspNormalWidth, (s, v) -> s.mapDoorEspNormalWidth = (float) v, 1, "px"),
+                        col("Outline", s -> s.mapDoorEspNormalColor, (s, v) -> s.mapDoorEspNormalColor = v, true),
+                        col("Fill", s -> s.mapDoorEspNormalColorFilled, (s, v) -> s.mapDoorEspNormalColorFilled = v, true))),
+                feat("Mimic highlight", "Marks the mimic chest and the mimic once it spawns",
+                    m(s -> s.mimicEsp, (s, v) -> s.mimicEsp = v),
+                    sec(null,
+                        choice("Mode", List.of("Highlight", "Through walls"), s -> s.mimicEspThroughWalls ? 1 : 0, (s, i) -> s.mimicEspThroughWalls = i == 1).when(s -> s.legitSaved == null),
+                        tog("Highlight mimic mob", s -> s.mimicEspMob, (s, v) -> s.mimicEspMob = v),
+                        tog("Outline", s -> s.mimicEspOutline, (s, v) -> s.mimicEspOutline = v),
+                        col("Outline color", s -> s.mimicEspOutlineColor, (s, v) -> s.mimicEspOutlineColor = v, true).when(s -> s.mimicEspOutline),
+                        tog("Fill", s -> s.mimicEspFill, (s, v) -> s.mimicEspFill = v),
+                        col("Fill color", s -> s.mimicEspFillColor, (s, v) -> s.mimicEspFillColor = v, true).when(s -> s.mimicEspFill),
+                        tog("Line", s -> s.mimicEspLine, (s, v) -> s.mimicEspLine = v).when(s -> s.mimicEspThroughWalls),
+                        col("Line color", s -> s.mimicEspLineColor, (s, v) -> s.mimicEspLineColor = v, true).when(s -> s.mimicEspThroughWalls && (s.mimicEspLine || s.mimicEspMob && s.mimicEspMobLine)),
+                        tog("Mob line", s -> s.mimicEspMobLine, (s, v) -> s.mimicEspMobLine = v).when(s -> s.mimicEspThroughWalls && s.mimicEspMob))))),
+            new Group("Rooms and puzzles", List.of(
+                feat("Secret display", "Found and total secrets for the room you are in",
+                    m(s -> s.secretDisplay, (s, v) -> s.secretDisplay = v),
+                    sec(null,
+                        text("Display text", s -> s.secretDisplayText, (s, v) -> s.secretDisplayText = v, 128).hint("<color><found>&f/&a<total>"),
+                        info("Tokens <found> <total> <color> | & for colors | blank uses the default"),
+                        col("Under 50%", s -> s.secretColorLow, (s, v) -> s.secretColorLow = v, false),
+                        col("50% to 99%", s -> s.secretColorMid, (s, v) -> s.secretColorMid = v, false),
+                        col("Complete", s -> s.secretColorFull, (s, v) -> s.secretColorFull = v, false),
+                        tog("Hide from action bar", s -> s.abHideSecrets, (s, v) -> s.abHideSecrets = v),
+                        move(nav))),
+                feat("Room secrets timer", "Times each room from entry to the last secret and shows the time in chat",
+                    m(s -> s.roomSecretsTimer, (s, v) -> s.roomSecretsTimer = v),
+                    sec(null,
+                        choice("Chat message", List.of("Every room", "Personal bests only"),
+                            s -> s.roomSecretsAnnouncePbOnly ? 1 : 0, (s, i) -> s.roomSecretsAnnouncePbOnly = i == 1),
+                        btn("Room personal bests", "View", () -> nav.openPage("roompbs")))),
+                feat("Puzzle overlay", "Lists the puzzles and whether they are done",
+                    m(s -> s.puzzleOverlay, (s, v) -> s.puzzleOverlay = v),
+                    sec(null,
+                        choice("Show", List.of("Always", "Before start", "After start"),
+                            s -> s.puzzleOverlayBeforeMort ? 1 : s.puzzleOverlayAfterMort ? 2 : 0,
+                            (s, i) -> { s.puzzleOverlayBeforeMort = i == 1; s.puzzleOverlayAfterMort = i == 2; }),
+                        tog("Tie to map", s -> s.puzzleMapTied, (s, v) -> s.puzzleMapTied = v),
+                        choice("Dock position", PuzzleOverlay.ANCHORS, s -> s.puzzleMapAnchor, (s, i) -> s.puzzleMapAnchor = i).when(s -> s.puzzleMapTied),
+                        tog("Unload on boss enter", s -> s.puzzleUnloadOnBoss, (s, v) -> s.puzzleUnloadOnBoss = v),
+                        tog("Hold insight for boss puzzles", s -> s.puzzleOverlayBossHold, (s, v) -> s.puzzleOverlayBossHold = v).when(s -> s.puzzleUnloadOnBoss),
+                        move(nav).when(s -> !s.puzzleMapTied))),
+                feat("Puzzle solver", "Solves blaze and tic tac toe as you reach them",
+                    m(s -> s.puzzleSolver, (s, v) -> s.puzzleSolver = v),
+                    sec("Blaze",
+                        tog("Blaze solver", s -> s.blazeEnabled, (s, v) -> s.blazeEnabled = v),
+                        tog("Send complete to party", s -> s.blazeSendComplete, (s, v) -> s.blazeSendComplete = v).when(s -> s.blazeEnabled),
+                        text("Complete message", s -> s.blazeCompleteMessage, (s, v) -> s.blazeCompleteMessage = v, 120).when(s -> s.blazeEnabled && s.blazeSendComplete),
+                        tog("Hide blazes", s -> s.blazeNoRender, (s, v) -> s.blazeNoRender = v).when(s -> s.blazeEnabled),
+                        num("Big box count", 1, 3, 1, s -> s.blazeFirstWidthCount, (s, v) -> s.blazeFirstWidthCount = (int) Math.round(v), 0, "").when(s -> s.blazeEnabled),
+                        num("Big box size", 0.1, 0.9, 0.2, s -> s.blazeFirstWidth, (s, v) -> s.blazeFirstWidth = (float) v, 1, " blocks").when(s -> s.blazeEnabled),
+                        num("Other box size", 0.1, 0.9, 0.2, s -> s.blazeOtherWidth, (s, v) -> s.blazeOtherWidth = (float) v, 1, " blocks").when(s -> s.blazeEnabled),
+                        tog("Show connecting lines", s -> s.blazeShowLines, (s, v) -> s.blazeShowLines = v).when(s -> s.blazeEnabled),
+                        num("Line thickness", 1, 9, 2, s -> s.blazeLineWidth, (s, v) -> s.blazeLineWidth = (float) v, 0, "px").when(s -> s.blazeEnabled && s.blazeShowLines),
+                        col("First", s -> s.blazeFirstColor, (s, v) -> s.blazeFirstColor = v, false).when(s -> s.blazeEnabled),
+                        col("Second", s -> s.blazeSecondColor, (s, v) -> s.blazeSecondColor = v, false).when(s -> s.blazeEnabled),
+                        col("Third", s -> s.blazeThirdColor, (s, v) -> s.blazeThirdColor = v, false).when(s -> s.blazeEnabled),
+                        col("Other", s -> s.blazeOtherColor, (s, v) -> s.blazeOtherColor = v, false).when(s -> s.blazeEnabled)),
+                    sec("Tic tac toe",
+                        tog("Tic tac toe solver", s -> s.ticTacToeEnabled, (s, v) -> s.ticTacToeEnabled = v),
+                        tog("Send complete to party", s -> s.ticTacToeSendComplete, (s, v) -> s.ticTacToeSendComplete = v).when(s -> s.ticTacToeEnabled),
+                        text("Complete message", s -> s.ticTacToeCompleteMessage, (s, v) -> s.ticTacToeCompleteMessage = v, 120).when(s -> s.ticTacToeEnabled && s.ticTacToeSendComplete),
+                        col("Correct", s -> s.ticTacToeCorrectColor, (s, v) -> s.ticTacToeCorrectColor = v, true).when(s -> s.ticTacToeEnabled),
+                        col("Correct background", s -> s.ticTacToeCorrectBgColor, (s, v) -> s.ticTacToeCorrectBgColor = v, true).when(s -> s.ticTacToeEnabled),
+                        col("Gamble", s -> s.ticTacToeGambleColor, (s, v) -> s.ticTacToeGambleColor = v, true).when(s -> s.ticTacToeEnabled),
+                        col("Gamble background", s -> s.ticTacToeGambleBgColor, (s, v) -> s.ticTacToeGambleBgColor = v, true).when(s -> s.ticTacToeEnabled))))),
+            new Group("Runs", List.of(
+                feat("Dungeon splits", "Split timer for every phase of the run",
+                    m(s -> s.dungeonSplits, (s, v) -> s.dungeonSplits = v),
+                    sec(null,
+                        tog("Show run time", s -> s.splitsShowTotal, (s, v) -> s.splitsShowTotal = v),
+                        tog("Show estimated run time", s -> s.splitsShowEst, (s, v) -> s.splitsShowEst = v),
+                        tog("Only show active splits", s -> s.splitsOnlyActive, (s, v) -> s.splitsOnlyActive = v),
+                        tog("Show second column", s -> s.splitsShowSecond, (s, v) -> s.splitsShowSecond = v),
+                        choice("Second column", List.of("Tick time", "Difference"), s -> s.splitsTickType, (s, i) -> s.splitsTickType = i).when(s -> s.splitsShowSecond),
+                        tog("Show terminal sections", s -> s.splitsShowTermSections, (s, v) -> s.splitsShowTermSections = v),
+                        choice("Terminal mode", List.of("Progressive", "Full"), s -> s.splitsTerminalMode, (s, i) -> s.splitsTerminalMode = i).when(s -> s.splitsShowTermSections),
+                        move(nav)),
+                    sec("Chat",
+                        choice("Announce splits", List.of("Off", "Personal bests only", "Every split"),
+                            s -> s.splitsAnnounceChat ? 2 : s.splitsAnnouncePb ? 1 : 0,
+                            (s, i) -> { s.splitsAnnounceChat = i == 2; s.splitsAnnouncePb = i > 0; }),
+                        tog("Announce run time", s -> s.splitsAnnounceTotal, (s, v) -> s.splitsAnnounceTotal = v),
+                        tog("Announce all splits after run", s -> s.splitsAnnounceAllEnd, (s, v) -> s.splitsAnnounceAllEnd = v)),
+                    sec("Real time colors",
+                        col("Completed", s -> s.splitsRealCompleted, (s, v) -> s.splitsRealCompleted = v, false),
+                        col("Ongoing", s -> s.splitsRealOngoing, (s, v) -> s.splitsRealOngoing = v, false),
+                        col("Inactive", s -> s.splitsRealInactive, (s, v) -> s.splitsRealInactive = v, false).when(s -> !s.splitsOnlyActive)),
+                    sec("Second column colors",
+                        col("Completed", s -> s.splitsTickCompleted, (s, v) -> s.splitsTickCompleted = v, false).when(s -> s.splitsShowSecond),
+                        col("Ongoing", s -> s.splitsTickOngoing, (s, v) -> s.splitsTickOngoing = v, false).when(s -> s.splitsShowSecond),
+                        col("Inactive", s -> s.splitsTickInactive, (s, v) -> s.splitsTickInactive = v, false).when(s -> s.splitsShowSecond && !s.splitsOnlyActive)),
+                    sec("Terminal splits",
+                        tog("Terminal splits", s -> s.terminalSplits, (s, v) -> s.terminalSplits = v),
+                        tog("Show estimated terminal time", s -> s.terminalSplitsShowEst, (s, v) -> s.terminalSplitsShowEst = v).when(s -> s.terminalSplits),
+                        choice("Display window", List.of("From boss to end", "From boss to terminals", "Terminals only", "From terminals to end"),
+                            s -> s.terminalSplitsMode, (s, i) -> s.terminalSplitsMode = i).when(s -> s.terminalSplits),
+                        choice("Announce sections", List.of("Off", "Personal bests only", "Every section"),
+                            s -> s.terminalSplitsAnnounce ? 2 : s.terminalSplitsAnnouncePb ? 1 : 0,
+                            (s, i) -> { s.terminalSplitsAnnounce = i == 2; s.terminalSplitsAnnouncePb = i > 0; }).when(s -> s.terminalSplits)),
+                    sec("Split colors", splitColors()),
+                    sec("Terminal split colors", terminalColors()),
+                    sec("Reset",
+                        new Button("Reset all split data", () -> splitsResetArmed ? "Confirm Reset" : "Reset", () -> {
+                            if (!splitsResetArmed) { splitsResetArmed = true; return; }
+                            splitsResetArmed = false;
+                            ErrorReport.run("E431", "Reset Split Data", DataStore::clearAllSplitData);
+                        }),
+                        new Info(() -> splitsResetArmed
+                            ? "This permanently deletes every split personal best, average, sub-split and terminal section on every floor | Click Confirm Reset to continue"
+                            : "Clears every split personal best, average, sub-split and terminal section on every floor",
+                            s -> splitsResetArmed))),
+                feat("270/300 score", "Title and messages when the run reaches 270 and 300 score",
+                    m(s -> s.mapScoreMessages, (s, v) -> s.mapScoreMessages = v),
+                    sec(null,
+                        info("<time> is the run time from dungeon start, like 2m 34s"),
+                        info("The client message only shows to you and hovers your floor personal best"),
+                        move(nav)),
+                    sec("270 score",
+                        tog("Party message", s -> s.mapScore270MessageEnabled, (s, v) -> s.mapScore270MessageEnabled = v),
+                        text("Party text", s -> s.mapScore270Message, (s, v) -> s.mapScore270Message = v, 200).when(s -> s.mapScore270MessageEnabled),
+                        tog("Title", s -> s.mapScore270Title, (s, v) -> s.mapScore270Title = v),
+                        text("Title text", s -> s.mapScore270TitleText, (s, v) -> s.mapScore270TitleText = v, 200).when(s -> s.mapScore270Title),
+                        tog("Client message", s -> s.mapScore270ClientEnabled, (s, v) -> s.mapScore270ClientEnabled = v),
+                        text("Client text", s -> s.mapScore270ClientMessage, (s, v) -> s.mapScore270ClientMessage = v, 200).when(s -> s.mapScore270ClientEnabled)),
+                    sec("300 score",
+                        tog("Party message", s -> s.mapScore300MessageEnabled, (s, v) -> s.mapScore300MessageEnabled = v),
+                        text("Party text", s -> s.mapScore300Message, (s, v) -> s.mapScore300Message = v, 200).when(s -> s.mapScore300MessageEnabled),
+                        tog("Title", s -> s.mapScore300Title, (s, v) -> s.mapScore300Title = v),
+                        text("Title text", s -> s.mapScore300TitleText, (s, v) -> s.mapScore300TitleText = v, 200).when(s -> s.mapScore300Title),
+                        tog("Client message", s -> s.mapScore300ClientEnabled, (s, v) -> s.mapScore300ClientEnabled = v),
+                        text("Client text", s -> s.mapScore300ClientMessage, (s, v) -> s.mapScore300ClientMessage = v, 200).when(s -> s.mapScore300ClientEnabled)),
+                    sec("Title sound",
+                        tog("Play sound", s -> s.mapScoreTitleSound, (s, v) -> s.mapScoreTitleSound = v),
+                        sound(s -> s.mapScoreTitleSoundId, (s, v) -> s.mapScoreTitleSoundId = v).when(s -> s.mapScoreTitleSound),
+                        vol(s -> s.mapScoreTitleVolume, (s, v) -> s.mapScoreTitleVolume = (float) v).when(s -> s.mapScoreTitleSound),
+                        pitch(s -> s.mapScoreTitlePitch, (s, v) -> s.mapScoreTitlePitch = (float) v).when(s -> s.mapScoreTitleSound),
+                        test("Test sound", ScoreMessages::playConfiguredSound).when(s -> s.mapScoreTitleSound))),
+                feat("Core entry times", "Logs when each player enters the core",
+                    m(s -> s.coreTimes, (s, v) -> s.coreTimes = v)))),
+            new Group("Items and visuals", List.of(
+                feat("Gyro wand overlay", "Shows the gyro wand range and cooldown",
+                    m(s -> s.gyroWandOverlay, (s, v) -> s.gyroWandOverlay = v),
+                    sec(null,
+                        tog("Show cooldown", s -> s.gyroWandShowCd, (s, v) -> s.gyroWandShowCd = v),
+                        col("Range color", s -> s.gyroWandColor, (s, v) -> s.gyroWandColor = v, true).when(s -> !s.gyroWandShowCd),
+                        col("Ready color", s -> s.gyroWandColor, (s, v) -> s.gyroWandColor = v, true).when(s -> s.gyroWandShowCd),
+                        col("On cooldown color", s -> s.gyroWandCdColor, (s, v) -> s.gyroWandCdColor = v, true).when(s -> s.gyroWandShowCd),
+                        tog("Depth check", s -> s.gyroWandDepth, (s, v) -> s.gyroWandDepth = v),
+                        num("Line thickness", 0, 1, 0.1, s -> s.gyroWandLineThick, (s, v) -> s.gyroWandLineThick = (float) v, 1, " blocks"),
+                        num("Ring height", 0, 1, 0.1, s -> s.gyroWandRingHeight, (s, v) -> s.gyroWandRingHeight = (float) v, 1, " blocks")),
+                    sec("Area",
+                        choice("Highlight", List.of("Blocks", "Fill area", "Off"),
+                            s -> s.gyroWandBlock ? 0 : s.gyroWandFillArea ? 1 : 2,
+                            (s, i) -> { s.gyroWandBlock = i == 0; s.gyroWandFillArea = i == 1; }),
+                        tog("Block depth check", s -> s.gyroWandBlockDepth, (s, v) -> s.gyroWandBlockDepth = v).when(s -> s.gyroWandBlock),
+                        col("Block color", s -> s.gyroWandBlockColor, (s, v) -> s.gyroWandBlockColor = v, true).when(s -> s.gyroWandBlock))),
+                feat("Tactical insertion timer", "Countdown until the tactical insertion pulls you back",
+                    m(s -> s.tacticalInsertionTimer, (s, v) -> s.tacticalInsertionTimer = v),
+                    sec(null, move(nav))),
+                feat("Lava as water", "Lava looks like water | Client side",
+                    m(s -> s.lavaAsWater, (s, v) -> { s.lavaAsWater = v; LavaAsWater.onChange(); }),
+                    sec(null,
+                        col("Color", s -> s.lavaAsWaterColor, (s, v) -> { s.lavaAsWaterColor = v; LavaAsWater.onChange(); }, false))))),
+            new Group("Tracking", List.of(
+                action("Dungeon tracker", "Run history, loot and Party Finder tools", "Open",
+                    () -> Minecraft.getInstance().setScreen(new TrackerScreen(nav.self(), null, -1))),
+                feat("Track runs", "Saves every run to the tracker",
+                    m(s -> s.tracker, (s, v) -> s.tracker = v),
+                    sec(null, tog("Auto start session", s -> s.trackerAutoSession, (s, v) -> s.trackerAutoSession = v))),
+                feat("Track Croesus loot", "Counts the loot you claim from Croesus chests",
+                    m(s -> s.croesusTracker, (s, v) -> s.croesusTracker = v)),
+                feat("Potion tracker", "Counts Healing VIII Splash Potions you sell and the total profit",
+                    m(s -> s.potionTracker, (s, v) -> s.potionTracker = v))))
+        );
+    }
+
+    private static Feature action(String name, String desc, String label, Runnable r) {
+        Feature f = new Feature(name, desc);
+        f.actionLabel = label;
+        f.action = r;
+        return f;
+    }
+
+    private static List<Group> f7m7(Nav nav) {
+        List<Opt> spots = new ArrayList<>();
+        for (String name : PositionalAlerts.spotNames()) {
+            spots.add(tog(name, s -> !s.positionalAlertsOff.contains(name), (s, v) -> {
+                if (v) s.positionalAlertsOff.remove(name);
+                else if (!s.positionalAlertsOff.contains(name)) s.positionalAlertsOff.add(name);
+            }).noReset());
+        }
+
+        List<Opt> announce = new ArrayList<>();
+        String[] ids = { "1/5", "2/5", "3/5", "4/5", "5/5", "Break" };
+        for (int i = 0; i < ids.length; i++) {
+            final int k = i;
+            announce.add(tog(ids[i], s -> ssOn(s, k), (s, v) -> ssOn(s, k, v)));
+            announce.add(text(ids[i] + " message", s -> ssMsg(s, k), (s, v) -> ssMsg(s, k, v), 250).area().when(s -> ssOn(s, k)));
+        }
+
+        return List.of(
+            new Group("P1", List.of(
+                feat("Explosive shot tracker", "Counts explosive shot hits on each enemy",
+                    m(s -> s.explosiveShot, (s, v) -> s.explosiveShot = v),
+                    sec(null,
+                        tog("Show all enemies", s -> s.explosiveShotShowTotal, (s, v) -> s.explosiveShotShowTotal = v),
+                        tog("Chat message", s -> s.explosiveShotChat, (s, v) -> s.explosiveShotChat = v),
+                        col("Color", s -> s.explosiveShotColor, (s, v) -> s.explosiveShotColor = v, false),
+                        move(nav))))),
+            new Group("P2", List.of(
+                feat("Storm death time", "Chat line with the time Storm died",
+                    m(s -> s.stormDeathTime, (s, v) -> s.stormDeathTime = v),
+                    sec(null,
+                        tog("Timer on screen", s -> s.stormDeathTimeHud, (s, v) -> s.stormDeathTimeHud = v),
+                        col("Timer color", s -> s.stormDeathTimeColor, (s, v) -> s.stormDeathTimeColor = v, false).when(s -> s.stormDeathTimeHud),
+                        move(nav).when(s -> s.stormDeathTimeHud))))),
+            new Group("P3", List.of(
+                feat("Terminal tracker", "Counts terminals, levers and devices for each player",
+                    m(s -> s.terminalTracker, (s, v) -> s.terminalTracker = v),
+                    sec(null, move(nav))),
+                feat("Positional alerts", "Title when a teammate reaches a P3 spot",
+                    m(s -> s.positionalAlerts, (s, v) -> s.positionalAlerts = v),
+                    sec(null,
+                        tog("Show class instead of name", s -> s.positionalAlertsClass, (s, v) -> s.positionalAlertsClass = v),
+                        move(nav)),
+                    sec("Sound",
+                        sound(s -> s.positionalAlertsSoundId, (s, v) -> s.positionalAlertsSoundId = v),
+                        vol(s -> s.positionalAlertsVolume, (s, v) -> s.positionalAlertsVolume = (float) v),
+                        pitch(s -> s.positionalAlertsPitch, (s, v) -> s.positionalAlertsPitch = (float) v),
+                        num("Play count", 1, 10, 1, s -> s.positionalAlertsRepeats, (s, v) -> s.positionalAlertsRepeats = (int) Math.round(v), 0, "x"),
+                        num("Delay between plays", 0.1, 1.5, 0.1, s -> s.positionalAlertsRepeatDelay, (s, v) -> s.positionalAlertsRepeatDelay = (float) v, 1, "s"),
+                        test("Test sound", () -> PositionalAlerts.playSound(false)),
+                        tog("Play a different sound for Safe Spots", s -> s.positionalAlertsSafeSound, (s, v) -> s.positionalAlertsSafeSound = v)),
+                    sec("Safe Spot sound",
+                        sound(s -> s.positionalAlertsSafeSoundId, (s, v) -> s.positionalAlertsSafeSoundId = v).when(s -> s.positionalAlertsSafeSound),
+                        vol(s -> s.positionalAlertsSafeVolume, (s, v) -> s.positionalAlertsSafeVolume = (float) v).when(s -> s.positionalAlertsSafeSound),
+                        pitch(s -> s.positionalAlertsSafePitch, (s, v) -> s.positionalAlertsSafePitch = (float) v).when(s -> s.positionalAlertsSafeSound),
+                        num("Play count", 1, 10, 1, s -> s.positionalAlertsSafeRepeats, (s, v) -> s.positionalAlertsSafeRepeats = (int) Math.round(v), 0, "x").when(s -> s.positionalAlertsSafeSound),
+                        num("Delay between plays", 0.1, 1.5, 0.1, s -> s.positionalAlertsSafeRepeatDelay, (s, v) -> s.positionalAlertsSafeRepeatDelay = (float) v, 1, "s").when(s -> s.positionalAlertsSafeSound),
+                        test("Test sound", () -> PositionalAlerts.playSound(true)).when(s -> s.positionalAlertsSafeSound)),
+                    new Section("Spots", spots)),
+                feat("Simon Says practice", "Practice the Simon Says device in singleplayer",
+                    m(s -> s.simonSaysPractice, (s, v) -> s.simonSaysPractice = v),
+                    sec("Solver colors",
+                        col("First", s -> s.ssSolverColor1, (s, v) -> s.ssSolverColor1 = v, true),
+                        col("Second", s -> s.ssSolverColor2, (s, v) -> s.ssSolverColor2 = v, true),
+                        col("Third", s -> s.ssSolverColor3, (s, v) -> s.ssSolverColor3 = v, true)),
+                    sec("Solver sound",
+                        tog("Play sound", s -> s.ssPracticeSolverSound, (s, v) -> s.ssPracticeSolverSound = v),
+                        sound(s -> s.ssPracticeSolverSoundId, (s, v) -> s.ssPracticeSolverSoundId = v).when(s -> s.ssPracticeSolverSound),
+                        vol(s -> s.ssPracticeSolverVolume, (s, v) -> s.ssPracticeSolverVolume = (float) v).when(s -> s.ssPracticeSolverSound),
+                        pitch(s -> s.ssPracticeSolverPitch, (s, v) -> s.ssPracticeSolverPitch = (float) v).when(s -> s.ssPracticeSolverSound),
+                        test("Test sound", SimonSaysPractice::playSolverSound).when(s -> s.ssPracticeSolverSound)),
+                    sec("Completion sound",
+                        tog("Play sound", s -> s.ssPracticeCompletionSound, (s, v) -> s.ssPracticeCompletionSound = v),
+                        sound(s -> s.ssPracticeCompletionSoundId, (s, v) -> s.ssPracticeCompletionSoundId = v).when(s -> s.ssPracticeCompletionSound),
+                        vol(s -> s.ssPracticeCompletionVolume, (s, v) -> s.ssPracticeCompletionVolume = (float) v).when(s -> s.ssPracticeCompletionSound),
+                        pitch(s -> s.ssPracticeCompletionPitch, (s, v) -> s.ssPracticeCompletionPitch = (float) v).when(s -> s.ssPracticeCompletionSound),
+                        test("Test sound", SimonSaysPractice::playCompletionSound).when(s -> s.ssPracticeCompletionSound))),
+                feat("Simon Says progress", "Shows how far into the Simon Says device you are",
+                    m(s -> s.simonSaysProgress, (s, v) -> s.simonSaysProgress = v),
+                    sec(null, info("<progress> is the current step, like SS at <progress>/5"), move(nav)),
+                    sec("Progress",
+                        tog("Show", s -> s.ssProgressShowProgress, (s, v) -> s.ssProgressShowProgress = v),
+                        text("Text", s -> s.ssProgressProgressText, (s, v) -> s.ssProgressProgressText = v, 64).when(s -> s.ssProgressShowProgress),
+                        col("Color", s -> s.ssProgressProgressColor, (s, v) -> s.ssProgressProgressColor = v, false).when(s -> s.ssProgressShowProgress)),
+                    sec("Completed",
+                        tog("Show", s -> s.ssProgressShowCompleted, (s, v) -> s.ssProgressShowCompleted = v),
+                        text("Text", s -> s.ssProgressCompletedText, (s, v) -> s.ssProgressCompletedText = v, 64).when(s -> s.ssProgressShowCompleted),
+                        col("Color", s -> s.ssProgressCompletedColor, (s, v) -> s.ssProgressCompletedColor = v, false).when(s -> s.ssProgressShowCompleted)),
+                    sec("Reset",
+                        tog("Show", s -> s.ssProgressShowReset, (s, v) -> s.ssProgressShowReset = v),
+                        text("Text", s -> s.ssProgressResetText, (s, v) -> s.ssProgressResetText = v, 64).when(s -> s.ssProgressShowReset),
+                        col("Color", s -> s.ssProgressResetColor, (s, v) -> s.ssProgressResetColor = v, false).when(s -> s.ssProgressShowReset))),
+                feat("Simon Says chat announce", "Party messages as you work through the device",
+                    m(s -> s.simonSaysChatAnnounce, (s, v) -> s.simonSaysChatAnnounce = v),
+                    new Section("Messages", announce)),
+                feat("Simon Says reset message", "Party message on a keybind when the device resets",
+                    m(s -> s.classMessage, (s, v) -> s.classMessage = v),
+                    sec(null,
+                        text("Message", s -> s.classMessageText, (s, v) -> s.classMessageText = v, ClassMessage.LIMIT).area()
+                            .valid(ClassMessage::fits),
+                        info("<healer> <mage> <berserk> <archer> <tank> become that player (counts as 16 chars) | Dungeons only"),
+                        new Key("Keybind", s -> s.classMessageKey, (s, v) -> s.classMessageKey = v))))),
+            new Group("P4", List.of(
+                feat("3x3 blocks", "Changes the blocks on the 3x3 platform",
+                    m(s -> s.m7BlockOverlay, (s, v) -> s.m7BlockOverlay = v),
+                    new Section(null, List.of(new Custom("blocks")))))));
+    }
+
+    private static boolean ssOn(Settings s, int k) {
+        return switch (k) {
+            case 0 -> s.simon1Enabled; case 1 -> s.simon2Enabled; case 2 -> s.simon3Enabled;
+            case 3 -> s.simon4Enabled; case 4 -> s.simon5Enabled; default -> s.simonBreakEnabled;
+        };
+    }
+
+    private static void ssOn(Settings s, int k, boolean v) {
+        switch (k) {
+            case 0 -> s.simon1Enabled = v; case 1 -> s.simon2Enabled = v; case 2 -> s.simon3Enabled = v;
+            case 3 -> s.simon4Enabled = v; case 4 -> s.simon5Enabled = v; default -> s.simonBreakEnabled = v;
+        }
+    }
+
+    private static String ssMsg(Settings s, int k) {
+        return switch (k) {
+            case 0 -> s.simon1Message; case 1 -> s.simon2Message; case 2 -> s.simon3Message;
+            case 3 -> s.simon4Message; case 4 -> s.simon5Message; default -> s.simonBreakMessage;
+        };
+    }
+
+    private static void ssMsg(Settings s, int k, String v) {
+        switch (k) {
+            case 0 -> s.simon1Message = v; case 1 -> s.simon2Message = v; case 2 -> s.simon3Message = v;
+            case 3 -> s.simon4Message = v; case 4 -> s.simon5Message = v; default -> s.simonBreakMessage = v;
+        }
+    }
+
+    private record Cmd(String label, String trigger, Function<Settings, Boolean> pg, BiConsumer<Settings, Boolean> ps,
+                       Function<Settings, Boolean> vg, BiConsumer<Settings, Boolean> vs) {}
+
+    private static List<Group> party() {
+        List<Cmd> cmds = List.of(
+            new Cmd("All invite", "!ai", s -> s.partyAllInvite, (s, v) -> s.partyAllInvite = v, s -> s.privAllInvite, (s, v) -> s.privAllInvite = v),
+            new Cmd("Disband", "!disband or !d", s -> s.partyDisband, (s, v) -> s.partyDisband = v, s -> s.privDisband, (s, v) -> s.privDisband = v),
+            new Cmd("Kick", "!kick <player>", s -> s.partyKick, (s, v) -> s.partyKick = v, s -> s.privKick, (s, v) -> s.privKick = v),
+            new Cmd("Invite", "!inv <player>", s -> s.partyInvite, (s, v) -> s.partyInvite = v, s -> s.privInvite, (s, v) -> s.privInvite = v),
+            new Cmd("Join instance", "!f7, !m7, !e or !t5", s -> s.partyInstance, (s, v) -> s.partyInstance = v, s -> s.privInstance, (s, v) -> s.privInstance = v),
+            new Cmd("Time", "!time", s -> s.partyTime, (s, v) -> s.partyTime = v, s -> s.privTime, (s, v) -> s.privTime = v),
+            new Cmd("FPS", "!fps", s -> s.partyFps, (s, v) -> s.partyFps = v, s -> s.privFps, (s, v) -> s.privFps = v),
+            new Cmd("TPS", "!tps", s -> s.partyTps, (s, v) -> s.partyTps = v, s -> s.privTps, (s, v) -> s.privTps = v),
+            new Cmd("Ping", "!ping", s -> s.partyPing, (s, v) -> s.partyPing = v, s -> s.privPing, (s, v) -> s.privPing = v),
+            new Cmd("Personal best", "!pb <floor> <player>", s -> s.partyPb, (s, v) -> s.partyPb = v, s -> s.privPb, (s, v) -> s.privPb = v),
+            new Cmd("Stats", "!stats <player>", s -> s.partyStats, (s, v) -> s.partyStats = v, s -> s.privStats, (s, v) -> s.privStats = v),
+            new Cmd("Catacombs level", "!cata <player>", s -> s.partyCata, (s, v) -> s.partyCata = v, s -> s.privCata, (s, v) -> s.privCata = v),
+            new Cmd("Runs to next level", "!rtc", s -> s.partyRtc, (s, v) -> s.partyRtc = v, s -> s.privRtc, (s, v) -> s.privRtc = v),
+            new Cmd("Runs to class average", "!rtca", s -> s.partyRtca, (s, v) -> s.partyRtca = v, s -> s.privRtca, (s, v) -> s.privRtca = v),
+            new Cmd("Class levels", "!class or !ca", s -> s.partyClassAverage, (s, v) -> s.partyClassAverage = v, s -> s.privClassAverage, (s, v) -> s.privClassAverage = v),
+            new Cmd("Secrets", "!secrets <player>", s -> s.partySecrets, (s, v) -> s.partySecrets = v, s -> s.privSecrets, (s, v) -> s.privSecrets = v),
+            new Cmd("Magic power", "!mp <player>", s -> s.partyMp, (s, v) -> s.partyMp = v, s -> s.privMp, (s, v) -> s.privMp = v),
+            new Cmd("Runs", "!runs <floor> <player>", s -> s.partyRuns, (s, v) -> s.partyRuns = v, s -> s.privRuns, (s, v) -> s.privRuns = v),
+            new Cmd("Cookie", "!cookie", s -> s.partyCookie, (s, v) -> s.partyCookie = v, s -> s.privCookie, (s, v) -> s.privCookie = v),
+            new Cmd("Gay", "!gay", s -> s.partyGay, (s, v) -> s.partyGay = v, s -> s.privGay, (s, v) -> s.privGay = v),
+            new Cmd("Racism", "!racism", s -> s.partyRacism, (s, v) -> s.partyRacism = v, s -> s.privRacism, (s, v) -> s.privRacism = v));
+        List<Opt> cmdOpts = new ArrayList<>();
+        for (Cmd c : cmds) cmdOpts.add(new Dual(c.label(), "Party", "Private", c.pg(), c.ps(), c.vg(), c.vs()).note(c.trigger()));
+
+        return List.of(
+            new Group("Party Finder", List.of(
+                feat("Auto kick", "Kicks kicklist players who join through Party Finder",
+                    m(s -> s.autoKick, (s, v) -> s.autoKick = v)),
+                feat("Join sound", "Plays a sound when someone joins your party through Party Finder",
+                    m(s -> s.partyFinderJoinSound, (s, v) -> s.partyFinderJoinSound = v)),
+                feat("Join message", "Chat line with a joining player's runs",
+                    m(s -> s.partyFinderJoinMessage, (s, v) -> s.partyFinderJoinMessage = v)))),
+            new Group("Party chat", List.of(
+                feat("Chat commands", "Commands your party can trigger in party and private chat",
+                    m(s -> s.chatCommands, (s, v) -> s.chatCommands = v),
+                    new Section("Commands", cmdOpts)),
+                feat("Custom death message", "Party message when a player in your run dies",
+                    m(s -> s.deathMessage, (s, v) -> s.deathMessage = v),
+                    sec(null,
+                        text("Messages", s -> s.deathMessageText, (s, v) -> s.deathMessageText = v, 250).area().hint("rip <name>, gg go next"),
+                        info("<name> is the player who died"),
+                        info("Separate messages with commas | One is picked at random"),
+                        tog("Ignore own death", s -> s.deathMessageExcludeOwn, (s, v) -> s.deathMessageExcludeOwn = v)))))
+        );
+    }
+
+    private static List<Group> chat() {
+        return List.of(
+            new Group("Chat window", List.of(
+                feat("Chat peek", "Hold a key to see chat without opening it",
+                    m(s -> s.chatPeek, (s, v) -> s.chatPeek = v)),
+                feat("Chat stacking", "Repeated messages stack into one line with a count",
+                    m(s -> s.chatStacking, (s, v) -> s.chatStacking = v)))),
+            new Group("Filtering", List.of(
+                feat("Chat filters", "Hides chat lines that match your filters",
+                    m(s -> s.chatFilters, (s, v) -> s.chatFilters = v),
+                    sec(null,
+                        tog("Hide blank lines", s -> s.chatFiltersHideBlank, (s, v) -> s.chatFiltersHideBlank = v),
+                        info("Each filter is a regex for the whole message | Brackets need \\ like \\[NPC\\]")),
+                    new Section("Filters", List.of(new Custom("filters")))),
+                feat("Hide boss dialogue", "Hides boss lines in dungeons",
+                    m(s -> s.hideBossDialogue, (s, v) -> s.hideBossDialogue = v))))
+        );
+    }
+
+    private static List<Group> misc(Nav nav) {
+        return List.of(
+            new Group("Garden", List.of(
+                feat("Pest timer", "Title and sound before pests spawn",
+                    m(s -> s.pestTimer, (s, v) -> s.pestTimer = v),
+                    sec(null,
+                        text("Spawn cooldown", s -> TimeParseUtil.formatShort(s.pestTimerCooldown * 1000L),
+                            (s, v) -> { long ms = TimeParseUtil.parseToMs(v, 1000L); if (ms > 0) s.pestTimerCooldown = (int) (ms / 1000); }, 64)
+                            .valid(v -> TimeParseUtil.parseToMs(v, 1000L) > 0).hint("2m 40s"),
+                        text("Title before spawn", s -> TimeParseUtil.formatShort(s.pestTimerWarning * 1000L),
+                            (s, v) -> { long ms = TimeParseUtil.parseToMs(v, 1000L); if (ms > 0) s.pestTimerWarning = (int) (ms / 1000); }, 64)
+                            .valid(v -> TimeParseUtil.parseToMs(v, 1000L) > 0).hint("30s"),
+                        text("Title text", s -> s.pestTimerText, (s, v) -> s.pestTimerText = v, 64),
+                        info("<time> shows the countdown"),
+                        col("Title color", s -> s.pestTimerColor, (s, v) -> s.pestTimerColor = v, false),
+                        num("Title display time", 0.5, 10, 0.5, s -> s.pestTimerTime, (s, v) -> s.pestTimerTime = (float) v, 1, "s"),
+                        test("Test title", PestTimer::testTitle),
+                        move(nav)),
+                    sec("Sound",
+                        tog("Play sound", s -> s.pestTimerSound, (s, v) -> s.pestTimerSound = v),
+                        sound(s -> s.pestTimerSoundId, (s, v) -> s.pestTimerSoundId = v).when(s -> s.pestTimerSound),
+                        vol(s -> s.pestTimerVolume, (s, v) -> s.pestTimerVolume = (float) v).when(s -> s.pestTimerSound),
+                        pitch(s -> s.pestTimerPitch, (s, v) -> s.pestTimerPitch = (float) v).when(s -> s.pestTimerSound),
+                        num("Play count", 1, 10, 1, s -> s.pestTimerRepeats, (s, v) -> s.pestTimerRepeats = (int) Math.round(v), 0, "x").when(s -> s.pestTimerSound),
+                        num("Delay between plays", 0.1, 1.5, 0.1, s -> s.pestTimerRepeatDelay, (s, v) -> s.pestTimerRepeatDelay = (float) v, 1, "s").when(s -> s.pestTimerSound),
+                        test("Test sound", PestTimer::playConfiguredSound).when(s -> s.pestTimerSound))),
+                feat("Mouse lock", "Locks your view while farming",
+                    m(s -> s.mouseLock, (s, v) -> s.mouseLock = v),
+                    sec(null,
+                        tog("Show indicator", s -> s.mouseLockIndicator, (s, v) -> s.mouseLockIndicator = v),
+                        col("Indicator color", s -> s.mouseLockColor, (s, v) -> s.mouseLockColor = v, false).when(s -> s.mouseLockIndicator),
+                        move(nav).when(s -> s.mouseLockIndicator))))),
+            new Group("Media", List.of(
+                feat("Spotify player", "Shows the song playing in Spotify | Open chat or an inventory to use the controls",
+                    m(s -> s.nowPlaying, (s, v) -> s.nowPlaying = v),
+                    sec(null,
+                        choice("Style", List.of("Lock screen", "Dynamic Island"), s -> s.nowPlayingStyle, (s, i) -> s.nowPlayingStyle = i),
+                        tog("Expand when hovered", s -> s.nowPlayingExpandOnHover, (s, v) -> s.nowPlayingExpandOnHover = v).when(s -> s.nowPlayingStyle == 1),
+                        info("Windows only"),
+                        move(nav))))),
+            new Group("Social", List.of(
+                feat("Cosmetic Name Changer", "Client side custom name and colors",
+                    m(s -> s.cosmeticName, (s, v) -> { s.cosmeticName = v; CosmeticNameRegistry.invalidate(); }),
+                    new Section(null, List.of(new Custom("cosmetic"))),
+                    sec("Sharing",
+                        tog("See names from other System22 users", s -> s.cosmeticNameGlobal, (s, v) -> { s.cosmeticNameGlobal = v; CosmeticNameRegistry.invalidate(); }),
+                        tog("Share your name with other users", s -> s.cosmeticNameShare, (s, v) -> s.cosmeticNameShare = v)))))
+        );
+    }
+
+    private static List<Group> dev() {
+        return List.of(
+            new Group("Garden", List.of(
+                feat("Composter tracker", "Tracks composter fuel and matter",
+                    m(s -> s.composterTracker, (s, v) -> s.composterTracker = v),
+                    sec(null,
+                        tog("Auto refuel", s -> s.composterAutoDeposit, (s, v) -> s.composterAutoDeposit = v).when(s -> s.legitSaved == null),
+                        tog("Reminder", s -> s.composterReminder, (s, v) -> s.composterReminder = v),
+                        text("Reminder interval", s -> s.composterReminderInterval, (s, v) -> s.composterReminderInterval = v, 32)
+                            .valid(v -> TimeParseUtil.parseToMs(v) > 0).hint("5m").when(s -> s.composterReminder),
+                        tog("Login reminder", s -> s.composterLoginReminder, (s, v) -> s.composterLoginReminder = v))))),
+            new Group("Tools", DataStore.settings.legitSaved != null ? List.of() : List.of(
+                feat("Prevent mining secrets", "Stops the dungeon breaker from breaking secret blocks",
+                    m(s -> s.dungeonBreakerBlacklist, (s, v) -> s.dungeonBreakerBlacklist = v)),
+                feat("Trapper mob ESP", "Highlights the trapper animal through walls",
+                    m(s -> s.trapperEsp, (s, v) -> s.trapperEsp = v),
+                    sec("Animal in render distance",
+                        col("Box", s -> s.trapperBoxColor, (s, v) -> s.trapperBoxColor = v, true),
+                        col("Line", s -> s.trapperLineColor, (s, v) -> s.trapperLineColor = v, true)),
+                    sec("Last seen spot",
+                        col("Box", s -> s.trapperLastBoxColor, (s, v) -> s.trapperLastBoxColor = v, true),
+                        col("Line", s -> s.trapperLastLineColor, (s, v) -> s.trapperLastLineColor = v, true))))),
+            new Group("Stream", List.of(streamChat()))
+        );
+    }
+
+    private static Feature streamChat() {
+        StreamChatConfig c = StreamChatConfig.get();
+        Runnable save = StreamChatConfig::save;
+        return feat("Stream chat", "Shows your Twitch or YouTube chat in game",
+            m(s -> StreamChatConfig.get().enabled, (s, v) -> { StreamChatConfig.get().enabled = v; StreamChat.reload(); }).noReset(),
+            sec("Twitch",
+                tog("Read Twitch chat", s -> StreamChatConfig.get().twitchEnabled, (s, v) -> { StreamChatConfig.get().twitchEnabled = v; save.run(); }).noReset(),
+                text("Channel", s -> StreamChatConfig.get().twitchChannel, (s, v) -> { StreamChatConfig.get().twitchChannel = v.trim(); save.run(); }, 120)
+                    .noReset().when(s -> StreamChatConfig.get().twitchEnabled)),
+            sec("YouTube",
+                tog("Read YouTube chat", s -> StreamChatConfig.get().youtubeEnabled, (s, v) -> { StreamChatConfig.get().youtubeEnabled = v; save.run(); }).noReset(),
+                text("Video or channel", s -> StreamChatConfig.get().youtubeVideo, (s, v) -> { StreamChatConfig.get().youtubeVideo = v.trim(); save.run(); }, 120)
+                    .hint("Video id, watch link, /live link or @handle").noReset().when(s -> StreamChatConfig.get().youtubeEnabled)),
+            sec("Emotes",
+                tog("Show emotes", s -> StreamChatConfig.get().showEmotes, (s, v) -> { StreamChatConfig.get().showEmotes = v; save.run(); }).noReset(),
+                tog("Animate", s -> StreamChatConfig.get().animateEmotes, (s, v) -> { StreamChatConfig.get().animateEmotes = v; save.run(); }).noReset().when(s -> StreamChatConfig.get().showEmotes),
+                num("Emote size", 0.6, 2.5, 0.05, s -> StreamChatConfig.get().emoteScale, (s, v) -> { StreamChatConfig.get().emoteScale = (float) v; save.run(); }, 2, "x")
+                    .noReset().when(s -> StreamChatConfig.get().showEmotes)),
+            sec("Chat line",
+                tog("Platform tag", s -> StreamChatConfig.get().showPrefix, (s, v) -> { StreamChatConfig.get().showPrefix = v; save.run(); }).noReset(),
+                tog("Hide ! commands", s -> StreamChatConfig.get().hideCommands, (s, v) -> { StreamChatConfig.get().hideCommands = v; save.run(); }).noReset(),
+                tog("Filter swearing", s -> StreamChatConfig.get().filterProfanity, (s, v) -> { StreamChatConfig.get().filterProfanity = v; save.run(); }).noReset(),
+                info("Slurs are always removed, filter or not"),
+                num("Lines per second", 1, 40, 1, s -> StreamChatConfig.get().rateLimitPerSecond, (s, v) -> { StreamChatConfig.get().rateLimitPerSecond = (int) Math.round(v); save.run(); }, 0, "")
+                    .noReset()),
+            sec("Connection",
+                new Button("Chat", () -> StreamChat.isRunning() ? "Disconnect" : "Connect",
+                    () -> { StreamChatConfig.save(); if (StreamChat.isRunning()) StreamChat.stop(); else StreamChat.start(); }),
+                new Info(() -> net.minecraft.ChatFormatting.stripFormatting(StreamChat.statusLine()), s -> false)));
+    }
+
+    public static boolean isOn(Feature f) {
+        return f.master != null && f.master.get.apply(DataStore.settings);
+    }
+}

@@ -4,7 +4,8 @@ import com.system22.data.DataStore;
 import com.system22.feature.dungeon.puzzles.Blaze;
 import com.system22.feature.dungeon.puzzles.TicTacToe;
 import com.system22.mixin.MapStateAccessor;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
+import com.system22.util.PacketClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
@@ -16,6 +17,8 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class DungeonMap {
 
@@ -26,6 +29,12 @@ public final class DungeonMap {
     private static MapVec2i startCoords;
     private static MapVec2i mapSize;
     private static Integer roomSize;
+
+    private static final Logger LOG = LoggerFactory.getLogger("System22/Map");
+    private static final long CHECK_AFTER_MS = 15_000;
+    private static boolean checked;
+    private static int packets;
+    private static int otherIdPackets;
 
     public static MapVec2i getMapSize() { return mapSize; }
     public static MapVec2i getMapCenter() { return mapCenter; }
@@ -68,7 +77,7 @@ public final class DungeonMap {
         try {
             rescanMapItem(packet);
         } catch (Throwable t) {
-            Warn.once("DungeonMap.mapPacket", t);
+            ErrorReport.send("E201", "Dungeon Map", t);
         }
     }
 
@@ -78,6 +87,9 @@ public final class DungeonMap {
         startCoords = null;
         mapSize = null;
         roomSize = null;
+        checked = false;
+        packets = 0;
+        otherIdPackets = 0;
         Scan.reset();
         SpecialColumn.reset();
         Prince.reset();
@@ -89,6 +101,23 @@ public final class DungeonMap {
         TicTacToe.reset();
     }
 
+    public static void checkHealth() {
+        if (checked || !DungeonState.hasStarted()) return;
+        if (PacketClock.ms() - DungeonState.startedAt() < CHECK_AFTER_MS) return;
+        checked = true;
+        if (!DataStore.settings.mapEnabled) return;
+        String why = !DungeonState.isInDungeon() ? "Not detected as in a dungeon"
+                : DungeonState.isInBoss() ? "Boss flag set before boss"
+                : mapId == null ? "No map packet received"
+                : startCoords == null ? "Map data never initialized"
+                : null;
+        if (why == null) return;
+        String state = why + " | floor " + DungeonState.floorNumber() + " | map " + (mapId == null ? "-" : mapId.id())
+                + " | packets " + packets + " | other id " + otherIdPackets + " | rooms " + Scan.rooms.size();
+        LOG.warn("[DungeonMap] Not drawing {}s after start: {}", CHECK_AFTER_MS / 1000, state);
+        ErrorReport.send("E208", "Dungeon Map", new IllegalStateException(state));
+    }
+
     private static void rescanMapItem(ClientboundMapItemDataPacket packet) {
         if (!DungeonState.isInDungeon()) return;
         if (!anyFeatureEnabled()) return;
@@ -98,7 +127,8 @@ public final class DungeonMap {
         if (level == null) return;
 
         if (mapId == null) mapId = packet.mapId();
-        if (mapId.id() != packet.mapId().id()) return;
+        packets++;
+        if (mapId.id() != packet.mapId().id()) { otherIdPackets++; return; }
 
         MapItemSavedData state = level.getMapData(packet.mapId());
         if (state == null) return;
@@ -107,6 +137,8 @@ public final class DungeonMap {
 
         if (startCoords == null) {
             if (!initializeSizes(colors)) return;
+            LOG.info("[DungeonMap] Map data ready: id={} roomSize={} size={}x{} floor={}",
+                    mapId.id(), roomSize, mapSize.getX(), mapSize.getZ(), DungeonState.floorNumber());
         }
 
         DungeonPlayers.updateDecorations(((MapStateAccessor) state).getDecorations());

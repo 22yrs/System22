@@ -1,6 +1,7 @@
 package com.system22.feature.general;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.misc.partycommands.PartyTracker;
 import com.system22.util.Background;
 import com.system22.util.SoundUtil;
@@ -18,8 +19,7 @@ public class PartyFinderJoinSound {
 
     private static String lastTriggerPlain = null;
     private static long   lastTriggerMs    = 0L;
-
-    private static int pendingToken = 0;
+    private static long   lastPlayMs       = 0L;
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.partyFinderJoinSound) return;
@@ -28,31 +28,40 @@ public class PartyFinderJoinSound {
         if (plain == null) return;
         plain = plain.trim();
 
-        if (PartyTracker.partyFinderJoiner(plain) == null) return;
+        String joiner = PartyTracker.partyFinderJoiner(plain);
+        if (joiner == null || joiner.equalsIgnoreCase(PartyTracker.selfName())) return;
 
         long now = System.currentTimeMillis();
         if (plain.equals(lastTriggerPlain) && now - lastTriggerMs < 200L) return;
         lastTriggerPlain = plain;
         lastTriggerMs    = now;
 
-        final int token = ++pendingToken;
+        long delay = Math.max(COALESCE_MS, (long) (Math.min(5f, DataStore.settings.partyFinderJoinSoundDelay) * 1000f));
         Background.SCHEDULER.schedule(
             () -> Minecraft.getInstance().execute(() -> {
-                if (token != pendingToken) return;
-                if (!DataStore.settings.partyFinderJoinSound) return;
-                if (DataStore.settings.partyFinderFullPartySound
-                        && PartyTracker.size() >= FULL_PARTY_SIZE) {
+                if (!DataStore.settings.partyFinderJoinSound || !PartyTracker.isMember(joiner)
+                        || DataStore.settings.autoKickSound && AutoKick.isListed(joiner)) return;
+                long t = System.currentTimeMillis();
+                if (t - lastPlayMs < COALESCE_MS) return;
+                lastPlayMs = t;
+                if (DataStore.settings.partyFinderFullPartySound && PartyTracker.size() >= FULL_PARTY_SIZE) {
                     playFullPartySound();
                 } else {
                     playConfiguredSound();
                 }
             }),
-            COALESCE_MS, TimeUnit.MILLISECONDS);
+            delay, TimeUnit.MILLISECONDS);
     }
 
     public static void playConfiguredSound() {
         play(DataStore.settings.partyFinderJoinSoundId,
                 DataStore.settings.partyFinderJoinSoundVolume, DataStore.settings.partyFinderJoinSoundPitch);
+    }
+
+    public static void playKicklistSound() {
+        var s = DataStore.settings;
+        if (s.autoKickSoundCustom) play(s.autoKickSoundId, s.autoKickSoundVolume, s.autoKickSoundPitch);
+        else playConfiguredSound();
     }
 
     public static void playFullPartySound() {

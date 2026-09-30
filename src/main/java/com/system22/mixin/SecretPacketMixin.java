@@ -1,11 +1,13 @@
 package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
+import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.SecretAttribution;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -29,7 +31,7 @@ public class SecretPacketMixin {
         try {
             SecretAttribution.onTakeItem(packet.getItemId(), packet.getPlayerId());
         } catch (Throwable t) {
-            Warn.once("SecretPacketMixin", t);
+            ErrorReport.send("E302", "Secret Pickup Tracking", t);
         }
     }
 
@@ -39,7 +41,7 @@ public class SecretPacketMixin {
         try {
             SecretAttribution.onRemoveEntities(packet.getEntityIds());
         } catch (Throwable t) {
-            Warn.once("SecretPacketMixin#2", t);
+            ErrorReport.send("E303", "Secret Item Tracking", t);
         }
     }
 
@@ -49,9 +51,11 @@ public class SecretPacketMixin {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         try {
-            SecretAttribution.onDeathEvent(packet.getEntity(level));
+            Entity entity = packet.getEntity(level);
+            SecretAttribution.onDeathEvent(entity);
+            DungeonScore.onDeathEvent(entity);
         } catch (Throwable t) {
-            Warn.once("SecretPacketMixin#3", t);
+            ErrorReport.send("E304", "Bat and Score Tracking", t);
         }
     }
 
@@ -61,7 +65,7 @@ public class SecretPacketMixin {
         try {
             SecretAttribution.onBatSound(packet.getX(), packet.getY(), packet.getZ());
         } catch (Throwable t) {
-            Warn.once("SecretPacketMixin#4", t);
+            ErrorReport.send("E305", "Bat Sound Tracking", t);
         }
     }
 }

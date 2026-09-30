@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.map;
 
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -13,14 +14,14 @@ public final class MapHud {
     private MapHud() {}
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "dungeon_map"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "dungeon_map"), ErrorReport.hud("E753", "Dungeon Map HUD", (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
             if (!DataStore.settings.mapEnabled) return;
             if (mc.options.hideGui) return;
             if (!DungeonState.isInDungeon()) return;
             if (DungeonState.isInBoss() && !MapColors.peeking()) return;
             renderAt(g, mc, DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y, DataStore.dungeonMapHud.scale, false);
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -51,6 +52,14 @@ public final class MapHud {
                     0, 0, 0f, 0f, bgW, bgH, bgW, bgH, tint);
         } else {
             g.fill(0, 0, bgW, bgH, DataStore.settings.mapBackgroundColor);
+        }
+
+        int bw = DataStore.settings.mapBorderWidth, bc = DataStore.settings.mapBorderColor;
+        if (bw > 0 && (bc >>> 24) != 0) {
+            g.fill(-bw, -bw, bgW + bw, 0, bc);
+            g.fill(-bw, bgH, bgW + bw, bgH + bw, bc);
+            g.fill(-bw, 0, 0, bgH, bc);
+            g.fill(bgW, 0, bgW + bw, bgH, bc);
         }
 
         pose.pushMatrix();

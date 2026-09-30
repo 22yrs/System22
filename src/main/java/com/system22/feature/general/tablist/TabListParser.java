@@ -1,6 +1,7 @@
 package com.system22.feature.general.tablist;
 
 import com.system22.data.DataStore;
+import com.system22.util.ChatUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -153,6 +154,23 @@ public final class TabListParser {
 
         column.addLine(line);
         return end - 1;
+    }
+
+    public static String cookieBuff(Component footer) {
+        if (footer == null) return null;
+        List<Component> lines = TabText.splitLines(footer);
+        for (int i = 0; i < lines.size(); i++) {
+            if (!TabText.trimmed(lines.get(i)).startsWith("Cookie Buff")) continue;
+            StringBuilder out = new StringBuilder();
+            for (int j = i + 1, end = blockEnd(lines, i); j < end; j++) {
+                String part = ChatUtil.stripColor(TabText.trimmed(lines.get(j)));
+                if (part.contains("Not active!")) return "Not Active";
+                if (!out.isEmpty()) out.append(' ');
+                out.append(part);
+            }
+            return out.isEmpty() ? null : out.toString();
+        }
+        return null;
     }
 
     private static int blockEnd(List<Component> lines, int start) {

@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -9,13 +10,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,7 +38,7 @@ public final class DungeonScore {
     public static int puzzlesCompleted;
     public static boolean mimicKilled;
     public static boolean princeKilled;
-    public static boolean batKilled;
+    public static final Set<String> batKillers = new HashSet<>();
     public static String elapsedTime = "0s";
 
     public static int score;
@@ -53,12 +58,14 @@ public final class DungeonScore {
     private static final Pattern PRINCE_FALLS = Pattern.compile("^A Prince falls\\. \\+1 Bonus Score$");
     private static final Pattern BAT_SLAIN    = Pattern.compile("^A Bat has been slain\\.(?: \\+1 Bonus Score)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern BAT_PARTY    = Pattern.compile("\\bbat (?:killed|dead|slain|down)!?");
+    private static final Pattern PARTY_SENDER = Pattern.compile("^Party > (?:\\[[^]]+] )?(\\w+): ");
+    private static final int MAX_BATS = 5;
 
     private static final int TICK_INTERVAL = 4;
     private static int tickCounter = 0;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> tick(mc));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E715", "Dungeon Score", mc -> tick(mc)));
     }
 
     private static boolean scoreNeeded(Settings st) {
@@ -94,7 +101,7 @@ public final class DungeonScore {
     public static void reset() {
         secretsFound = 0; secretsPercent = 0; crypts = 0; completedRooms = 0;
         deaths = 0; percentCleared = 0; puzzleCount = 0; puzzlesCompleted = 0;
-        mimicKilled = false; princeKilled = false; batKilled = false;
+        mimicKilled = false; princeKilled = false; batKillers.clear();
         elapsedTime = "0s";
         score = 0;
         ScoreMessages.reset();
@@ -110,11 +117,27 @@ public final class DungeonScore {
         String clean = ColorUtil.stripColors(msg);
         String lower = clean.toLowerCase(Locale.ROOT);
         if (PRINCE_FALLS.matcher(clean).matches()) princeKilled = true;
-        if (lower.contains("prince killed")) princeKilled = true;
-        if (BAT_SLAIN.matcher(clean).matches() || BAT_PARTY.matcher(lower).find()) batKilled = true;
+        if (lower.contains("prince killed") || lower.contains("prince dead")) princeKilled = true;
+        if (BAT_SLAIN.matcher(clean).matches()) {
+            var player = Minecraft.getInstance().player;
+            batKillers.add(player != null ? player.getName().getString() : "");
+        } else if (BAT_PARTY.matcher(lower).find()) {
+            Matcher m = PARTY_SENDER.matcher(clean);
+            batKillers.add(m.find() ? m.group(1) : "");
+        }
         if (lower.contains("mimic dead") || lower.contains("mimic killed")) {
             mimicKilled = true;
         }
+    }
+
+    public static void onDeathEvent(Entity entity) {
+        if (mimicKilled || !(entity instanceof Zombie z) || !z.isBaby()) return;
+        if (DungeonState.floorNumber() < 6 || DungeonState.isInBoss() || !DungeonState.isInDungeon()) return;
+        mimicKilled = true;
+    }
+
+    public static int bats() {
+        return Math.min(batKillers.size(), MAX_BATS);
     }
 
     private static void parseTab(Minecraft mc) {
@@ -219,7 +242,7 @@ public final class DungeonScore {
     }
 
     public static int calculateBonusScoreNoPaul() {
-        return (mimicKilled ? 2 : 0) + (princeKilled ? 1 : 0) + (batKilled ? 1 : 0) + Math.min(crypts, 5);
+        return (mimicKilled ? 2 : 0) + (princeKilled ? 1 : 0) + bats() + Math.min(crypts, 5);
     }
 
     public static int calculateBonusScore() {

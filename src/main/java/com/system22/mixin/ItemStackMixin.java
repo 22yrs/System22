@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.util.ErrorReport;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.system22.auth.CoreLoader;
@@ -20,6 +21,11 @@ public class ItemStackMixin {
         if (!CoreLoader.isLoaded()) return original.call(instance, type);
         Object orig = original.call(instance, type);
         if (!OldMasterStar.isEnabled() || !(orig instanceof Component c)) return orig;
-        return OldMasterStar.transformName(c);
+        try {
+            return OldMasterStar.transformName(c);
+        } catch (Throwable t) {
+            ErrorReport.send("E906", "Old Master Star", t);
+            return orig;
+        }
     }
 }

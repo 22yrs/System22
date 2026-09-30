@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.DevMode;
 import com.system22.util.RenderUtil;
@@ -49,7 +50,7 @@ public final class TrapperEsp {
     private static final RenderType FILL = RenderType.create("system22:trapper_fill",
             RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
 
-    private static final RenderType LINE = RenderType.create("system22:trapper_line",
+    public static final RenderType LINE = RenderType.create("system22:trapper_line",
             RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
                     .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/trapper_line"))
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
@@ -61,8 +62,8 @@ public final class TrapperEsp {
     private static AABB lastSeen;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(TrapperEsp::tick);
-        LevelRenderEvents.END_MAIN.register(TrapperEsp::render);
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E705", "Trapper ESP", TrapperEsp::tick));
+        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E706", "Trapper ESP Render", TrapperEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> lastSeen = null);
     }
 
@@ -151,7 +152,7 @@ public final class TrapperEsp {
         ps.popPose();
     }
 
-    private static void drawLine(VertexConsumer vc, PoseStack.Pose pose, Vec3 from, Vec3 to, int argb) {
+    public static void drawLine(VertexConsumer vc, PoseStack.Pose pose, Vec3 from, Vec3 to, int argb) {
         Vec3 n = to.subtract(from).normalize();
         vc.addVertex(pose, (float) from.x, (float) from.y, (float) from.z)
           .setColor(argb).setNormal(pose, (float) n.x, (float) n.y, (float) n.z).setLineWidth(LINE_WIDTH);

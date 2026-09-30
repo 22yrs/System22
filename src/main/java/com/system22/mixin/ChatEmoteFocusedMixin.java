@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dev.streamchat.ChatEmoteRenderer;
 import com.system22.feature.dev.streamchat.StreamChat;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.FormattedCharSequence;
@@ -27,7 +27,7 @@ public class ChatEmoteFocusedMixin {
         try {
             ChatEmoteRenderer.draw(this.graphics, this.font, textTop, opacity, message);
         } catch (Throwable t) {
-            Warn.once("ChatEmoteFocusedMixin", t);
+            ErrorReport.send("E502", "Chat Emotes", t);
         }
         return original;
     }

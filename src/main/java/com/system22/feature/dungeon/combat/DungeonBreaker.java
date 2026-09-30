@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
 import com.system22.util.ItemUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -39,7 +40,7 @@ public class DungeonBreaker {
     private static ItemStack cachedStack = null;
 
     public static void register() {
-        ClientTickEvents.START_CLIENT_TICK.register(DungeonBreaker::tick);
+        ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E710", "Dungeon Breaker", DungeonBreaker::tick));
     }
 
     private static void tick(Minecraft mc) {

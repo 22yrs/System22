@@ -98,9 +98,9 @@ public class PuzzleSolverConfigScreen extends Screen {
 
         section("blaze colors");
         color("First",  () -> s.blazeFirstColor,  v -> s.blazeFirstColor = v,  0xFF00FF00, true);
-        color("Second", () -> s.blazeSecondColor, v -> s.blazeSecondColor = v, 0xFFFF0000, true);
-        color("Third",  () -> s.blazeThirdColor,  v -> s.blazeThirdColor = v,  0xFF0000FF, true);
-        color("Other",  () -> s.blazeOtherColor,  v -> s.blazeOtherColor = v,  0xFFFFFFFF, true);
+        color("Second", () -> s.blazeSecondColor, v -> s.blazeSecondColor = v, 0xFFFFA500, true);
+        color("Third",  () -> s.blazeThirdColor,  v -> s.blazeThirdColor = v,  0xFFFF0000, true);
+        color("Other",  () -> s.blazeOtherColor,  v -> s.blazeOtherColor = v,  0xFF000000, true);
 
         curVisible = null;
         section("tic tac toe");

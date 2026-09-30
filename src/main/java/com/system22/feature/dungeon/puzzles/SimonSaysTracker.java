@@ -1,11 +1,16 @@
 package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -27,6 +32,8 @@ public class SimonSaysTracker {
 
     private static final Pattern DEVICE_COMPLETE = Pattern.compile(
             "(\\w+) completed a device.*\\(\\d+/\\d+\\)", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern OUT_OF_FIVE = Pattern.compile("(\\d)/5\\b");
 
     private static final BlockPos.MutableBlockPos SCAN_POS = new BlockPos.MutableBlockPos();
 
@@ -62,6 +69,51 @@ public class SimonSaysTracker {
         Minecraft.getInstance().execute(() -> tick(Minecraft.getInstance()));
     }
 
+    public static void onBlockPacket(Packet<?> packet) {
+        if (!DataStore.settings.simonSaysChatAnnounce && !DataStore.settings.simonSaysProgress) return;
+        if (packet instanceof ClientboundBlockUpdatePacket p) {
+            BlockPos pos = p.getPos();
+            if (pos.getX() != WALL_X || !inGrid(pos) || p.getBlockState().getBlock() != Blocks.SEA_LANTERN) return;
+            BlockPos lantern = pos.immutable();
+            Minecraft.getInstance().execute(() -> ErrorReport.run("E917", "Simon Says Block Updates", () -> addLantern(lantern)));
+        } else if (packet instanceof ClientboundSectionBlocksUpdatePacket p) {
+            scanAirButtons = 0;
+            scanLanterns   = null;
+            p.runUpdates(SimonSaysTracker::scanCell);
+            boolean cleared = scanAirButtons >= GRID_CELLS;
+            List<BlockPos> lanterns = scanLanterns;
+            if (!cleared && lanterns == null) return;
+            Minecraft.getInstance().execute(() -> ErrorReport.run("E917", "Simon Says Block Updates", () -> {
+                if (cleared) solution.clear();
+                if (lanterns != null) for (BlockPos pos : lanterns) addLantern(pos);
+            }));
+        }
+    }
+
+    private static final int GRID_CELLS = (GRID_Y_MAX - GRID_Y_MIN + 1) * (GRID_Z_MAX - GRID_Z_MIN + 1);
+    private static int scanAirButtons;
+    private static List<BlockPos> scanLanterns;
+
+    private static void scanCell(BlockPos pos, BlockState state) {
+        if (!inGrid(pos)) return;
+        if (pos.getX() == BTN_X && state.isAir()) {
+            scanAirButtons++;
+        } else if (pos.getX() == WALL_X && state.getBlock() == Blocks.SEA_LANTERN) {
+            if (scanLanterns == null) scanLanterns = new ArrayList<>(2);
+            scanLanterns.add(pos.immutable());
+        }
+    }
+
+    private static boolean inGrid(BlockPos pos) {
+        int y = pos.getY(), z = pos.getZ();
+        return y >= GRID_Y_MIN && y <= GRID_Y_MAX && z >= GRID_Z_MIN && z <= GRID_Z_MAX;
+    }
+
+    private static void addLantern(BlockPos pos) {
+        if (!TerminalSplits.isInPhase1()) return;
+        if (solution.isEmpty() || !solution.get(solution.size() - 1).equals(pos)) solution.add(pos);
+    }
+
     public static void onDisconnect() { onWorldLoad(); }
 
     public static void onWorldLoad() {
@@ -85,7 +137,11 @@ public class SimonSaysTracker {
             return;
         }
 
-        if (solutionTotal < 5) return;
+        if (solutionTotal < rounds()) {
+            if (solutionTotal > 0) ErrorReport.textMissed("E1003", "Simon Says Tracker", "device completed at round " + solutionTotal
+                    + " but expected " + rounds() + " (alphaRules=" + DungeonState.alphaRules() + ") on: " + msg);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         boolean meIn = false, otherIn = false;
@@ -120,14 +176,6 @@ public class SimonSaysTracker {
         lastInPhase1 = inPhase1;
         if (!inPhase1) return;
         if (!mc.level.getChunkSource().hasChunk(WALL_X >> 4, GRID_Z_MIN >> 4)) return;
-        for (int y = GRID_Y_MIN; y <= GRID_Y_MAX; y++) {
-            for (int z = GRID_Z_MIN; z <= GRID_Z_MAX; z++) {
-                SCAN_POS.set(WALL_X, y, z);
-                if (mc.level.getBlockState(SCAN_POS).getBlock() != Blocks.SEA_LANTERN) continue;
-                BlockPos pos = SCAN_POS.immutable();
-                if (!solution.contains(pos)) solution.add(pos);
-            }
-        }
 
         boolean hasButtons = !allButtonsAir(mc);
         if (hasButtons && !lastHadButtons) {
@@ -136,14 +184,14 @@ public class SimonSaysTracker {
                 firstAppearAfterReset = false;
             }
             int newRound = Math.min(5, solution.size());
+            if (newRound > rounds()) ErrorReport.textMissed("E1004", "Simon Says Tracker",
+                    "saw round " + solution.size() + " but alpha rules say " + rounds() + " rounds");
             if (newRound != solutionTotal && newRound > 0) {
                 solutionTotal          = newRound;
                 resetDisplayActive     = false;
                 completedDisplayActive = false;
                 announceRound(mc, newRound);
             }
-        } else if (!hasButtons && lastHadButtons) {
-            solution.clear();
         }
         lastHadButtons = hasButtons;
 
@@ -197,7 +245,14 @@ public class SimonSaysTracker {
             default -> { return; }
         }
         if (!enabled) return;
-        ChatUtil.partyChat(message);
+        ChatUtil.partyChat(outOf(message));
+    }
+
+    public static int rounds() { return DungeonState.alphaRules() ? 4 : 5; }
+
+    // ponytail: rewrites "n/5" in the owner's saved messages to "n/4" under alpha rules; add a <total> placeholder if messages outgrow this
+    public static String outOf(String text) {
+        return rounds() == 5 || text == null ? text : OUT_OF_FIVE.matcher(text).replaceAll("$1/" + rounds());
     }
 
     private static void fireBreak(Minecraft mc) {

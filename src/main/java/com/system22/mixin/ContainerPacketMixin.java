@@ -2,7 +2,7 @@ package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.croesus.CroesusTracker;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -20,7 +20,7 @@ public class ContainerPacketMixin {
         try {
             CroesusTracker.onSlots(packet.containerId(), -1);
         } catch (Throwable t) {
-            Warn.once("ContainerPacketMixin", t);
+            ErrorReport.send("E402", "Croesus Loot Tracker", t);
         }
     }
 
@@ -30,7 +30,7 @@ public class ContainerPacketMixin {
         try {
             CroesusTracker.onSlots(packet.getContainerId(), packet.getSlot());
         } catch (Throwable t) {
-            Warn.once("ContainerPacketMixin#2", t);
+            ErrorReport.send("E403", "Croesus Loot Tracker", t);
         }
     }
 }

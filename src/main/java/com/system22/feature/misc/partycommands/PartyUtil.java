@@ -7,7 +7,7 @@ import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import com.system22.util.Http;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
@@ -201,7 +201,11 @@ public class PartyUtil {
                 String uuid = result.uuid();
                 int code = result.code();
                 if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft")); return; }
-                if (code == 403) { mc(() -> ChatUtil.msg("§cNot whitelisted for API access.")); return; }
+                if (code == 403) {
+                    boolean removed = result.body() != null && result.body().contains("api access removed");
+                    mc(() -> ChatUtil.msg(removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access."));
+                    return;
+                }
                 if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
                 if (result.cached() != null) { onMember.accept(uuid, result.cached()); return; }
                 JsonObject member = getMember(result.body(), uuid);
@@ -241,7 +245,7 @@ public class PartyUtil {
                 if (times.has(fl)) return new long[]{times.get(fl).getAsLong(), i};
             }
         } catch (Exception t) {
-            Warn.once("PartyUtil", t);
+            ErrorReport.send("E405", "Party Command Personal Best", t);
         }
         return new long[]{-1, -1};
     }
@@ -334,7 +338,7 @@ public class PartyUtil {
                     return String.valueOf(obj.get("highest_magical_power").getAsInt());
             }
         } catch (Exception t) {
-            Warn.once("PartyUtil#2", t);
+            ErrorReport.send("E406", "Party Command Magical Power", t);
         }
         return "?";
     }

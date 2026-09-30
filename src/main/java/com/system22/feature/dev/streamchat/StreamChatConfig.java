@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.system22.data.DataStore;
 import com.system22.util.Background;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Files;
@@ -79,7 +79,7 @@ public class StreamChatConfig {
             try {
                 DataStore.writeAtomic(FILE, json);
             } catch (Exception t) {
-                Warn.once("StreamChatConfig.save", t);
+                ErrorReport.send("E506", "Stream Chat Settings Save", t);
             }
         });
     }

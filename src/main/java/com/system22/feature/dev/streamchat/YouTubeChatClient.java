@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.system22.util.Http;
-import com.system22.util.Warn;
+import com.system22.util.ErrorReport;
 
 import java.awt.Color;
 import java.net.URI;
@@ -177,7 +177,7 @@ public final class YouTubeChatClient {
             if (actions != null) {
                 for (JsonElement a : actions) {
                     try { handleAction(a.getAsJsonObject()); } catch (Exception t) {
-                        Warn.once("YouTubeChatClient", t);
+                        ErrorReport.send("E505", "YouTube Chat", t);
                     }
                 }
             }

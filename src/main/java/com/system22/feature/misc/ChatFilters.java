@@ -5,8 +5,8 @@ import com.google.gson.GsonBuilder;
 import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,7 +56,7 @@ public final class ChatFilters {
             try {
                 DataStore.writeAtomic(FILE, json);
             } catch (Exception e) {
-                Minecraft.getInstance().execute(() -> ChatUtil.msg("§cFailed to save chat filters."));
+                ErrorReport.send("E106", "Chat Filters Save", e);
             }
         });
     }

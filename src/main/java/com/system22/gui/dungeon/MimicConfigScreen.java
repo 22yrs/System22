@@ -49,7 +49,7 @@ public class MimicConfigScreen extends Screen {
     private final OpenAnim openAnim = new OpenAnim();
 
     public MimicConfigScreen(Screen parent) {
-        super(Component.literal("Mimic Chest ESP"));
+        super(Component.literal("Mimic Highlight"));
         this.parent = parent;
         rows.add(Row.section("mode"));
         rows.add(Row.toggle("Mode",
@@ -64,6 +64,9 @@ public class MimicConfigScreen extends Screen {
                 () -> DataStore.settings.mimicEspFill, v -> DataStore.settings.mimicEspFill = v, "ON", "OFF"));
         rows.add(Row.color("Highlight Color",
                 () -> DataStore.settings.mimicEspFillColor, v -> DataStore.settings.mimicEspFillColor = v, 0x55BA4234));
+        rows.add(Row.section("mob"));
+        rows.add(Row.toggle("Mimic mob",
+                () -> DataStore.settings.mimicEspMob, v -> DataStore.settings.mimicEspMob = v, "ON", "OFF"));
     }
 
     @Override public boolean isPauseScreen()    { return false; }
@@ -86,7 +89,7 @@ public class MimicConfigScreen extends Screen {
         g.fill(0, 0, width, height, 0x80000000);
         openAnim.push(g, px + W / 2f, py + panelH / 2f);
         GuiUtil.drawPanelChrome(g, px, py, W, panelH, TITLE_H, C_BORDER, C_BG, C_TITLEBAR);
-        g.text(font, "// Mimic Chest ESP", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
+        g.text(font, "// Mimic Highlight", px + 54, py + (TITLE_H - 8) / 2, ACC, false);
 
         int ry = py + TITLE_H + PAD;
         for (Row r : rows) {

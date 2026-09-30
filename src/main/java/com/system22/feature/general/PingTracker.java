@@ -1,5 +1,6 @@
 package com.system22.feature.general;
 
+import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket;
@@ -20,14 +21,14 @@ public final class PingTracker {
     private static long lastSendMs = 0;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E734", "Ping Tracker", mc -> {
             if (mc.getConnection() == null || mc.player == null) return;
             long now = Util.getMillis();
             if (now >= burstUntilMs) return;
             if (now - lastSendMs < SEND_INTERVAL_MS) return;
             lastSendMs = now;
             mc.getConnection().send(new ServerboundPingRequestPacket(now));
-        });
+        }));
     }
 
     public static void request() {

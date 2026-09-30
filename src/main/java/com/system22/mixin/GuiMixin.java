@@ -1,5 +1,6 @@
 package com.system22.mixin;
 
+import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.SecretsDisplay;
@@ -27,21 +28,30 @@ public class GuiMixin {
         if (!CoreLoader.isLoaded() || message == null) return message;
         var st = DataStore.settings;
         if (!st.secretDisplay && !st.roomSecretsTimer && !st.actionbarParser) return message;
-        String text = message.getString();
-        SecretsDisplay.captureFrom(text);
-        Component out = SecretsDisplay.handleActionbar(message, text);
-        return out == message ? ActionbarParser.parse(message, text) : out;
+        try {
+            String text = message.getString();
+            SecretsDisplay.captureFrom(text);
+            Component out = SecretsDisplay.handleActionbar(message, text);
+            return out == message ? ActionbarParser.parse(message, text) : out;
+        } catch (Throwable t) {
+            ErrorReport.send("E901", "Action Bar", t);
+            return message;
+        }
     }
 
     @Inject(method = "setSubtitle", at = @At("HEAD"), cancellable = true)
     private void onSetSubtitle(Component component, CallbackInfo ci) {
         if (!CoreLoader.isLoaded()) return;
-        String text = component.getString();
-        TerminalSplits.onSubtitle(text);
-        SimonSaysTracker.onSubtitle(text);
-        if (!TerminalTracker.inGoldorPhase) return;
-        TerminalTracker.onSubtitle(text);
-        if (DataStore.settings.terminalTracker) ci.cancel();
+        try {
+            String text = component.getString();
+            TerminalSplits.onSubtitle(text);
+            SimonSaysTracker.onSubtitle(text);
+            if (!TerminalTracker.inGoldorPhase) return;
+            TerminalTracker.onSubtitle(text);
+            if (DataStore.settings.terminalTracker) ci.cancel();
+        } catch (Throwable t) {
+            ErrorReport.send("E902", "Terminal and Simon Says Titles", t);
+        }
     }
 
     @Inject(method = "setTitle", at = @At("HEAD"), cancellable = true)

@@ -1,6 +1,8 @@
 package com.system22.feature.dungeon.croesus;
 
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -31,7 +33,7 @@ public final class CroesusTracker {
     private static long    rewardsUntil;
 
     public static void register() {
-        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> onInit(screen));
+        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> ErrorReport.run("E914", "Croesus Loot Tracker Screen", () -> onInit(screen)));
     }
 
     public static void onWorldLoad() {
@@ -76,6 +78,10 @@ public final class CroesusTracker {
 
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.croesusTracker) return;
+        if (DungeonState.onAlpha()) {
+            if (msg.contains("CHEST REWARDS")) ErrorReport.alpha("E1017", "Croesus Loot", "chest rewards not counted: " + ChatUtil.stripColor(msg).trim());
+            return;
+        }
         if (rewardsUntil != 0) {
             String line = ChatUtil.stripColor(msg);
             if (System.currentTimeMillis() < rewardsUntil && line.length() > 4 && line.startsWith("    ") && line.charAt(4) != ' ') {
@@ -92,7 +98,12 @@ public final class CroesusTracker {
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(DataStore::saveCroesus), 1, TimeUnit.SECONDS);
     }
 
+    public static String clean(String name) {
+        return name.startsWith("RARE REWARD! ") ? name.substring(13) : name;
+    }
+
     private static void add(String name) {
+        name = clean(name);
         Matcher m = AMOUNT.matcher(name);
         if (m.matches()) DataStore.croesusLoot.merge(m.group(1), Integer.parseInt(m.group(2)), Integer::sum);
         else if (!name.isEmpty()) DataStore.croesusLoot.merge(name, 1, Integer::sum);

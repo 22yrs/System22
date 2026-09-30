@@ -1,6 +1,7 @@
 package com.system22.feature.general.actionbar;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -233,7 +234,7 @@ public class ActionbarParser {
     }
 
     public static void register() {
-        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "actionbar_parser"), (g, delta) -> {
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "actionbar_parser"), ErrorReport.hud("E764", "Action Bar HUD", (g, delta) -> {
             if (!DataStore.settings.actionbarParser) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui || mc.player == null) return;
@@ -243,7 +244,7 @@ public class ActionbarParser {
                 if (now - st.lastSeen > 1500L) continue;
                 drawStat(g, mc, st, st.hudText());
             }
-        });
+        }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc, Stat st) {

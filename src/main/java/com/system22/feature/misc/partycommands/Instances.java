@@ -48,7 +48,7 @@ public class Instances {
     }
 
     private static void handleInstance(String code, String replyTarget) {
-        if (code == null) return;
+        if (code == null || PartyTracker.someoneElseLeads()) return;
         if (PartyUtil.isOnCooldown()) {
             long rem = PartyUtil.remainingCooldownMs() / 1000;
             ChatUtil.msg("§cInstance cooldown active §7(" + rem + "s)");

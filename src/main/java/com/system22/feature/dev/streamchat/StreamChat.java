@@ -1,5 +1,6 @@
 package com.system22.feature.dev.streamchat;
 
+import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.DevMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -24,6 +25,11 @@ public final class StreamChat {
 
     private static final int EMOTE_PADDING = 2;
 
+    private static final EmoteStore.Emote TWITCH_LOGO =
+            EmoteStore.adhoc("logo_twitch", "[T]", "/assets/system22/textures/streamchat/twitch.png");
+    private static final EmoteStore.Emote YOUTUBE_LOGO =
+            EmoteStore.adhoc("logo_youtube", "[YT]", "/assets/system22/textures/streamchat/youtube.png");
+
     private static final Map<String, EmoteStore.Emote> TOKENS =
             Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, false) {
                 @Override
@@ -43,7 +49,7 @@ public final class StreamChat {
     private static int  dropped      = 0;
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> drain());
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E704", "Stream Chat", client -> drain()));
     }
 
     public static boolean isRunning() {
@@ -122,18 +128,23 @@ public final class StreamChat {
     private static Component build(StreamMessage msg, StreamChatConfig cfg) {
         MutableComponent line = Component.empty();
 
+        Style body = Style.EMPTY.withColor(TextColor.fromRgb(cfg.messageColor & 0xFFFFFF));
+        int emoteHeight = emoteHeight(cfg);
+
         if (cfg.showPrefix) {
-            String prefix = msg.platform() == StreamMessage.Platform.TWITCH
-                    ? cfg.twitchPrefix : cfg.youtubePrefix;
-            line.append(Component.literal(prefix + " "));
+            boolean tw = msg.platform() == StreamMessage.Platform.TWITCH;
+            String prefix = tw ? cfg.twitchPrefix : cfg.youtubePrefix;
+            if (cfg.showEmotes) {
+                line.append(emoteGap(tw ? TWITCH_LOGO : YOUTUBE_LOGO, emoteHeight, body));
+                line.append(Component.literal(" "));
+            } else {
+                line.append(Component.literal(prefix + " "));
+            }
         }
 
         line.append(Component.literal(msg.author())
                 .withStyle(s -> s.withColor(TextColor.fromRgb(msg.nameColor() & 0xFFFFFF))));
         line.append(Component.literal("§7: "));
-
-        Style body = Style.EMPTY.withColor(TextColor.fromRgb(cfg.messageColor & 0xFFFFFF));
-        int emoteHeight = emoteHeight(cfg);
 
         for (StreamMessage.Segment seg : msg.segments()) {
             if (seg.isEmote()) {
@@ -205,8 +216,9 @@ public final class StreamChat {
         sb.append(twitchRunning() ? "§aTwitch §f" + twitch.channel() : "§8Twitch off");
         sb.append(" §7| ");
         sb.append(youtubeRunning() ? "§aYouTube §f" + youtube.videoId() : "§8YouTube off");
-        sb.append(" §7| §f").append(EmoteStore.indexedCount()).append("§7 emotes in ")
-          .append(EmoteStore.setCount()).append(" sets");
+        int emotes = EmoteStore.indexedCount(), sets = EmoteStore.setCount();
+        sb.append(" §7| §f").append(emotes).append(emotes == 1 ? "§7 emote in " : "§7 emotes in ")
+          .append(sets).append(sets == 1 ? " set" : " sets");
         if (!cfg.showEmotes) sb.append(" §8(emotes off)");
         return sb.toString();
     }

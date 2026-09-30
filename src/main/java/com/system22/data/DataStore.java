@@ -5,10 +5,10 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.system22.feature.dev.LegitToggle;
 import com.system22.util.Background;
-import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,7 +58,7 @@ public class DataStore {
         "Blood Open", "Blood Clear", "Portal", "Boss Entry",
         "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
         "Terracottas", "Giants", "Sadan",
-        "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons",
+        "Maxor", "Storm", "Terminals", "S1", "S2", "S3", "S4", "Goldor", "Necron", "Dragons",
         "Lag"
     );
 
@@ -93,10 +93,13 @@ public class DataStore {
     public static final HudPos explosiveShotHud     = hud("explosiveShot",     "exploShot",     100, 100, 1.0f);
     public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",   "stormDeath",    100, 100, 1.0f);
     public static final HudPos terminalTrackerHud   = hud("terminalTracker",   "terminal",      100, 100, 1.0f);
+    public static final HudPos positionalAlertsHud  = hud("positionalAlerts",  "positionalAlerts", -1,  -1, 1.5f);
     public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", "simonProgress", 100, 100, 1.0f);
     public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", "tactical",      100, 100, 1.0f);
     public static final HudPos pestTimerHud         = hud("pestTimer",         "pestTitle",      -1,  -1, 2.0f);
     public static final HudPos mouseLockHud         = hud("mouseLock",         "mouseLock",     100, 100, 1.0f);
+    public static final HudPos nowPlayingCardHud    = hud("nowPlayingCard",    "nowPlayingCard", -1,  -1, 1.0f);
+    public static final HudPos nowPlayingIslandHud  = hud("nowPlayingIsland",  "nowPlayingIsland", -1, -1, 1.0f);
 
     private static final String[] AB_IDS = {
         "health", "defense", "trueDefense", "mana", "vitality", "manaUse",
@@ -175,6 +178,9 @@ public class DataStore {
 
     public static long    chatFiltersDeleted       = 0;
 
+    public static int     potionsSold              = 0;
+    public static long    potionCoins              = 0;
+
     private static void readJson(Path file, String label, Consumer<JsonObject> body) {
         if (!Files.exists(file)) return;
         try (Reader r = Files.newBufferedReader(file)) {
@@ -213,7 +219,7 @@ public class DataStore {
             Files.createDirectories(DATA_FILE.getParent());
             Files.createDirectories(SPLITS_DIR);
         } catch (IOException e) {
-            LOG.error("Could not create the System22 config directories - running on defaults this session", e);
+            ErrorReport.send("E101", "Config Folder", e);
             return;
         }
 
@@ -232,6 +238,10 @@ public class DataStore {
                 quarantine(SETTINGS_FILE, e);
                 settings = readSettingsBackup();
             }
+            LegitToggle.enforce(settings);
+            if (settings.trackerSessionIdleMins > 0 && settings.trackerSessionIdleMins < 30) settings.trackerSessionIdleMins = 30;
+            if (settings.ssProgressProgressText != null) settings.ssProgressProgressText = settings.ssProgressProgressText.replace("(n)", "<progress>");
+            if (settings.pestTimerText != null) settings.pestTimerText = settings.pestTimerText.replace("{time}", "<time>");
             if (settings.mapScoreCalc == 2) { settings.mapInfo = true; settings.mapScoreCalc = 0; }
             if (settings.mapScoreCalc == 1 && !settings.mapInfoWords && !settings.mapInfoNoWords) {
                 settings.mapInfoNoWords = true; settings.mapInfoMapTied = true;
@@ -256,8 +266,8 @@ public class DataStore {
         if (settings.activeTab < 0) settings.activeTab = 0;
         if (settingsExisted) {
             String json = GSON.toJson(settings);
-            if (!json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "settings");
-            if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "settings backup");
+            if (!json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "Settings");
+            if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
         }
 
         moveIntoSplits(SPLITS_FILE);
@@ -280,7 +290,7 @@ public class DataStore {
         readJson(CROESUS_FILE, "croesus.json", json -> {
             if (json.has("runs")) croesusRuns = json.get("runs").getAsInt();
             if (json.has("loot")) {
-                for (var e : json.getAsJsonObject("loot").entrySet()) croesusLoot.put(e.getKey(), e.getValue().getAsInt());
+                for (var e : json.getAsJsonObject("loot").entrySet()) croesusLoot.merge(com.system22.feature.dungeon.croesus.CroesusTracker.clean(e.getKey()), e.getValue().getAsInt(), Integer::sum);
             }
         });
 
@@ -337,6 +347,8 @@ public class DataStore {
                     lastRunFloor = json.get("lastRunFloor").getAsString();
                 if (json.has("splitsPbReset")) splitsPbReset = json.get("splitsPbReset").getAsBoolean();
                 if (json.has("lagAveragesCleaned")) lagAveragesCleaned = json.get("lagAveragesCleaned").getAsBoolean();
+                if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt();
+                if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong();
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
                     saveSplits();
@@ -415,8 +427,7 @@ public class DataStore {
             try {
                 writeAtomic(file, text);
             } catch (IOException e) {
-                Minecraft.getInstance()
-                    .execute(() -> ChatUtil.msg("§cFailed to save " + label + "."));
+                ErrorReport.send("E103", label + " Save", e);
             }
         });
     }
@@ -432,26 +443,27 @@ public class DataStore {
         Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
         try {
             Files.move(file, bak);
-            LOG.error("Could not read {}; moved it to {}", file.getFileName(), bak.getFileName(), cause);
+            LOG.error("Could not read {}; moved it to {}", file.getFileName(), bak.getFileName());
+            ErrorReport.send("E102", file.getFileName().toString(), cause);
         } catch (IOException e) {
             LOG.error("Could not read {} and could not back it up", file.getFileName(), e);
         }
     }
 
     public static void saveSettings() {
-        writeAsync(SETTINGS_FILE, GSON.toJson(settings), "settings");
+        writeAsync(SETTINGS_FILE, GSON.toJson(settings), "Settings");
     }
 
     public static void saveSplits() {
-        writeAsync(SPLITS_FILE, GSON.toJson(bySplitOrder(splitAverages, DataStore::avgRow)), "splits");
+        writeAsync(SPLITS_FILE, GSON.toJson(bySplitOrder(splitAverages, DataStore::avgRow)), "Splits");
     }
 
     public static void saveSplitLag() {
-        writeAsync(SPLIT_LAG_FILE, GSON.toJson(bySplitOrder(splitLagAverages, DataStore::avgRow)), "split lag");
+        writeAsync(SPLIT_LAG_FILE, GSON.toJson(bySplitOrder(splitLagAverages, DataStore::avgRow)), "Split Lag");
     }
 
     public static void saveFloorXp() {
-        writeAsync(FLOOR_XP_FILE, GSON.toJson(bySplitOrder(floorXpAverages, DataStore::avgRow)), "floor xp");
+        writeAsync(FLOOR_XP_FILE, GSON.toJson(bySplitOrder(floorXpAverages, DataStore::avgRow)), "Floor XP");
     }
 
     private static void loadFloorXp(JsonObject obj) {
@@ -516,7 +528,9 @@ public class DataStore {
         o.addProperty("lastRunFloor", lastRunFloor);
         o.addProperty("splitsPbReset", splitsPbReset);
         o.addProperty("lagAveragesCleaned", lagAveragesCleaned);
-        writeAsync(DATA_FILE, GSON.toJson(o), "data");
+        o.addProperty("potionsSold", potionsSold);
+        o.addProperty("potionCoins", potionCoins);
+        writeAsync(DATA_FILE, GSON.toJson(o), "Data");
     }
 
     private static String fixed2(double v) {
@@ -560,7 +574,7 @@ public class DataStore {
         o.addProperty("stormDeathPbF7", stormDeathPbF7);
         o.addProperty("stormDeathPbM7", stormDeathPbM7);
         o.addProperty("simonSaysPB", simonSaysPB);
-        writeAsync(PBS_FILE, GSON.toJson(o), "PBs");
+        writeAsync(PBS_FILE, GSON.toJson(o), "Personal Bests");
     }
 
     public static void saveComposter() {
@@ -570,7 +584,7 @@ public class DataStore {
         o.addProperty("composterSpeedTier", composterSpeedTier);
         o.addProperty("composterCostTier", composterCostTier);
         o.addProperty("composterUpgradesScanned", composterUpgradesScanned);
-        writeAsync(COMPOSTER_FILE, GSON.toJson(o), "composter data");
+        writeAsync(COMPOSTER_FILE, GSON.toJson(o), "Composter Data");
     }
 
     public static void addSplitAverage(String floor, String splitName, long ms) {
@@ -816,7 +830,7 @@ public class DataStore {
             }
             root.add(floor, floorObj);
         }
-        writeAsync(SUB_SPLITS_FILE, GSON.toJson(root), "sub-splits");
+        writeAsync(SUB_SPLITS_FILE, GSON.toJson(root), "Sub-Splits");
     }
 
     private static final Map<String, Long> SPLIT_MIN_MS = Map.ofEntries(
@@ -875,6 +889,17 @@ public class DataStore {
         return n;
     }
 
+    public static void clearAllSplitData() {
+        clearSplitPBs();
+        splitAverages.clear();
+        splitLagAverages.clear();
+        subSplitAverages.clear();
+        terminalAverages.clear();
+        saveSplits();
+        saveSplitLag();
+        saveSubSplits();
+    }
+
     public static int clearSplitPBs(String floor) {
         if (floor == null) return 0;
         var floorMap = splitPBs.remove(floor);
@@ -915,7 +940,7 @@ public class DataStore {
     }
 
     public static void saveSplitPBs() {
-        writeAsync(SPLITS_PB_FILE, GSON.toJson(bySplitOrder(splitPBs, DataStore::pbRow)), "split PBs");
+        writeAsync(SPLITS_PB_FILE, GSON.toJson(bySplitOrder(splitPBs, DataStore::pbRow)), "Split Personal Bests");
     }
 
     public static void updateRoomSecretPB(String roomName, long realMs, long tickMs) {
@@ -957,7 +982,7 @@ public class DataStore {
     public static void saveRoomSecretPBs() {
         JsonObject root = new JsonObject();
         for (var e : new TreeMap<>(roomSecretPBs).entrySet()) root.add(e.getKey(), pbRow(e.getValue()));
-        writeAsync(ROOM_SECRETS_PB_FILE, GSON.toJson(root), "room secrets PBs");
+        writeAsync(ROOM_SECRETS_PB_FILE, GSON.toJson(root), "Room Secrets Personal Bests");
     }
 
     private static final Pattern HMS =
@@ -976,6 +1001,13 @@ public class DataStore {
 
     public static String getScoreBest(String key) {
         return key == null ? null : scoreBestTimes.get(key);
+    }
+
+    public static boolean beatsScoreBest(String key, String time) {
+        if (key == null || time == null) return false;
+        long cur = timeToSeconds(time);
+        String best = scoreBestTimes.get(key);
+        return cur >= 0 && cur < (best != null ? timeToSeconds(best) : Long.MAX_VALUE);
     }
 
     public static boolean updateScoreBest(String key, String time) {
@@ -1007,13 +1039,13 @@ public class DataStore {
         var floors = new ArrayList<>(scoreBestTimes.keySet());
         Collections.sort(floors);
         for (String f : floors) obj.addProperty(f, scoreBestTimes.get(f));
-        writeAsync(SCORE_BEST_FILE, GSON.toJson(obj), "score PBs");
+        writeAsync(SCORE_BEST_FILE, GSON.toJson(obj), "Score Personal Bests");
     }
 
     public static void saveCroesus() {
         JsonObject o = new JsonObject();
         o.addProperty("runs", croesusRuns);
         o.add("loot", GSON.toJsonTree(croesusLoot));
-        writeAsync(CROESUS_FILE, GSON.toJson(o), "croesus loot");
+        writeAsync(CROESUS_FILE, GSON.toJson(o), "Croesus Loot");
     }
 }

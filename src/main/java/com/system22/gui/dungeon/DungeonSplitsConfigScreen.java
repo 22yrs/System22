@@ -95,7 +95,6 @@ public class DungeonSplitsConfigScreen extends Screen {
 
         section("other colors");
         color("Personal Best", () -> s.splitsPbColor,    v -> s.splitsPbColor = v,    0xFFFFD700);
-        color("Labels",        () -> s.splitsLabelColor, v -> s.splitsLabelColor = v, 0xFF55FFFF);
     }
 
     private void section(String label) {

@@ -2,6 +2,7 @@ package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.splits.DungeonSplits;
@@ -9,7 +10,6 @@ import com.system22.feature.dungeon.tracker.TrackerSplits;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,12 +17,11 @@ import java.util.List;
 public class SplitsPBCommand {
 
     private static final String TOTAL_ROW = "Best Splits";
-    private static final int SPACE_W = 4;
-    private static final int BOLD_SPACE_W = 5;
     private static final int COL_GAP = 12;
+    private static final List<String> SECTIONS = List.of("S1", "S2", "S3", "S4");
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(
+        ErrorReport.command("E423", "Splits Personal Best Command", dispatcher.register(
             ClientCommands.literal("splitspb")
                 .executes(ctx -> { show("M7"); return 1; })
                 .then(ClientCommands.literal("reset")
@@ -45,7 +44,7 @@ public class SplitsPBCommand {
                         show(StringArgumentType.getString(ctx, "floor"));
                         return 1;
                     }))
-        );
+        ));
     }
 
     private static void resetUsage() {
@@ -88,26 +87,17 @@ public class SplitsPBCommand {
     private static List<String> pbSplits(String floor) {
         List<String> out = DungeonSplits.splitNames(floor);
         out.add(out.indexOf("Portal") + 1, "Boss Entry");
+        int t = out.indexOf("Terminals");
+        if (t >= 0) out.addAll(t + 1, SECTIONS);
         return out;
     }
 
-    private static int w(String s) {
-        return Minecraft.getInstance().font.width(ChatUtil.stripColor(s));
-    }
-
-    private static String filler(int px) {
-        if (px < SPACE_W) return "";
-        int n = px / SPACE_W;
-        int bold = Math.min(px - n * SPACE_W, n * (BOLD_SPACE_W - SPACE_W));
-        return "§l" + " ".repeat(bold) + "§r" + " ".repeat(n - bold);
-    }
-
     private static String cellLeft(String color, String text, int targetPx) {
-        return color + text + filler(targetPx - w(text));
+        return color + text + ChatUtil.filler(targetPx - ChatUtil.width(text));
     }
 
     private static String cellRight(String color, String text, int targetPx) {
-        return filler(targetPx - w(text)) + color + text;
+        return ChatUtil.filler(targetPx - ChatUtil.width(text)) + color + text;
     }
 
     private static void show(String rawFloor) {
@@ -127,7 +117,7 @@ public class SplitsPBCommand {
             long[] pb = DataStore.getSplitPB(floor, name);
             long real = pb != null ? pb[0] : 0;
             long tick = pb != null ? pb[1] : 0;
-            if (!name.equals("Boss Entry")) {
+            if (!name.equals("Boss Entry") && !SECTIONS.contains(name)) {
                 if (real > 0) { totalReal += real; anyReal = true; }
                 if (tick > 0) { totalTick += tick; anyTick = true; }
             }
@@ -140,23 +130,23 @@ public class SplitsPBCommand {
         tickCol.add(TrackerSplits.fmt(anyTick ? totalTick : 0));
 
         String title = floor + " Splits PBs";
-        int nameW = w(title);
-        for (String s : rows) nameW = Math.max(nameW, w(s));
+        int nameW = ChatUtil.width(title);
+        for (String s : rows) nameW = Math.max(nameW, ChatUtil.width(s));
         nameW += COL_GAP;
 
-        int realW = w("Real");
-        for (String s : realCol) realW = Math.max(realW, w(s));
+        int realW = ChatUtil.width("Real");
+        for (String s : realCol) realW = Math.max(realW, ChatUtil.width(s));
         realW += COL_GAP;
 
-        int tickW = w("Tick");
-        for (String s : tickCol) tickW = Math.max(tickW, w(s));
+        int tickW = ChatUtil.width("Tick");
+        for (String s : tickCol) tickW = Math.max(tickW, ChatUtil.width(s));
         tickW += COL_GAP;
 
         ChatUtil.msg(cellLeft("§b", title, nameW)
                 + cellRight("§a", "Real", realW)
                 + cellRight("§7", "Tick", tickW));
 
-        String indent = filler(w(ChatUtil.prefix()));
+        String indent = ChatUtil.filler(ChatUtil.width(ChatUtil.prefix()));
         for (int i = 0; i < rows.size(); i++) {
             String name = rows.get(i);
             String color = name.equals(TOTAL_ROW) ? "§b" : DungeonSplits.chatColorFor(name);
