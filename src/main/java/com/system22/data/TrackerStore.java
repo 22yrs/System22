@@ -96,17 +96,6 @@ public final class TrackerStore {
         fillDisplayNames();
     }
 
-    public static void reload(Runnable onDone) {
-        Background.IO.execute(() -> {
-            Loaded loaded = read();
-            Minecraft.getInstance().execute(() -> {
-                apply(loaded);
-                fillDisplayNames();
-                onDone.run();
-            });
-        });
-    }
-
     private static Loaded read() {
         try {
             Files.createDirectories(DIR);
@@ -229,6 +218,23 @@ public final class TrackerStore {
 
     public static TrackerPlayer get(String name) {
         return name == null ? null : players.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    public static void rename(String from, String to) {
+        if (from == null || to == null || from.equalsIgnoreCase(to)) return;
+        TrackerPlayer old = get(from), cur = get(to);
+        if (old == null) return;
+        if (cur == null) {
+            players.remove(from.toLowerCase(Locale.ROOT));
+            old.name = to.toLowerCase(Locale.ROOT);
+            old.display = to;
+            players.put(old.name, old);
+        } else if (cur.note == null && old.note != null) {
+            cur.note = old.note;
+        } else {
+            return;
+        }
+        markPlayersDirty();
     }
 
     public static TrackerPlayer getOrCreate(String name) {
@@ -356,10 +362,5 @@ public final class TrackerStore {
             } catch (Exception ignored) {}
         }
         return out;
-    }
-
-    public static long playersFileSize() {
-        try { return Files.exists(PLAYERS_FILE) ? Files.size(PLAYERS_FILE) : 0; }
-        catch (IOException e) { return 0; }
     }
 }

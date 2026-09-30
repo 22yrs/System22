@@ -64,6 +64,7 @@ public static class AppVol {
 } catch { $volOk = $false }
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $art = $args[0]
+$clock = [Diagnostics.Stopwatch]::StartNew()
 $lastKey = ''; $lastOut = ''; $cover = ''; $tries = 0; $next = 0; $look = $null; $artists = ''; $vol = -1; $volNext = 0; $hold = 0
 $in = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $read = $in.ReadLineAsync()
@@ -93,7 +94,7 @@ while ($true) {
         if ($key -ne $lastKey) {
             $lastKey = $key; $tries = 0; $next = 0; $artists = ''; $step = 1
             $look = if ($p.Artist -and $p.Title) { $http.GetStringAsync('https://api.deezer.com/search?limit=10&q=' + [Uri]::EscapeDataString("$($p.Artist) $($p.Title)")) }
-            $hold = [Environment]::TickCount + 1500
+            $hold = $clock.ElapsedMilliseconds + 1500
         }
         if ($look -and $look.IsCompleted) {
             $r = if ($look.Status -eq 'RanToCompletion') { $look.Result | ConvertFrom-Json }
@@ -105,8 +106,8 @@ while ($true) {
                 $artists = ($r.contributors | ForEach-Object { $_.name } | Select-Object -Unique) -join ', '
             }
         }
-        if ($tries -lt 3 -and [Environment]::TickCount -ge $next -and $p.Thumbnail) {
-            $tries++; $next = [Environment]::TickCount + 1500
+        if ($tries -lt 3 -and $clock.ElapsedMilliseconds -ge $next -and $p.Thumbnail) {
+            $tries++; $next = $clock.ElapsedMilliseconds + 1500
             try {
                 $rs = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
                 $img = [System.Drawing.Image]::FromStream($asStream.Invoke($null, @($rs)))
@@ -120,7 +121,7 @@ while ($true) {
                 $gr.Dispose(); $bmp.Dispose(); $img.Dispose()
             } catch {}
         }
-        if (-not $volOk) { $vol = -2 } elseif ([Environment]::TickCount -ge $volNext) { $vol = [AppVol]::Get($app); $volNext = [Environment]::TickCount + 1000 }
+        if (-not $volOk) { $vol = -2 } elseif ($clock.ElapsedMilliseconds -ge $volNext) { $vol = [AppVol]::Get($app); $volNext = $clock.ElapsedMilliseconds + 1000 }
         $t = $s.GetTimelineProperties()
         $pb = $s.GetPlaybackInfo()
         $c = if ($cover.StartsWith("$key#")) { $cover } else { '' }
@@ -128,7 +129,7 @@ while ($true) {
             ',"pos":' + [long]$t.Position.TotalMilliseconds + ',"dur":' + [long]($t.EndTime - $t.StartTime).TotalMilliseconds +
             ',"at":' + $t.LastUpdatedTime.ToUnixTimeMilliseconds() + ',"vol":' + $vol + ',"cover":"' + (Esc $c) + '"}'
     } else { $out = '{}' }
-    if ($out -ne $lastOut -and -not ($look -and [Environment]::TickCount -lt $hold)) { [Console]::Out.WriteLine($out); [Console]::Out.Flush(); $lastOut = $out }
+    if ($out -ne $lastOut -and -not ($look -and $clock.ElapsedMilliseconds -lt $hold)) { [Console]::Out.WriteLine($out); [Console]::Out.Flush(); $lastOut = $out }
     $wait = if ($look -and -not $look.IsCompleted) { @($read, $look) } else { @($read) }
     [void][Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]$wait, 250)
 }

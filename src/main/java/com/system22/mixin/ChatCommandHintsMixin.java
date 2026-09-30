@@ -33,7 +33,7 @@ public abstract class ChatCommandHintsMixin {
 
     @Inject(method = "showSuggestions", at = @At("HEAD"))
     private void system22$hideLegitToggle(boolean immediateNarration, CallbackInfo ci) {
-        if (pendingSuggestions == null || !pendingSuggestions.isDone() || !LegitToggle.on()) return;
+        if (pendingSuggestions == null || !pendingSuggestions.isDone() || !CoreLoader.isLoaded() || !LegitToggle.on()) return;
         try {
             Suggestions s = pendingSuggestions.join();
             List<Suggestion> kept = s.getList().stream().filter(x -> !x.getText().equalsIgnoreCase("togglelegit")).toList();

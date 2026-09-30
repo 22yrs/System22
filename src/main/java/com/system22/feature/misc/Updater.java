@@ -124,7 +124,7 @@ public final class Updater {
         state = State.DOWNLOADING;
         progress = 0;
         error = null;
-        Background.IO.execute(() -> {
+        Thread.ofPlatform().daemon().name("System22-Updater").start(() -> {
             try {
                 install(fetch());
                 state = State.DONE;
@@ -197,11 +197,14 @@ public final class Updater {
             if (!old.equals(dest)) Files.deleteIfExists(old);
             return;
         }
+        Path bak = old.resolveSibling(old.getFileName() + ".bak");
         String script = "Wait-Process -Id " + ProcessHandle.current().pid() + " -ErrorAction SilentlyContinue;"
                 + "for($i=0;$i -lt 30;$i++){try{"
-                + "if(Test-Path -LiteralPath " + ps(old) + "){Remove-Item -LiteralPath " + ps(old) + " -Force -ErrorAction Stop};"
-                + "Move-Item -LiteralPath " + ps(fresh) + " -Destination " + ps(dest) + " -Force -ErrorAction Stop;break"
-                + "}catch{Start-Sleep 1}}";
+                + "if(Test-Path -LiteralPath " + ps(old) + "){Move-Item -LiteralPath " + ps(old) + " -Destination " + ps(bak) + " -Force -ErrorAction Stop};"
+                + "Move-Item -LiteralPath " + ps(fresh) + " -Destination " + ps(dest) + " -Force -ErrorAction Stop;"
+                + "Remove-Item -LiteralPath " + ps(bak) + " -Force -ErrorAction SilentlyContinue;break"
+                + "}catch{Start-Sleep 1}};"
+                + "if(-not(Test-Path -LiteralPath " + ps(dest) + ") -and (Test-Path -LiteralPath " + ps(bak) + ")){Move-Item -LiteralPath " + ps(bak) + " -Destination " + ps(old) + " -Force}";
         try {
             new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)

@@ -14,8 +14,8 @@ public class RenderSectionRegionMixin {
 
     @ModifyReturnValue(method = "getBlockState", at = @At("RETURN"))
     private BlockState system22$replace(BlockState original, BlockPos pos) {
-        if (!M7BlockOverlay.isActive()) return original;
         if (!CoreLoader.isLoaded()) return original;
+        if (!M7BlockOverlay.isActive()) return original;
         if (pos.getY() != M7BlockOverlay.OVERRIDE_Y) return original;
         if (original == null || original.isAir()) return original;
         BlockState swap = M7BlockOverlay.OVERRIDES.get(pos);

@@ -47,7 +47,7 @@ public class AutoKick {
                     PartyFinderJoinMessage.onUnlistedJoin(plain);
                     return;
                 }
-                list.put(uuid, name);
+                TrackerStore.rename(list.put(uuid, name), name);
                 DataStore.saveSettings();
                 onListedJoin(name);
             });
@@ -187,7 +187,7 @@ public class AutoKick {
                 boolean changed = false;
                 for (var e : names.entrySet()) {
                     if (list.containsKey(e.getKey()) && !e.getValue().equals(list.get(e.getKey()))) {
-                        list.put(e.getKey(), e.getValue());
+                        TrackerStore.rename(list.put(e.getKey(), e.getValue()), e.getValue());
                         changed = true;
                     }
                 }

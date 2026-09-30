@@ -25,6 +25,13 @@ public class ChatUtil {
         return COLOR_STRIP.matcher(s).replaceAll("");
     }
 
+    private static final Pattern PLAYER_CHAT = Pattern.compile(
+            "^(?:(?:Party|Guild|Officer|Co-op) > |(?:From|To) (?:\\[[^\\]]+] )?\\w{1,16}: |\\[\\d+] )");
+
+    public static boolean isPlayerChat(String s) {
+        return s != null && PLAYER_CHAT.matcher(stripColor(s)).find();
+    }
+
     public static void msg(String message) {
         Minecraft mc = Minecraft.getInstance();
         Component line = Component.literal(PREFIX + message);

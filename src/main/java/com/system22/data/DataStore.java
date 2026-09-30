@@ -238,7 +238,6 @@ public class DataStore {
                 quarantine(SETTINGS_FILE, e);
                 settings = readSettingsBackup();
             }
-            LegitToggle.enforce(settings);
             if (settings.trackerSessionIdleMins > 0 && settings.trackerSessionIdleMins < 30) settings.trackerSessionIdleMins = 30;
             if (settings.ssProgressProgressText != null) settings.ssProgressProgressText = settings.ssProgressProgressText.replace("(n)", "<progress>");
             if (settings.pestTimerText != null) settings.pestTimerText = settings.pestTimerText.replace("{time}", "<time>");
@@ -261,6 +260,8 @@ public class DataStore {
                 settings.blazeShowLines = true;
             }
         }
+        if (settings.legitOff) settings.legitSaved = null;
+        LegitToggle.enforce(settings);
         if (settings.mapInfoEnabled == null) settings.mapInfoEnabled = settings.mapInfoWords || settings.mapInfoNoWords;
         if (!settings.mapInfoWords && !settings.mapInfoNoWords) settings.mapInfoWords = true;
         if (settings.activeTab < 0) settings.activeTab = 0;

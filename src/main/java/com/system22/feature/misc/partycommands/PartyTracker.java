@@ -168,8 +168,8 @@ public final class PartyTracker {
         return self != null && partyLeader != null && partyLeader.equalsIgnoreCase(self);
     }
 
-    public static boolean someoneElseLeads() {
-        return partyLeader != null && !isLeader();
+    public static boolean mayLead(boolean whisper) {
+        return whisper ? partyLeader == null || isLeader() : isLeader();
     }
 
     public static int size() {

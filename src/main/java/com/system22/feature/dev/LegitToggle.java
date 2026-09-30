@@ -36,6 +36,7 @@ public final class LegitToggle {
             o.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
             o.mapMimicOnInsight = s.mapMimicOnInsight;
             s.legitSaved = o;
+            s.legitOff = false;
             enforce(s);
             ChatUtil.msg("Legit Mode §aOn");
         } else {
@@ -50,6 +51,7 @@ public final class LegitToggle {
             s.mapRoomAdditionsMimic = o.mapRoomAdditionsMimic;
             s.mapMimicOnInsight = o.mapMimicOnInsight;
             s.legitSaved = null;
+            s.legitOff = true;
             ChatUtil.msg("Legit Mode §cOff");
         }
         DataStore.saveSettings();

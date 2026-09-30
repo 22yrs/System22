@@ -13,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class StormDeathTime {
 
@@ -25,9 +26,9 @@ public final class StormDeathTime {
     private static final String PREVIEW    = "35.25";
     private static final long   DISPLAY_MS = 2000L;
 
-    private static boolean counting  = false;
+    private static volatile boolean counting = false;
     private static boolean announced = false;
-    private static int     ticks     = 0;
+    private static final AtomicInteger ticks = new AtomicInteger();
     private static long    deathMs   = -1;
     private static long    shownAt   = 0;
     private static String  floor     = null;
@@ -50,7 +51,7 @@ public final class StormDeathTime {
     }
 
     public static void onServerTick() {
-        if (counting) ticks++;
+        if (counting) ticks.incrementAndGet();
     }
 
     public static void onChatMessage(String raw) {
@@ -60,7 +61,7 @@ public final class StormDeathTime {
         String msg = ChatUtil.stripColor(raw);
 
         if (msg.contains(START_KEY)) {
-            ticks     = 0;
+            ticks.set(0);
             deathMs   = -1;
             shownAt   = 0;
             counting  = true;
@@ -79,7 +80,7 @@ public final class StormDeathTime {
 
         counting  = false;
         announced = true;
-        deathMs   = (long) ticks * TICK_MS;
+        deathMs   = (long) ticks.get() * TICK_MS;
         shownAt   = System.currentTimeMillis();
         announce(deathMs);
     }
@@ -90,7 +91,7 @@ public final class StormDeathTime {
     private static void reset() {
         counting  = false;
         announced = false;
-        ticks     = 0;
+        ticks.set(0);
         deathMs   = -1;
         shownAt   = 0;
         floor     = null;

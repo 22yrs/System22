@@ -82,6 +82,8 @@ public class NowPlaying {
     private static Writer cmd;
     private static Path artFile;
     private static long nextStart;
+    private static volatile int deadStarts;
+    private static final int MAX_DEAD_STARTS = 3;
     private static String loadedCover = "";
     private static boolean hasArt;
     private static NativeImage source;
@@ -140,10 +142,11 @@ public class NowPlaying {
         if (!want) {
             stop();
             nextStart = 0;
+            deadStarts = 0;
             return;
         }
         long now = System.currentTimeMillis();
-        if (now < nextStart) return;
+        if (now < nextStart || deadStarts >= MAX_DEAD_STARTS) return;
         nextStart = now + 10_000;
         start();
     }
@@ -215,6 +218,10 @@ public class NowPlaying {
         }
         if (proc != p) return;
         track = null;
+        deadStarts = any ? 0 : deadStarts + 1;
+        if (deadStarts == MAX_DEAD_STARTS)
+            ErrorReport.send("E433", "Spotify Player", new IllegalStateException("Media bridge failed to start "
+                    + MAX_DEAD_STARTS + " times in a row, stopped retrying | Turn Spotify Player off and on to try again"));
         if (!any) {
             try {
                 p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);

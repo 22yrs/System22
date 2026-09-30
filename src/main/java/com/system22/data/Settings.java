@@ -421,6 +421,7 @@ public class Settings {
     public int trapperLastLineColor = 0xFFFFFF00;
 
     public LegitSaved legitSaved = new LegitSaved();
+    public boolean legitOff = false;
 
     public boolean p3SimEnabled      = false;
     public boolean devMode = false;

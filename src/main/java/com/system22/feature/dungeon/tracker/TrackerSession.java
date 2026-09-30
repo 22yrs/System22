@@ -95,7 +95,6 @@ public class TrackerSession {
     }
 
     public long elapsedSecs() { return (System.currentTimeMillis() - startedAt) / 1000L; }
-    public double sPlusRate() { return scored == 0 ? 0 : (double) sPlus / scored; }
 
     public List<String> sortedFloors() {
         if (sorted == null || sortedRuns != runs) {

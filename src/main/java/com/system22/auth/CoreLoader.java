@@ -110,7 +110,8 @@ public final class CoreLoader implements PreLaunchEntrypoint {
                 return;
             }
 
-            byte[] innerJar = aesGcmDecrypt(coreKey, core.nonce(), core.ciphertext());
+            byte[] innerJar = aesGcmDecrypt(coreKey, core.nonce(), core.ciphertext(),
+                    core.keyId().getBytes(StandardCharsets.UTF_8));
             Arrays.fill(coreKey, (byte) 0);
             if (innerJar == null) {
                 failure = "Access key does not match this build. Reinstall the latest jar.";
@@ -209,7 +210,7 @@ public final class CoreLoader implements PreLaunchEntrypoint {
             for (int i = 0; i < MAGIC.length; i++) {
                 if (b[i] != MAGIC[i]) return null;
             }
-            if (b[4] != 1) return null;
+            if (b[4] != 2) return null;
             int keyIdLen = b[5] & 0xFF;
             int off = 6;
             if (b.length < off + keyIdLen + 12) return null;
@@ -342,7 +343,7 @@ public final class CoreLoader implements PreLaunchEntrypoint {
             Arrays.fill(shared, (byte) 0);
 
             byte[] out = aesGcmDecrypt(wrapKey, Base64.getDecoder().decode(r.nonce()),
-                    Base64.getDecoder().decode(r.wrapped()));
+                    Base64.getDecoder().decode(r.wrapped()), null);
             Arrays.fill(wrapKey, (byte) 0);
             return out;
         } catch (Throwable t) {
@@ -374,10 +375,11 @@ public final class CoreLoader implements PreLaunchEntrypoint {
         return Arrays.copyOf(t, len);
     }
 
-    private static byte[] aesGcmDecrypt(byte[] key, byte[] nonce, byte[] ciphertext) {
+    private static byte[] aesGcmDecrypt(byte[] key, byte[] nonce, byte[] ciphertext, byte[] aad) {
         try {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
+            if (aad != null) c.updateAAD(aad);
             return c.doFinal(ciphertext);
         } catch (Throwable t) {
             return null;

@@ -28,7 +28,7 @@ public final class Theme {
 
     public static void refreshAuto() {
         autoLight = daytime();
-        if (DataStore.settings.uiAutoMode == AUTO_SUN) SunTimes.ensure();
+        if (DataStore.settings.uiTheme == MODE_AUTO && DataStore.settings.uiAutoMode == AUTO_SUN) SunTimes.ensure();
     }
 
     public static boolean autoLight() {

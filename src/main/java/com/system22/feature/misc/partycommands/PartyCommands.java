@@ -70,14 +70,14 @@ public class PartyCommands {
         switch (word) {
             case "time", "clock" -> { if (bare && en(priv, s.partyTime, s.privTime)) sendTime(replyTarget); }
             case "ai", "allinv" -> {
-                if (bare && en(priv, s.partyAllInvite, s.privAllInvite) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
+                if (bare && en(priv, s.partyAllInvite, s.privAllInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
             }
             case "disband", "d", "dis" -> {
-                if (bare && en(priv, s.partyDisband, s.privDisband) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p disband", replyTarget);
+                if (bare && en(priv, s.partyDisband, s.privDisband) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p disband", replyTarget);
             }
             case "kick", "k" -> { if (en(priv, s.partyKick, s.privKick)) Kick.tryHandle(text, replyTarget); }
             case "inv" -> {
-                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite) && !PartyTracker.someoneElseLeads()) PartyUtil.sendDelayed("p " + rest, replyTarget);
+                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p invite " + rest, replyTarget);
             }
             case "fps" -> {
                 if (bare && en(priv, s.partyFps, s.privFps)) {

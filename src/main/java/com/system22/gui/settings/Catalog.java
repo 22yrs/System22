@@ -815,7 +815,7 @@ public final class Catalog {
                 feat("Composter tracker", "Tracks composter fuel and matter",
                     m(s -> s.composterTracker, (s, v) -> s.composterTracker = v),
                     sec(null,
-                        tog("Auto refuel", s -> s.composterAutoDeposit, (s, v) -> s.composterAutoDeposit = v).when(s -> s.legitSaved == null),
+                        tog("Auto refuel", s -> s.composterAutoDeposit, (s, v) -> s.composterAutoDeposit = v).when(s -> false),
                         tog("Reminder", s -> s.composterReminder, (s, v) -> s.composterReminder = v),
                         text("Reminder interval", s -> s.composterReminderInterval, (s, v) -> s.composterReminderInterval = v, 32)
                             .valid(v -> TimeParseUtil.parseToMs(v) > 0).hint("5m").when(s -> s.composterReminder),

@@ -12,6 +12,7 @@ import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.ChatFilters;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FeedbackSender;
+import com.system22.feature.misc.LavaAsWater;
 import com.system22.feature.misc.Updater;
 import com.system22.gui.settings.Catalog;
 import com.system22.gui.settings.Model;
@@ -1340,11 +1341,13 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private float[] soundAnchor;
+    private String focusStart;
 
     private void focusField(Object key, TextInput in, boolean area) {
         if (focusKey != key) {
             commitFocus();
             focusKey = key;
+            focusStart = key instanceof Text t ? t.get.apply(DataStore.settings) : null;
             if (key instanceof Text t && t.sound) in.selectAll();
         }
         float[] b = boxes.get(key);
@@ -1384,6 +1387,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         focusKey = null;
         soundAnchor = null;
         if (k0 instanceof Text t) {
+            if (t.live() && focusStart != null && !focusStart.equals(t.get.apply(DataStore.settings))) {
+                t.set.accept(DataStore.settings, focusStart);
+                markDirty();
+            }
             TextInput in = inputs.get(t);
             if (in != null) in.set(t.get.apply(DataStore.settings));
         }
@@ -1564,8 +1571,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private void blkEnter() {
-        if (blkSel >= 0) {
-            String v = blkIn.value.trim();
+        String v = blkIn.value.trim();
+        if (blkSel >= 0 && !v.isEmpty()) {
             if (M7BlockOverlay.resolveBlockId(v) != null) blkSet(blkSel, v);
             else if (!blkMatches().isEmpty()) blkSet(blkSel, blkMatches().get(0).id());
         }
@@ -1943,7 +1950,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private static final Set<String> KEEP = Set.of("devMode", "firstInstall", "activeTab", "timeFormatAmPm", "guiFullscreen",
-            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "trackerTab", "trackerFloorIdx", "trackerPartySize", "legitSaved");
+            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "trackerTab", "trackerFloorIdx", "trackerPartySize", "legitSaved", "legitOff",
+            "kickList", "kickListAdded", "cosmeticNamePresets", "partyFinderJoinMessageStats");
 
     private void resetAll() {
         Settings fresh = new Settings();
@@ -1961,6 +1969,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         cosIn = null;
         CompactTabList.reset();
         CosmeticNameRegistry.invalidate();
+        LavaAsWater.onChange();
+        M7BlockOverlay.onBlocksChanged();
         markDirty();
     }
 
@@ -2364,8 +2374,9 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             int ac = acc();
             for (int i = 0; i < opts.size(); i++) {
                 float iy = r[1] + 4 + i * 20 - menuScroll;
-                if (iy + 20 < r[1] || iy > r[1] + r[3]) continue;
-                boolean hov = over(r[0] + 4, iy, r[2] - 8, 20) && my > r[1] + 4 && my < r[1] + r[3] - 4;
+                float top = Math.max(iy, r[1] + 4), bot = Math.min(iy + 20, r[1] + r[3] - 4);
+                if (bot <= top) continue;
+                boolean hov = over(r[0] + 4, top, r[2] - 8, bot - top);
                 if (hov) menuHover = i;
                 boolean hl = menuHover == i;
                 if (hl) rect(g, r[0] + 4, iy, r[0] + r[2] - 4, iy + 20, 6, ac);
@@ -2373,7 +2384,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 if (i == cur) Icons.check(g, r[0] + 14, iy + 10, 9, tc);
                 text(g, opts.get(i), r[0] + 24, iy + 10, tc, Font.R10);
                 final int idx = i;
-                hit(r[0] + 4, Math.max(iy, r[1] + 4), r[2] - 8, 20, () -> pickMenu(idx), null, CursorTypes.POINTING_HAND, "mi" + i);
+                hit(r[0] + 4, top, r[2] - 8, bot - top, () -> pickMenu(idx), null, CursorTypes.POINTING_HAND, "mi" + i);
             }
             g.disableScissor();
             g.pose().popMatrix();
@@ -2575,8 +2586,9 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         g.enableScissor(Math.round(x), Math.round(y + 4), Math.round(x + w), Math.round(y + h - 4));
         for (int i = 0; i < list.size(); i++) {
             float iy = y + 4 + i * 18 - soundScroll;
-            if (iy + 18 < y || iy > y + h) continue;
-            boolean hov = over(x + 4, iy, w - 8, 18);
+            float top = Math.max(iy, y + 4), bot = Math.min(iy + 18, y + h - 4);
+            if (bot <= top) continue;
+            boolean hov = over(x + 4, top, w - 8, bot - top);
             if (hov) rect(g, x + 4, iy, x + w - 4, iy + 18, 5, acc());
             String id = list.get(i);
             String nice = prettySound(id);
@@ -2584,7 +2596,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             text(g, UiText.ellipsize(nice, nw + 1, Font.R10), x + 10, iy + 9, hov ? T.onAccent : T.text, Font.R10);
             float iw = w - 30 - nw;
             if (iw > 40) textR(g, UiText.ellipsize(id, iw, Font.R9), x + w - 10, iy + 9, hov ? Theme.alpha(T.onAccent, 0.7f) : T.faint, Font.R9);
-            hit(x + 4, Math.max(iy, y + 4), w - 8, 18, () -> {
+            hit(x + 4, top, w - 8, bot - top, () -> {
                 t.set.accept(DataStore.settings, id);
                 in.set(id);
                 markDirty();
