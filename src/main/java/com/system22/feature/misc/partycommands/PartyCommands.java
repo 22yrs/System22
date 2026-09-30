@@ -124,7 +124,10 @@ public class PartyCommands {
     private static void sendCookie(String replyTarget) {
         Component footer = ((PlayerTabOverlayAccessor) Minecraft.getInstance().gui.getTabList()).getFooter();
         String buff = TabListParser.cookieBuff(footer);
-        PartyUtil.sendDelayed("pc Cookie Buff: " + (buff == null ? "N/A" : buff), replyTarget);
+        String ign = Minecraft.getInstance().getUser().getName();
+        PartyUtil.sendDelayed(buff == null ? "pc Cookie Buff: N/A"
+                : buff.equals("Not Active") ? "pc " + ign + " has no Cookie Buff"
+                : "pc " + ign + " has " + buff + " of Cookie Buff", replyTarget);
     }
 
     private static void sendPing(String replyTarget) {
