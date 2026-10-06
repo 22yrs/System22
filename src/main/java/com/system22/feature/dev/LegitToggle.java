@@ -25,31 +25,11 @@ public final class LegitToggle {
     private static void toggle() {
         Settings s = DataStore.settings;
         if (s.legitSaved == null) {
-            Settings.LegitSaved o = new Settings.LegitSaved();
-            o.mapLegitMode = s.mapLegitMode;
-            o.mapInsightLegit = s.mapInsightLegit;
-            o.mapDoorEsp = s.mapDoorEsp;
-            o.mimicEspThroughWalls = s.mimicEspThroughWalls;
-            o.trapperEsp = s.trapperEsp;
-            o.composterAutoDeposit = s.composterAutoDeposit;
-            o.dungeonBreakerBlacklist = s.dungeonBreakerBlacklist;
-            o.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
-            o.mapMimicOnInsight = s.mapMimicOnInsight;
-            s.legitSaved = o;
+            s.legitSaved = new Settings.LegitSaved();
             s.legitOff = false;
             enforce(s);
             ChatUtil.msg("Legit Mode §aOn");
         } else {
-            Settings.LegitSaved o = s.legitSaved;
-            s.mapLegitMode = o.mapLegitMode;
-            s.mapInsightLegit = o.mapInsightLegit;
-            s.mapDoorEsp = o.mapDoorEsp;
-            s.mimicEspThroughWalls = o.mimicEspThroughWalls;
-            s.trapperEsp = o.trapperEsp;
-            s.composterAutoDeposit = o.composterAutoDeposit;
-            s.dungeonBreakerBlacklist = o.dungeonBreakerBlacklist;
-            s.mapRoomAdditionsMimic = o.mapRoomAdditionsMimic;
-            s.mapMimicOnInsight = o.mapMimicOnInsight;
             s.legitSaved = null;
             s.legitOff = true;
             ChatUtil.msg("Legit Mode §cOff");

@@ -181,6 +181,8 @@ public class DataStore {
     public static int     potionsSold              = 0;
     public static long    potionCoins              = 0;
 
+    public static String  lastVersion              = null;
+
     private static void readJson(Path file, String label, Consumer<JsonObject> body) {
         if (!Files.exists(file)) return;
         try (Reader r = Files.newBufferedReader(file)) {
@@ -261,6 +263,7 @@ public class DataStore {
             }
         }
         if (settings.legitOff) settings.legitSaved = null;
+        else if (settings.legitSaved == null) settings.legitSaved = new Settings.LegitSaved();
         LegitToggle.enforce(settings);
         if (settings.mapInfoEnabled == null) settings.mapInfoEnabled = settings.mapInfoWords || settings.mapInfoNoWords;
         if (!settings.mapInfoWords && !settings.mapInfoNoWords) settings.mapInfoWords = true;
@@ -350,6 +353,7 @@ public class DataStore {
                 if (json.has("lagAveragesCleaned")) lagAveragesCleaned = json.get("lagAveragesCleaned").getAsBoolean();
                 if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt();
                 if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong();
+                if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
                 if (json.has("splitAvg") && splitAverages.isEmpty()) {
                     loadSplitAverages(json.getAsJsonObject("splitAvg"));
                     saveSplits();
@@ -531,6 +535,7 @@ public class DataStore {
         o.addProperty("lagAveragesCleaned", lagAveragesCleaned);
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
+        o.addProperty("lastVersion", lastVersion);
         writeAsync(DATA_FILE, GSON.toJson(o), "Data");
     }
 

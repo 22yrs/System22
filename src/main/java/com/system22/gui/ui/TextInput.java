@@ -38,6 +38,15 @@ public final class TextInput {
 
     public void selectAll() { anchor = 0; cursor = value.length(); }
 
+    public void selectWord(int i) {
+        int a = Math.max(0, Math.min(value.length(), i)), b = a;
+        while (a > 0 && !Character.isWhitespace(value.charAt(a - 1))) a--;
+        while (b < value.length() && !Character.isWhitespace(value.charAt(b))) b++;
+        anchor = a;
+        cursor = b;
+        touch();
+    }
+
     private void touch() { blink = System.currentTimeMillis(); }
 
     public void insert(String s) {

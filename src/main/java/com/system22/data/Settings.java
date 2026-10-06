@@ -314,7 +314,7 @@ public class Settings {
     public float   ssPracticeCompletionPitch   = 1.0f;
     public boolean simonSaysProgress     = false;
     public boolean ssProgressShowProgress  = true;
-    public String  ssProgressProgressText  = "SS at <progress>/5";
+    public String  ssProgressProgressText  = "SS at <progress>/4";
     public int ssProgressProgressColor   = 0xFFFFFFFF;
     public boolean ssProgressShowCompleted = true;
     public String  ssProgressCompletedText = "SS Completed";
@@ -323,11 +323,10 @@ public class Settings {
     public String  ssProgressResetText     = "SS RESET!";
     public int ssProgressResetColor      = 0xFFFF5555;
     public boolean simonSaysChatAnnounce = false;
-    public boolean simon1Enabled         = false; public String simon1Message   = "SS 1/5";
-    public boolean simon2Enabled         = false; public String simon2Message   = "SS 2/5";
-    public boolean simon3Enabled         = false; public String simon3Message   = "SS 3/5";
-    public boolean simon4Enabled         = true;  public String simon4Message   = "SS 4/5";
-    public boolean simon5Enabled         = true;  public String simon5Message   = "SS 5/5";
+    public boolean simon1Enabled         = false; public String simon1Message   = "SS 1/4";
+    public boolean simon2Enabled         = false; public String simon2Message   = "SS 2/4";
+    public boolean simon3Enabled         = false; public String simon3Message   = "SS 3/4";
+    public boolean simon4Enabled         = true;  public String simon4Message   = "SS 4/4";
     public boolean simonBreakEnabled     = true;  public String simonBreakMessage = "SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET SIMON SAYS RESET";
     public boolean classMessage            = false;
     public String  classMessageText        = "";
@@ -420,7 +419,7 @@ public class Settings {
     public int trapperLastBoxColor  = 0x66FFFF00;
     public int trapperLastLineColor = 0xFFFFFF00;
 
-    public LegitSaved legitSaved = new LegitSaved();
+    public LegitSaved legitSaved;
     public boolean legitOff = false;
 
     public boolean p3SimEnabled      = false;
@@ -450,9 +449,5 @@ public class Settings {
     public int     mapScoreCalc                   = 0;
     public boolean mapInfo                        = false;
 
-    public static final class LegitSaved {
-        public boolean mapLegitMode, mapInsightLegit, trapperEsp, composterAutoDeposit, dungeonBreakerBlacklist;
-        public boolean mimicEspThroughWalls = true, mapRoomAdditionsMimic = true, mapMimicOnInsight = true;
-        public int mapDoorEsp = 1;
-    }
+    public static final class LegitSaved {}
 }

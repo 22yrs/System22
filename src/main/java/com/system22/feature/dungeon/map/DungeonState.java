@@ -55,8 +55,6 @@ public final class DungeonState {
     public static final String MORT_KEY = "found this map when I first entered";
     public static final String ALPHA_BLOOD_OPEN = "As I foresaw";
 
-    private static boolean alphaDialogue = false;
-
     public static final Pattern TABLIST =
             Pattern.compile("^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$");
 
@@ -79,11 +77,6 @@ public final class DungeonState {
     public static boolean hasStarted() { return started; }
     public static long startedAt() { return startedAt; }
 
-    // alpha rules (4-round Simon Says): the alpha server, or the Watcher's alpha blood line this run, so it flips on its own at release
-    public static boolean alphaRules() {
-        return alphaDialogue || onAlpha();
-    }
-
     public static boolean onAlpha() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).startsWith("alpha.");
@@ -100,7 +93,6 @@ public final class DungeonState {
             }
         }
         String plain = ColorUtil.stripColors(msg);
-        if (plain.startsWith("[BOSS] The Watcher") && plain.contains(ALPHA_BLOOD_OPEN)) alphaDialogue = true;
         if (plain.contains(MORT_KEY) && !started) {
             started = true;
             startedAt = PacketClock.ms();
@@ -124,7 +116,6 @@ public final class DungeonState {
     public static void reset() {
         inBoss = false;
         started = false;
-        alphaDialogue = false;
         chatFloor = -1;
         cacheTick    = Integer.MIN_VALUE;
         cachedInCata = false;

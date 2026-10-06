@@ -224,8 +224,8 @@ public final class Scan {
 
                 RoomData rd = RoomData.getRoomData(coreHash);
                 if (rd == null) {
-                    if (DungeonState.onAlpha() && unknownCores.add(coreHash))
-                        ErrorReport.alpha("E1005", "Dungeon Room Scan", "unknown room core " + coreHash
+                    if (unknownCores.add(coreHash))
+                        ErrorReport.textMissed("E1005", "Dungeon Room Scan", "unknown room core " + coreHash
                                 + " at x=" + curr.getX() + " z=" + curr.getZ() + " (changed room layout, add it to rooms.json)");
                     continue;
                 }

@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,14 +24,20 @@ import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 public final class Updater {
 
@@ -41,8 +48,9 @@ public final class Updater {
 
     private static volatile State state = State.NONE;
     private static volatile String version, sha256, error;
-    private static volatile long size;
+    private static volatile long size, lastByteAt;
     private static volatile float progress;
+    private static final long STALL_MS = 30_000L;
     private static volatile boolean dismissed, checked;
 
     private Updater() {}
@@ -79,7 +87,7 @@ public final class Updater {
                 size = o.get("size").getAsLong();
                 sha256 = o.get("sha256").getAsString().toLowerCase(Locale.ROOT);
                 state = State.READY;
-                Background.SCHEDULER.schedule(Updater::announce, 3, TimeUnit.SECONDS);
+                announce();
             })
             .exceptionally(e -> {
                 checked = false;
@@ -91,22 +99,64 @@ public final class Updater {
     }
 
     private static void announce() {
+        card("E420", "Update Message", () -> state == State.READY && !dismissed,
+                "System22 " + version + " Is Available",
+                String.format(Locale.ROOT, "Size %.1f MB | Installs When You Restart", size / 1048576f),
+                "Open Update Page", "Click to open /22 and download it", "/22 update");
+    }
+
+    public static void announceChangelog() {
+        List<String> notes = changelog().get(System22.MOD_VERSION);
+        if (notes == null || notes.isEmpty()) {
+            ErrorReport.check("E436", "Changelog", "changelog.txt has no " + System22.MOD_VERSION
+                    + " section, so the Updated to System22 card was skipped (sections: " + changelog().keySet() + ")");
+            return;
+        }
+        card("E434", "Changelog Message", () -> true,
+                "Updated to System22 " + System22.MOD_VERSION,
+                notes.size() == 1 ? "1 Change" : notes.size() + " Changes",
+                "View Changelog", "Click to see every change in /22", "/22 changelog");
+    }
+
+    private static void card(String code, String feature, BooleanSupplier still, String title, String sub, String button, String hover, String cmd) {
         Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> ErrorReport.run("E420", "Update Message", () -> {
-            if (mc.player == null || state != State.READY || dismissed) return;
+        Background.SCHEDULER.schedule(() -> mc.execute(() -> ErrorReport.run(code, feature, () -> {
+            if (mc.player == null || !still.getAsBoolean()) return;
             String d = ErrorReport.divider();
-            Component hover = Component.literal("Click to open /22 and download it").withColor(ErrorReport.GRAY);
+            MutableComponent subLine = Component.literal("  ");
+            String[] parts = sub.split(" \\| ");
+            for (int i = 0; i < parts.length; i++) {
+                if (i > 0) subLine.append(Component.literal(" | ").withColor(ErrorReport.DIM));
+                subLine.append(Component.literal(parts[i]).withColor(ErrorReport.GRAY));
+            }
             mc.player.sendSystemMessage(Component.empty()
                     .append(Component.literal(d).withStyle(s -> s.withStrikethrough(true).withColor(ErrorReport.DIM)))
-                    .append(Component.literal("\n  System22 " + version + " Is Available\n").withColor(ErrorReport.WHITE))
-                    .append(Component.literal(String.format(Locale.ROOT, "  Size %.1f MB", size / 1048576f)).withColor(ErrorReport.GRAY))
-                    .append(Component.literal(" | ").withColor(ErrorReport.DIM))
-                    .append(Component.literal("Installs When You Restart\n").withColor(ErrorReport.GRAY))
-                    .append(Component.literal("  [ Open Update Page ]\n").withColor(ErrorReport.BLUE))
+                    .append(Component.literal("\n  " + title + "\n").withColor(ErrorReport.WHITE))
+                    .append(subLine)
+                    .append(Component.literal("\n  [ " + button + " ]\n").withColor(ErrorReport.BLUE))
                     .append(Component.literal(d).withStyle(s -> s.withStrikethrough(true).withColor(ErrorReport.DIM)))
-                    .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(hover))
-                            .withClickEvent(new ClickEvent.RunCommand("/22 update"))));
-        }));
+                    .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal(hover).withColor(ErrorReport.GRAY)))
+                            .withClickEvent(new ClickEvent.RunCommand(cmd))));
+        })), 3, TimeUnit.SECONDS);
+    }
+
+    private static Map<String, List<String>> changelog;
+
+    public static Map<String, List<String>> changelog() {
+        if (changelog != null) return changelog;
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        try (InputStream in = Updater.class.getResourceAsStream("/assets/system22/changelog.txt")) {
+            List<String> cur = null;
+            for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                l = l.strip();
+                if (l.isEmpty()) continue;
+                if (l.matches("\\d+(\\.\\d+)+")) out.put(l, cur = new ArrayList<>());
+                else if (cur != null) cur.add(l);
+            }
+        } catch (Exception e) {
+            ErrorReport.send("E435", "Changelog", e);
+        }
+        return changelog = out;
     }
 
     static boolean newer(String a, String b) {
@@ -172,14 +222,26 @@ public final class Updater {
         Path out = DIR.resolve("System22-" + version + "+" + System22.MC_VERSION + ".jar");
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         long read = 0;
+        Thread reader = Thread.currentThread();
+        lastByteAt = System.currentTimeMillis();
+        var watchdog = Background.SCHEDULER.scheduleAtFixedRate(() -> {
+            if (System.currentTimeMillis() - lastByteAt > STALL_MS) reader.interrupt();
+        }, 5, 5, TimeUnit.SECONDS);
         try (InputStream in = resp.body(); OutputStream os = Files.newOutputStream(out)) {
             byte[] buf = new byte[16384];
             for (int n; (n = in.read(buf)) > 0; ) {
+                lastByteAt = System.currentTimeMillis();
                 os.write(buf, 0, n);
                 sha.update(buf, 0, n);
                 read += n;
                 progress = Math.min(1f, read / (float) Math.max(1, size));
             }
+        } catch (IOException e) {
+            if (!Thread.interrupted()) throw e;
+            Files.deleteIfExists(out);
+            throw new UpdateError("E437", "Download stalled | try again");
+        } finally {
+            watchdog.cancel(false);
         }
         if (read != size || !HexFormat.of().formatHex(sha.digest()).equals(sha256)) {
             Files.deleteIfExists(out);
@@ -217,7 +279,7 @@ public final class Updater {
     }
 
     private static String ps(Path p) {
-        return "'" + p.toAbsolutePath().toString().replace("'", "''") + "'";
+        return "'" + p.toAbsolutePath().toString().replaceAll("['‘’‚‛]", "$0$0") + "'";
     }
 
     private static Path modJar() {

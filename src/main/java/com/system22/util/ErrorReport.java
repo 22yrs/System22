@@ -68,6 +68,10 @@ public final class ErrorReport {
         LOG.warn("[{}] {} (alpha server): {}", code, feature, detail);
     }
 
+    public static void check(String code, String feature, String detail) {
+        LOG.warn("[{}] {} check failed: {}", code, feature, detail);
+    }
+
     public static void run(String code, String feature, Runnable body) {
         try { body.run(); } catch (Throwable t) { send(code, feature, t); }
     }

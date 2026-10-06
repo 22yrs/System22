@@ -55,13 +55,11 @@ public class SimonSaysProgressDisplay {
     private static String progressCache = "";
     private static String progressTemplate;
     private static int progressNumber = Integer.MIN_VALUE;
-    private static int progressRounds;
 
     private static String formatProgress(int n) {
         String t = DataStore.settings.ssProgressProgressText;
-        if (t == null || t.isEmpty()) t = "SS at <progress>/5";
-        if (n != progressNumber || !t.equals(progressTemplate) || progressRounds != SimonSaysTracker.rounds()) {
-            progressRounds = SimonSaysTracker.rounds();
+        if (t == null || t.isEmpty()) t = "SS at <progress>/4";
+        if (n != progressNumber || !t.equals(progressTemplate)) {
             progressNumber = n;
             progressTemplate = t;
             progressCache = SimonSaysTracker.outOf(t.replace("<progress>", Integer.toString(n)));

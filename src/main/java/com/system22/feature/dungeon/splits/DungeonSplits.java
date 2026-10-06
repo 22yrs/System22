@@ -92,15 +92,11 @@ public class DungeonSplits {
     private static final String GOLDOR_KEY      = "Who dares trespass";
     private static final String CORE_KEY        = "Core entrance is opening";
     private static final String NECRON_KEY      = "You went further than any human";
-    private static final String NECRON_DONE_KEY = "All this, for nothing";
-    private static final String NECRON_ALPHA_LINE = "[BOSS] Necron: ";
-    private static final String NECRON_ALPHA_AFTER = "[BOSS] Wither King: ";
-    private static long   necronLastMs      = 0;
-    private static int    necronLastTick    = 0;
-    private static String necronLastLine    = null;
-    private static boolean necronSpaceSeen  = false;
-    private static int    earlyRelicMask    = 0;
-    private static long   earlyRelicsDoneMs = 0;
+    private static final String NECRON_DONE_KEY = "Wither King: You... again?";
+    private static final String WITHER_KING_LINE = "Wither King: ";
+    private static boolean witherKingMissLogged = false;
+    private static final long NECRON_MIN_MS = 8_000L, NECRON_MAX_MS = 60_000L;
+    private static final long RELICS_MIN_MS = 1_000L;
 
     public static List<String> splitNames(String floor) {
         List<String> out = new ArrayList<>();
@@ -245,7 +241,6 @@ public class DungeonSplits {
 
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E730", "Dungeon Splits", client -> {
             scanRelics(client);
-            scanEarlyRelics(client);
             if (pendingTotalAt == 0 || System.currentTimeMillis() < pendingTotalAt) return;
             pendingTotalAt = 0;
             for (String line : pendingEndLines) ChatUtil.msg(line);
@@ -288,16 +283,11 @@ public class DungeonSplits {
 
             handleSubSplitChat(cur.name(), msg);
 
-            if (necronAlphaActive()) {
-                if (msg.startsWith(NECRON_ALPHA_LINE)) {
-                    if (msg.contains("Let's make some space!")) necronSpaceSeen = true;
-                    necronLastMs   = PacketClock.ms();
-                    necronLastTick = PacketClock.ticks();
-                    necronLastLine = msg;
-                } else if (msg.startsWith(NECRON_ALPHA_AFTER)) {
-                    endAlphaNecron(msg);
-                }
-                return;
+            if (!witherKingMissLogged && "Necron".equals(cur.name()) && msg.startsWith("[BOSS]")
+                    && msg.contains(WITHER_KING_LINE) && !msg.contains(NECRON_DONE_KEY)) {
+                witherKingMissLogged = true;
+                ErrorReport.textMissed("E1025", "Dungeon Splits", "floor=" + currentFloor
+                        + " Wither King spoke during Necron without \"You... again?\", Necron didn't end on: " + msg);
             }
 
             int hit = splitIdx;
@@ -320,7 +310,11 @@ public class DungeonSplits {
 
     private static void completeSplit(boolean announce, long atMs, int atTick) {
         Split cur = activeSplits.get(splitIdx);
-        LOG.info("[DungeonSplits] Split: {} in {}ms", cur.name(), atMs - splitStartMs);
+        long took = atMs - splitStartMs;
+        LOG.info("[DungeonSplits] Split: {} in {}ms", cur.name(), took);
+        if ("M7".equals(currentFloor) && "Necron".equals(cur.name()) && (took < NECRON_MIN_MS || took > NECRON_MAX_MS))
+            ErrorReport.textMissed("E1026", "Dungeon Splits", "M7 Necron took " + took + "ms, expected "
+                    + NECRON_MIN_MS / 1000 + " to " + NECRON_MAX_MS / 1000 + " s (the boss lines above show which Wither King line ended it)");
         closeSubSplits();
         endSplit(atMs, atTick);
         if (announce) announceSplit(cur.name(), splitIdx);
@@ -329,36 +323,6 @@ public class DungeonSplits {
         splitStartTick = atTick;
         beginSubSplits(splitIdx < activeSplits.size() ? activeSplits.get(splitIdx).name() : null);
         if (currentSubs != null) subStartMs = atMs;
-    }
-
-    private static void endAlphaNecron(String msg) {
-        if (necronLastMs == 0) {
-            ErrorReport.alpha("E1007", "Dungeon Splits", "Necron: Wither King spoke before any Necron line, ended on: " + msg);
-            necronLastMs   = PacketClock.ms();
-            necronLastTick = PacketClock.ticks();
-        } else {
-            ErrorReport.alpha("E1022", "Dungeon Splits", "Necron ended on its last line, backdated "
-                    + (PacketClock.ms() - necronLastMs) + "ms to: " + necronLastLine + " (stopgap, not the real kill)");
-            if (!necronSpaceSeen)
-                ErrorReport.alpha("E1024", "Dungeon Splits", "Necron fight had no \"Let's make some space!\" line, alpha dialogue changed again");
-        }
-        completeSplit(true, necronLastMs, necronLastTick);
-        if (earlyRelicsDoneMs > 0) {
-            ErrorReport.alpha("E1023", "Dungeon Splits", "all relics placed before Wither King spoke, relics sub-split backdated to "
-                    + (earlyRelicsDoneMs - necronLastMs) + "ms after the Necron line");
-            endSub(0, earlyRelicsDoneMs);
-        }
-    }
-
-    private static boolean necronAlphaActive() {
-        return runActive && "M7".equals(currentFloor) && activeSplits != null && splitIdx < activeSplits.size()
-                && "Necron".equals(activeSplits.get(splitIdx).name()) && DungeonState.onAlpha();
-    }
-
-    private static void scanEarlyRelics(Minecraft mc) {
-        if (earlyRelicsDoneMs > 0 || mc.level == null || !necronAlphaActive()) return;
-        earlyRelicMask |= relicsAtCauldrons(mc);
-        if (earlyRelicMask == ALL_RELICS) earlyRelicsDoneMs = PacketClock.ms();
     }
 
     private static void announceSplit(String name, int idx) {
@@ -435,7 +399,12 @@ public class DungeonSplits {
     private static void scanRelics(Minecraft mc) {
         if (!"relics".equals(currentSubName()) || mc.level == null) return;
         relicMask |= relicsAtCauldrons(mc);
-        if (relicMask == ALL_RELICS) endSub(0, PacketClock.ms());
+        if (relicMask != ALL_RELICS) return;
+        long now = PacketClock.ms();
+        if (now - subStartMs < RELICS_MIN_MS)
+            ErrorReport.textMissed("E1027", "Dungeon Splits", "M7 relics sub-split " + (now - subStartMs)
+                    + "ms, every relic was already placed when Dragons started on the Wither King line");
+        endSub(0, now);
     }
 
     private static int relicsAtCauldrons(Minecraft mc) {
@@ -497,12 +466,7 @@ public class DungeonSplits {
     }
 
     private static void startRun() {
-        necronLastMs      = 0;
-        necronLastTick    = 0;
-        necronLastLine    = null;
-        necronSpaceSeen   = false;
-        earlyRelicMask    = 0;
-        earlyRelicsDoneMs = 0;
+        witherKingMissLogged = false;
         if (pendingFloor != null) {
             currentFloor = pendingFloor;
             pendingFloor = null;

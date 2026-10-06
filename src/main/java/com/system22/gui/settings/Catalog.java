@@ -564,7 +564,7 @@ public final class Catalog {
         }
 
         List<Opt> announce = new ArrayList<>();
-        String[] ids = { "1/5", "2/5", "3/5", "4/5", "5/5", "Break" };
+        String[] ids = { "1/4", "2/4", "3/4", "4/4", "Break" };
         for (int i = 0; i < ids.length; i++) {
             final int k = i;
             announce.add(tog(ids[i], s -> ssOn(s, k), (s, v) -> ssOn(s, k, v)));
@@ -632,7 +632,7 @@ public final class Catalog {
                         test("Test sound", SimonSaysPractice::playCompletionSound).when(s -> s.ssPracticeCompletionSound))),
                 feat("Simon Says progress", "Shows how far into the Simon Says device you are",
                     m(s -> s.simonSaysProgress, (s, v) -> s.simonSaysProgress = v),
-                    sec(null, info("<progress> is the current step, like SS at <progress>/5"), move(nav)),
+                    sec(null, info("<progress> is the current step, like SS at <progress>/4"), move(nav)),
                     sec("Progress",
                         tog("Show", s -> s.ssProgressShowProgress, (s, v) -> s.ssProgressShowProgress = v),
                         text("Text", s -> s.ssProgressProgressText, (s, v) -> s.ssProgressProgressText = v, 64).when(s -> s.ssProgressShowProgress),
@@ -664,28 +664,28 @@ public final class Catalog {
     private static boolean ssOn(Settings s, int k) {
         return switch (k) {
             case 0 -> s.simon1Enabled; case 1 -> s.simon2Enabled; case 2 -> s.simon3Enabled;
-            case 3 -> s.simon4Enabled; case 4 -> s.simon5Enabled; default -> s.simonBreakEnabled;
+            case 3 -> s.simon4Enabled; default -> s.simonBreakEnabled;
         };
     }
 
     private static void ssOn(Settings s, int k, boolean v) {
         switch (k) {
             case 0 -> s.simon1Enabled = v; case 1 -> s.simon2Enabled = v; case 2 -> s.simon3Enabled = v;
-            case 3 -> s.simon4Enabled = v; case 4 -> s.simon5Enabled = v; default -> s.simonBreakEnabled = v;
+            case 3 -> s.simon4Enabled = v; default -> s.simonBreakEnabled = v;
         }
     }
 
     private static String ssMsg(Settings s, int k) {
         return switch (k) {
             case 0 -> s.simon1Message; case 1 -> s.simon2Message; case 2 -> s.simon3Message;
-            case 3 -> s.simon4Message; case 4 -> s.simon5Message; default -> s.simonBreakMessage;
+            case 3 -> s.simon4Message; default -> s.simonBreakMessage;
         };
     }
 
     private static void ssMsg(Settings s, int k, String v) {
         switch (k) {
             case 0 -> s.simon1Message = v; case 1 -> s.simon2Message = v; case 2 -> s.simon3Message = v;
-            case 3 -> s.simon4Message = v; case 4 -> s.simon5Message = v; default -> s.simonBreakMessage = v;
+            case 3 -> s.simon4Message = v; default -> s.simonBreakMessage = v;
         }
     }
 

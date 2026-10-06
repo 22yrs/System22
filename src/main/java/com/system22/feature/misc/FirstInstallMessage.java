@@ -1,5 +1,6 @@
 package com.system22.feature.misc;
 
+import com.system22.System22;
 import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.util.ChatUtil;
@@ -18,6 +19,12 @@ public class FirstInstallMessage {
     };
 
     public static void register() {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ErrorReport.run("E844", "Changelog Check", () -> {
+            if (client.player == null || System22.MOD_VERSION.equals(DataStore.lastVersion)) return;
+            if (!DataStore.settings.firstInstall) Updater.announceChangelog();
+            DataStore.lastVersion = System22.MOD_VERSION;
+            DataStore.saveData();
+        }));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ErrorReport.run("E838", "First Install Message", () -> {
             if (!DataStore.settings.firstInstall || client.player == null) return;
 

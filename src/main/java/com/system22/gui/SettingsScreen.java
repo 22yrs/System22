@@ -40,6 +40,7 @@ import com.system22.gui.ui.Theme;
 import com.system22.gui.ui.UiText;
 import com.system22.gui.ui.UiText.Font;
 import com.system22.util.CosmeticTextReplacer;
+import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
 import com.system22.util.NameFilter;
 import com.system22.util.OpenAnim;
@@ -165,6 +166,14 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private boolean dirty;
     private long dirtyAt;
+
+    private int barDrag;
+    private float barGrab;
+    private float[] pageBar, sideBar;
+    private Object selKey, lastFieldKey;
+    private boolean selArea;
+    private long lastFieldAt;
+    private int fieldClicks;
 
     private int dragMode;
     private int dragEdges;
@@ -629,14 +638,16 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (maxSide > 0) {
             long nowMs = System.currentTimeMillis();
             if (Math.abs(sideScrollTarget - sideScroll) > 0.5f) sideScrolledAt = nowMs;
-            boolean show = nowMs - sideScrolledAt < 900 || over(px, listTop, pw, bottomLimit - listTop);
+            boolean show = barDrag == 2 || nowMs - sideScrolledAt < 900 || over(px, listTop, pw, bottomLimit - listTop);
             float vis = a("sidebar-scroll", show ? 1f : 0f, show ? 14f : 5f);
             float trackH = bottomLimit - listTop - 8;
             float th = Math.max(20, trackH * (bottomLimit - listTop) / (listEnd - listTop));
             float ty = listTop + 4 + (trackH - th) * (sideScroll / maxSide);
             rect(g, px + pw - 4.5f, ty, px + pw - 1.5f, ty + th, 1.5f, Theme.alpha(T.line, 1.4f * vis));
             if (sideScroll > 0.5f) rect(g, px + 1, listTop, px + pw - 1, listTop + 1, 0, T.sep);
-        }
+            sideBar = new float[]{listTop + 4, trackH - th, maxSide, ty, th};
+            hit(px + pw - 7, listTop, 8, bottomLimit - listTop, () -> ErrorReport.run("E1108", "Menu Scrollbar", () -> grabBar(2)), null, null, "bar:side");
+        } else sideBar = null;
         clipTop = -1e9f;
         clipBottom = 1e9f;
         if (card) drawServerCard(g, px + 6, py + ph - 52, pw - 12, 46);
@@ -836,6 +847,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             case "look" -> "Appearance";
             case "suggest" -> "Suggestion";
             case "update" -> "Update";
+            case "changelog" -> "Changelog";
             case "roompbs" -> "Room Personal Bests";
             default -> cats.get(currentCat()).name();
         };
@@ -873,6 +885,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             case "look" -> drawAppearance(g, y0);
             case "suggest" -> drawSuggest(g, y0);
             case "update" -> drawUpdate(g, y0);
+            case "changelog" -> drawChangelog(g, y0);
             case "roompbs" -> drawRoomPbs(g, y0);
             default -> drawCategory(g, cats.get(currentCat()), y0);
         };
@@ -901,10 +914,29 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             float ty = trackY0 + (trackY1 - trackY0 - th) * (scroll / ms);
             long nowMs = System.currentTimeMillis();
             if (Math.abs(scrollTarget - scroll) > 0.5f) scrolledAt = nowMs;
-            boolean show = nowMs - scrolledAt < 900 || over(wx + ww - 14, bodyTop, 14, viewH);
+            boolean show = barDrag == 1 || nowMs - scrolledAt < 900 || over(wx + ww - 14, bodyTop, 14, viewH);
             float vis = a("scrollbar", show ? 1f : 0f, show ? 14f : 5f);
             rect(g, trackX - 1.5f, ty, trackX + 1.5f, ty + th, 1.5f, Theme.alpha(T.line, 1.4f * vis));
-        }
+            pageBar = new float[]{trackY0, trackY1 - trackY0 - th, ms, ty, th};
+            hit(wx + ww - 12, bodyTop, 12, viewH, () -> ErrorReport.run("E1108", "Menu Scrollbar", () -> grabBar(1)), null, null, "bar:page");
+        } else pageBar = null;
+    }
+
+    private void grabBar(int which) {
+        float[] b = which == 1 ? pageBar : sideBar;
+        if (b == null) return;
+        barDrag = which;
+        boolean onThumb = my >= b[3] && my < b[3] + b[4];
+        barGrab = onThumb ? my - b[3] : b[4] / 2f;
+        if (!onThumb) dragBar(my, false);
+    }
+
+    private void dragBar(float py, boolean instant) {
+        float[] b = barDrag == 1 ? pageBar : sideBar;
+        if (b == null) return;
+        float v = b[1] <= 0 ? 0 : Math.max(0, Math.min(1, (py - barGrab - b[0]) / b[1])) * b[2];
+        if (barDrag == 1) { scrollTarget = v; if (instant) scroll = v; }
+        else { sideScrollTarget = v; if (instant) sideScroll = v; }
     }
 
     private long scrolledAt;
@@ -1344,26 +1376,40 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private String focusStart;
 
     private void focusField(Object key, TextInput in, boolean area) {
-        if (focusKey != key) {
+        boolean again = focusKey == key;
+        if (!again) {
             commitFocus();
             focusKey = key;
             focusStart = key instanceof Text t ? t.get.apply(DataStore.settings) : null;
             if (key instanceof Text t && t.sound) in.selectAll();
         }
-        float[] b = boxes.get(key);
-        if (b != null) {
-            if (area) {
-                float tw = b[2];
-                List<int[]> lines = TextInput.wrap(in.value, tw, Font.R10);
-                int li = (int) Math.floor((my - (b[1] - 6)) / 12f);
-                li = Math.max(0, Math.min(lines.size() - 1, li));
-                int[] ln = lines.get(li);
-                in.clickTo(ln[0] + in.indexAt(in.value.substring(ln[0], ln[1]), mx - b[0], Font.R10), false);
-            } else if (!(key instanceof Text t && t.sound && in.hasSel())) {
-                in.clickTo(in.indexAt(in.value, mx - b[0], Font.R10), false);
+        ErrorReport.run("E1109", "Text Highlighting", () -> {
+            long now = System.currentTimeMillis();
+            fieldClicks = key == lastFieldKey && now - lastFieldAt < 400 ? fieldClicks + 1 : 1;
+            lastFieldKey = key;
+            lastFieldAt = now;
+            selKey = null;
+            int idx = fieldIndex(key, in, area);
+            if (idx < 0) return;
+            if (fieldClicks == 2) in.selectWord(idx);
+            else if (fieldClicks >= 3) in.selectAll();
+            else if (area || !(key instanceof Text t && t.sound && in.hasSel())) {
+                in.clickTo(idx, again && Minecraft.getInstance().hasShiftDown());
+                selKey = key;
+                selArea = area;
             }
-        }
+        });
         in.blink = System.currentTimeMillis();
+    }
+
+    private int fieldIndex(Object key, TextInput in, boolean area) {
+        float[] b = boxes.get(key);
+        if (b == null) return -1;
+        if (!area) return in.indexAt(in.value, mx - b[0], Font.R10);
+        List<int[]> lines = TextInput.wrap(in.value, b[2], Font.R10);
+        int li = Math.max(0, Math.min(lines.size() - 1, (int) Math.floor((my - (b[1] - 6)) / 12f)));
+        int[] ln = lines.get(li);
+        return ln[0] + in.indexAt(in.value.substring(ln[0], ln[1]), mx - b[0], Font.R10);
     }
 
     private void commitFocus() {
@@ -1906,17 +1952,20 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 {"Minecraft", System22.MC_VERSION + " | Fabric"},
                 {"Whitelist", Whitelist.isDev() ? wl + " | Developer" : wl},
                 {"Features On", onCountAll() + " of " + cats.stream().mapToInt(this::featureCount).sum()}};
-        groupBox(g, y, y + rows.length * ROW);
+        groupBox(g, y, y + (rows.length + 1) * ROW);
         for (int i = 0; i < rows.length; i++) {
             if (i > 0) separator(g, y);
             text(g, rows[i][0], bodyLeft + 12, y + ROW / 2f, a(T.text), Font.R10);
             textR(g, rows[i][1], bodyRight - 12, y + ROW / 2f, a(T.muted), Font.R10);
             y += ROW;
         }
-        y += 4;
+        int accent = acc();
+        separator(g, y);
+        text(g, "Changelog", bodyLeft + 12, y + ROW / 2f, a(T.text), Font.R10);
+        pill(g, "changelog", "View", bodyRight - 10, y + ROW / 2f, () -> go(new Page("changelog", currentCat(), null)), false, accent);
+        y += ROW + 4;
         y = groupHeader(g, "Settings File", y);
         groupBox(g, y, y + ROW * 3);
-        int accent = acc();
         text(g, "Config Folder", bodyLeft + 12, y + ROW / 2f, a(T.text), Font.R10);
         pill(g, "cfg", "Open", bodyRight - 10, y + ROW / 2f, SettingsScreen::openConfigDir, false, accent);
         y += ROW;
@@ -2134,21 +2183,24 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         int ac = acc();
         rect(g, bx, bcy - 10, bodyRight, bcy + 10, 10, a(ready ? (hov ? Theme.lighten(ac, 0.1f) : ac) : T.field));
         textC(g, sugState == 1 ? "Sending" : "Send", bx + bw / 2f, bcy, a(ready ? T.onAccent : T.faint), Font.M10);
-        bodyHit(bx, bcy - 10, bw, 20, () -> {
-            if (sugType < 0) { sugError = "Pick a type first"; return; }
-            if (sugBody.value.isBlank()) { sugError = "Explain it first"; return; }
-            if (sugState != 0) return;
-            sugState = 1;
-            sugError = null;
-            String body = sugBody.value.trim();
-            String first = body.split("\n", 2)[0].trim();
-            String title = first.length() > 60 ? first.substring(0, 57).trim() + "..." : first;
-            FeedbackSender.send(sugType == 0 ? "bug" : "idea", title, body, res -> {
-                if (res == null) sugState = 2;
-                else { sugState = 0; sugError = res; }
-            });
-        }, null, CursorTypes.POINTING_HAND, "sug-send");
+        bodyHit(bx, bcy - 10, bw, 20, this::sendSuggestion, null, CursorTypes.POINTING_HAND, "sug-send");
         return y + 30;
+    }
+
+    private void sendSuggestion() {
+        if (sugType < 0) { sugError = "Pick a type first"; return; }
+        if (sugBody.value.isBlank()) { sugError = "Explain it first"; return; }
+        if (sugState != 0) return;
+        commitFocus();
+        sugState = 1;
+        sugError = null;
+        String body = sugBody.value.trim();
+        String first = body.split("\n", 2)[0].trim();
+        String title = first.length() > 60 ? first.substring(0, 57).trim() + "..." : first;
+        FeedbackSender.send(sugType == 0 ? "bug" : "idea", title, body, res -> {
+            if (res == null) sugState = 2;
+            else { sugState = 0; sugError = res; }
+        });
     }
 
     private float drawUpdate(GuiGraphicsExtractor g, float y) {
@@ -2188,6 +2240,41 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         String err = Updater.error();
         if (err != null) text(g, err, bodyLeft + 4, y + 8, a(T.red), Font.R10);
         return y + 24;
+    }
+
+    private float drawChangelog(GuiGraphicsExtractor g, float y) {
+        var log = Updater.changelog();
+        if (log.isEmpty()) {
+            textC(g, "No changelog in this build", (bodyLeft + bodyRight) / 2f, y + 40, a(T.muted), Font.R10);
+            return y + 60;
+        }
+        float w = bodyRight - bodyLeft - 24;
+        for (var e : log.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
+            if (e.getKey().equals(System22.MOD_VERSION)) textR(g, "Installed", bodyRight - 4, y + 13, a(T.muted), Font.R9);
+            y = groupHeader(g, "Version " + e.getKey(), y);
+            List<List<String>> rows = new ArrayList<>();
+            float h = 0;
+            for (String n : e.getValue()) {
+                List<String> ls = wrapText(n, w, Font.R10);
+                rows.add(ls);
+                h += Math.max(ROW, ls.size() * 12 + 12);
+            }
+            groupBox(g, y, y + h);
+            for (int i = 0; i < rows.size(); i++) {
+                List<String> ls = rows.get(i);
+                float rh = Math.max(ROW, ls.size() * 12 + 12);
+                if (i > 0) separator(g, y);
+                float cy = y + rh / 2f - (ls.size() - 1) * 6f;
+                for (String l : ls) {
+                    text(g, l, bodyLeft + 12, cy, a(T.text), Font.R10);
+                    cy += 12;
+                }
+                y += rh;
+            }
+            y += 4;
+        }
+        return y + 8;
     }
 
     private void primaryPill(GuiGraphicsExtractor g, Object key, String label, float right, float cy, Runnable click) {
@@ -2695,7 +2782,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             if (h != null && h.click() != null) {
                 Object hk = h.key();
                 boolean keep = hk != null && (hk == focusKey || isFieldKey(hk)
-                        || hk instanceof String hs && (hs.startsWith("snd") || hs.startsWith("code") || hs.equals("soundpop")));
+                        || hk instanceof String hs && (hs.startsWith("snd") || hs.startsWith("code") || hs.startsWith("bar:") || hs.equals("soundpop")));
                 if (!keep && focusKey != null) commitFocus();
                 h.click().run();
                 if (colorOpt != null && ("sv".equals(h.key()) || "hue".equals(h.key()) || "alpha".equals(h.key()))) colorDrag(px, py);
@@ -2747,6 +2834,15 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         float px = (float) event.x() / k, py = (float) event.y() / k;
         mx = px; my = py;
         if (colorDrag != 0) { colorDrag(px, py); return true; }
+        if (barDrag != 0) { ErrorReport.run("E1108", "Menu Scrollbar", () -> dragBar(py, true)); return true; }
+        if (selKey != null && selKey == focusKey) {
+            TextInput in = focusedInput();
+            if (in != null) ErrorReport.run("E1109", "Text Highlighting", () -> {
+                int idx = fieldIndex(selKey, in, selArea);
+                if (idx >= 0) in.clickTo(idx, true);
+            });
+            return true;
+        }
         if (dragMode == 1) {
             if (full) {
                 float fw = saved != null ? saved[2] : STD_W, fh = saved != null ? saved[3] : STD_H;
@@ -2787,7 +2883,9 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        selKey = null;
         if (colorDrag != 0) { colorDrag = 0; return true; }
+        if (barDrag != 0) { barDrag = 0; return true; }
         if (dragMode != 0) {
             if (dragMode == 1 && snapTarget != null) {
                 saved = dragStart;
@@ -2867,6 +2965,11 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 return true;
             }
             if (in != null) {
+                if ("sug-body".equals(focusKey) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+                    if (e.hasShiftDown()) in.insert("\n");
+                    else ErrorReport.run("E1110", "Suggestion Send", this::sendSuggestion);
+                    return true;
+                }
                 if (in.keyPressed(e)) { liveUpdate(focusKey); return true; }
                 if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
                     if (focusKey == colorHex) { applyHex(); focusKey = null; colorHex.set(hexField(colorOpt.get.applyAsInt(DataStore.settings), colorOpt.alpha)); return true; }

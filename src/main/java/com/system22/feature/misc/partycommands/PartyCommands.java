@@ -126,7 +126,7 @@ public class PartyCommands {
         String buff = TabListParser.cookieBuff(footer);
         String ign = Minecraft.getInstance().getUser().getName();
         PartyUtil.sendDelayed(buff == null ? "pc Cookie Buff: N/A"
-                : buff.equals("Not Active") ? "pc " + ign + " has no Cookie Buff"
+                : buff.equals("Not Active") ? "pc " + ign + " does not have an active Cookie Buff"
                 : "pc " + ign + " has " + buff + " of Cookie Buff", replyTarget);
     }
 

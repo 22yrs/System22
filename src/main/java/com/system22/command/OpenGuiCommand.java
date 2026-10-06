@@ -21,7 +21,7 @@ public class OpenGuiCommand {
     private static boolean pendingTracker  = false;
     private static String  trackerTarget   = null;
     private static boolean pendingCroesus  = false;
-    private static boolean pendingUpdate   = false;
+    private static String  pendingPage     = null;
 
     public static void openSettings() { pending = true; }
     public static void openTracker()  { pendingTracker = true; }
@@ -33,7 +33,8 @@ public class OpenGuiCommand {
                 .executes(ctx -> { pending = true; return 1; })
                 .then(ClientCommands.literal("dev").requires(src -> Whitelist.isDev()).executes(ctx -> { DevMode.toggle(); return 1; }))
                 .then(ClientCommands.literal("hud").executes(ctx -> { pendingHud = true; return 1; }))
-                .then(ClientCommands.literal("update").executes(ctx -> { pendingUpdate = true; return 1; }))
+                .then(ClientCommands.literal("update").executes(ctx -> { pendingPage = "update"; return 1; }))
+                .then(ClientCommands.literal("changelog").executes(ctx -> { pendingPage = "changelog"; return 1; }))
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                     .executes(ctx -> { pending = true; return 1; }))));
         }
@@ -65,11 +66,12 @@ public class OpenGuiCommand {
                 client.setScreen(new TrackerScreen(client.screen, null, TrackerScreen.TAB_LOOT));
                 return;
             }
-            if (pendingUpdate) {
-                pendingUpdate = false;
+            if (pendingPage != null) {
+                String p = pendingPage;
+                pendingPage = null;
                 SettingsScreen s = new SettingsScreen();
                 client.setScreen(s);
-                s.openPage("update");
+                s.openPage(p);
                 return;
             }
             if (!pending) return;

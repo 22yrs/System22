@@ -1,7 +1,6 @@
 package com.system22.feature.dungeon.puzzles;
 
 import com.system22.data.DataStore;
-import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
@@ -29,6 +28,7 @@ public class SimonSaysTracker {
     private static final double RANGE_MIN_Z = 92.7,  RANGE_MAX_Z = 95.3;
 
     private static final int BREAK_DEBOUNCE_TICKS = 12;
+    private static final long FALSE_RESET_MS = 3_000L;
 
     private static final Pattern DEVICE_COMPLETE = Pattern.compile(
             "(\\w+) completed a device.*\\(\\d+/\\d+\\)", Pattern.CASE_INSENSITIVE);
@@ -49,6 +49,7 @@ public class SimonSaysTracker {
     private static boolean resetDisplayActive     = false;
     private static boolean completedDisplayActive = false;
     private static boolean lastInPhase1           = false;
+    private static long    resetAtFullMs          = 0;
 
     public static int     getSolutionTotal()         { return solutionTotal; }
     public static boolean isResetDisplayActive()     { return resetDisplayActive; }
@@ -130,6 +131,15 @@ public class SimonSaysTracker {
         var dm = DEVICE_COMPLETE.matcher(msg);
         if (!dm.find()) return;
 
+        long sinceReset = resetAtFullMs == 0 ? Long.MAX_VALUE : System.currentTimeMillis() - resetAtFullMs;
+        resetAtFullMs = 0;
+        if (sinceReset < FALSE_RESET_MS)
+            ErrorReport.textMissed("E1028", "Simon Says Tracker", "false RESET: reset at " + rounds() + "/" + rounds()
+                    + " but the device completed " + sinceReset + "ms later on: " + msg);
+        else if (solutionTotal == 0 && isPlayerInSSRange())
+            ErrorReport.textMissed("E1029", "Simon Says Tracker", "device completed with you at Simon Says but no round was seen (phase1="
+                    + TerminalSplits.isInPhase1() + ", lantern or button blocks changed?) on: " + msg);
+
         if (capturedSolver != null && dm.group(1).equalsIgnoreCase(capturedSolver)) {
             suppressNextBreak      = true;
             resetDisplayActive     = false;
@@ -139,7 +149,7 @@ public class SimonSaysTracker {
 
         if (solutionTotal < rounds()) {
             if (solutionTotal > 0) ErrorReport.textMissed("E1003", "Simon Says Tracker", "device completed at round " + solutionTotal
-                    + " but expected " + rounds() + " (alphaRules=" + DungeonState.alphaRules() + ") on: " + msg);
+                    + " but expected " + rounds() + " on: " + msg);
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -185,7 +195,7 @@ public class SimonSaysTracker {
             }
             int newRound = Math.min(5, solution.size());
             if (newRound > rounds()) ErrorReport.textMissed("E1004", "Simon Says Tracker",
-                    "saw round " + solution.size() + " but alpha rules say " + rounds() + " rounds");
+                    "saw round " + solution.size() + " but expected " + rounds() + " rounds");
             if (newRound != solutionTotal && newRound > 0) {
                 solutionTotal          = newRound;
                 resetDisplayActive     = false;
@@ -211,9 +221,13 @@ public class SimonSaysTracker {
 
         boolean suppressed   = suppressNextBreak;
         boolean wasMidPuzzle = solutionTotal > 0;
+        boolean atFull       = solutionTotal >= rounds();
         if (!suppressed) fireBreak(mc);
         resetState();
-        if (wasMidPuzzle && !suppressed) resetDisplayActive = true;
+        if (wasMidPuzzle && !suppressed) {
+            resetDisplayActive = true;
+            if (atFull) resetAtFullMs = System.currentTimeMillis();
+        }
     }
 
     private static int keepFor(int size) {
@@ -241,18 +255,17 @@ public class SimonSaysTracker {
             case 2 -> { enabled = DataStore.settings.simon2Enabled; message = DataStore.settings.simon2Message; }
             case 3 -> { enabled = DataStore.settings.simon3Enabled; message = DataStore.settings.simon3Message; }
             case 4 -> { enabled = DataStore.settings.simon4Enabled; message = DataStore.settings.simon4Message; }
-            case 5 -> { enabled = DataStore.settings.simon5Enabled; message = DataStore.settings.simon5Message; }
             default -> { return; }
         }
         if (!enabled) return;
         ChatUtil.partyChat(outOf(message));
     }
 
-    public static int rounds() { return DungeonState.alphaRules() ? 4 : 5; }
+    public static int rounds() { return 4; }
 
-    // ponytail: rewrites "n/5" in the owner's saved messages to "n/4" under alpha rules; add a <total> placeholder if messages outgrow this
+    // ponytail: rewrites "n/5" in saved messages to "n/4" (Simon Says went to 4 rounds 2026-10-06); add a <total> placeholder if messages outgrow this
     public static String outOf(String text) {
-        return rounds() == 5 || text == null ? text : OUT_OF_FIVE.matcher(text).replaceAll("$1/" + rounds());
+        return text == null ? null : OUT_OF_FIVE.matcher(text).replaceAll("$1/" + rounds());
     }
 
     private static void fireBreak(Minecraft mc) {
