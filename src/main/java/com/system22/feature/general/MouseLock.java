@@ -53,7 +53,10 @@ public class MouseLock {
     }
 
     public static void onChatMessage(String msg) {
-        if (locked && SPAWN_SET.equals(ChatFormatting.stripFormatting(msg).trim())) setLocked(false);
+        if (!locked) return;
+        String plain = ChatFormatting.stripFormatting(msg).trim();
+        if (SPAWN_SET.equals(plain)) setLocked(false);
+        else if (plain.startsWith("Your spawn location")) ErrorReport.alert("E1508", "Mouse Lock", "unlock line not understood: " + plain);
     }
 
     private static void tick() {

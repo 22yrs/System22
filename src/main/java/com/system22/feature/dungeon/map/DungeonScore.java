@@ -152,7 +152,7 @@ public final class DungeonScore {
             String line = ColorUtil.stripColors(raw);
 
             Matcher m;
-            if ((m = SECRET_PERCENT.matcher(line)).matches())  { try { secretsPercent = Float.parseFloat(m.group(1)); } catch (Exception ignored) {} }
+            if ((m = SECRET_PERCENT.matcher(line)).matches())  { try { secretsPercent = Float.parseFloat(m.group(1)); } catch (Exception e) { ErrorReport.alert("E1210", "Dungeon Score", "secrets percent not read from line=" + line); } }
             else if ((m = SECRET_COUNT.matcher(line)).matches())  { secretsFound = parseInt(m.group(1), secretsFound); }
             else if ((m = COMPLETED_ROOMS.matcher(line)).matches()) { completedRooms = parseInt(m.group(1), completedRooms); }
             else if ((m = CRYPTS.matcher(line)).matches())          { crypts = parseInt(m.group(1), crypts); }
@@ -197,7 +197,10 @@ public final class DungeonScore {
     }
 
     private static int parseInt(String s, int fallback) {
-        try { return Integer.parseInt(s); } catch (Exception e) { return fallback; }
+        try { return Integer.parseInt(s); } catch (Exception e) {
+            ErrorReport.alert("E1211", "Dungeon Score", "tab number not read value=" + s + " kept=" + fallback);
+            return fallback;
+        }
     }
 
     private static float secretFactor() {

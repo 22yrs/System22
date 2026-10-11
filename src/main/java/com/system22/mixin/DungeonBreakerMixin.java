@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.combat.DungeonBreaker;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -19,8 +20,12 @@ public class DungeonBreakerMixin {
     private void onStartAttackHead(CallbackInfoReturnable<Boolean> cir) {
         if (!CoreLoader.isLoaded()) return;
         HitResult hit = ((Minecraft)(Object)this).hitResult;
-        if (hit instanceof BlockHitResult bhr && DungeonBreaker.shouldSkip(bhr.getBlockPos())) {
-            cir.cancel();
+        try {
+            if (hit instanceof BlockHitResult bhr && DungeonBreaker.shouldSkip(bhr.getBlockPos())) {
+                cir.cancel();
+            }
+        } catch (Throwable t) {
+            ErrorReport.send("E1905", "Dungeon Breaker Click", t);
         }
     }
 
@@ -30,9 +35,14 @@ public class DungeonBreakerMixin {
     )
     private void onContinueAttack(Minecraft mc, boolean flag, Operation<Void> original) {
         if (!CoreLoader.isLoaded()) { original.call(mc, flag); return; }
-        boolean onBlacklisted = flag
-            && mc.hitResult instanceof BlockHitResult bhr
-            && DungeonBreaker.shouldSkip(bhr.getBlockPos());
+        boolean onBlacklisted = false;
+        try {
+            onBlacklisted = flag
+                && mc.hitResult instanceof BlockHitResult bhr
+                && DungeonBreaker.shouldSkip(bhr.getBlockPos());
+        } catch (Throwable t) {
+            ErrorReport.send("E1906", "Dungeon Breaker Hold", t);
+        }
         original.call(mc, flag && !onBlacklisted);
     }
 }

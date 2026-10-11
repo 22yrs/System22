@@ -365,12 +365,18 @@ public final class EmoteStore {
     private static JsonObject getJsonObject(String url) {
         String s = getString(url);
         if (s == null) return null;
-        try { return JsonParser.parseString(s).getAsJsonObject(); } catch (Exception e) { return null; }
+        try { return JsonParser.parseString(s).getAsJsonObject(); } catch (Exception e) {
+            ErrorReport.send("E1703", "Stream Chat Emote List", e);
+            return null;
+        }
     }
 
     private static JsonArray getJsonArray(String url) {
         String s = getString(url);
         if (s == null) return null;
-        try { return JsonParser.parseString(s).getAsJsonArray(); } catch (Exception e) { return null; }
+        try { return JsonParser.parseString(s).getAsJsonArray(); } catch (Exception e) {
+            ErrorReport.send("E1704", "Stream Chat Emote Set", e);
+            return null;
+        }
     }
 }

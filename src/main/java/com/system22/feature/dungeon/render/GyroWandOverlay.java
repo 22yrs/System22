@@ -174,7 +174,10 @@ public final class GyroWandOverlay {
     private static void render(LevelRenderContext ctx) {
         if (!DataStore.settings.gyroWandOverlay) return;
         if (!isHoldingWand()) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1414", "Gyro Wand Overlay", "render buffers are " + ctx.bufferSource());
+            return;
+        }
         BlockHitResult hit = raycastCached(25.0);
         if (hit == null) return;
         BlockPos block = hit.getBlockPos();

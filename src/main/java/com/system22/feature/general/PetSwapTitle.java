@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
 
 public class PetSwapTitle {
 
-    private static final Pattern AUTOPET_PATTERN = Pattern.compile("Autopet equipped your \\[Lvl (.+)] (.+)!");
-    private static final Pattern SWAP_PATTERN    = Pattern.compile("You summoned your (.+)!");
+    private static final Pattern AUTOPET_PATTERN = Pattern.compile("^Autopet equipped your \\[Lvl (.+)] (.+)!");
+    private static final Pattern SWAP_PATTERN    = Pattern.compile("^You summoned your (.+)!");
 
     private static final long FADE_MS = 200L;
 
@@ -72,6 +72,7 @@ public class PetSwapTitle {
             try {
                 int c = extractColor(message, petName);
                 if (c != 0) color = c;
+                else ErrorReport.alert("E1501", "Pet Swap Title", "rarity color not found for " + petName);
             } catch (Throwable t) {
                 ErrorReport.send("E404", "Pet Swap Title", t);
             }

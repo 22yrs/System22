@@ -110,7 +110,7 @@ public final class DoorEsp {
         if (WITHER_KEY_CLAIM.matcher(s).matches() || s.equals("A Wither Key was picked up!")) {
             witherKeys++;
         } else if (WITHER_DOOR_OPEN.matcher(s).matches()) {
-            witherKeys--;
+            if (witherKeys > 0) witherKeys--;
         } else if (BLOOD_KEY_CLAIM.matcher(s).matches() || s.equals("A Blood Key was picked up!")) {
             bloodKey = true;
         } else if (s.equals("The BLOOD DOOR has been opened!")) {
@@ -126,7 +126,10 @@ public final class DoorEsp {
         if (!DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1215", "Door ESP", "render buffers are " + ctx.bufferSource());
+            return;
+        }
 
         Vec3 cam = mc.gameRenderer.getMainCamera().position();
         PoseStack ps = ctx.poseStack();

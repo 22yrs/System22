@@ -2,6 +2,7 @@ package com.system22.feature.misc.partycommands;
 
 import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -130,7 +131,10 @@ public final class PartyTracker {
             String type = m.group(1);
             for (String seg : m.group(2).split(" ●")) {
                 Matcher mm = MEMBER_FORMAT.matcher(seg.trim());
-                if (!mm.matches()) continue;
+                if (!mm.matches()) {
+                    if (!seg.isBlank()) ErrorReport.alert("E1606", "Party Tracker", "party list name not understood: " + seg.trim());
+                    continue;
+                }
                 String name = mm.group(1);
                 addMember(name);
                 if ("Leader".equals(type)) partyLeader = name;

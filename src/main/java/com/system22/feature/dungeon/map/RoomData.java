@@ -55,6 +55,7 @@ public final class RoomData {
                                     p.length > 1 ? Integer.parseInt(p[1].trim()) : 0,
                                     p.length > 2 ? Integer.parseInt(p[2].trim()) : 0);
                         } catch (Exception e) {
+                            ErrorReport.send("E1207", "Room Data Position", e);
                             return new BlockPos(0, 0, 0);
                         }
                     })
@@ -96,11 +97,15 @@ public final class RoomData {
 
     private static Map<Integer, RoomData> readFromClasspath() {
         try (InputStream in = RoomData.class.getClassLoader().getResourceAsStream(ROOMS_RESOURCE)) {
-            if (in == null) return null;
+            if (in == null) {
+                ErrorReport.alert("E1208", "Room Data", "missing " + ROOMS_RESOURCE + " in the jar, rooms have no names or secrets");
+                return null;
+            }
             try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
                 return parse(reader);
             }
         } catch (Exception e) {
+            ErrorReport.send("E1209", "Room Data File", e);
             return null;
         }
     }

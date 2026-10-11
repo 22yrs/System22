@@ -1,6 +1,7 @@
 package com.system22.feature.general.tablist;
 
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -50,7 +51,11 @@ public final class TabListParser {
         if (conn == null) return null;
 
         List<PlayerInfo> entries = new ArrayList<>(conn.getListedOnlinePlayers());
-        if (entries.size() < EXPECTED_ENTRIES) return null;
+        if (entries.size() < EXPECTED_ENTRIES) {
+            if (mc.player != null && mc.player.tickCount > 100 && hasServerLine(entries))
+                ErrorReport.alert("E1512", "Compact Tab List", "SkyBlock tab list has " + entries.size() + " entries, " + EXPECTED_ENTRIES + " expected, the normal tab list is shown");
+            return null;
+        }
         entries.sort(PLAYER_ORDER);
 
         Map<Component, PlayerInfo> heads = new IdentityHashMap<>();
@@ -62,6 +67,14 @@ public final class TabListParser {
         List<RenderColumn> rendered = new ArrayList<>();
         combineColumnsToRender(heads, columns, rendered);
         return rendered;
+    }
+
+    private static boolean hasServerLine(List<PlayerInfo> entries) {
+        for (PlayerInfo info : entries) {
+            Component name = info.getTabListDisplayName();
+            if (name != null && name.getString().contains("Server: ")) return true;
+        }
+        return false;
     }
 
     private static List<ParsedTabColumn> parseColumns(List<PlayerInfo> entries, Map<Component, PlayerInfo> heads) {

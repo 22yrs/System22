@@ -47,7 +47,11 @@ public class OldGemstones {
 
             int start = PREFIX.length();
             while (start < cells.size() && cells.get(start).ch == ' ') start++;
-            if (start >= cells.size()) { lines.set(i, Component.literal(" ")); continue; }
+            if (start >= cells.size()) {
+                ErrorReport.alert("E1511", "Old Gemstones", "gemstone line with no slots after the label was blanked on " + lines.get(0).getString());
+                lines.set(i, Component.literal(" "));
+                continue;
+            }
 
             MutableComponent rebuilt = Component.empty();
             rebuilt.append(Component.literal(" ").setStyle(cells.get(start).style));

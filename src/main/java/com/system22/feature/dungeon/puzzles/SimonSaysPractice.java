@@ -418,6 +418,7 @@ public class SimonSaysPractice {
             if (clickIndex >= stageEnd) {
                 if (stage >= 5) {
                     long ms = System.currentTimeMillis() - startTime;
+                    if (ms <= 0) ErrorReport.alert("E1310", "Simon Says Practice", "run time=" + ms + "ms start=" + startTime + " pb=" + DataStore.simonSaysPB);
                     long prevPB = DataStore.simonSaysPB;
                     boolean isNewPB = prevPB < 0 || ms < prevPB;
                     if (isNewPB) {
@@ -501,7 +502,10 @@ public class SimonSaysPractice {
     private static void renderHighlights(LevelRenderContext ctx) {
         if (!active || structure.isEmpty()) return;
         if (waitingForStart) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1315", "Simon Says Practice", "render buffers are " + ctx.bufferSource());
+            return;
+        }
 
         buffers.endBatch(Sheets.cutoutBlockSheet());
         buffers.endBatch(Sheets.translucentBlockItemSheet());

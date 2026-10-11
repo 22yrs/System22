@@ -214,6 +214,8 @@ public class PartyUtil {
                 onMember.accept(uuid, member);
             })
             .exceptionally(e -> {
+                Throwable c = e.getCause() != null ? e.getCause() : e;
+                if (!(c instanceof IOException) && c.getClass() != RuntimeException.class) ErrorReport.send("E1601", "Party Command Lookup", c);
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
                 if (msg != null) mc(() -> ChatUtil.msg("§cLookup failed: " + msg));
                 return null;

@@ -131,6 +131,7 @@ public class TerminalTracker {
             if (!m.find()) continue;
             int cur = Integer.parseInt(m.group(1));
             int max = Integer.parseInt(m.group(2));
+            if (cur > max || max <= 0) ErrorReport.alert("E1313", "Terminal Tracker", "impossible progress " + cur + "/" + max + " in line=" + text);
             curProgress  = cur;
             maxProgress  = max;
             if (cur >= max) {

@@ -2,6 +2,7 @@ package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
 import com.system22.feature.general.ChatPeek;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.gui.Gui;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +18,11 @@ public class ChatPeekGuiMixin {
         index = 2)
     private int system22$peekNoFade(int tickCount) {
         if (!CoreLoader.isLoaded()) return tickCount;
-        return ChatPeek.active() ? 0 : tickCount;
+        try {
+            return ChatPeek.active() ? 0 : tickCount;
+        } catch (Throwable t) {
+            ErrorReport.send("E1902", "Chat Peek", t);
+            return tickCount;
+        }
     }
 }

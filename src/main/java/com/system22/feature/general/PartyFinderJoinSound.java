@@ -4,6 +4,7 @@ import com.system22.data.DataStore;
 import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.misc.partycommands.PartyTracker;
 import com.system22.util.Background;
+import com.system22.util.ErrorReport;
 import com.system22.util.SoundUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -44,6 +45,8 @@ public class PartyFinderJoinSound {
                 long t = System.currentTimeMillis();
                 if (t - lastPlayMs < COALESCE_MS) return;
                 lastPlayMs = t;
+                if (PartyTracker.size() > FULL_PARTY_SIZE)
+                    ErrorReport.alert("E1517", "Party Finder Join Sound", "party tracker has " + PartyTracker.size() + " members after a dungeon group join, more than " + FULL_PARTY_SIZE);
                 if (DataStore.settings.partyFinderFullPartySound && PartyTracker.size() >= FULL_PARTY_SIZE) {
                     playFullPartySound();
                 } else {

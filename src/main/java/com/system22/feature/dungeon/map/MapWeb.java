@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.system22.util.ErrorReport;
 import com.system22.util.Http;
 
 import java.net.URI;
@@ -29,7 +30,10 @@ public final class MapWeb {
         Http.CLIENT.sendAsync(req, HttpResponse.BodyHandlers.ofString())
                 .thenApply(resp -> {
                     try {
-                        if (resp.statusCode() < 200 || resp.statusCode() >= 300) return false;
+                        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                            ErrorReport.alert("E1204", "Mayor Check", "election lookup status=" + resp.statusCode() + ", Paul's +10 score not counted");
+                            return false;
+                        }
                         JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
                         JsonObject mayor = root.getAsJsonObject("mayor");
                         if (mayor == null) return false;
@@ -42,10 +46,14 @@ public final class MapWeb {
                         JsonObject minister = mayor.getAsJsonObject("minister");
                         return minister != null && isEzpz(minister.getAsJsonObject("perk"));
                     } catch (Exception e) {
+                        ErrorReport.send("E1205", "Mayor Check", e);
                         return false;
                     }
                 })
-                .exceptionally(t -> false)
+                .exceptionally(t -> {
+                    ErrorReport.send("E1206", "Mayor Check Connection", t);
+                    return false;
+                })
                 .thenAccept(callback);
     }
 

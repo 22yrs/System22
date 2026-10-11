@@ -87,7 +87,10 @@ public class ExplosiveShot {
         int enemies = Integer.parseInt(m.group(1));
         String rawStr = m.group(2).replace(",", "");
         long totalDmg;
-        try { totalDmg = (long) Double.parseDouble(rawStr); } catch (NumberFormatException e) { return; }
+        try { totalDmg = (long) Double.parseDouble(rawStr); } catch (NumberFormatException e) {
+            ErrorReport.alert("E1402", "Explosive Shot", "damage=" + rawStr + " not read from line=" + msg);
+            return;
+        }
 
         long perEnemy = enemies > 0 ? totalDmg / enemies : totalDmg;
 

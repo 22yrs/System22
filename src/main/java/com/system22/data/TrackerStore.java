@@ -348,6 +348,7 @@ public final class TrackerStore {
                     .sorted(Comparator.reverseOrder())
                     .toList();
         } catch (Exception e) {
+            ErrorReport.send("E1804", "Tracker Sessions", e);
             return List.of();
         }
     }
@@ -359,7 +360,9 @@ public final class TrackerStore {
             try (Reader r = Files.newBufferedReader(p)) {
                 T d = GSON.fromJson(r, type);
                 if (d != null) out.add(d);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                ErrorReport.send("E1805", "Tracker Session File", e);
+            }
         }
         return out;
     }

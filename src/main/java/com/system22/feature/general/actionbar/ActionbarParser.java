@@ -200,6 +200,8 @@ public class ActionbarParser {
         long now = System.currentTimeMillis();
 
         boolean overridden = false;
+        boolean mana = false;
+        String odd = null;
         StringBuilder out = new StringBuilder();
         for (String piece : pieces) {
             if (piece.isEmpty()) continue;
@@ -214,6 +216,7 @@ public class ActionbarParser {
             }
 
             if (match == null) {
+                if (odd == null && hasStatIcon(clean)) odd = clean;
                 if (out.length() > 0) out.append(PAD);
                 out.append(piece);
                 continue;
@@ -221,6 +224,7 @@ public class ActionbarParser {
 
             match.lastSeen  = now;
             match.lastValue = clean;
+            if (match.id.equals("mana")) mana = true;
 
             if (match.isHide()) {
                 overridden = true;
@@ -230,7 +234,16 @@ public class ActionbarParser {
             }
         }
 
+        if (odd != null && mana) ErrorReport.alert("E1513", "Action Bar", "piece has a stat icon but matched no stat: " + odd);
         return overridden ? Component.literal(out.toString()) : msg;
+    }
+
+    private static boolean hasStatIcon(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (PUA_KEYS.indexOf(c) >= 0 || PUA_LEGACY.indexOf(c) >= 0) return true;
+        }
+        return false;
     }
 
     public static void register() {

@@ -59,9 +59,9 @@ public final class Scan {
     public static void setBlood(Room r) { blood = r; }
 
     public static void register() {
-        ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
+        ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> ErrorReport.run("E1201", "Dungeon Room Scan", () -> {
             if (DungeonMap.anyFeatureEnabled() && DungeonState.isInDungeon()) shouldScan = true;
-        });
+        }));
         ClientTickEvents.END_LEVEL_TICK.register(world -> {
             if (shouldScan) {
                 shouldScan = false;
@@ -72,10 +72,12 @@ public final class Scan {
                 }
             }
             ErrorReport.run("E209", "Dungeon Map Check", DungeonMap::checkHealth);
-            if (!DungeonState.hasStarted() && DataStore.settings.mapEnabled && !rooms.isEmpty()) {
-                Room.Tile t = DungeonMap.roomPlayerIn();
-                if (t != null && t.getOwner() != null) t.getOwner().setPrevisited(true);
-            }
+            ErrorReport.run("E1202", "Dungeon Map", () -> {
+                if (!DungeonState.hasStarted() && DataStore.settings.mapEnabled && !rooms.isEmpty()) {
+                    Room.Tile t = DungeonMap.roomPlayerIn();
+                    if (t != null && t.getOwner() != null) t.getOwner().setPrevisited(true);
+                }
+            });
         });
     }
 

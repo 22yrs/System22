@@ -106,9 +106,11 @@ public final class DungeonMap {
         if (PacketClock.ms() - DungeonState.startedAt() < CHECK_AFTER_MS) return;
         checked = true;
         if (!DataStore.settings.mapEnabled) return;
+        if (DungeonState.isInDungeon() && DungeonPlayers.none())
+            ErrorReport.alert("E1214", "Dungeon Players", "no players found in the tab list " + CHECK_AFTER_MS / 1000 + "s after the run started");
         String why = !DungeonState.isInDungeon() ? "Not detected as in a dungeon"
                 : DungeonState.isInBoss() ? "Boss flag set before boss"
-                : mapId == null ? "No map packet received"
+                : packets == 0 ? "No map packet received"
                 : startCoords == null ? "Map data never initialized"
                 : null;
         if (why == null) return;
@@ -126,9 +128,8 @@ public final class DungeonMap {
         ClientLevel level = mc.level;
         if (level == null) return;
 
-        if (mapId == null) mapId = packet.mapId();
         packets++;
-        if (mapId.id() != packet.mapId().id()) { otherIdPackets++; return; }
+        if (mapId != null && mapId.id() != packet.mapId().id()) { otherIdPackets++; return; }
 
         MapItemSavedData state = level.getMapData(packet.mapId());
         if (state == null) return;
@@ -137,6 +138,7 @@ public final class DungeonMap {
 
         if (startCoords == null) {
             if (!initializeSizes(colors)) return;
+            mapId = packet.mapId();
             LOG.info("[DungeonMap] Map data ready: id={} roomSize={} size={}x{} floor={}",
                     mapId.id(), roomSize, mapSize.getX(), mapSize.getZ(), DungeonState.floorNumber());
         }
@@ -296,7 +298,11 @@ public final class DungeonMap {
                     case 2 -> Room.Shape.S2x1;
                     case 3 -> collinear(u.tiles) ? Room.Shape.S3x1 : Room.Shape.SL;
                     case 4 -> collinear(u.tiles) ? Room.Shape.S4x1 : Room.Shape.S2x2;
-                    default -> Room.Shape.UNKNOWN;
+                    default -> {
+                        ErrorReport.alert("E1203", "Dungeon Map", "tiles=" + u.tiles.size() + " color=" + color
+                                + " floor=" + DungeonState.floorNumber() + " roomSize=" + rs + " start=" + sc.getX() + "," + sc.getZ());
+                        yield Room.Shape.UNKNOWN;
+                    }
                 };
             }
 

@@ -419,6 +419,13 @@ public class Settings {
     public int trapperLastBoxColor  = 0x66FFFF00;
     public int trapperLastLineColor = 0xFFFFFF00;
 
+    public boolean pestEsp = false;
+    public int   pestNearBoxColor  = 0x6600FF00;
+    public int   pestNearLineColor = 0xFF00FF00;
+    public int   pestBoxColor      = 0x66FF0000;
+    public int   pestLineColor     = 0xFFFF0000;
+    public float pestLineWidth     = 3f;
+
     public LegitSaved legitSaved;
     public boolean legitOff = false;
 

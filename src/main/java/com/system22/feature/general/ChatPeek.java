@@ -2,6 +2,7 @@ package com.system22.feature.general;
 
 import com.system22.client.ModKeybinds;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
@@ -15,8 +16,12 @@ public final class ChatPeek {
     public static boolean active() {
         if (!DataStore.settings.chatPeek) return false;
         var k = ModKeybinds.CHAT_PEEK;
-        if (k == null || !k.isDown()) return false;
         Minecraft mc = Minecraft.getInstance();
+        if (k == null) {
+            if (mc.player != null) ErrorReport.alert("E1510", "Chat Peek", "keybind was never registered, Chat Peek can't turn on");
+            return false;
+        }
+        if (!k.isDown()) return false;
         return mc.screen == null && mc.player != null;
     }
 

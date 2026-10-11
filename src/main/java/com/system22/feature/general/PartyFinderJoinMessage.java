@@ -5,6 +5,7 @@ import com.system22.data.TrackerPlayer;
 import com.system22.data.TrackerStore;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -47,8 +48,12 @@ public final class PartyFinderJoinMessage {
     public static void onUnlistedJoin(String plain) {
         if (!DataStore.settings.partyFinderJoinMessage) return;
         Matcher m = JOIN.matcher(plain.trim());
-        if (!m.find()) return;
+        if (!m.find()) {
+            ErrorReport.alert("E1503", "Party Finder Join Message", "join line not understood: " + plain);
+            return;
+        }
         String name = m.group(1), cls = m.group(2), level = m.group(3);
+        if (!DEFAULTS.containsKey(cls)) ErrorReport.alert("E1502", "Party Finder Join Message", "class not known: " + cls);
         Minecraft.getInstance().schedule(() -> post(name, cls, level));
     }
 

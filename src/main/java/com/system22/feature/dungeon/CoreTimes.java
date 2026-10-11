@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.CosmeticName;
@@ -152,15 +153,21 @@ public class CoreTimes {
         List<PartyEntry> entries = new ArrayList<>(MAX_PARTY_SIZE);
         Set<String> names = new HashSet<>(8);
         int count = 0;
+        boolean dead = false;
         for (PlayerInfo info : conn.getOnlinePlayers()) {
             String txt = partyText(info);
             if (txt == null) continue;
             Matcher m = PARTY_LINE.matcher(txt);
-            if (!m.find()) continue;
+            if (!m.find()) {
+                dead |= txt.contains("(DEAD)");
+                continue;
+            }
             entries.add(new PartyEntry(m.group(1), info));
             names.add(m.group(1));
             if (!txt.contains("DEAD")) count++;
         }
+        if (entries.isEmpty() && !dead && DungeonState.hasStarted())
+            ErrorReport.alert("E1412", "Core Times", "no party members found in the tab list");
         party = entries;
         partyNames = names;
         alive = count;

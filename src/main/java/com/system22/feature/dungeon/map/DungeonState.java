@@ -90,6 +90,8 @@ public final class DungeonState {
             int f = parseRomanFloor(fm.group(1));
             if (f >= 0) {
                 chatFloor = f;
+            } else {
+                ErrorReport.alert("E1212", "Floor Detection", "floor=" + fm.group(1) + " not understood in line=" + msg);
             }
         }
         String plain = ColorUtil.stripColors(msg);

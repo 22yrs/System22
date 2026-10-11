@@ -74,6 +74,7 @@ public class Timer {
     private static void fire() {
         endAtMs = 0L;
 
+        if (!DataStore.settings.timerDisplay) ErrorReport.alert("E1506", "Timer", "timer finished with Timer turned off in /22, no popup shown");
         if (DataStore.settings.timerPopupSound) playConfiguredSound();
 
         popupActive = true;

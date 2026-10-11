@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PuzzleOverlay {
@@ -50,6 +51,9 @@ public class PuzzleOverlay {
     private static boolean puzzleStopped  = false;
     private static boolean dungeonStarted = false;
     private static int     tick           = 0;
+    private static boolean countOff       = false;
+
+    private static final Pattern COUNT = Pattern.compile("\\((\\d{1,2})\\)");
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.puzzleOverlay) return;
@@ -114,6 +118,7 @@ public class PuzzleOverlay {
         lastTabHash    = "";
         puzzleStopped  = false;
         dungeonStarted = false;
+        countOff       = false;
     }
 
     public static int baseHeight(Minecraft mc) {
@@ -180,6 +185,12 @@ public class PuzzleOverlay {
         }
 
         found.addFirst(header);
+
+        Matcher count = COUNT.matcher(header.getString());
+        boolean off = count.find() && Integer.parseInt(count.group(1)) != found.size() - 1;
+        if (off && countOff)
+            ErrorReport.alert("E1317", "Puzzle Overlay", "tab list says " + count.group(1) + " puzzles but " + (found.size() - 1) + " puzzle lines were found");
+        countOff = off;
 
         String hash = buildHash(found);
         if (hash.equals(lastTabHash)) return;

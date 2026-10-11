@@ -168,6 +168,7 @@ public final class Blaze {
         try {
             return Integer.parseInt(group.replace(",", ""));
         } catch (NumberFormatException e) {
+            ErrorReport.send("E1308", "Blaze Solver", e);
             return -1;
         }
     }
@@ -183,6 +184,7 @@ public final class Blaze {
             long now = System.currentTimeMillis();
             long kill = firstKill == 0L ? now : firstKill;
             long took = now - blazeEntered;
+            if (took <= 0) ErrorReport.alert("E1309", "Blaze Solver", "solve time=" + took + "ms entered=" + blazeEntered + " now=" + now);
             long prev = DataStore.blazePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
             if (isPb && DungeonState.onAlpha())

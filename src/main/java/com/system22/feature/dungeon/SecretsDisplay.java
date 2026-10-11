@@ -65,7 +65,8 @@ public final class SecretsDisplay {
                 found     = Integer.parseInt(m.group(1));
                 parsedMax = Integer.parseInt(m.group(2));
                 lastSeen  = System.currentTimeMillis();
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException e) {
+                ErrorReport.alert("E1401", "Secrets Display", "secret count not read from action bar=" + text);
             }
         }
     }

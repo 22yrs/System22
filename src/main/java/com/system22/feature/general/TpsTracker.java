@@ -14,6 +14,10 @@ public class TpsTracker {
         if (count < CAP) count++;
     }
 
+    public static boolean none() {
+        return count == 0;
+    }
+
     public static double getCurrentTps() {
         return tpsForWindow(1_000);
     }

@@ -100,6 +100,7 @@ public final class YouTubeChatClient {
             }
         } catch (InterruptedException ignored) {
         } catch (Exception e) {
+            ErrorReport.send("E1701", "YouTube Chat Connection", e);
             status.accept("§cYouTube: " + e.getClass().getSimpleName());
         } finally {
             running.set(false);
@@ -183,6 +184,7 @@ public final class YouTubeChatClient {
             }
             return timeout;
         } catch (Exception e) {
+            ErrorReport.send("E1702", "YouTube Chat Reply", e);
             return -1;
         }
     }

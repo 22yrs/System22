@@ -307,7 +307,9 @@ public class ComposterTracker {
         if (input == null || input.isEmpty()) return 0;
         try { return Integer.parseInt(input.trim()); } catch (NumberFormatException ignored) {}
         int result = Roman.toInt(input.trim());
-        return (result >= 1 && result <= 25) ? result : 0;
+        if (result >= 1 && result <= 25) return result;
+        ErrorReport.alert("E1706", "Composter Tracker", "upgrade level not understood: " + input);
+        return 0;
     }
 
     private static void sendCmd(String cmd) {

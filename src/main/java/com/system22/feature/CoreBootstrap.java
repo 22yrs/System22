@@ -11,6 +11,7 @@ import com.system22.feature.dev.ComposterCommand;
 import com.system22.feature.dev.LegitToggle;
 import com.system22.feature.dev.ComposterTracker;
 import com.system22.feature.dev.P3Sim;
+import com.system22.feature.dev.PestEsp;
 import com.system22.feature.dev.TrapperEsp;
 import com.system22.feature.dev.WaypointTest;
 import com.system22.feature.dev.streamchat.StreamChat;
@@ -106,6 +107,7 @@ public final class CoreBootstrap {
         PingTracker.register();
         ComposterTracker.register();
         TrapperEsp.register();
+        PestEsp.register();
         M7BlockOverlay.register();
         StreamChatConfig.load();
         StreamChat.register();

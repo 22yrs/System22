@@ -5,6 +5,7 @@ import com.google.gson.stream.JsonToken;
 import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import com.system22.util.Http;
 import com.system22.util.Roman;
 import net.fabricmc.loader.api.FabricLoader;
@@ -261,6 +262,7 @@ public final class CroesusPrices {
                     if (resp.statusCode() != 200) throw new IOException("HTTP " + resp.statusCode());
                     parser.read(r);
                 } catch (Exception e) {
+                    if (resp.statusCode() == 200) ErrorReport.send("E1409", "Croesus Prices", e);
                     fail(url, e, reset);
                 }
             })
@@ -288,6 +290,7 @@ public final class CroesusPrices {
                     Files.move(ITEMS_TMP, ITEMS_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                     readItemsFile();
                 } catch (Exception e) {
+                    if (resp.statusCode() == 200) ErrorReport.send("E1410", "Croesus Item List", e);
                     fail(ITEMS_URL, e, () -> { itemsAt = 0; up(1, false); });
                 }
             })

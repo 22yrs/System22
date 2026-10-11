@@ -118,7 +118,10 @@ public final class TrapperEsp {
     private static void render(LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1707", "Trapper ESP", "render buffers are " + ctx.bufferSource());
+            return;
+        }
 
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 
@@ -153,10 +156,14 @@ public final class TrapperEsp {
     }
 
     public static void drawLine(VertexConsumer vc, PoseStack.Pose pose, Vec3 from, Vec3 to, int argb) {
+        drawLine(vc, pose, from, to, argb, LINE_WIDTH);
+    }
+
+    public static void drawLine(VertexConsumer vc, PoseStack.Pose pose, Vec3 from, Vec3 to, int argb, float width) {
         Vec3 n = to.subtract(from).normalize();
         vc.addVertex(pose, (float) from.x, (float) from.y, (float) from.z)
-          .setColor(argb).setNormal(pose, (float) n.x, (float) n.y, (float) n.z).setLineWidth(LINE_WIDTH);
+          .setColor(argb).setNormal(pose, (float) n.x, (float) n.y, (float) n.z).setLineWidth(width);
         vc.addVertex(pose, (float) to.x, (float) to.y, (float) to.z)
-          .setColor(argb).setNormal(pose, (float) n.x, (float) n.y, (float) n.z).setLineWidth(LINE_WIDTH);
+          .setColor(argb).setNormal(pose, (float) n.x, (float) n.y, (float) n.z).setLineWidth(width);
     }
 }

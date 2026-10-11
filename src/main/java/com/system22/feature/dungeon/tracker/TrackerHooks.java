@@ -10,6 +10,7 @@ import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
 import com.system22.util.CosmeticName;
+import com.system22.util.ErrorReport;
 import com.system22.util.PacketClock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -202,7 +203,10 @@ public final class TrackerHooks {
         Matcher tsm = TEAM_SCORE.matcher(msg);
         if (tsm.find()) {
             int sc;
-            try { sc = Integer.parseInt(tsm.group(1)); } catch (NumberFormatException e) { return; }
+            try { sc = Integer.parseInt(tsm.group(1)); } catch (NumberFormatException e) {
+                ErrorReport.alert("E1405", "Dungeon Tracker", "team score not read from line=" + msg);
+                return;
+            }
             if (runActive || awaitingXp) teamScore = sc;
             else           applyLateScore(sc);
             return;
@@ -212,7 +216,10 @@ public final class TrackerHooks {
         if (xm.find()) {
             long amount;
             try { amount = Math.round(Double.parseDouble(xm.group(1).replace(",", ""))); }
-            catch (NumberFormatException e) { return; }
+            catch (NumberFormatException e) {
+                ErrorReport.alert("E1406", "Dungeon Tracker XP", "XP amount not read from line=" + msg);
+                return;
+            }
             if (awaitingXp && "Catacombs".equals(xm.group(2))) commitRun();
             if (xpFloor == null) return;
             if (session != null) session.addXp(xpFloor, xm.group(2), amount);
@@ -302,7 +309,10 @@ public final class TrackerHooks {
         resetRun();
         floor = pendingFloor != null ? pendingFloor : DungeonState.sidebarFloorKey();
         pendingFloor = null;
-        if (floor == null) floor = "F1";
+        if (floor == null) {
+            if (!DungeonState.onAlpha()) ErrorReport.alert("E1407", "Dungeon Tracker Floor", "floor unknown at run start entryLine=none sidebar=none, run counted as F1");
+            floor = "F1";
+        }
 
         runStartMs    = System.currentTimeMillis();
         runClockMs    = PacketClock.ms();
@@ -453,6 +463,7 @@ public final class TrackerHooks {
         long tk = tickMs > 0 && tickMs < TrackerSplits.minMs(split) ? 0 : tickMs;
         if (party.isEmpty()) scanRoster();
         if (party.isEmpty()) {
+            if (!DungeonState.onAlpha()) ErrorReport.alert("E1408", "Dungeon Tracker Party", "no party found in the tab list, split=" + split + " time=" + ms + "ms floor=" + floor + " not credited");
             return;
         }
         String f = floor;

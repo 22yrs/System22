@@ -1,5 +1,7 @@
 package com.system22.feature.dev.streamchat;
 
+import com.system22.util.ErrorReport;
+
 import javax.net.ssl.SSLSocketFactory;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -117,7 +119,12 @@ public final class TwitchChatClient {
         try {
             String line;
             while (started && (line = r.readLine()) != null) {
-                if (!line.isEmpty()) handleLine(line);
+                if (line.isEmpty()) continue;
+                try {
+                    handleLine(line);
+                } catch (RuntimeException e) {
+                    ErrorReport.send("E1705", "Twitch Chat Message", e);
+                }
             }
         } finally {
             closeQuietly();

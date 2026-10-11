@@ -2010,7 +2010,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             try {
                 f.setAccessible(true);
                 f.set(DataStore.settings, f.get(fresh));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                ErrorReport.send("E1901", "Reset All Settings", e);
             }
         }
         LegitToggle.enforce(DataStore.settings);

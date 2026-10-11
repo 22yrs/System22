@@ -109,7 +109,10 @@ public final class MimicEsp {
         AABB chest = chestBox(mc, true);
         AABB mobBox = mobBox(mc, true);
         if (chest == null && mobBox == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1216", "Mimic ESP", "render buffers are " + ctx.bufferSource());
+            return;
+        }
         var s = DataStore.settings;
         int c = s.mimicEspOutlineColor;
 

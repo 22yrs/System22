@@ -103,6 +103,8 @@ public final class DungeonPlayers {
 
     public static void reset() { teammates.clear(); }
 
+    static boolean none() { return teammates.isEmpty(); }
+
     static boolean anyOtherIn(Room room, String selfName) {
         if (teammates.isEmpty()) return true;
         for (DungeonPlayer p : teammates) {

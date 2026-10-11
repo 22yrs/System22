@@ -80,7 +80,10 @@ public class ChatUtil {
         for (String line : LINE_SPLIT.split(message)) {
             String trimmed = line.trim();
             if (trimmed.isEmpty()) continue;
-            if (trimmed.length() > MAX_PC) trimmed = trimmed.substring(0, MAX_PC);
+            if (trimmed.length() > MAX_PC) {
+                ErrorReport.alert("E1810", "Party Chat Message", "cut from " + trimmed.length() + " to " + MAX_PC + " characters: " + trimmed);
+                trimmed = trimmed.substring(0, MAX_PC);
+            }
             sendCommandLater("pc " + trimmed, delayMs);
             delayMs += ThreadLocalRandom.current().nextLong(120, 261);
         }

@@ -100,7 +100,10 @@ public class WaypointTest {
     private static void renderEsp(LevelRenderContext ctx) {
         if (!enabled || !DevMode.isActive()) return;
         if (Minecraft.getInstance().level == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) return;
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.alert("E1709", "Waypoint Test", "render buffers are " + ctx.bufferSource());
+            return;
+        }
 
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
         PoseStack ps = ctx.poseStack();

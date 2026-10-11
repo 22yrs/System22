@@ -2,6 +2,7 @@ package com.system22.feature.dungeon;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dev.P3Sim;
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
@@ -185,12 +186,16 @@ public final class PositionalAlerts {
     private static Map<String, String> scanParty(ClientPacketListener conn) {
         Map<String, String> out = new HashMap<>();
         if (conn == null) return out;
+        boolean dead = false;
         for (PlayerInfo info : conn.getOnlinePlayers()) {
             String txt = CoreTimes.partyText(info);
             if (txt == null) continue;
             Matcher m = CoreTimes.PARTY_LINE.matcher(txt);
             if (m.find()) out.put(m.group(1), m.group(2));
+            else dead |= txt.contains("(DEAD)");
         }
+        if (out.isEmpty() && !dead && DungeonState.hasStarted())
+            ErrorReport.alert("E1413", "Positional Alerts", "no party members found in the tab list");
         return out;
     }
 

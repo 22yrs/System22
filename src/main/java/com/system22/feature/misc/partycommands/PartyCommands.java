@@ -81,12 +81,14 @@ public class PartyCommands {
             }
             case "fps" -> {
                 if (bare && en(priv, s.partyFps, s.privFps)) {
+                    if (ClientStatsTracker.getCurrentFps() <= 0) ErrorReport.alert("E1514", "Client Stats", "FPS read as 0 for the fps command");
                     PartyUtil.sendDelayed("pc FPS: " + ClientStatsTracker.getCurrentFps()
                             + ", Avg: " + ClientStatsTracker.getAvgFps(), replyTarget);
                 }
             }
             case "tps" -> {
                 if (bare && en(priv, s.partyTps, s.privTps)) {
+                    if (TpsTracker.none()) ErrorReport.alert("E1515", "TPS Tracker", "no server tick has been counted, 20.0 sent for the tps command");
                     PartyUtil.sendDelayed(String.format(Locale.US, "pc TPS: %.1f, Avg: %.1f",
                             TpsTracker.getCurrentTps(), TpsTracker.getAvgTps()), replyTarget);
                 }
@@ -135,6 +137,7 @@ public class PartyCommands {
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
             int cur = PingTracker.getCurrentPing();
             int avg = PingTracker.getAvgPing();
+            if (cur < 0) ErrorReport.alert("E1516", "Ping Tracker", "no reply from the server within " + PING_REPLY_DELAY_MS + " ms, N/A sent for the ping command");
             PartyUtil.sendDelayed(cur < 0 ? "pc Ping: N/A" : "pc Ping: " + cur + "ms, Avg: " + avg + "ms", replyTarget);
         }), PING_REPLY_DELAY_MS, TimeUnit.MILLISECONDS);
     }

@@ -108,6 +108,7 @@ public final class Catalog {
         java.util.Map.entry("Spotify Player", "note"), java.util.Map.entry("Lava as Water", "drop"),
         java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
         java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
+        java.util.Map.entry("Pest ESP", "eye"),
         java.util.Map.entry("Stream Chat", "bubble"));
 
     private static Toggle tog(String l, Function<Settings, Boolean> g, BiConsumer<Settings, Boolean> s) { return new Toggle(l, g, s); }
@@ -830,7 +831,17 @@ public final class Catalog {
                         col("Line", s -> s.trapperLineColor, (s, v) -> s.trapperLineColor = v, true)),
                     sec("Last seen spot",
                         col("Box", s -> s.trapperLastBoxColor, (s, v) -> s.trapperLastBoxColor = v, true),
-                        col("Line", s -> s.trapperLastLineColor, (s, v) -> s.trapperLastLineColor = v, true))))),
+                        col("Line", s -> s.trapperLastLineColor, (s, v) -> s.trapperLastLineColor = v, true))),
+                feat("Pest ESP", "Draws a line and a box on Garden pests through walls",
+                    m(s -> s.pestEsp, (s, v) -> s.pestEsp = v),
+                    sec("Nearest pest",
+                        col("Box", s -> s.pestNearBoxColor, (s, v) -> s.pestNearBoxColor = v, true),
+                        col("Line", s -> s.pestNearLineColor, (s, v) -> s.pestNearLineColor = v, true)),
+                    sec("Other pests",
+                        col("Box", s -> s.pestBoxColor, (s, v) -> s.pestBoxColor = v, true),
+                        col("Line", s -> s.pestLineColor, (s, v) -> s.pestLineColor = v, true)),
+                    sec(null,
+                        num("Line width", 1, 10, 0.5, s -> s.pestLineWidth, (s, v) -> s.pestLineWidth = (float) v, 1, "px"))))),
             new Group("Stream", List.of(streamChat()))
         );
     }

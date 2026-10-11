@@ -208,7 +208,10 @@ public final class RoomSecretsTracker {
         boolean[] actUsed = new boolean[m];
         boolean[] spotUsed = new boolean[spots.length + m];
         budget = MATCH_BUDGET;
-        if (!match(0, req, r, incs, acts, fits, actUsed, spotUsed, choice)) return false;
+        if (!match(0, req, r, incs, acts, fits, actUsed, spotUsed, choice)) {
+            if (budget < 0) ErrorReport.alert("E1217", "Room Secrets", "gave up matching " + n + " secrets to " + m + " actions in " + data.getName() + ", room time may not be recorded");
+            return false;
+        }
         if (!timing) return true;
 
         for (int i = 0; i < n; i++) {

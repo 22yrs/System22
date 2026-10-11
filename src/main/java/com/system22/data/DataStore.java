@@ -199,8 +199,10 @@ public class DataStore {
                 LOG.warn("Restored settings from {}", SETTINGS_BACKUP.getFileName());
                 return s;
             }
+            throw new IOException(SETTINGS_BACKUP.getFileName() + " is empty");
         } catch (Exception e) {
             LOG.warn("No usable settings backup: {}", e.getMessage());
+            ErrorReport.send("E1801", "Settings Backup", e);
         }
         return new Settings();
     }
@@ -446,12 +448,13 @@ public class DataStore {
 
     public static void quarantine(Path file, Exception cause) {
         Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
+        ErrorReport.send("E102", file.getFileName().toString(), cause);
         try {
             Files.move(file, bak);
             LOG.error("Could not read {}; moved it to {}", file.getFileName(), bak.getFileName());
-            ErrorReport.send("E102", file.getFileName().toString(), cause);
         } catch (IOException e) {
             LOG.error("Could not read {} and could not back it up", file.getFileName(), e);
+            ErrorReport.send("E1802", file.getFileName() + " Backup", e);
         }
     }
 
@@ -1035,7 +1038,7 @@ public class DataStore {
         boolean dropped = false;
         for (String key : obj.keySet()) {
             if (!key.endsWith("-270") && !key.endsWith("-300")) { dropped = true; continue; }
-            try { scoreBestTimes.put(key, obj.get(key).getAsString()); } catch (Exception ignored) {}
+            try { scoreBestTimes.put(key, obj.get(key).getAsString()); } catch (Exception e) { ErrorReport.send("E1803", "Score Times", e); }
         }
         if (dropped) saveScoreBestTimes();
     }

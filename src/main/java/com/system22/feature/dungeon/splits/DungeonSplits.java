@@ -254,6 +254,8 @@ public class DungeonSplits {
 
         if (msg.contains("The Catacombs, Floor") || msg.contains("The Catacombs, Entrance")) {
             pendingFloor = DungeonState.parseFloorKey(msg);
+            if (pendingFloor == null && msg.indexOf(": ") < 0 && !DungeonState.onAlpha())
+                ErrorReport.alert("E1301", "Dungeon Splits", "floor not read from line=" + msg);
             LOG.info("[DungeonSplits] Floor entrance → pendingFloor={}", pendingFloor);
             return;
         }
@@ -271,7 +273,10 @@ public class DungeonSplits {
             LOG.info("[DungeonSplits] Run end: {}", msg.trim());
             closeSubSplits();
             endSplit();
-            endRun(DataStore.timeToSeconds(rem.group(1).trim()));
+            long hypixelSecs = DataStore.timeToSeconds(rem.group(1).trim());
+            if (hypixelSecs <= 0 && msg.indexOf(": ") < 0 && !DungeonState.onAlpha())
+                ErrorReport.alert("E1302", "Dungeon Splits", "run end time not read time=" + rem.group(1) + " line=" + msg);
+            endRun(hypixelSecs);
             return;
         }
 
@@ -473,6 +478,8 @@ public class DungeonSplits {
         } else {
             String sidebar = DungeonState.sidebarFloorKey();
             currentFloor = sidebar != null ? sidebar : "F1";
+            if (sidebar == null && !DungeonState.onAlpha())
+                ErrorReport.alert("E1304", "Dungeon Splits", "floor unknown at run start entryLine=none sidebar=none fallback=F1");
         }
         activeSplits    = buildSplits(currentFloor);
         completedTimes  = new long[activeSplits.size()];
@@ -500,6 +507,9 @@ public class DungeonSplits {
         if (splitIdx >= 0 && splitIdx < completedTimes.length) {
             completedTimes[splitIdx]  = atMs - splitStartMs;
             completedTickMs[splitIdx] = (long) Math.max(0, atTick - splitStartTick) * TICK_MS;
+            if (atMs < splitStartMs || atTick < splitStartTick)
+                ErrorReport.alert("E1303", "Dungeon Splits", "split=" + activeSplits.get(splitIdx).name() + " clock went backwards startMs=" + splitStartMs
+                        + " endMs=" + atMs + " startTick=" + splitStartTick + " endTick=" + atTick);
         }
     }
 
@@ -550,6 +560,8 @@ public class DungeonSplits {
         if (totalReal > hypixelMs + RUN_OVERRUN_MS || totalReal < floorMs) {
             LOG.warn("[DungeonSplits] Discarding run: splits total {}ms vs Hypixel's {}ms",
                     totalReal, hypixelMs);
+            if (!DungeonState.onAlpha()) ErrorReport.alert("E1312", "Dungeon Splits Run Check", "run not saved floor=" + currentFloor
+                    + " splits total=" + totalReal + "ms Hypixel=" + hypixelMs + "ms");
             return false;
         }
         return true;

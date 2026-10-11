@@ -158,6 +158,7 @@ public final class CosmeticNameRegistry {
                 out.put(e.getKey(), text);
             }
         } catch (Throwable t) {
+            ErrorReport.send("E1602", "Cosmetic Name Sync Reply", t);
             return Map.of();
         }
         return Map.copyOf(out);

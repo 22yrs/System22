@@ -96,6 +96,7 @@ public final class ScoreMessages {
 
     private static void sendClientMessage(String raw, String time, boolean is300) {
         String  key     = pbKey(is300);
+        if (key == null && !DungeonState.onAlpha()) ErrorReport.alert("E1213", "Score Messages", "floor unknown, " + (is300 ? "300" : "270") + " score time " + time + " not saved");
         String  prev    = key != null ? DataStore.getScoreBest(key) : null;
         boolean newBest = key != null && (DungeonState.onAlpha() ? DataStore.beatsScoreBest(key, time) : DataStore.updateScoreBest(key, time));
         if (key != null && DungeonState.onAlpha())

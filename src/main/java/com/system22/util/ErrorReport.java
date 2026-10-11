@@ -50,10 +50,21 @@ public final class ErrorReport {
         if (!SEEN.add(code + feature)) return;
         String report = report(code, feature, t);
         LOG.error("[{}] {} failed\n{}", code, feature, report, t);
+        show(code, feature, where(t), report);
+    }
+
+    public static void alert(String code, String feature, String detail) {
+        if (!SEEN.add(code + feature)) return;
+        String report = header(code, feature).append('\n').append(detail.length() > 400 ? detail.substring(0, 400) + "..." : detail).toString();
+        LOG.error("[{}] {} failed\n{}", code, feature, report);
+        show(code, feature, detail.length() > 60 ? detail.substring(0, 60) + "..." : detail, report);
+    }
+
+    private static void show(String code, String feature, String where, String report) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
         mc.execute(() -> {
-            Component line = line(code, feature, t, report);
+            Component line = line(code, feature, where, report);
             if (mc.player != null) mc.player.sendSystemMessage(line);
             else PENDING.add(line);
         });
@@ -143,12 +154,12 @@ public final class ErrorReport {
         send(code, name.isEmpty() ? "System22 Menu" : name, t);
     }
 
-    private static Component line(String code, String feature, Throwable t, String report) {
+    private static Component line(String code, String feature, String where, String report) {
         String title = feature + " Hit a Bug";
         String error = "Error " + code.substring(1);
         Component hover = Component.empty()
                 .append(Component.literal(title + " | " + error + "\n").withColor(WHITE))
-                .append(Component.literal(where(t) + "\n\n").withColor(GRAY))
+                .append(Component.literal(where + "\n\n").withColor(GRAY))
                 .append(Component.literal("Click to copy the report, then open /22,\n").withColor(GRAY))
                 .append(Component.literal("go to the Suggestion tab, pick Bug Report and paste it").withColor(GRAY));
         String divider = divider();
@@ -176,9 +187,13 @@ public final class ErrorReport {
         return top == null ? name : name + " at " + top.getFileName() + ":" + top.getLineNumber();
     }
 
-    static String report(String code, String feature, Throwable t) {
-        StringBuilder sb = new StringBuilder("Error ").append(code.substring(1)).append(" | ").append(feature).append(" Hit a Bug")
+    private static StringBuilder header(String code, String feature) {
+        return new StringBuilder("Error ").append(code.substring(1)).append(" | ").append(feature).append(" Hit a Bug")
                 .append("\nSystem22 ").append(code).append(" | v").append(System22.MOD_VERSION).append(" | MC ").append(System22.MC_VERSION);
+    }
+
+    static String report(String code, String feature, Throwable t) {
+        StringBuilder sb = header(code, feature);
         int depth = 0;
         for (Throwable c = t; c != null && depth++ < 3; c = c.getCause()) {
             String msg = c.getMessage() == null ? "" : c.getMessage().strip().lines().findFirst().orElse("");

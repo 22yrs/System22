@@ -21,6 +21,8 @@ public class PestTimer {
 
     public static final Pattern SPAWN_PATTERN = Pattern.compile(
             "^\\w+! (?:A|\\d+) .*?Pests? ha(?:s appeared|ve spawned) in (?:Plot - .+|The Barn)!$");
+    private static final Pattern SPAWN_HEAD = Pattern.compile(
+            "^\\w+! (?:A|\\d+) .*?Pests? ha(?:s appeared|ve spawned) in ");
 
     private static final long FADE_MS = 200L;
 
@@ -48,7 +50,12 @@ public class PestTimer {
 
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.pestTimer) return;
-        if (!SPAWN_PATTERN.matcher(ChatFormatting.stripFormatting(msg)).matches()) return;
+        String plain = ChatFormatting.stripFormatting(msg);
+        if (!SPAWN_PATTERN.matcher(plain).matches()) {
+            if (plain.indexOf("Pest") >= 0 && SPAWN_HEAD.matcher(plain).lookingAt())
+                ErrorReport.alert("E1505", "Pest Timer", "spawn line not understood: " + plain);
+            return;
+        }
         spawnAtMs      = System.currentTimeMillis() + Math.max(1, DataStore.settings.pestTimerCooldown) * 1000L;
         warned         = false;
         displayUntilMs = 0L;

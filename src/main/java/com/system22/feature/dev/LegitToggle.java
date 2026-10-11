@@ -44,6 +44,7 @@ public final class LegitToggle {
         s.mapDoorEsp = 3;
         s.mimicEspThroughWalls = false;
         s.trapperEsp = false;
+        s.pestEsp = false;
         s.composterAutoDeposit = false;
         s.dungeonBreakerBlacklist = false;
         s.mapRoomAdditionsMimic = false;

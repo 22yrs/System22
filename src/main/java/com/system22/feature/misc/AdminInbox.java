@@ -74,6 +74,7 @@ public final class AdminInbox {
         try {
             root = JsonParser.parseString(body).getAsJsonObject();
         } catch (Throwable t) {
+            ErrorReport.send("E1603", "Admin Inbox Reply", t);
             return;
         }
         if (seen.size() > MAX_SEEN) seen.clear();

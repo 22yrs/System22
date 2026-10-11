@@ -43,7 +43,10 @@ public final class SoundUtil {
         if (id != null && id.endsWith(".ogg") && playFile(id, v, p, fallback)) return;
         Identifier loc = id == null ? null : Identifier.tryParse(id);
         SoundEvent sound = loc == null ? null : BuiltInRegistries.SOUND_EVENT.getOptional(loc).orElse(null);
-        if (sound == null) sound = fallback;
+        if (sound == null) {
+            if (id != null && !id.isBlank() && !id.endsWith(".ogg")) ErrorReport.alert("E1806", "Sound", "id=" + id + " is not a sound, played the default");
+            sound = fallback;
+        }
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, p, v));
     }
 
@@ -58,7 +61,7 @@ public final class SoundUtil {
     }
 
     public static Path soundsDir() {
-        try { Files.createDirectories(SOUNDS_DIR); } catch (Exception e) { Warn.once("SoundUtil.soundsDir", e); }
+        try { Files.createDirectories(SOUNDS_DIR); } catch (Exception e) { ErrorReport.send("E1807", "Custom Sounds Folder", e); }
         return SOUNDS_DIR;
     }
 
@@ -66,6 +69,7 @@ public final class SoundUtil {
         try (Stream<Path> files = Files.list(soundsDir())) {
             return files.map(f -> f.getFileName().toString()).filter(n -> n.endsWith(".ogg")).sorted().toList();
         } catch (Exception e) {
+            ErrorReport.send("E1808", "Custom Sounds List", e);
             return List.of();
         }
     }
@@ -172,6 +176,7 @@ public final class SoundUtil {
             SOURCES.add(src);
             return true;
         } catch (Exception e) {
+            ErrorReport.send("E1809", "Custom Sound Playback", e);
             return false;
         }
     }

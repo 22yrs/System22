@@ -78,7 +78,11 @@ public final class M7BlockOverlay {
         for (int i = 0; i < POSITIONS.size(); i++) {
             String id = (configured != null && i < configured.length) ? configured[i] : null;
             Block block = resolveBlockId(id);
-            if (block == null) block = resolveBlockId(DEFAULT_BLOCK_IDS[i]);
+            if (block == null) {
+                if (id != null && !id.isBlank()) ErrorReport.alert("E1403", "M7 Block Overlay", "block id=" + id + " in slot " + i + " is not a block, default used");
+                block = resolveBlockId(DEFAULT_BLOCK_IDS[i]);
+                if (block == null) ErrorReport.alert("E1404", "M7 Block Overlay Default", "default block id=" + DEFAULT_BLOCK_IDS[i] + " in slot " + i + " is not a block, air used");
+            }
             next.put(POSITIONS.get(i), block != null ? block.defaultBlockState() : Blocks.AIR.defaultBlockState());
         }
         OVERRIDES = Map.copyOf(next);

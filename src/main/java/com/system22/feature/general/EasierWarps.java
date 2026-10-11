@@ -89,6 +89,8 @@ public class EasierWarps {
     }
 
     private static void add(CommandDispatcher<FabricClientCommandSource> dispatcher, String label, String command, BooleanSupplier enabled) {
+        if (dispatcher.getRoot().getChild(label) != null)
+            ErrorReport.alert("E1509", "Easier Warps", "/" + label + " was already a command from another mod, the two now share one name");
         ErrorReport.command("E427", "Easier Warps", dispatcher.register(ClientCommands.literal(label)
             .requires(src -> enabled.getAsBoolean())
             .executes(ctx -> { run(command); return 1; })

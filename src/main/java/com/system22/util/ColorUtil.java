@@ -21,6 +21,7 @@ public class ColorUtil {
             float max     = Float.parseFloat(m.group(2)) * 1000f;
             return new float[]{current, max};
         } catch (NumberFormatException e) {
+            ErrorReport.alert("E1813", "Composter Organic Matter", "unreadable number in: " + loreText);
             return null;
         }
     }
@@ -36,6 +37,7 @@ public class ColorUtil {
             float max = Float.parseFloat(m.group(2)) * 1000f;
             return new float[]{current, max};
         } catch (NumberFormatException e) {
+            ErrorReport.alert("E1814", "Composter Fuel", "unreadable number in: " + loreText);
             return null;
         }
     }

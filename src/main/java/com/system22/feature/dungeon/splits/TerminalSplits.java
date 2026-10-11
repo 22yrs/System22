@@ -100,7 +100,10 @@ public class TerminalSplits {
             case 1 -> bossActive && !terminalsEnded;
             case 2 -> terminalPhaseStarted && !terminalsEnded;
             case 3 -> terminalPhaseStarted;
-            default -> false;
+            default -> {
+                ErrorReport.alert("E1305", "Terminal Splits", "terminalSplitsMode=" + DataStore.settings.terminalSplitsMode + " is not a display window 0-3, HUD hidden");
+                yield false;
+            }
         };
     }
 
@@ -113,6 +116,8 @@ public class TerminalSplits {
 
         if (msg.contains("The Catacombs, Floor")) {
             pendingFloor = DungeonState.parseFloorKey(msg);
+            if (pendingFloor == null && msg.indexOf(": ") < 0 && !DungeonState.onAlpha())
+                ErrorReport.alert("E1306", "Terminal Splits", "floor not read from line=" + msg);
             return;
         }
 
@@ -232,6 +237,9 @@ public class TerminalSplits {
             DungeonSplits.announce(currentFloor, SEC_NAMES[idx], secEndMs[idx] - secStartMs[idx],
                     (long) (secEndTick[idx] - secStartTick[idx]) * TICK_MS,
                     DataStore.settings.terminalSplitsAnnounce, DataStore.settings.terminalSplitsAnnouncePb);
+        if (secEndMs[idx] < secStartMs[idx] || secEndTick[idx] < secStartTick[idx])
+            ErrorReport.alert("E1307", "Terminal Splits", "section=" + SEC_NAMES[idx] + " clock went backwards startMs=" + secStartMs[idx]
+                    + " endMs=" + secEndMs[idx] + " startTick=" + secStartTick[idx] + " endTick=" + secEndTick[idx]);
     }
 
     private static void advanceSection() {

@@ -67,7 +67,7 @@ public class SimonSaysTracker {
     public static void onServerTick() {
         if (!DataStore.settings.simonSaysChatAnnounce && !DataStore.settings.simonSaysProgress) return;
         if (!TerminalSplits.isInPhase1() && !lastInPhase1) return;
-        Minecraft.getInstance().execute(() -> tick(Minecraft.getInstance()));
+        Minecraft.getInstance().execute(() -> ErrorReport.run("E1311", "Simon Says Tracker", () -> tick(Minecraft.getInstance())));
     }
 
     public static void onBlockPacket(Packet<?> packet) {

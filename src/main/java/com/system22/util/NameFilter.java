@@ -177,6 +177,7 @@ public final class NameFilter {
         if (stream == null) {
             loadFailed = true;
             LOG.warn("name filter list unavailable: missing {}", LIST);
+            ErrorReport.alert("E1811", "Cosmetic Name Filter", "missing " + LIST + " in the jar, names are not filtered");
             return;
         }
         try (InputStream in = stream;
@@ -205,6 +206,7 @@ public final class NameFilter {
         } catch (Throwable t) {
             loadFailed = true;
             LOG.warn("name filter list unavailable: {}", t.toString());
+            ErrorReport.send("E1812", "Cosmetic Name Filter", t);
             return;
         }
         allow.sort((a, b) -> b.length() - a.length());

@@ -81,6 +81,7 @@ public final class StormDeathTime {
         counting  = false;
         announced = true;
         deathMs   = (long) ticks.get() * TICK_MS;
+        if (deathMs <= 0) ErrorReport.alert("E1411", "Storm Death Time", "no server ticks counted before the enrage line, floor=" + floor);
         shownAt   = System.currentTimeMillis();
         announce(deathMs);
     }

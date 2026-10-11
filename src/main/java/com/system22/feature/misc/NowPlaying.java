@@ -210,7 +210,7 @@ public class NowPlaying {
                 try {
                     accept(line);
                 } catch (Exception e) {
-                    Warn.once("NowPlaying#line", e);
+                    ErrorReport.send("E1604", "Spotify Player Track Data", e);
                 }
             }
         } catch (Exception e) {
@@ -352,7 +352,7 @@ public class NowPlaying {
             w.write(line + "\n");
             w.flush();
         } catch (Exception e) {
-            Warn.once("NowPlaying#send", e);
+            ErrorReport.send("E1605", "Spotify Player Command", e);
         }
     }
 
