@@ -131,6 +131,21 @@ public class SimonSaysTracker {
         var dm = DEVICE_COMPLETE.matcher(msg);
         if (!dm.find()) return;
 
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        String who = dm.group(1);
+        boolean captured = capturedSolver != null && who.equalsIgnoreCase(capturedSolver);
+        boolean meIn = false, otherIn = false, whoIn = false;
+        for (var p : mc.level.players()) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            if (x < RANGE_MIN_X || x > RANGE_MAX_X
+             || y < RANGE_MIN_Y || y > RANGE_MAX_Y
+             || z < RANGE_MIN_Z || z > RANGE_MAX_Z) continue;
+            if (p == mc.player) meIn = true; else otherIn = true;
+            if (who.equalsIgnoreCase(p.getName().getString())) whoIn = true;
+        }
+        if (!captured && !whoIn) return;
+
         long sinceReset = resetAtFullMs == 0 ? Long.MAX_VALUE : System.currentTimeMillis() - resetAtFullMs;
         resetAtFullMs = 0;
         if (sinceReset < FALSE_RESET_MS)
@@ -140,7 +155,7 @@ public class SimonSaysTracker {
             ErrorReport.textMissed("E1029", "Simon Says Tracker", "device completed with you at Simon Says but no round was seen (phase1="
                     + TerminalSplits.isInPhase1() + ", lantern or button blocks changed?) on: " + msg);
 
-        if (capturedSolver != null && dm.group(1).equalsIgnoreCase(capturedSolver)) {
+        if (captured) {
             suppressNextBreak      = true;
             resetDisplayActive     = false;
             completedDisplayActive = true;
@@ -152,17 +167,6 @@ public class SimonSaysTracker {
                     + " but expected " + rounds() + " on: " + msg);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        boolean meIn = false, otherIn = false;
-        for (var p : mc.level.players()) {
-            double x = p.getX(), y = p.getY(), z = p.getZ();
-            if (x < RANGE_MIN_X || x > RANGE_MAX_X
-             || y < RANGE_MIN_Y || y > RANGE_MAX_Y
-             || z < RANGE_MIN_Z || z > RANGE_MAX_Z) continue;
-            if (p == mc.player) meIn = true; else otherIn = true;
-        }
-        if (!meIn && !otherIn) return;
         suppressNextBreak  = true;
         resetDisplayActive = false;
         completedDisplayActive = !meIn && otherIn;
@@ -193,9 +197,9 @@ public class SimonSaysTracker {
                 trimToKept(solution);
                 firstAppearAfterReset = false;
             }
-            int newRound = Math.min(5, solution.size());
-            if (newRound > rounds()) ErrorReport.textMissed("E1004", "Simon Says Tracker",
-                    "saw round " + solution.size() + " but expected " + rounds() + " rounds");
+            int newRound = Math.min(rounds(), solution.size());
+            if (solution.size() > rounds()) ErrorReport.textMissed("E1004", "Simon Says Tracker",
+                    "saw round " + solution.size() + " but expected " + rounds() + " rounds, lanterns y/z=" + lanterns());
             if (newRound != solutionTotal && newRound > 0) {
                 solutionTotal          = newRound;
                 resetDisplayActive     = false;
@@ -237,6 +241,12 @@ public class SimonSaysTracker {
         if (size <= 6) return 3;
         if (size <= 9) return 4;
         return 5;
+    }
+
+    private static String lanterns() {
+        StringBuilder sb = new StringBuilder();
+        for (BlockPos p : solution) sb.append(sb.length() > 0 ? " " : "").append(p.getY()).append('/').append(p.getZ());
+        return sb.toString();
     }
 
     private static void trimToKept(List<BlockPos> list) {

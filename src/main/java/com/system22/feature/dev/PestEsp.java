@@ -21,7 +21,10 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Silverfish;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +33,10 @@ import org.joml.Vector3fc;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class PestEsp {
@@ -61,6 +67,8 @@ public final class PestEsp {
             RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
 
     private static final List<ArmorStand> pests = new ArrayList<>();
+    private static final Map<ArmorStand, LivingEntity> mobs = new HashMap<>();
+    private static final Set<ArmorStand> dead = new HashSet<>();
     private static int ticks;
 
     public static void register() {
@@ -71,6 +79,8 @@ public final class PestEsp {
 
     private static void clear() {
         pests.clear();
+        mobs.clear();
+        dead.clear();
         ticks = 0;
     }
 
@@ -79,12 +89,34 @@ public final class PestEsp {
             clear();
             return;
         }
+        pests.removeIf(PestEsp::died);
         if (ticks++ % SCAN_TICKS != 0) return;
 
         pests.clear();
+        dead.removeIf(Entity::isRemoved);
+        mobs.keySet().removeIf(Entity::isRemoved);
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (e instanceof ArmorStand stand && isPest(stand)) pests.add(stand);
+            if (!(e instanceof ArmorStand stand) || dead.contains(stand) || !isPest(stand)) continue;
+            pests.add(stand);
+            LivingEntity mob = mobs.get(stand);
+            if (mob == null || mob.isRemoved()) link(mc, stand);
         }
+    }
+
+    private static boolean died(ArmorStand stand) {
+        LivingEntity mob = mobs.get(stand);
+        if (!stand.isDeadOrDying() && (mob == null || !mob.isDeadOrDying())) return false;
+        dead.add(stand);
+        return true;
+    }
+
+    private static void link(Minecraft mc, ArmorStand stand) {
+        mobs.remove(stand);
+        mc.level.getEntitiesOfClass(LivingEntity.class, stand.getBoundingBox().inflate(0.3, 2.0, 0.3),
+                        e -> (e instanceof Bat || e instanceof Silverfish) && e.isAlive())
+                .stream()
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(stand)))
+                .ifPresent(mob -> mobs.put(stand, mob));
     }
 
     private static boolean isPest(ArmorStand stand) {
@@ -98,7 +130,8 @@ public final class PestEsp {
     }
 
     private static void render(LevelRenderContext ctx) {
-        if (pests.isEmpty()) return;
+        var s = DataStore.settings;
+        if (pests.isEmpty() || !s.pestShowLine && !s.pestShowBox) return;
         if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
             ErrorReport.alert("E1708", "Pest ESP", "render buffers are " + ctx.bufferSource());
             return;
@@ -126,18 +159,21 @@ public final class PestEsp {
         ps.translate(-cam.x, -cam.y, -cam.z);
         PoseStack.Pose pose = ps.last();
 
-        var s = DataStore.settings;
         AABB nearest = Collections.min(boxes, Comparator.comparingDouble(box -> box.getCenter().distanceToSqr(cam)));
 
-        VertexConsumer fill = buffers.getBuffer(FILL);
-        for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, box == nearest ? s.pestNearBoxColor : s.pestBoxColor);
-        buffers.endBatch(FILL);
-
-        VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
-        for (AABB box : boxes) {
-            TrapperEsp.drawLine(line, pose, crosshair, box.getCenter(), box == nearest ? s.pestNearLineColor : s.pestLineColor, s.pestLineWidth);
+        if (s.pestShowBox) {
+            VertexConsumer fill = buffers.getBuffer(FILL);
+            for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, box == nearest ? s.pestNearBoxColor : s.pestBoxColor);
+            buffers.endBatch(FILL);
         }
-        buffers.endBatch(TrapperEsp.LINE);
+
+        if (s.pestShowLine) {
+            VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
+            for (AABB box : boxes) {
+                TrapperEsp.drawLine(line, pose, crosshair, box.getCenter(), box == nearest ? s.pestNearLineColor : s.pestLineColor, s.pestLineWidth);
+            }
+            buffers.endBatch(TrapperEsp.LINE);
+        }
 
         ps.popPose();
     }

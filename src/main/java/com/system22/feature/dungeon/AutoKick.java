@@ -137,29 +137,6 @@ public class AutoKick {
         return true;
     }
 
-    public static void migrateKickList() {
-        List<String> legacy = new ArrayList<>();
-        for (var e : DataStore.settings.kickList.entrySet()) {
-            if (e.getValue().isEmpty()) legacy.add(e.getKey());
-        }
-        if (legacy.isEmpty()) return;
-        Background.SCHEDULER.execute(() -> {
-            Map<String, String> uuids = new HashMap<>();
-            for (String name : legacy) {
-                String uuid = fetchUuidFromMojang(name);
-                uuids.put(name, uuid != null ? uuid : name);
-            }
-            Minecraft.getInstance().execute(() -> {
-                var list = DataStore.settings.kickList;
-                for (var e : uuids.entrySet()) {
-                    list.remove(e.getKey());
-                    list.put(e.getValue(), e.getKey());
-                }
-                DataStore.saveSettings();
-            });
-        });
-    }
-
     public static void scheduleDailySync() {
         ZonedDateTime now      = ZonedDateTime.now();
         ZonedDateTime nextNoon = now.toLocalDate().atTime(12, 0).atZone(now.getZone());

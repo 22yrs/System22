@@ -25,6 +25,7 @@ public final class LegitToggle {
     private static void toggle() {
         Settings s = DataStore.settings;
         if (s.legitSaved == null) {
+            s.legitPrev = copy(s);
             s.legitSaved = new Settings.LegitSaved();
             s.legitOff = false;
             enforce(s);
@@ -32,9 +33,42 @@ public final class LegitToggle {
         } else {
             s.legitSaved = null;
             s.legitOff = true;
+            restore(s);
             ChatUtil.msg("Legit Mode §cOff");
         }
         DataStore.saveSettings();
+    }
+
+    private static Settings.LegitPrev copy(Settings s) {
+        Settings.LegitPrev p = new Settings.LegitPrev();
+        p.mapLegitMode = s.mapLegitMode;
+        p.mapInsightLegit = s.mapInsightLegit;
+        p.mapDoorEsp = s.mapDoorEsp;
+        p.mimicEspThroughWalls = s.mimicEspThroughWalls;
+        p.trapperEsp = s.trapperEsp;
+        p.pestEsp = s.pestEsp;
+        p.composterAutoDeposit = s.composterAutoDeposit;
+        p.dungeonBreakerBlacklist = s.dungeonBreakerBlacklist;
+        p.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
+        p.mapMimicOnInsight = s.mapMimicOnInsight;
+        return p;
+    }
+
+    private static void restore(Settings s) {
+        Settings.LegitPrev p = s.legitPrev;
+        if (p == null) return;
+        s.legitPrev = null;
+        s.mapLegitMode = p.mapLegitMode;
+        s.mapInsightLegit = p.mapInsightLegit;
+        if (p.mapDoorEsp >= 1 && p.mapDoorEsp <= 3) s.mapDoorEsp = p.mapDoorEsp;
+        else ErrorReport.alert("E1710", "Toggle Legit", "Saved door ESP mode " + p.mapDoorEsp + " is not 1 to 3, kept " + s.mapDoorEsp);
+        s.mimicEspThroughWalls = p.mimicEspThroughWalls;
+        s.trapperEsp = p.trapperEsp;
+        s.pestEsp = p.pestEsp;
+        s.composterAutoDeposit = p.composterAutoDeposit;
+        s.dungeonBreakerBlacklist = p.dungeonBreakerBlacklist;
+        s.mapRoomAdditionsMimic = p.mapRoomAdditionsMimic;
+        s.mapMimicOnInsight = p.mapMimicOnInsight;
     }
 
     public static void enforce(Settings s) {

@@ -377,6 +377,12 @@ public class Settings {
     public boolean lavaAsWater             = false;
     public int     lavaAsWaterColor        = 0xFF3F76E4;
 
+    public boolean screenImage          = false;
+    public String  screenImageSelection = "";
+    public int     screenImageAlpha     = 255;
+    public boolean screenText           = false;
+    public String  screenTextValue      = "";
+
     public boolean cosmeticName     = false;
     public String  cosmeticNameText = "";
     public boolean cosmeticNameGlobal = false;
@@ -420,6 +426,8 @@ public class Settings {
     public int trapperLastLineColor = 0xFFFFFF00;
 
     public boolean pestEsp = false;
+    public boolean pestShowLine = true;
+    public boolean pestShowBox  = true;
     public int   pestNearBoxColor  = 0x6600FF00;
     public int   pestNearLineColor = 0xFF00FF00;
     public int   pestBoxColor      = 0x66FF0000;
@@ -428,6 +436,7 @@ public class Settings {
 
     public LegitSaved legitSaved;
     public boolean legitOff = false;
+    public LegitPrev legitPrev;
 
     public boolean p3SimEnabled      = false;
     public boolean devMode = false;
@@ -451,10 +460,18 @@ public class Settings {
     public int     trackerPartySize   = 5;
     public boolean firstInstall = false;
 
-    public boolean blazeSolver          = false;
-    public boolean ticTacToeSolver              = false;
-    public int     mapScoreCalc                   = 0;
-    public boolean mapInfo                        = false;
-
     public static final class LegitSaved {}
+
+    public static final class LegitPrev {
+        public boolean mapLegitMode;
+        public boolean mapInsightLegit;
+        public int     mapDoorEsp;
+        public boolean mimicEspThroughWalls;
+        public boolean trapperEsp;
+        public boolean pestEsp;
+        public boolean composterAutoDeposit;
+        public boolean dungeonBreakerBlacklist;
+        public boolean mapRoomAdditionsMimic;
+        public boolean mapMimicOnInsight;
+    }
 }

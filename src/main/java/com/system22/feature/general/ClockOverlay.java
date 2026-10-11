@@ -22,9 +22,6 @@ public class ClockOverlay {
             if (!DataStore.settings.clockDisplay) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.options.hideGui) return;
-            if (DataStore.clockHud.x >= g.guiWidth() || DataStore.clockHud.y >= g.guiHeight())
-                ErrorReport.alert("E1507", "Clock Overlay", "drawn off screen at " + DataStore.clockHud.x + ", " + DataStore.clockHud.y
-                        + " on a " + g.guiWidth() + " x " + g.guiHeight() + " screen, move it in /22 hud");
             renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
         }));
     }

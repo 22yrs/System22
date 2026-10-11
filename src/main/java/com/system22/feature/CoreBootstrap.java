@@ -74,6 +74,7 @@ import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.InstallReporter;
 import com.system22.feature.misc.NowPlaying;
+import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.misc.LavaAsWater;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.misc.partycommands.PartyTracker;
@@ -98,7 +99,6 @@ public final class CoreBootstrap {
         ChatFilters.load();
         DungeonSplits.seedDefaults();
 
-        AutoKick.migrateKickList();
         AutoKick.scheduleDailySync();
         WaypointTest.register();
         ModKeybinds.register();
@@ -146,6 +146,7 @@ public final class CoreBootstrap {
         PestTimer.register();
         MouseLock.register();
         NowPlaying.register();
+        ScreenOverlay.register();
         LavaAsWater.register();
         ActionbarParser.register();
         FirstInstallMessage.register();

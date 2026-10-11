@@ -24,7 +24,6 @@ public class ActionbarParser {
     private static final String  PAD   = "     ";
     private static final String  PAD_TIGHT = "  ";
     private static final Set<String> TIGHT_PAD_IDS = Set.of("termLaser", "armorStacks");
-    private static final String[] CRINGE = { "§r", "§a§l", "§6" };
 
     private static final Pattern SKILL_XP =
         Pattern.compile("\\+[\\d.,]+ [A-Za-z][A-Za-z ]*\\([\\d.,]+(?:/[\\d.,]+)?%?\\)");
@@ -206,9 +205,7 @@ public class ActionbarParser {
         for (String piece : pieces) {
             if (piece.isEmpty()) continue;
             String clean = piece;
-            for (String c : CRINGE) {
-                if (clean.endsWith(c)) { clean = clean.substring(0, clean.length() - c.length()); break; }
-            }
+            while (clean.length() >= 2 && clean.charAt(clean.length() - 2) == '§') clean = clean.substring(0, clean.length() - 2);
 
             Stat match = null;
             for (Stat st : STATS) {

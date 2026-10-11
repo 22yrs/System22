@@ -31,7 +31,8 @@ public final class MapImageLoader {
     public static final String NO_IMAGE = "No image";
 
     private static final Path IMAGES_PATH =
-            FabricLoader.getInstance().getConfigDir().resolve("System22").resolve("map_images");
+            FabricLoader.getInstance().getConfigDir().resolve("System22").resolve("images");
+    private static final Path OLD_IMAGES_PATH = IMAGES_PATH.resolveSibling("map_images");
 
     public record ImageData(Identifier id, DynamicTexture texture, long stamp, int w, int h) {}
 
@@ -47,7 +48,18 @@ public final class MapImageLoader {
     public static void init() {
         if (started) return;
         started = true;
-        Background.IO.execute(MapImageLoader::rescan);
+        Background.IO.execute(() -> {
+            moveOldFolder();
+            rescan();
+        });
+    }
+
+    private static void moveOldFolder() {
+        try {
+            if (Files.isDirectory(OLD_IMAGES_PATH) && Files.notExists(IMAGES_PATH)) Files.move(OLD_IMAGES_PATH, IMAGES_PATH);
+        } catch (Exception e) {
+            ErrorReport.send("E210", "Images Folder Move", e);
+        }
     }
 
     public static void rescan() {
@@ -68,7 +80,7 @@ public final class MapImageLoader {
                 }
             }
         } catch (Exception e) {
-            ErrorReport.send("E207", "Map Images", e);
+            ErrorReport.send("E207", "Images Folder", e);
             return;
         }
         for (String name : new ArrayList<>(LOADED.keySet())) {
@@ -112,7 +124,7 @@ public final class MapImageLoader {
             FAILED.put(fileName, fileStamp);
             Minecraft.getInstance().execute(() -> {
                 LOADING.remove(fileName);
-                ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load map image §f" + fileName + " §8| §7Not a valid PNG")
+                ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load image §f" + fileName + " §8| §7Not a valid PNG")
                         .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(IMAGES_PATH.toFile()))
                                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the images folder")))));
             });

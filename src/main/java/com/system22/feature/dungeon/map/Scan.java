@@ -52,7 +52,7 @@ public final class Scan {
     public static BlockPos mimicChest = null;
 
     private static boolean shouldScan = false;
-    private static final Set<Integer> unknownCores = new HashSet<>();
+    private static final Set<Integer> unknownTiles = new HashSet<>();
 
     private static final Block[] BLACKLISTED = { Blocks.CHEST, Blocks.TRAPPED_CHEST };
 
@@ -101,7 +101,7 @@ public final class Scan {
         puzzles = new ArrayList<>();
         mimicChest = null;
         shouldScan = false;
-        unknownCores.clear();
+        unknownTiles.clear();
     }
 
     public static void scan(Level world) {
@@ -226,7 +226,8 @@ public final class Scan {
 
                 RoomData rd = RoomData.getRoomData(coreHash);
                 if (rd == null) {
-                    if (unknownCores.add(coreHash))
+                    Room known = roomsList[place.roomListIndex()].getOwner();
+                    if ((known == null || known.getData() == null) && unknownTiles.add(place.roomListIndex()))
                         ErrorReport.textMissed("E1005", "Dungeon Room Scan", "unknown room core " + coreHash
                                 + " at x=" + curr.getX() + " z=" + curr.getZ() + " (changed room layout, add it to rooms.json)");
                     continue;

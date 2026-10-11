@@ -100,7 +100,7 @@ public final class DungeonState {
             startedAt = PacketClock.ms();
         }
         if (!inBoss && (started ? isBossEntry(plain)
-                    : plain.startsWith("[BOSS] ") && !plain.startsWith("[BOSS] The Watcher"))) {
+                    : isInDungeon() && plain.startsWith("[BOSS] ") && !plain.startsWith("[BOSS] The Watcher"))) {
             inBoss = true;
             LOG.info("[DungeonMap] Boss flag set (started={}) by: {}", started, plain);
         }

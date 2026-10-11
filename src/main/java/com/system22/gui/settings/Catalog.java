@@ -106,6 +106,7 @@ public final class Catalog {
         java.util.Map.entry("Pest Timer", "stopwatch"), java.util.Map.entry("Mouse Lock", "lock"),
         java.util.Map.entry("Gyro Wand Overlay", "target"), java.util.Map.entry("Tactical Insertion Timer", "stopwatch"),
         java.util.Map.entry("Spotify Player", "note"), java.util.Map.entry("Lava as Water", "drop"),
+        java.util.Map.entry("Screen Image", "hud"), java.util.Map.entry("Screen Text", "title"),
         java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
         java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
         java.util.Map.entry("Pest ESP", "eye"),
@@ -270,6 +271,16 @@ public final class Catalog {
         return n == null || n.isEmpty() ? List.of("No image") : n;
     }
 
+    private static Choice imageChoice(Function<Settings, String> g, BiConsumer<Settings, String> set) {
+        return new Choice("Image", () -> mapImages().stream().map(n -> n.equals("No image") ? "No Image" : n).toList(),
+            s -> Math.max(0, mapImages().indexOf(g.apply(s))),
+            (s, i) -> { List<String> n = mapImages(); set.accept(s, n.get(Math.max(0, Math.min(n.size() - 1, i)))); });
+    }
+
+    private static Button imagesFolder() {
+        return btn("Images folder", "Open", () -> { MapImageLoader.rescan(); Util.getPlatform().openPath(MapImageLoader.getImagesPath()); });
+    }
+
     private static List<Group> dungeon(Nav nav) {
         return List.of(
             new Group("Map", List.of(
@@ -284,14 +295,12 @@ public final class Catalog {
                         num("Border thickness", 0, 10, 1, s -> s.mapBorderWidth, (s, v) -> s.mapBorderWidth = (int) Math.round(v), 0, "px"),
                         move(nav)),
                     sec("Background image",
-                        new Choice("Image", () -> mapImages().stream().map(n -> n.equals("No image") ? "No Image" : n).toList(),
-                            s -> Math.max(0, mapImages().indexOf(s.mapImageSelection)),
-                            (s, i) -> { List<String> n = mapImages(); s.mapImageSelection = n.get(Math.max(0, Math.min(n.size() - 1, i))); }),
+                        imageChoice(s -> s.mapImageSelection, (s, v) -> s.mapImageSelection = v),
                         new Custom("mapImage")
                             .when(s -> s.mapImageSelection != null && !s.mapImageSelection.isEmpty() && !s.mapImageSelection.equals("No image")),
                         num("Image opacity", 0, 255, 5, s -> s.mapImageAlpha, (s, v) -> s.mapImageAlpha = (int) Math.round(v), 0, "")
                             .when(s -> s.mapImageSelection != null && !s.mapImageSelection.isEmpty() && !s.mapImageSelection.equals("No image")),
-                        btn("Images folder", "Open", () -> { MapImageLoader.rescan(); Util.getPlatform().openPath(MapImageLoader.getImagesPath()); })),
+                        imagesFolder()),
                     sec("Text",
                         num("Text scale", 0, 1.5, 0.05, s -> s.mapTextScaling, (s, v) -> s.mapTextScaling = (float) v, 2, "x"),
                         tog("Center text", s -> s.mapTextCenter, (s, v) -> s.mapTextCenter = v),
@@ -800,6 +809,21 @@ public final class Catalog {
                         tog("Expand when hovered", s -> s.nowPlayingExpandOnHover, (s, v) -> s.nowPlayingExpandOnHover = v).when(s -> s.nowPlayingStyle == 1),
                         info("Windows only"),
                         move(nav))))),
+            new Group("Overlay", List.of(
+                feat("Screen image", "Keeps an image from your images folder on your screen",
+                    m(s -> s.screenImage, (s, v) -> s.screenImage = v),
+                    sec(null,
+                        imageChoice(s -> s.screenImageSelection, (s, v) -> s.screenImageSelection = v),
+                        num("Image opacity", 0, 255, 5, s -> s.screenImageAlpha, (s, v) -> s.screenImageAlpha = (int) Math.round(v), 0, ""),
+                        imagesFolder(),
+                        move(nav))),
+                feat("Screen text", "Keeps a line of text on your screen",
+                    m(s -> s.screenText, (s, v) -> s.screenText = v),
+                    sec(null,
+                        text("Text", s -> s.screenTextValue, (s, v) -> s.screenTextValue = v, 256).area().hint("&l&#90e0ef,&#2234a8Hello World"),
+                        info("&0 to &9 and &a to &f for colors | &l bold | &o italic | &n underline | &m strikethrough | &r reset"),
+                        info("&#90e0ef for a hex color | &#90e0ef,&#2234a8 blends the colors across the text"),
+                        move(nav))))),
             new Group("Social", List.of(
                 feat("Cosmetic Name Changer", "Client side custom name and colors",
                     m(s -> s.cosmeticName, (s, v) -> { s.cosmeticName = v; CosmeticNameRegistry.invalidate(); }),
@@ -834,6 +858,9 @@ public final class Catalog {
                         col("Line", s -> s.trapperLastLineColor, (s, v) -> s.trapperLastLineColor = v, true))),
                 feat("Pest ESP", "Draws a line and a box on Garden pests through walls",
                     m(s -> s.pestEsp, (s, v) -> s.pestEsp = v),
+                    sec(null,
+                        tog("Show line", s -> s.pestShowLine, (s, v) -> s.pestShowLine = v),
+                        tog("Show box", s -> s.pestShowBox, (s, v) -> s.pestShowBox = v)),
                     sec("Nearest pest",
                         col("Box", s -> s.pestNearBoxColor, (s, v) -> s.pestNearBoxColor = v, true),
                         col("Line", s -> s.pestNearLineColor, (s, v) -> s.pestNearLineColor = v, true)),

@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -45,7 +44,6 @@ public class DataStore {
     private static final Path SPLIT_LAG_FILE       = SPLITS_DIR.resolve("split_lag.json");
     private static final Path SUB_SPLITS_FILE      = SPLITS_DIR.resolve("sub_splits.json");
     private static final Path SPLITS_PB_FILE       = SPLITS_DIR.resolve("splits_pb.json");
-    private static final Path TERMINAL_SPLITS_FILE = DUNGEON_DIR.resolve("terminal_splits.json");
     private static final Path FLOOR_XP_FILE        = DUNGEON_DIR.resolve("floor_xp.json");
     private static final Path ROOM_SECRETS_PB_FILE = DUNGEON_DIR.resolve("room_secrets_pb.json");
     private static final Path SCORE_BEST_FILE      = DUNGEON_DIR.resolve("score_best.json");
@@ -64,42 +62,44 @@ public class DataStore {
 
     public static final class HudPos {
         public float x, y, scale;
-        final String key, legacy;
+        final String key;
 
-        HudPos(String key, String legacy, float x, float y, float scale) {
-            this.key = key; this.legacy = legacy; this.x = x; this.y = y; this.scale = scale;
+        HudPos(String key, float x, float y, float scale) {
+            this.key = key; this.x = x; this.y = y; this.scale = scale;
         }
     }
 
     private static final List<HudPos> HUDS = new ArrayList<>();
 
-    private static HudPos hud(String key, String legacy, float x, float y, float scale) {
-        HudPos p = new HudPos(key, legacy, x, y, scale);
+    private static HudPos hud(String key, float x, float y, float scale) {
+        HudPos p = new HudPos(key, x, y, scale);
         HUDS.add(p);
         return p;
     }
 
-    public static final HudPos clockHud             = hud("clock",             "clock",         100, 100, 1.0f);
-    public static final HudPos petSwapTitleHud      = hud("petSwapTitle",      "petSwap",       100, 100, 1.0f);
-    public static final HudPos timerHud             = hud("timer",             "timer",         100, 100, 1.0f);
-    public static final HudPos timerPopupHud        = hud("timerPopup",        "timerPopup",     -1,  -1, 1.5f);
-    public static final HudPos dungeonMapHud        = hud("dungeonMap",        "map",           100, 100, 1.5f);
-    public static final HudPos mapInfoHud           = hud("mapInfo",           "mapInfo",       100, 100, 1.0f);
-    public static final HudPos secretDisplayHud     = hud("secretDisplay",     "secrets",       100, 100, 1.0f);
-    public static final HudPos puzzleOverlayHud     = hud("puzzleOverlay",     "puzzle",        100, 100, 1.0f);
-    public static final HudPos dungeonSplitsHud     = hud("dungeonSplits",     "splits",        100, 100, 1.0f);
-    public static final HudPos terminalSplitsHud    = hud("terminalSplits",    "termSplit",     100, 100, 1.0f);
-    public static final HudPos scoreTitleHud        = hud("scoreTitle",        "scoreTitle",     -1,  -1, 1.5f);
-    public static final HudPos explosiveShotHud     = hud("explosiveShot",     "exploShot",     100, 100, 1.0f);
-    public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",   "stormDeath",    100, 100, 1.0f);
-    public static final HudPos terminalTrackerHud   = hud("terminalTracker",   "terminal",      100, 100, 1.0f);
-    public static final HudPos positionalAlertsHud  = hud("positionalAlerts",  "positionalAlerts", -1,  -1, 1.5f);
-    public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", "simonProgress", 100, 100, 1.0f);
-    public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", "tactical",      100, 100, 1.0f);
-    public static final HudPos pestTimerHud         = hud("pestTimer",         "pestTitle",      -1,  -1, 2.0f);
-    public static final HudPos mouseLockHud         = hud("mouseLock",         "mouseLock",     100, 100, 1.0f);
-    public static final HudPos nowPlayingCardHud    = hud("nowPlayingCard",    "nowPlayingCard", -1,  -1, 1.0f);
-    public static final HudPos nowPlayingIslandHud  = hud("nowPlayingIsland",  "nowPlayingIsland", -1, -1, 1.0f);
+    public static final HudPos clockHud             = hud("clock",             100, 100, 1.0f);
+    public static final HudPos petSwapTitleHud      = hud("petSwapTitle",      100, 100, 1.0f);
+    public static final HudPos timerHud             = hud("timer",             100, 100, 1.0f);
+    public static final HudPos timerPopupHud        = hud("timerPopup",         -1,  -1, 1.5f);
+    public static final HudPos dungeonMapHud        = hud("dungeonMap",        100, 100, 1.5f);
+    public static final HudPos mapInfoHud           = hud("mapInfo",           100, 100, 1.0f);
+    public static final HudPos secretDisplayHud     = hud("secretDisplay",     100, 100, 1.0f);
+    public static final HudPos puzzleOverlayHud     = hud("puzzleOverlay",     100, 100, 1.0f);
+    public static final HudPos dungeonSplitsHud     = hud("dungeonSplits",     100, 100, 1.0f);
+    public static final HudPos terminalSplitsHud    = hud("terminalSplits",    100, 100, 1.0f);
+    public static final HudPos scoreTitleHud        = hud("scoreTitle",         -1,  -1, 1.5f);
+    public static final HudPos explosiveShotHud     = hud("explosiveShot",     100, 100, 1.0f);
+    public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",   100, 100, 1.0f);
+    public static final HudPos terminalTrackerHud   = hud("terminalTracker",   100, 100, 1.0f);
+    public static final HudPos positionalAlertsHud  = hud("positionalAlerts",   -1,  -1, 1.5f);
+    public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", 100, 100, 1.0f);
+    public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", 100, 100, 1.0f);
+    public static final HudPos pestTimerHud         = hud("pestTimer",          -1,  -1, 2.0f);
+    public static final HudPos mouseLockHud         = hud("mouseLock",         100, 100, 1.0f);
+    public static final HudPos nowPlayingCardHud    = hud("nowPlayingCard",     -1,  -1, 1.0f);
+    public static final HudPos nowPlayingIslandHud  = hud("nowPlayingIsland",   -1,  -1, 1.0f);
+    public static final HudPos screenImageHud       = hud("screenImage",       100, 100, 1.0f);
+    public static final HudPos screenTextHud        = hud("screenText",        100, 100, 1.0f);
 
     private static final String[] AB_IDS = {
         "health", "defense", "trueDefense", "mana", "vitality", "manaUse",
@@ -107,10 +107,10 @@ public class DataStore {
     };
     public static final Map<String, HudPos> actionbarPos = new LinkedHashMap<>();
     static {
-        for (int i = 0; i < AB_IDS.length; i++) actionbarPos.put(AB_IDS[i], new HudPos(AB_IDS[i], null, 100f, 100f + i * 12f, 1.0f));
+        for (int i = 0; i < AB_IDS.length; i++) actionbarPos.put(AB_IDS[i], new HudPos(AB_IDS[i], 100f, 100f + i * 12f, 1.0f));
     }
     public static HudPos getActionbarPos(String id) {
-        return actionbarPos.computeIfAbsent(id, k -> new HudPos(k, null, 100f, 100f, 1.0f));
+        return actionbarPos.computeIfAbsent(id, k -> new HudPos(k, 100f, 100f, 1.0f));
     }
 
     private static final Map<String, Double> SPLIT_OUTLIER_THRESHOLDS = Map.ofEntries(
@@ -137,7 +137,7 @@ public class DataStore {
     private static final Map<String, List<String>> SUB_SPLIT_ORDER = Map.of(
         "Maxor",   List.of("crystals", "maxorEnd"),
         "Storm",   List.of("preEnrage", "postEnrage"),
-        "Dragons", List.of("relics", "firstTwoDragons", "dragon3", "dragon4", "p5end")
+        "Dragons", List.of("dragon1", "dragon2", "dragon3", "dragon4", "p5end")
     );
     public static final Map<String, Map<String, double[]>> splitAverages = new HashMap<>();
     public static final Map<String, Map<String, double[]>> splitLagAverages = new HashMap<>();
@@ -172,10 +172,6 @@ public class DataStore {
 
     public static String  lastRunFloor             = null;
 
-    public static boolean splitsPbReset            = false;
-
-    public static boolean lagAveragesCleaned       = false;
-
     public static long    chatFiltersDeleted       = 0;
 
     public static int     potionsSold              = 0;
@@ -207,16 +203,6 @@ public class DataStore {
         return new Settings();
     }
 
-    private static void moveIntoSplits(Path target) {
-        Path old = DUNGEON_DIR.resolve(target.getFileName());
-        if (!Files.exists(old) || Files.exists(target)) return;
-        try {
-            Files.move(old, target);
-        } catch (IOException e) {
-            LOG.warn("Failed to move {} into splits/: {}", old.getFileName(), e.getMessage());
-        }
-    }
-
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
@@ -245,24 +231,7 @@ public class DataStore {
             if (settings.trackerSessionIdleMins > 0 && settings.trackerSessionIdleMins < 30) settings.trackerSessionIdleMins = 30;
             if (settings.ssProgressProgressText != null) settings.ssProgressProgressText = settings.ssProgressProgressText.replace("(n)", "<progress>");
             if (settings.pestTimerText != null) settings.pestTimerText = settings.pestTimerText.replace("{time}", "<time>");
-            if (settings.mapScoreCalc == 2) { settings.mapInfo = true; settings.mapScoreCalc = 0; }
-            if (settings.mapScoreCalc == 1 && !settings.mapInfoWords && !settings.mapInfoNoWords) {
-                settings.mapInfoNoWords = true; settings.mapInfoMapTied = true;
-            }
-            if (settings.mapInfo) {
-                if (!settings.mapInfoNoWords) settings.mapInfoWords = true;
-                settings.mapInfoMapTied = false;
-                settings.mapInfo = false;
-            }
             if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
-            if (settings.blazeSolver || settings.ticTacToeSolver) {
-                settings.puzzleSolver = true;
-                settings.blazeSolver = settings.ticTacToeSolver = false;
-            }
-            if (settings.blazeLineWidth > 0f && settings.blazeLineWidth < 1f) {
-                settings.blazeLineWidth = 5.0f;
-                settings.blazeShowLines = true;
-            }
         }
         if (settings.legitOff) settings.legitSaved = null;
         else if (settings.legitSaved == null) settings.legitSaved = new Settings.LegitSaved();
@@ -275,11 +244,6 @@ public class DataStore {
             if (!json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "Settings");
             if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
         }
-
-        moveIntoSplits(SPLITS_FILE);
-        moveIntoSplits(SPLIT_LAG_FILE);
-        moveIntoSplits(SPLITS_PB_FILE);
-        moveIntoSplits(SUB_SPLITS_FILE);
 
         readJson(SPLITS_FILE, "splits.json", DataStore::loadSplitAverages);
 
@@ -302,41 +266,12 @@ public class DataStore {
 
         readJson(SUB_SPLITS_FILE, "sub_splits.json", DataStore::loadSubSplitAverages);
 
-        if (Files.exists(TERMINAL_SPLITS_FILE)) {
-            try (Reader r = Files.newBufferedReader(TERMINAL_SPLITS_FILE)) {
-                loadTerminalAverages(JsonParser.parseReader(r).getAsJsonObject());
-                LOG.info("Migrated terminal_splits.json into sub_splits.json");
-            } catch (Exception e) { LOG.warn("Failed to migrate terminal_splits.json: {}", e.getMessage()); }
-            saveSubSplits();
-            try { Files.delete(TERMINAL_SPLITS_FILE); } catch (IOException ignored) {}
-        }
-
-        boolean pbsExisted = Files.exists(PBS_FILE);
         readJson(PBS_FILE, "pbs.json", DataStore::loadPbs);
 
-        boolean dataRead = false, legacyData = false;
         if (Files.exists(DATA_FILE)) {
             try (Reader r = Files.newBufferedReader(DATA_FILE)) {
                 JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
-                dataRead = true;
-                legacyData = !json.has("hud");
-                if (legacyData) {
-                    for (HudPos p : HUDS) {
-                        if (json.has(p.legacy + "X"))     p.x     = json.get(p.legacy + "X").getAsFloat();
-                        if (json.has(p.legacy + "Y"))     p.y     = json.get(p.legacy + "Y").getAsFloat();
-                        if (json.has(p.legacy + "Scale")) p.scale = json.get(p.legacy + "Scale").getAsFloat();
-                    }
-                    if (json.has("actionbarPos")) {
-                        JsonObject abp = json.getAsJsonObject("actionbarPos");
-                        for (String k : abp.keySet()) {
-                            HudPos p = actionbarPos.get(k);
-                            var arr = abp.getAsJsonArray(k);
-                            if (p != null && arr.size() >= 3) {
-                                p.x = arr.get(0).getAsFloat(); p.y = arr.get(1).getAsFloat(); p.scale = arr.get(2).getAsFloat();
-                            }
-                        }
-                    }
-                } else {
+                if (json.has("hud")) {
                     JsonObject hud = json.getAsJsonObject("hud");
                     for (HudPos p : HUDS) if (hud.has(p.key)) readPos(hud.getAsJsonObject(p.key), p);
                     if (json.has("actionbar")) {
@@ -347,50 +282,15 @@ public class DataStore {
                         }
                     }
                 }
-                if (!pbsExisted) loadPbs(json);
                 if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong();
                 if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull())
                     lastRunFloor = json.get("lastRunFloor").getAsString();
-                if (json.has("splitsPbReset")) splitsPbReset = json.get("splitsPbReset").getAsBoolean();
-                if (json.has("lagAveragesCleaned")) lagAveragesCleaned = json.get("lagAveragesCleaned").getAsBoolean();
                 if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt();
                 if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong();
                 if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
-                if (json.has("splitAvg") && splitAverages.isEmpty()) {
-                    loadSplitAverages(json.getAsJsonObject("splitAvg"));
-                    saveSplits();
-                }
-                if (json.has("composterFueledAt") || json.has("composterSpeedTier")) {
-                    if (json.has("composterFueledAt")) composterFueledAt = json.get("composterFueledAt").getAsLong();
-                    if (json.has("composterFuelAt"))   composterFuelAt   = json.get("composterFuelAt").getAsLong();
-                    if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
-                    if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
-                    if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
-                    saveComposter();
-                    LOG.info("Migrated composter data to composter.json");
-                }
             } catch (Exception e) {
-                dataRead = legacyData = false;
                 quarantine(DATA_FILE, e);
             }
-        }
-        if (!pbsExisted) savePbs();
-        if (legacyData) saveData();
-
-        if (!splitsPbReset) {
-            if (dataRead) {
-                splitPBs.clear();
-                saveSplitPBs();
-                LOG.info("Wiped legacy split PBs for the new tracking system");
-            }
-            splitsPbReset = true;
-            saveData();
-        }
-
-        if (!lagAveragesCleaned) {
-            cleanLagAverages();
-            lagAveragesCleaned = true;
-            saveData();
         }
 
         if (Files.exists(COMPOSTER_FILE)) {
@@ -534,16 +434,12 @@ public class DataStore {
         o.add("actionbar", ab);
         o.addProperty("chatFiltersDeleted", chatFiltersDeleted);
         o.addProperty("lastRunFloor", lastRunFloor);
-        o.addProperty("splitsPbReset", splitsPbReset);
-        o.addProperty("lagAveragesCleaned", lagAveragesCleaned);
+        o.addProperty("splitsPbReset", true);
+        o.addProperty("lagAveragesCleaned", true);
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
         o.addProperty("lastVersion", lastVersion);
         writeAsync(DATA_FILE, GSON.toJson(o), "Data");
-    }
-
-    private static String fixed2(double v) {
-        return String.format(Locale.US, "%.2f", Double.isFinite(v) ? v : 0.0);
     }
 
     private static float round2(float v) {
@@ -617,28 +513,6 @@ public class DataStore {
         addSplitAverage(floor, "Lag", lagMs);
     }
 
-    private static void cleanLagAverages() {
-        boolean changed = false;
-        for (var floorEntry : splitAverages.entrySet()) {
-            var floorMap = floorEntry.getValue();
-            double[] lag = floorMap.get("Lag");
-            if (lag == null || lag[1] <= 0) continue;
-            double runSec = 0;
-            for (var splitEntry : floorMap.entrySet()) {
-                String name = splitEntry.getKey();
-                if (name.equals("Lag") || name.equals("Boss Entry")) continue;
-                runSec += splitEntry.getValue()[0];
-            }
-            if (runSec > 0 && lag[0] > runSec * MAX_LAG_FRACTION) {
-                floorMap.remove("Lag");
-                changed = true;
-                LOG.info("Dropped bogus Lag average {}s on {} (run averages {}s)",
-                        fixed2(lag[0]), floorEntry.getKey(), fixed2(runSec));
-            }
-        }
-        if (changed) saveSplits();
-    }
-
     public static long getSplitAverage(String floor, String splitName) {
         var floorMap = splitAverages.get(floor);
         if (floorMap == null) return -1;
@@ -695,35 +569,6 @@ public class DataStore {
         return (long)(data[1] * 1000);
     }
 
-    private static void loadTerminalAverages(JsonObject obj) {
-        terminalAverages.clear();
-        for (String floor : obj.keySet()) {
-            Map<String, double[]> floorMap = new HashMap<>();
-            JsonObject secs = obj.getAsJsonObject(floor);
-            for (String name : secs.keySet()) {
-                var arr = secs.getAsJsonArray(name);
-                if (arr.size() >= 3) {
-                    double v0 = arr.get(0).getAsDouble();
-                    double v1 = arr.get(1).getAsDouble();
-                    double v2 = arr.get(2).getAsDouble();
-
-                    if (v1 > 100) {
-                        double realSec = v1 / 1000.0;
-                        double lagSec  = (v1 - v0 * 50.0) / 1000.0;
-                        floorMap.put(name, new double[]{realSec, lagSec, v2});
-                    } else {
-                        floorMap.put(name, new double[]{v0, v1, v2});
-                    }
-                } else if (arr.size() == 2) {
-                    double avgTicks = arr.get(0).getAsDouble();
-                    double count    = arr.get(1).getAsDouble();
-                    floorMap.put(name, new double[]{avgTicks * 0.05, 0.0, count});
-                }
-            }
-            terminalAverages.put(floor, floorMap);
-        }
-    }
-
     public static void addSubSplitAverage(String floor, String topSplit, String subSplit, long ms) {
         if (floor == null || (!floor.equals("F7") && !floor.equals("M7"))) return;
         double seconds = ms / 1000.0;
@@ -777,6 +622,7 @@ public class DataStore {
             }
             var dragonsSubs = topMap.get("Dragons");
             if (dragonsSubs != null) dragonsSubs.remove("dragon5");
+            if (dragonsSubs != null && dragonsSubs.containsKey("firstTwoDragons")) topMap.remove("Dragons");
             if (!topMap.isEmpty()) subSplitAverages.put(floor, topMap);
             }
     }
@@ -868,8 +714,8 @@ public class DataStore {
         return v == null ? 0L : v;
     }
 
-    public static void updateSplitPB(String floor, String splitName, long realMs, long tickMs) {
-        if (floor == null || splitName == null) return;
+    public static boolean updateSplitPB(String floor, String splitName, long realMs, long tickMs) {
+        if (floor == null || splitName == null) return false;
         if (realMs > 0 && tickMs > realMs + 1000) tickMs = 0;
         long min = splitMinMs(splitName);
         if (realMs > 0 && realMs < min) {
@@ -877,11 +723,13 @@ public class DataStore {
             realMs = 0;
         }
         if (tickMs > 0 && tickMs < min) tickMs = 0;
-        if (realMs <= 0 && tickMs <= 0) return;
+        if (realMs <= 0 && tickMs <= 0) return false;
         var floorMap = splitPBs.computeIfAbsent(floor, k -> new HashMap<>());
         long[] cur = floorMap.computeIfAbsent(splitName, k -> new long[]{0, 0});
-        if (realMs > 0 && (cur[0] == 0 || realMs < cur[0])) cur[0] = realMs;
-        if (tickMs > 0 && (cur[1] == 0 || tickMs < cur[1])) cur[1] = tickMs;
+        boolean changed = false;
+        if (realMs > 0 && (cur[0] == 0 || realMs < cur[0])) { cur[0] = realMs; changed = true; }
+        if (tickMs > 0 && (cur[1] == 0 || tickMs < cur[1])) { cur[1] = tickMs; changed = true; }
+        return changed;
     }
 
     public static long[] getSplitPB(String floor, String splitName) {

@@ -14,9 +14,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +41,7 @@ public class DungeonSplits {
 
     private static final String[] MAXOR_SUBS   = {"crystals", "maxorEnd"};
     private static final String[] STORM_SUBS   = {"preEnrage", "postEnrage"};
-    private static final String[] DRAGONS_SUBS = {"relics", "firstTwoDragons", "dragon3", "dragon4", "p5end"};
+    private static final String[] DRAGONS_SUBS = {"dragon1", "dragon2", "dragon3", "dragon4", "p5end"};
     private static final String[] TERM_SECS    = {"S1", "S2", "S3", "S4"};
 
     private static String[] subsFor(String topSplitName) {
@@ -61,9 +58,6 @@ public class DungeonSplits {
             "I have more of those.",
             "My soul is disposable."
     };
-
-    private static final int[][] RELIC_CAULDRONS = {{52, 43}, {58, 43}, {50, 45}, {60, 45}, {55, 42}};
-    private static final int     ALL_RELICS      = (1 << RELIC_CAULDRONS.length) - 1;
 
     private static final String  WATCHER_CLEAR_KEY = "You have proven yourself";
     private static final String  ENTRANCE_OPEN_KEY = "you made it through the Entrance";
@@ -96,7 +90,6 @@ public class DungeonSplits {
     private static final String WITHER_KING_LINE = "Wither King: ";
     private static boolean witherKingMissLogged = false;
     private static final long NECRON_MIN_MS = 8_000L, NECRON_MAX_MS = 60_000L;
-    private static final long RELICS_MIN_MS = 1_000L;
 
     public static List<String> splitNames(String floor) {
         List<String> out = new ArrayList<>();
@@ -170,11 +163,11 @@ public class DungeonSplits {
             seedSub(f, "Storm", "preEnrage", 30000);
             seedSub(f, "Storm", "postEnrage",18000);
         }
-        seedSub("M7", "Dragons", "relics",           5550);
-        seedSub("M7", "Dragons", "firstTwoDragons", 30650);
-        seedSub("M7", "Dragons", "dragon3",         11260);
-        seedSub("M7", "Dragons", "dragon4",          6700);
-        seedSub("M7", "Dragons", "p5end",           11180);
+        seedSub("M7", "Dragons", "dragon1", 9830);
+        seedSub("M7", "Dragons", "dragon2", 3070);
+        seedSub("M7", "Dragons", "dragon3", 8000);
+        seedSub("M7", "Dragons", "dragon4", 6430);
+        seedSub("M7", "Dragons", "p5end",   4430);
     }
 
     private static void seedSub(String floor, String topSplit, String sub, long ms) {
@@ -207,6 +200,8 @@ public class DungeonSplits {
     private static long        splitStartMs   = 0;
     private static long[]      completedTimes = null;
     private static long[]      completedTickMs = null;
+    private static boolean[]   beatPb         = null;
+    private static boolean[]   beatPbTick     = null;
     private static volatile boolean runActive = false;
     private static boolean     runFinished    = false;
     private static LastRun     lastRun        = null;
@@ -224,7 +219,6 @@ public class DungeonSplits {
     private static long[]   completedSubTimes = null;
     private static final List<SubRun> pendingSubs = new ArrayList<>();
     private static int         maxorCrystalCount = 0;
-    private static int         relicMask         = 0;
     private static int         dragonKillCount   = 0;
 
     private static final long   TOTAL_ANNOUNCE_DELAY_MS = 1000;
@@ -240,7 +234,6 @@ public class DungeonSplits {
         }));
 
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E730", "Dungeon Splits", client -> {
-            scanRelics(client);
             if (pendingTotalAt == 0 || System.currentTimeMillis() < pendingTotalAt) return;
             pendingTotalAt = 0;
             for (String line : pendingEndLines) ChatUtil.msg(line);
@@ -322,12 +315,34 @@ public class DungeonSplits {
                     + NECRON_MIN_MS / 1000 + " to " + NECRON_MAX_MS / 1000 + " s (the boss lines above show which Wither King line ended it)");
         closeSubSplits();
         endSplit(atMs, atTick);
-        if (announce) announceSplit(cur.name(), splitIdx);
+        if (announce) {
+            announceSplit(cur.name(), splitIdx);
+            holdPb(cur.name(), completedTimes[splitIdx], Math.max(0, completedTickMs[splitIdx]), beatPb[splitIdx]);
+            if (splitIdx == 2) holdBossEntryPb();
+        }
         splitIdx++;
         splitStartMs   = atMs;
         splitStartTick = atTick;
         beginSubSplits(splitIdx < activeSplits.size() ? activeSplits.get(splitIdx).name() : null);
         if (currentSubs != null) subStartMs = atMs;
+    }
+
+    private static void holdPb(String name, long real, long tick, boolean shownAsPb) {
+        if (DungeonState.onAlpha() || !DataStore.settings.dungeonSplits) return;
+        if (DataStore.updateSplitPB(currentFloor, name, real, tick)) DataStore.saveSplitPBs();
+        else if (shownAsPb)
+            ErrorReport.alert("E1318", "Dungeon Splits", "personal best shown but not saved floor=" + currentFloor
+                    + " split=" + name + " real=" + real + "ms tick=" + tick + "ms");
+    }
+
+    private static void holdBossEntryPb() {
+        long real = 0, tick = 0;
+        for (int i = 0; i < 3; i++) {
+            if (completedTimes[i] <= 0) return;
+            real += completedTimes[i];
+            tick += Math.max(0, completedTickMs[i]);
+        }
+        holdPb("Boss Entry", real, tick, false);
     }
 
     private static void announceSplit(String name, int idx) {
@@ -385,7 +400,6 @@ public class DungeonSplits {
         subIdx            = -1;
         subStartMs        = 0;
         maxorCrystalCount = 0;
-        relicMask         = 0;
         dragonKillCount   = 0;
         if (topSplitName == null) return;
         if (currentFloor == null || (!currentFloor.equals("F7") && !currentFloor.equals("M7"))) return;
@@ -399,31 +413,6 @@ public class DungeonSplits {
         Arrays.fill(completedSubTimes, -1);
         subIdx            = 0;
         subStartMs        = PacketClock.ms();
-    }
-
-    private static void scanRelics(Minecraft mc) {
-        if (!"relics".equals(currentSubName()) || mc.level == null) return;
-        relicMask |= relicsAtCauldrons(mc);
-        if (relicMask != ALL_RELICS) return;
-        long now = PacketClock.ms();
-        if (now - subStartMs < RELICS_MIN_MS)
-            ErrorReport.textMissed("E1027", "Dungeon Splits", "M7 relics sub-split " + (now - subStartMs)
-                    + "ms, every relic was already placed when Dragons started on the Wither King line");
-        endSub(0, now);
-    }
-
-    private static int relicsAtCauldrons(Minecraft mc) {
-        int mask = 0;
-        for (Entity e : mc.level.entitiesForRendering()) {
-            if (!(e instanceof ArmorStand stand)) continue;
-            if (!stand.getItemBySlot(EquipmentSlot.HEAD).getHoverName().getString().contains("Relic")) continue;
-            for (int i = 0; i < RELIC_CAULDRONS.length; i++) {
-                double dx = e.getX() - RELIC_CAULDRONS[i][0];
-                double dz = e.getZ() - RELIC_CAULDRONS[i][1];
-                if (dx * dx + dz * dz < 2.25) mask |= 1 << i;
-            }
-        }
-        return mask;
     }
 
     private static void handleSubSplitChat(String topSplitName, String msg) {
@@ -440,7 +429,7 @@ public class DungeonSplits {
             case "Dragons" -> {
                 for (String key : DRAGON_KILL_KEYS) {
                     if (msg.contains(key)) {
-                        if (++dragonKillCount >= 2) endSub(Math.min(dragonKillCount, 4) - 1, PacketClock.ms());
+                        if (++dragonKillCount <= 4) endSub(dragonKillCount - 1, PacketClock.ms());
                         return;
                     }
                 }
@@ -456,6 +445,8 @@ public class DungeonSplits {
             LOG.info("[DungeonSplits] Sub-split: {}/{} in {}ms", currentSubTop, currentSubs[subIdx], completedSubTimes[subIdx]);
         } else {
             LOG.info("[DungeonSplits] Sub-split skipped: {}/{}..{} (missed boundary)", currentSubTop, currentSubs[subIdx], currentSubs[endIdx]);
+            ErrorReport.textMissed("E1033", "Dungeon Splits", "floor=" + currentFloor + " sub-splits " + currentSubTop + "/" + currentSubs[subIdx]
+                    + ".." + currentSubs[endIdx] + " skipped (missed boundary), this split's pieces aren't saved for the run");
         }
         subIdx     = endIdx + 1;
         subStartMs = now;
@@ -486,6 +477,8 @@ public class DungeonSplits {
         completedTickMs = new long[activeSplits.size()];
         Arrays.fill(completedTimes, -1);
         Arrays.fill(completedTickMs, -1);
+        beatPb          = new boolean[activeSplits.size()];
+        beatPbTick      = new boolean[activeSplits.size()];
         splitIdx       = 0;
         splitStartMs   = PacketClock.ms();
         splitStartTick = PacketClock.ticks();
@@ -507,6 +500,11 @@ public class DungeonSplits {
         if (splitIdx >= 0 && splitIdx < completedTimes.length) {
             completedTimes[splitIdx]  = atMs - splitStartMs;
             completedTickMs[splitIdx] = (long) Math.max(0, atTick - splitStartTick) * TICK_MS;
+            long   real = completedTimes[splitIdx];
+            long   tick = completedTickMs[splitIdx];
+            long[] pb   = DataStore.getSplitPB(currentFloor, activeSplits.get(splitIdx).name());
+            beatPb[splitIdx]     = real > 0 && pb != null && pb[0] > 0 && real < pb[0];
+            beatPbTick[splitIdx] = tick > 0 && tick <= real + 1000 && pb != null && pb[1] > 0 && tick < pb[1];
             if (atMs < splitStartMs || atTick < splitStartTick)
                 ErrorReport.alert("E1303", "Dungeon Splits", "split=" + activeSplits.get(splitIdx).name() + " clock went backwards startMs=" + splitStartMs
                         + " endMs=" + atMs + " startTick=" + splitStartTick + " endTick=" + atTick);
@@ -522,10 +520,8 @@ public class DungeonSplits {
                 String name = activeSplits.get(i).name();
                 long real = completedTimes[i];
                 long tick = Math.max(0, completedTickMs[i]);
-                long[] pb = DataStore.getSplitPB(currentFloor, name);
-                boolean isPb = real > 0 && pb != null && pb[0] > 0 && real < pb[0];
-                boolean isPbTick = s.splitsTickType == 0 && tick > 0 && tick <= real + 1000
-                        && pb != null && pb[1] > 0 && tick < pb[1];
+                boolean isPb = beatPb[i];
+                boolean isPbTick = s.splitsTickType == 0 && beatPbTick[i];
                 StringBuilder sb = new StringBuilder(chatColorFor(name) + name);
                 if (real <= 0) sb.append(" §7-");
                 else {
@@ -548,7 +544,7 @@ public class DungeonSplits {
     private static boolean runIsSane(long totalReal, long hypixelSecs) {
         for (int i = 0; i < completedTimes.length; i++) {
             if (completedTimes[i] <= 0) {
-                ErrorReport.textMissed("E1002", "Dungeon Splits", "floor=" + currentFloor + " run ended but split '"
+                if (hypixelSecs > 0) ErrorReport.textMissed("E1002", "Dungeon Splits", "floor=" + currentFloor + " run ended but split '"
                         + activeSplits.get(i).name() + "' never completed, run not saved");
                 return false;
             }
@@ -1030,7 +1026,6 @@ public class DungeonSplits {
         subIdx            = -1;
         pendingSubs.clear();
         maxorCrystalCount = 0;
-        relicMask         = 0;
         dragonKillCount   = 0;
     }
 }

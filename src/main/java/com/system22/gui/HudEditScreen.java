@@ -17,6 +17,7 @@ import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
 import com.system22.feature.misc.NowPlaying;
+import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.general.Timer;
@@ -236,6 +237,8 @@ public class HudEditScreen extends Screen {
             case 18 -> PositionalAlerts.renderForEdit(g, mc);
             case 19 -> NowPlaying.renderCardForEdit(g, mc);
             case 20 -> NowPlaying.renderIslandForEdit(g, mc);
+            case 21 -> ScreenOverlay.renderImageForEdit(g, mc);
+            case 22 -> ScreenOverlay.renderTextForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -414,14 +417,15 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 21;
+        static final int COUNT = 23;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
             DataStore.terminalSplitsHud, DataStore.simonSaysProgressHud, DataStore.petSwapTitleHud, DataStore.tacticalInsertionHud,
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
-            DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud
+            DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud,
+            DataStore.screenImageHud, DataStore.screenTextHud
         };
 
         static boolean isEnabled(int id) {
@@ -446,6 +450,8 @@ public class HudEditScreen extends Screen {
                 case 18 -> DataStore.settings.positionalAlerts;
                 case 19 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 0;
                 case 20 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 1;
+                case 21 -> ScreenOverlay.imageEnabled();
+                case 22 -> ScreenOverlay.textEnabled();
                 default -> false;
             };
         }
@@ -609,6 +615,18 @@ public class HudEditScreen extends Screen {
                     yield new Elem(20, "Spotify Player", s,
                             (int)(NowPlaying.islandX(mc) - w / 2f), (int) NowPlaying.islandY(mc),
                             w, (int)(NowPlaying.islandHeight() * s));
+                }
+                case 21 -> {
+                    float s = GuiUtil.clampScale(DataStore.screenImageHud.scale);
+                    yield new Elem(21, "Screen Image", s,
+                            (int) DataStore.screenImageHud.x, (int) DataStore.screenImageHud.y,
+                            ScreenOverlay.imageWidth(s), ScreenOverlay.imageHeight(s));
+                }
+                case 22 -> {
+                    float s = GuiUtil.clampScale(DataStore.screenTextHud.scale);
+                    yield new Elem(22, "Screen Text", s,
+                            (int) DataStore.screenTextHud.x, (int) DataStore.screenTextHud.y,
+                            (int)(ScreenOverlay.textWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
