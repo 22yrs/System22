@@ -29,6 +29,7 @@ public final class ErrorReport {
     private static final Logger LOG = LoggerFactory.getLogger("System22");
     private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
     private static final List<Component> PENDING = new ArrayList<>();
+    private static final List<String> REPORTS = new ArrayList<>();
     private static final Field COMMAND = commandField();
 
     public static final int GRAY = 0x8E8E93;
@@ -154,7 +155,19 @@ public final class ErrorReport {
         send(code, name.isEmpty() ? "System22 Menu" : name, t);
     }
 
+    public static int copy(int id) {
+        if (id < 0 || id >= REPORTS.size()) {
+            alert("E438", "Copy Report", "id=" + id + " reports=" + REPORTS.size());
+            return 0;
+        }
+        Minecraft.getInstance().keyboardHandler.setClipboard(REPORTS.get(id));
+        ChatUtil.msg("Report Copied | Paste in Suggestions Tab");
+        return 1;
+    }
+
     private static Component line(String code, String feature, String where, String report) {
+        REPORTS.add(report);
+        String copy = "/22 copyreport " + (REPORTS.size() - 1);
         String title = feature + " Hit a Bug";
         String error = "Error " + code.substring(1);
         Component hover = Component.empty()
@@ -172,7 +185,7 @@ public final class ErrorReport {
                 .append(Component.literal("  [ Copy Report ]\n").withColor(BLUE))
                 .append(Component.literal(divider).withStyle(s -> s.withStrikethrough(true).withColor(DIM)))
                 .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(hover))
-                        .withClickEvent(new ClickEvent.CopyToClipboard(report)));
+                        .withClickEvent(new ClickEvent.RunCommand(copy)));
     }
 
     public static String divider() {

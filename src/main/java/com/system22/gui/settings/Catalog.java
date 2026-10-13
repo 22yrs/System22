@@ -134,8 +134,10 @@ public final class Catalog {
 
     private static Color col(String l, ToIntFunction<Settings> g, ObjIntConsumer<Settings> s, boolean alpha) { return new Color(l, g, s, alpha); }
 
-    private static Color nameCol(String n) {
-        return col(n, s -> s.splitsNameColors.getOrDefault(n, DungeonSplits.defaultNameColor(n)), (s, v) -> s.splitsNameColors.put(n, v), false);
+    private static Color nameCol(String n) { return nameCol(n, n); }
+
+    private static Color nameCol(String l, String n) {
+        return col(l, s -> s.splitsNameColors.getOrDefault(n, DungeonSplits.defaultNameColor(n)), (s, v) -> s.splitsNameColors.put(n, v), false);
     }
 
     private static Opt[] splitColors() {
@@ -144,13 +146,13 @@ public final class Catalog {
             Stream.of(
                 col("Personal best", s -> s.splitsPbColor, (s, v) -> s.splitsPbColor = v, false),
                 nameCol("Run Time"),
-                nameCol("Estimated Run Time")))
+                nameCol("Pace", "Estimated Run Time")))
             .toArray(Opt[]::new);
     }
 
     private static Opt[] terminalColors() {
         return Stream.concat(
-                Stream.of("Terminal Time", "Estimated Terminal Time").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits)),
+                Stream.of(nameCol("Terminal Time"), nameCol("Terminal Pace", "Estimated Terminal Time")).map(c -> c.<Opt>when(s -> s.terminalSplits)),
                 Stream.of("S1", "S2", "S3", "S4").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits || s.splitsShowTermSections)))
             .toArray(Opt[]::new);
     }
@@ -451,7 +453,7 @@ public final class Catalog {
                     m(s -> s.dungeonSplits, (s, v) -> s.dungeonSplits = v),
                     sec(null,
                         tog("Show run time", s -> s.splitsShowTotal, (s, v) -> s.splitsShowTotal = v),
-                        tog("Show estimated run time", s -> s.splitsShowEst, (s, v) -> s.splitsShowEst = v),
+                        tog("Show pace",s -> s.splitsShowEst, (s, v) -> s.splitsShowEst = v),
                         tog("Only show active splits", s -> s.splitsOnlyActive, (s, v) -> s.splitsOnlyActive = v),
                         tog("Show second column", s -> s.splitsShowSecond, (s, v) -> s.splitsShowSecond = v),
                         choice("Second column", List.of("Tick time", "Difference"), s -> s.splitsTickType, (s, i) -> s.splitsTickType = i).when(s -> s.splitsShowSecond),
@@ -474,7 +476,7 @@ public final class Catalog {
                         col("Inactive", s -> s.splitsTickInactive, (s, v) -> s.splitsTickInactive = v, false).when(s -> s.splitsShowSecond && !s.splitsOnlyActive)),
                     sec("Terminal splits",
                         tog("Terminal splits", s -> s.terminalSplits, (s, v) -> s.terminalSplits = v),
-                        tog("Show estimated terminal time", s -> s.terminalSplitsShowEst, (s, v) -> s.terminalSplitsShowEst = v).when(s -> s.terminalSplits),
+                        tog("Show terminal pace",s -> s.terminalSplitsShowEst, (s, v) -> s.terminalSplitsShowEst = v).when(s -> s.terminalSplits),
                         choice("Display window", List.of("From boss to end", "From boss to terminals", "Terminals only", "From terminals to end"),
                             s -> s.terminalSplitsMode, (s, i) -> s.terminalSplitsMode = i).when(s -> s.terminalSplits),
                         choice("Announce sections", List.of("Off", "Personal bests only", "Every section"),

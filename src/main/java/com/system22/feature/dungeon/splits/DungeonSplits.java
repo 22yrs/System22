@@ -720,7 +720,7 @@ public class DungeonSplits {
             drawRow(g, mc, row, "Run Time", totalReal, totalTick, 0);
         if (s.splitsShowEst && runActive) {
             ensureEstimates(mc);
-            drawRow(g, mc, row, "Est Run", Math.max(0, estCachedReal), estCachedTick, 0);
+            drawRow(g, mc, row, "Pace", Math.max(0, estCachedReal), estCachedTick, 0);
         }
     }
 
@@ -779,7 +779,7 @@ public class DungeonSplits {
         drawRow(g, mc, row, "Goldor", 0,     0, 2);
         drawRow(g, mc, row, "Necron", 0,     0, 2);
         if (s.splitsShowTotal) drawRow(g, mc, row, "Run Time", 215400, 209200, 0);
-        if (s.splitsShowEst)   drawRow(g, mc, row, "Est Run", 323600, 312100, 0);
+        if (s.splitsShowEst)   drawRow(g, mc, row, "Pace", 323600, 312100, 0);
     }
 
     private static void drawRow(GuiGraphicsExtractor g, Minecraft mc, int[] row, String name,
@@ -804,7 +804,7 @@ public class DungeonSplits {
         row[0]++;
 
         boolean inactive = state == 2;
-        g.text(mc.font, name, 0, y, splitNameColor("Est Run".equals(name) ? "Estimated Run Time" : name), true);
+        g.text(mc.font, name, 0, y, splitNameColor("Pace".equals(name) ? "Estimated Run Time" : name), true);
 
         boolean showSecond = s.splitsShowSecond;
         int flags = (inactive ? 1 : 0) | (showSecond ? 2 : 0) | (s.splitsTickType << 2);

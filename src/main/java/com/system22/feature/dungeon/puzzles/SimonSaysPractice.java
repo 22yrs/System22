@@ -416,7 +416,7 @@ public class SimonSaysPractice {
             clickIndex++;
             if (DataStore.settings.ssPracticeSolverSound) playSolverSound();
             if (clickIndex >= stageEnd) {
-                if (stage >= 5) {
+                if (stage >= 4) {
                     long ms = System.currentTimeMillis() - startTime;
                     if (ms <= 0) ErrorReport.alert("E1310", "Simon Says Practice", "run time=" + ms + "ms start=" + startTime + " pb=" + DataStore.simonSaysPB);
                     long prevPB = DataStore.simonSaysPB;
@@ -458,7 +458,7 @@ public class SimonSaysPractice {
         for (int i = 0; i < COLS * ROWS; i++) if (gridValid[i]) pool.add(i);
         Collections.shuffle(pool);
         fullSequence.clear();
-        fullSequence.addAll(pool.subList(0, Math.min(5, pool.size())));
+        fullSequence.addAll(pool.subList(0, Math.min(4, pool.size())));
     }
 
     private static String formatTime(long ms, boolean withSuffix) {
@@ -525,7 +525,6 @@ public class SimonSaysPractice {
         if (clickIndex + 1 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 1), c2);
         if (clickIndex + 2 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 2), c3);
         if (clickIndex + 3 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 3), c3);
-        if (clickIndex + 4 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 4), c3);
 
         buffers.endBatch(OVERLAY_FILL);
         ps.popPose();

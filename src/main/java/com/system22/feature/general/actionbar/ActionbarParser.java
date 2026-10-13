@@ -207,13 +207,16 @@ public class ActionbarParser {
             String clean = piece;
             while (clean.length() >= 2 && clean.charAt(clean.length() - 2) == '§') clean = clean.substring(0, clean.length() - 2);
 
-            Stat match = null;
-            for (Stat st : STATS) {
-                if (st.matches(clean)) { match = st; break; }
+            Stat match = find(clean);
+            int cut = match == null ? lastStatIcon(clean) + 1 : 0;
+            String tail = "";
+            if (cut > 0 && (match = find(clean.substring(0, cut))) != null) {
+                tail = piece.substring(cut);
+                clean = clean.substring(0, cut);
             }
 
             if (match == null) {
-                if (odd == null && hasStatIcon(clean)) odd = clean;
+                if (odd == null && cut > 0) odd = clean;
                 if (out.length() > 0) out.append(PAD);
                 out.append(piece);
                 continue;
@@ -225,6 +228,10 @@ public class ActionbarParser {
 
             if (match.isHide()) {
                 overridden = true;
+                if (!ChatUtil.stripColor(tail).isBlank()) {
+                    if (out.length() > 0) out.append(PAD);
+                    out.append(tail);
+                }
             } else {
                 if (out.length() > 0) out.append(TIGHT_PAD_IDS.contains(match.id) ? PAD_TIGHT : PAD);
                 out.append(piece);
@@ -235,12 +242,19 @@ public class ActionbarParser {
         return overridden ? Component.literal(out.toString()) : msg;
     }
 
-    private static boolean hasStatIcon(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (PUA_KEYS.indexOf(c) >= 0 || PUA_LEGACY.indexOf(c) >= 0) return true;
+    private static Stat find(String s) {
+        for (Stat st : STATS) {
+            if (st.matches(s)) return st;
         }
-        return false;
+        return null;
+    }
+
+    private static int lastStatIcon(String s) {
+        for (int i = s.length() - 1; i >= 0; i--) {
+            char c = s.charAt(i);
+            if (PUA_KEYS.indexOf(c) >= 0 || PUA_LEGACY.indexOf(c) >= 0) return i;
+        }
+        return -1;
     }
 
     public static void register() {

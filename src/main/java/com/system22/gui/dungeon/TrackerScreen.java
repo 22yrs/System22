@@ -16,6 +16,7 @@ import com.system22.feature.general.PartyFinderJoinSound;
 import com.system22.feature.misc.partycommands.PartyTracker;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.OpenAnim;
 import com.system22.util.SmoothShapes;
@@ -99,6 +100,7 @@ public class TrackerScreen extends Screen {
     private static final int C_SHADOW   = 0x40000000;
     private static final int C_GOOD_RING = 0x265FE08A;
     private static final int C_THUMB    = 0x1FFFFFFF;
+    private static final int C_THUMB_LIT = 0x3FFFFFFF;
 
     private static final int[] GLOW_COLOR = { 0x66285096, 0x59AA5A28, 0x736246AA, 0x8C2D788C };
     private static final float[][] GLOW_GEOM = {
@@ -131,7 +133,7 @@ public class TrackerScreen extends Screen {
             A_PF_KIND = 41, A_PF_FRESH_ON = 42, A_TPL = 43, A_TPL_RESET = 44, A_PH = 45, A_PF_CLASS = 46,
             A_PF_STAT = 47, A_PF_TIME = 48, A_PF_RESET_CLASS = 49, A_PF_NOTE = 50, A_KB_TOGGLE = 51,
             A_KICK_ROW = 52, A_KICK_SEARCH = 53, A_KICK_SUBMIT = 54, A_KICK_PROFILE = 55, A_KICK_REMOVE = 56,
-            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59;
+            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60;
 
     private static final int ST_IDLE = 0, ST_JVOL = 1, ST_JPITCH = 2, ST_JDELAY = 3, ST_FVOL = 4, ST_FPITCH = 5,
             ST_FREPS = 6, ST_FGAP = 7, ST_KVOL = 8, ST_KPITCH = 9;
@@ -184,7 +186,7 @@ public class TrackerScreen extends Screen {
     private final int[] sx = new int[SC_N], sy = new int[SC_N], sw = new int[SC_N], sh = new int[SC_N];
     private final boolean[] sOn = new boolean[SC_N];
     private final int[] scOrder = new int[SC_N];
-    private int scCount;
+    private int scCount, barDrag = -1, barGrab;
     private final int[] clipStack = new int[SC_N * 4];
     private int clipDepth;
 
@@ -419,10 +421,33 @@ public class TrackerScreen extends Screen {
         int d = --clipDepth * 4;
         clipX0 = clipStack[d]; clipY0 = clipStack[d + 1]; clipX1 = clipStack[d + 2]; clipY1 = clipStack[d + 3];
         if (sMax[id] <= 0) return;
-        int x = sx[id] + sw[id] - 5, top = sy[id] + 3, h = sh[id] - 6;
-        int barH = Math.max(16, h * h / Math.max(1, content));
-        int barY = top + (h - barH) * Math.min(sPos[id], sMax[id]) / sMax[id];
-        SmoothShapes.rect(g, x, barY, x + 3, barY + barH, 1.5f, C_THUMB);
+        int x = sx[id] + sw[id] - 5, barY = barY(id);
+        boolean lit = barDrag == id || barDrag < 0 && hov(x - 3, sy[id], 8, sh[id]);
+        SmoothShapes.rect(g, x, barY, x + 3, barY + barH(id), 1.5f, lit ? C_THUMB_LIT : C_THUMB);
+        hit(x - 3, sy[id], 8, sh[id], A_BAR, id, null);
+    }
+
+    private int barH(int id) {
+        int h = sh[id] - 6;
+        return Math.max(16, h * h / Math.max(1, sMax[id] + sh[id]));
+    }
+
+    private int barY(int id) {
+        return sy[id] + 3 + (sh[id] - 6 - barH(id)) * Math.min(sPos[id], sMax[id]) / sMax[id];
+    }
+
+    private void grabBar(int id, int my) {
+        int y = barY(id), h = barH(id);
+        boolean onThumb = my >= y && my < y + h;
+        barDrag = id;
+        barGrab = onThumb ? my - y : h / 2;
+        if (!onThumb) dragBar(my);
+    }
+
+    private void dragBar(int my) {
+        int id = barDrag, span = sh[id] - 6 - barH(id);
+        if (!sOn[id] || sMax[id] <= 0 || span <= 0) return;
+        sPos[id] = Math.max(0, Math.min(sMax[id], Math.round((my - barGrab - sy[id] - 3) * (float) sMax[id] / span)));
     }
 
     private void text(GuiGraphicsExtractor g, String s, int x, int y, int c) { g.text(font, s, x, y, c, false); }
@@ -2429,7 +2454,7 @@ public class TrackerScreen extends Screen {
         int mx = (int) Math.floor(fx), my = (int) Math.floor(fy);
         if (mx < 0 || mx >= W || my < 0 || my >= H) {
             if (soundOpen >= 0) { closeSound(); return true; }
-            onClose();
+            if (!event.hasShiftDown()) onClose();
             return true;
         }
         int found = -1;
@@ -2443,6 +2468,11 @@ public class TrackerScreen extends Screen {
                 closeSound();
                 return true;
             }
+        }
+        if (act == A_BAR) {
+            int id = hv[found];
+            ErrorReport.run("E1111", "Tracker Scrollbar", () -> grabBar(id, my));
+            return true;
         }
         if (act != A_SEARCH && searchBox.isFocused()) blur(searchBox);
         if (act != A_KICK_SEARCH && act != A_KICK_SUBMIT && kickBox.isFocused()) blur(kickBox);
@@ -2900,6 +2930,20 @@ public class TrackerScreen extends Screen {
             return true;
         }
         return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (barDrag < 0) return super.mouseDragged(event, dx, dy);
+        int my = (int) Math.floor((event.y() - oy) / scale);
+        ErrorReport.run("E1111", "Tracker Scrollbar", () -> dragBar(my));
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        barDrag = -1;
+        return super.mouseReleased(event);
     }
 
     @Override

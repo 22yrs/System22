@@ -53,6 +53,7 @@ public class TerminalSplits {
 
     private static long    cachedEstRealMs = 0;
     private static int     cachedEstTicks  = 0;
+    private static long    cachedCurAvgMs  = 0;
     private static boolean cachedEstValid  = false;
 
     public static boolean isInPhase1() {
@@ -280,6 +281,7 @@ public class TerminalSplits {
         if (currentFloor == null) { cachedEstValid = false; return; }
         long    estRealMs = 0;
         long    estTicks  = 0;
+        long    curAvgMs  = 0;
         boolean hasData   = false;
         for (int i = 0; i < 4; i++) {
             if (secDone[i]) {
@@ -293,12 +295,14 @@ public class TerminalSplits {
                     estRealMs += avgRealMs;
                     estTicks  += (avgRealMs - avgLagMs) / TICK_MS;
                     hasData = true;
+                    if (i == currentSection) curAvgMs = avgRealMs;
                 }
             }
         }
         cachedEstValid  = hasData;
         cachedEstRealMs = estRealMs;
         cachedEstTicks  = (int) estTicks;
+        cachedCurAvgMs  = curAvgMs;
     }
 
     public static void onDisconnect() { onWorldLoad(); }
@@ -401,11 +405,16 @@ public class TerminalSplits {
         row++;
 
         if ((editMode || !terminalsEnded) && DataStore.settings.terminalSplitsShowEst) {
-            g.text(mc.font, "Est Time", 0, row * LINE_H, DungeonSplits.splitNameColor("Estimated Terminal Time"), true);
+            g.text(mc.font, "Pace", 0, row * LINE_H, DungeonSplits.splitNameColor("Estimated Terminal Time"), true);
             if (editMode) {
                 drawTimes(g, mc, 46_000, 45_000, row * LINE_H, 0);
             } else if (cachedEstValid) {
-                drawTimes(g, mc, cachedEstRealMs, (long) cachedEstTicks * TICK_MS, row * LINE_H, 0);
+                int  c    = currentSection;
+                long over = c >= 0 && secStarted[c] && !secDone[c] ? Math.max(0, PacketClock.ms() - secStartMs[c] - cachedCurAvgMs) : 0;
+                long pace = cachedEstRealMs + over;
+                if (pace < sumRealMs)
+                    ErrorReport.alert("E1319", "Terminal Splits", "pace=" + pace + "ms is under the live terminal time=" + sumRealMs + "ms section=" + c);
+                drawTimes(g, mc, pace, (long) cachedEstTicks * TICK_MS + over, row * LINE_H, 0);
             }
         }
 

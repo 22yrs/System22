@@ -97,10 +97,21 @@ public final class PestEsp {
         mobs.keySet().removeIf(Entity::isRemoved);
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof ArmorStand stand) || dead.contains(stand) || !isPest(stand)) continue;
-            pests.add(stand);
             LivingEntity mob = mobs.get(stand);
             if (mob == null || mob.isRemoved()) link(mc, stand);
+            if (!mobs.containsKey(stand)) {
+                if (deathAnimation(mc, stand)) continue;
+                if (stand.tickCount > 40 && mc.player != null && stand.distanceToSqr(mc.player) < 400) {
+                    ErrorReport.alert("E1711", "Pest ESP", "no bat or silverfish under the pest at " + stand.blockPosition().toShortString());
+                }
+            }
+            pests.add(stand);
         }
+    }
+
+    private static boolean deathAnimation(Minecraft mc, ArmorStand stand) {
+        return !mc.level.getEntitiesOfClass(LivingEntity.class, stand.getBoundingBox().inflate(1.5, 2.0, 1.5),
+                e -> (e instanceof Bat || e instanceof Silverfish) && e.isDeadOrDying()).isEmpty();
     }
 
     private static boolean died(ArmorStand stand) {

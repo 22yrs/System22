@@ -1,6 +1,7 @@
 package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.system22.auth.Whitelist;
 import com.system22.feature.dev.WaypointTest;
@@ -35,6 +36,8 @@ public class OpenGuiCommand {
                 .then(ClientCommands.literal("hud").executes(ctx -> { pendingHud = true; return 1; }))
                 .then(ClientCommands.literal("update").executes(ctx -> { pendingPage = "update"; return 1; }))
                 .then(ClientCommands.literal("changelog").executes(ctx -> { pendingPage = "changelog"; return 1; }))
+                .then(ClientCommands.literal("copyreport").then(ClientCommands.argument("id", IntegerArgumentType.integer())
+                    .executes(ctx -> ErrorReport.copy(IntegerArgumentType.getInteger(ctx, "id")))))
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                     .executes(ctx -> { pending = true; return 1; }))));
         }
