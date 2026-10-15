@@ -78,6 +78,8 @@ public final class TrackerStore {
         public String[] names;
         public long[]   reals;
         public long[]   ticks;
+        public long     score300Real;
+        public long     score300Tick;
         public Map<String, String> party = new LinkedHashMap<>();
     }
 
@@ -269,7 +271,7 @@ public final class TrackerStore {
     }
 
     public static boolean offerBestRun(String floor, long real, long tick, String[] names, long[] reals,
-                                       long[] ticks, Map<String, String> party, int score) {
+                                       long[] ticks, long score300Real, long score300Tick, Map<String, String> party, int score) {
         if (floor == null || real <= 0) return false;
         String key = bestKey(floor, party.size());
         BestRun cur = bestRuns.get(key);
@@ -282,6 +284,8 @@ public final class TrackerStore {
         b.names = names;
         b.reals = reals;
         b.ticks = ticks;
+        b.score300Real = score300Real;
+        b.score300Tick = score300Tick;
         b.party = new LinkedHashMap<>(party);
         bestRuns.put(key, b);
         markBestDirty();

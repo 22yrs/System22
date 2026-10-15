@@ -57,10 +57,6 @@ public class ComposterConfigScreen extends Screen {
 
     private void buildRows() {
         rows.clear();
-        rows.add(Row.toggle("Auto Refuel Composter",
-                () -> DataStore.settings.composterAutoDeposit,
-                v -> DataStore.settings.composterAutoDeposit = v,
-                null));
         rows.add(Row.toggle("Reminder",
                 () -> DataStore.settings.composterReminder,
                 v -> DataStore.settings.composterReminder = v,

@@ -45,7 +45,7 @@ public final class DungeonMap {
         return s.mapEnabled || Boolean.TRUE.equals(s.mapInfoEnabled)
             || s.mapScoreMessages || s.secretDisplay || s.doorEsp
             || s.puzzleOverlay || s.roomSecretsTimer
-            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp;
+            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits;
     }
 
     private static final MapVec2i[] FLOOR_SIZES = {

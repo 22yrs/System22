@@ -393,7 +393,7 @@ public final class TrackerHooks {
         TrackerStore.recordFloorRun(floor, party.size(), secs, teamScore);
         DungeonSplits.LastRun ls = lastSplits;
         boolean best = ls != null && TrackerStore.offerBestRun(floor, ls.real(), ls.tick(),
-                ls.names(), ls.reals(), ls.ticks(), party, teamScore);
+                ls.names(), ls.reals(), ls.ticks(), ls.score300Real(), ls.score300Tick(), party, teamScore);
         if (session != null) {
             session.endRun(secs, teamScore, floor, party, splitDone);
             session.saveAsync();

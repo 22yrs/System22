@@ -1,27 +1,31 @@
 package com.system22.feature.dev;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
-import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
-import com.system22.util.DevMode;
 import com.system22.util.Garden;
+import com.system22.util.GuiUtil;
 import com.system22.util.Roman;
 import com.system22.util.TimeParseUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.ArrayDeque;
 import java.util.Objects;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 
 public class ComposterTracker {
 
@@ -36,10 +40,13 @@ public class ComposterTracker {
 
     private static final long OPENED_COOLDOWN_MS = 10 * 60 * 1_000L;
     private static final long DEFAULT_REMINDER_MS = 5 * 60 * 1_000L;
-    private static final long GFS_GARDEN_DELAY   = 4_000L;
     private static final long LOGIN_REMINDER_DELAY_MS = 5_000L;
     private static final long TAB_GUI_GRACE_MS        = 10_000L;
     private static final long TAB_RESAVE_DRIFT_MS     = 60_000L;
+
+    private static final String STAND_NAME    = "COMPOSTER";
+    private static final double NEAR_RADIUS   = 4.0;
+    private static final int    GFS_GAP_TICKS = 40;
 
     private static boolean onGarden             = false;
     private static boolean wasComposterOpen     = false;
@@ -48,8 +55,15 @@ public class ComposterTracker {
     private static float   lastKnownOM          = -1f;
     private static float   lastKnownFuel        = -1f;
     private static long    lastOpenedMsgMs      = 0L;
-    private static long    gardenEnteredAt  = 0L;
     private static long    lastReminderMs   = 0L;
+
+    private static boolean near        = false;
+    private static int     boxesNeeded = 0;
+    private static int     oilsNeeded  = 0;
+    private static int     lastGfsTick = -GFS_GAP_TICKS;
+    private static String  lastPromptLog;
+    private static boolean keyHeld     = false;
+    private static final ArrayDeque<String> gfsQueue = new ArrayDeque<>();
 
     private static String cachedIntervalText;
     private static long   cachedIntervalMs = DEFAULT_REMINDER_MS;
@@ -69,21 +83,130 @@ public class ComposterTracker {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E703", "Composter Tracker", client -> {
-            if (!DevMode.isActive() || !DataStore.settings.composterTracker) return;
+            if (!DataStore.settings.composterTracker) return;
             ++tick;
             Minecraft mc = Minecraft.getInstance();
 
+            int key = DataStore.settings.composterRefillKey;
+            boolean down = key != GLFW.GLFW_KEY_UNKNOWN && mc.screen == null && InputConstants.isKeyDown(mc.getWindow(), key);
+            if (down && !keyHeld) refill();
+            keyHeld = down;
+
             if (tick % 20 == 0) {
                 boolean nowOnGarden = Garden.isOn();
-                if (nowOnGarden && !onGarden) gardenEnteredAt = System.currentTimeMillis();
-                if (!nowOnGarden) wasComposterOpen = false;
+                if (!nowOnGarden) {
+                    wasComposterOpen = false;
+                    near = false;
+                    gfsQueue.clear();
+                }
                 onGarden = nowOnGarden;
                 checkReminder();
             }
 
             if (onGarden && tick % 10 == 0) checkContainer(mc);
+            if (onGarden && tick % 10 == 5) updatePrompt(mc);
             if (onGarden && tick % 100 == 0) scanTab(mc);
+            if (!gfsQueue.isEmpty()) sendQueued(mc);
         }));
+
+        HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "composter_refill"), ErrorReport.hud("E776", "Composter Refill HUD", (g, delta) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.options.hideGui || mc.screen != null || !promptVisible()) return;
+            drawLine(g, mc);
+        }));
+    }
+
+    private static void refill() {
+        ComposterDebug.log("refill key pressed | prompt " + promptVisible() + ", sizes known " + !capsUnknown()
+                + ", needs " + boxesNeeded + " box, " + oilsNeeded + " oil, queue " + gfsQueue);
+        if (!promptVisible() || capsUnknown()) return;
+        if (oilsNeeded  > 0) gfsQueue.add("gfs sunflower_oil " + oilsNeeded);
+        if (boxesNeeded > 0) gfsQueue.add("gfs box_of_seeds " + boxesNeeded);
+    }
+
+    private static void sendQueued(Minecraft mc) {
+        if (mc.screen != null || mc.getConnection() == null || tick - lastGfsTick < GFS_GAP_TICKS) return;
+        lastGfsTick = tick;
+        String cmd = gfsQueue.poll();
+        ComposterDebug.log("sending /" + cmd);
+        mc.getConnection().sendCommand(cmd);
+    }
+
+    private static void updatePrompt(Minecraft mc) {
+        if (mc.player == null || mc.level == null) { near = false; return; }
+        near = !mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(NEAR_RADIUS), s -> {
+            Component name = s.getCustomName();
+            return name != null && STAND_NAME.equals(ColorUtil.stripColors(name.getString())) && s.distanceTo(mc.player) <= NEAR_RADIUS;
+        }).isEmpty();
+        int boxesHeld = near ? countHeld(mc, "Box of Seeds") : 0;
+        int oilsHeld  = near ? countHeld(mc, "Sunflower Oil") : 0;
+        boxesNeeded = near ? Math.max(0, needed(lastKnownOM,   DataStore.composterOmMax,   SEEDS_PER_BOX) - boxesHeld) : 0;
+        oilsNeeded  = near ? Math.max(0, needed(lastKnownFuel, DataStore.composterFuelMax, FUEL_PER_OIL)  - oilsHeld)  : 0;
+
+        String line = "near " + near + " | organic matter " + lastKnownOM + " of " + DataStore.composterOmMax
+                + ", fuel " + lastKnownFuel + " of " + DataStore.composterFuelMax + " | holding " + boxesHeld + " box, " + oilsHeld
+                + " oil | needs " + boxesNeeded + " box, " + oilsNeeded + " oil | prompt " + promptVisible();
+        if (!line.equals(lastPromptLog)) {
+            lastPromptLog = line;
+            ComposterDebug.log(line);
+        }
+    }
+
+    private static int needed(float current, float max, float perItem) {
+        return current < 0 || max <= 0 ? 0 : Math.max(0, (int) Math.floor((max - current) / perItem));
+    }
+
+    private static int countHeld(Minecraft mc, String itemName) {
+        int count = 0;
+        var inv = mc.player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.isEmpty() && ColorUtil.stripColors(s.getHoverName().getString()).equals(itemName)) count += s.getCount();
+        }
+        return count;
+    }
+
+    private static boolean capsUnknown() {
+        return DataStore.composterOmMax <= 0 || DataStore.composterFuelMax <= 0;
+    }
+
+    private static boolean promptVisible() {
+        return DataStore.settings.composterTracker && onGarden && near && gfsQueue.isEmpty()
+                && (capsUnknown() || boxesNeeded > 0 || oilsNeeded > 0);
+    }
+
+    private static final float SCALE       = 2f;
+    private static final int   TITLE_COLOR = 0xFF8CCBFF;
+    private static final int   COUNT_COLOR = 0xFFFFD45C;
+    private static final int   ITEM_COLOR  = 0xFF9BE38A;
+    private static final int   ARROW_COLOR = 0xFF55FFFF;
+    private static final int   BAR_COLOR   = 0xFF555555;
+    private static final int   TEXT_COLOR  = 0xFFFFFFFF;
+
+    private static Component line() {
+        MutableComponent out = Component.literal("Composter").withColor(TITLE_COLOR)
+                .append(Component.literal(" » ").withColor(ARROW_COLOR));
+        if (capsUnknown()) return out.append(Component.literal("Open it once to read its size").withColor(TEXT_COLOR));
+        if (boxesNeeded > 0) item(out, boxesNeeded, boxesNeeded == 1 ? "Box of Seeds" : "Boxes of Seeds");
+        if (oilsNeeded  > 0) item(boxesNeeded > 0 ? bar(out) : out, oilsNeeded, "Sunflower Oil");
+        int key = DataStore.settings.composterRefillKey;
+        String tail = key == GLFW.GLFW_KEY_UNKNOWN ? "Set a key in /22"
+                : "Press " + InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        return bar(out).append(Component.literal(tail).withColor(TEXT_COLOR));
+    }
+
+    private static MutableComponent bar(MutableComponent out) {
+        return out.append(Component.literal(" | ").withColor(BAR_COLOR));
+    }
+
+    private static void item(MutableComponent out, int count, String name) {
+        out.append(Component.literal(count + " ").withColor(COUNT_COLOR)).append(Component.literal(name).withColor(ITEM_COLOR));
+    }
+
+    private static void drawLine(GuiGraphicsExtractor g, Minecraft mc) {
+        int w = mc.getWindow().getGuiScaledWidth();
+        int h = mc.getWindow().getGuiScaledHeight();
+        GuiUtil.drawScaledComponent(g, mc, line(), w / 2f, h / 2f - h / 6f - mc.font.lineHeight * SCALE, SCALE, true);
     }
 
     public static void onDisconnect() {
@@ -97,7 +220,8 @@ public class ComposterTracker {
         upgradeScreenScanned = false;
         lastKnownOM          = -1f;
         lastKnownFuel        = -1f;
-        gardenEnteredAt      = 0L;
+        near                 = false;
+        gfsQueue.clear();
         lastReminderMs       = System.currentTimeMillis();
     }
 
@@ -168,7 +292,12 @@ public class ComposterTracker {
         if (hasOM)   lastKnownOM   = currentOM;
         if (hasFuel) lastKnownFuel = currentFuel;
 
-        if (!shownThisOpen || refueled) {
+        boolean capsChanged = (currentOMMax > 0 && currentOMMax != DataStore.composterOmMax)
+                           || (currentFuelMax > 0 && currentFuelMax != DataStore.composterFuelMax);
+        if (currentOMMax   > 0) DataStore.composterOmMax   = currentOMMax;
+        if (currentFuelMax > 0) DataStore.composterFuelMax = currentFuelMax;
+
+        if (!shownThisOpen || refueled || capsChanged) {
             int effSpeed = DataStore.composterSpeedTier;
             int effCost  = DataStore.composterCostTier;
             double omDrain   = drainPerSec(effSpeed, effCost, BASE_OM_COST);
@@ -192,41 +321,25 @@ public class ComposterTracker {
 
         float omMax   = currentOMMax   > 0 ? currentOMMax   : BASE_OM_CAP;
         float fuelMax = currentFuelMax > 0 ? currentFuelMax : BASE_FUEL_CAP;
-        int boxesNeeded = hasOM   ? (int) Math.floor((omMax   - currentOM)   / SEEDS_PER_BOX) : 0;
-        int oilsNeeded  = hasFuel ? (int) Math.floor((fuelMax - currentFuel) / FUEL_PER_OIL)  : 0;
+        int boxes = hasOM   ? (int) Math.floor((omMax   - currentOM)   / SEEDS_PER_BOX) : 0;
+        int oils  = hasFuel ? (int) Math.floor((fuelMax - currentFuel) / FUEL_PER_OIL)  : 0;
+        ComposterDebug.log("tracker read screen: organic matter " + currentOM + " of " + currentOMMax + ", fuel " + currentFuel + " of " + currentFuelMax
+                + " | needs " + boxes + " box of seeds, " + oils + " sunflower oil | upgradesScanned " + DataStore.composterUpgradesScanned
+                + ", speed " + DataStore.composterSpeedTier + ", cost " + DataStore.composterCostTier);
 
         if (now - lastOpenedMsgMs >= OPENED_COOLDOWN_MS) {
             if (!DataStore.composterUpgradesScanned) {
-                ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so /gfs uses your actual upgrade levels");
+                ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so the timers use your upgrade levels");
             } else {
                 if (hasOM   && omLeft   >= 0)
                     ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
-                            + (boxesNeeded > 0 ? " (need §e" + boxesNeeded + " boxes of seeds§f)" : ""));
+                            + (boxes > 0 ? " (need §e" + boxes + " boxes of seeds§f)" : ""));
                 if (hasFuel && fuelLeft >= 0)
                     ChatUtil.msg("§aFuel§f: " + fmtTime(fuelLeft)
-                            + (oilsNeeded > 0 ? " (need §a" + oilsNeeded + " sunflower oils§f)" : ""));
+                            + (oils > 0 ? " (need §a" + oils + " sunflower oils§f)" : ""));
             }
             lastOpenedMsgMs = now;
         }
-
-        if (!DataStore.settings.composterAutoDeposit || !DataStore.composterUpgradesScanned
-                || (oilsNeeded <= 0 && boxesNeeded <= 0)) return;
-
-        long gardenDelay = Math.max(0, GFS_GARDEN_DELAY - (now - gardenEnteredAt));
-        if (oilsNeeded > 0) {
-            int c = oilsNeeded;
-            Background.SCHEDULER.schedule(() -> sendCmd("gfs sunflower_oil " + c), gardenDelay, TimeUnit.MILLISECONDS);
-        }
-        if (boxesNeeded > 0) {
-            int c = boxesNeeded;
-            long d = gardenDelay + (oilsNeeded > 0 ? 2000 : 0);
-            Background.SCHEDULER.schedule(() -> sendCmd("gfs box_of_seeds " + c), d, TimeUnit.MILLISECONDS);
-        }
-        List<String> needed = new ArrayList<>();
-        if (oilsNeeded  > 0) needed.add("Sunflower Oil");
-        if (boxesNeeded > 0) needed.add("Box of Seeds");
-        long startDelay = gardenDelay + (oilsNeeded > 0 ? 2000 : 0) + 600;
-        Background.SCHEDULER.schedule(() -> waitForItemsThenDeposit(needed, 0), startDelay, TimeUnit.MILLISECONDS);
     }
 
     private static void scanTab(Minecraft mc) {
@@ -243,6 +356,8 @@ public class ComposterTracker {
             else if (line.startsWith("Fuel:"))      fuel = parseAmount(line.substring(5));
         }
         if (om < 0 && fuel < 0) return;
+        if (om != lastKnownOM || fuel != lastKnownFuel)
+            ComposterDebug.log("tracker read tab: organic matter " + om + ", fuel " + fuel + " (was " + lastKnownOM + ", " + lastKnownFuel + ")");
 
         boolean omRefueled   = om   >= 0 && lastKnownOM   >= 0 && om   > lastKnownOM   + 1000f;
         boolean fuelRefueled = fuel >= 0 && lastKnownFuel >= 0 && fuel > lastKnownFuel + 1000f;
@@ -310,76 +425,6 @@ public class ComposterTracker {
         if (result >= 1 && result <= 25) return result;
         ErrorReport.alert("E1706", "Composter Tracker", "upgrade level not understood: " + input);
         return 0;
-    }
-
-    private static void sendCmd(String cmd) {
-        Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> { if (mc.getConnection() != null) mc.getConnection().sendCommand(cmd); });
-    }
-
-    private static void waitForItemsThenDeposit(List<String> items, int attempts) {
-        Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> {
-            if (mc.player == null || mc.screen == null) return;
-            String title = ColorUtil.stripColors(mc.screen.getTitle().getString());
-            if (!title.contains("Composter") || title.equals("Composter Upgrades")) return;
-
-            AbstractContainerMenu menu = mc.player.containerMenu;
-            boolean allPresent = true;
-            for (String name : items) {
-                if (!menuHasItem(menu, name)) { allPresent = false; break; }
-            }
-            if (allPresent) {
-                long preDelay = 500 + ThreadLocalRandom.current().nextInt(501);
-                Background.SCHEDULER.schedule(() -> depositNext(items, 0), preDelay, TimeUnit.MILLISECONDS);
-                return;
-            }
-            if (attempts >= 60) return;
-            Background.SCHEDULER.schedule(() -> waitForItemsThenDeposit(items, attempts + 1), 200, TimeUnit.MILLISECONDS);
-        });
-    }
-
-    private static boolean menuHasItem(AbstractContainerMenu menu, String itemName) {
-        int limit = menu.slots.size();
-        for (int i = 0; i < limit; i++) {
-            ItemStack s = menu.slots.get(i).getItem();
-            if (s.isEmpty()) continue;
-            if (ColorUtil.stripColors(s.getHoverName().getString()).equalsIgnoreCase(itemName)) return true;
-        }
-        return false;
-    }
-
-    private static void depositNext(List<String> items, int idx) {
-        if (!DataStore.settings.composterAutoDeposit) return;
-        Minecraft mc = Minecraft.getInstance();
-        mc.execute(() -> {
-            if (idx >= items.size()) return;
-            doDepositClick(mc, items.get(idx));
-            int nextIdx = idx + 1;
-            if (nextIdx < items.size()) {
-                long next = 500 + ThreadLocalRandom.current().nextInt(501);
-                Background.SCHEDULER.schedule(() -> depositNext(items, nextIdx), next, TimeUnit.MILLISECONDS);
-            }
-        });
-    }
-
-    private static void doDepositClick(Minecraft mc, String itemName) {
-        if (mc.player == null || mc.screen == null || mc.gameMode == null) return;
-        String title = ColorUtil.stripColors(mc.screen.getTitle().getString());
-        if (!title.contains("Composter") || title.equals("Composter Upgrades")) return;
-
-        AbstractContainerMenu menu = mc.player.containerMenu;
-        int found = -1;
-        int limit = menu.slots.size();
-        for (int i = 0; i < limit; i++) {
-            ItemStack s = menu.slots.get(i).getItem();
-            if (s.isEmpty()) continue;
-            String name = ColorUtil.stripColors(s.getHoverName().getString());
-            if (name.equalsIgnoreCase(itemName)) { found = i; break; }
-        }
-        if (found < 0) return;
-
-        mc.gameMode.handleContainerInput(menu.containerId, found, 0, ContainerInput.QUICK_MOVE, mc.player);
     }
 
     private static String lorePlainText(ItemStack stack) {

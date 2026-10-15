@@ -53,7 +53,7 @@ public class DataStore {
     public static Settings settings = new Settings();
 
     private static final List<String> SPLIT_ORDER = List.of(
-        "Blood Open", "Blood Clear", "Portal", "Boss Entry",
+        "Blood Open", "Blood Clear", "300 Score", "Portal", "Boss Entry",
         "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
         "Terracottas", "Giants", "Sadan",
         "Maxor", "Storm", "Terminals", "S1", "S2", "S3", "S4", "Goldor", "Necron", "Dragons",
@@ -159,6 +159,8 @@ public class DataStore {
     public static int     composterSpeedTier     = 0;
     public static int     composterCostTier      = 0;
     public static boolean composterUpgradesScanned = false;
+    public static float   composterOmMax         = -1f;
+    public static float   composterFuelMax       = -1f;
 
     public static long    simonSaysPB              = -1;
     public static long    blazePB                  = -1;
@@ -301,6 +303,8 @@ public class DataStore {
                 if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
                 if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
                 if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
+                if (json.has("composterOmMax"))           composterOmMax           = json.get("composterOmMax").getAsFloat();
+                if (json.has("composterFuelMax"))         composterFuelMax         = json.get("composterFuelMax").getAsFloat();
             } catch (Exception e) { quarantine(COMPOSTER_FILE, e); }
         }
     }
@@ -489,6 +493,8 @@ public class DataStore {
         o.addProperty("composterSpeedTier", composterSpeedTier);
         o.addProperty("composterCostTier", composterCostTier);
         o.addProperty("composterUpgradesScanned", composterUpgradesScanned);
+        o.addProperty("composterOmMax", composterOmMax);
+        o.addProperty("composterFuelMax", composterFuelMax);
         writeAsync(COMPOSTER_FILE, GSON.toJson(o), "Composter Data");
     }
 
@@ -693,6 +699,7 @@ public class DataStore {
             Map.entry("Blood Clear", 15_000L),
             Map.entry("Portal",       1_000L),
             Map.entry("Boss Entry",  30_000L),
+            Map.entry("300 Score",   30_000L),
             Map.entry("Bonzo",        5_000L),
             Map.entry("Scarf",        5_000L),
             Map.entry("Professor",    5_000L),

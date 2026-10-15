@@ -412,7 +412,7 @@ public class Settings {
     public int     mouseLockColor     = 0xFFFF5555;
 
     public boolean composterTracker          = false;
-    public boolean composterAutoDeposit      = false;
+    public int     composterRefillKey        = -1;
     public boolean composterReminder         = false;
     public String  composterReminderInterval = "5m";
     public boolean composterLoginReminder    = false;
@@ -469,7 +469,6 @@ public class Settings {
         public boolean mimicEspThroughWalls;
         public boolean trapperEsp;
         public boolean pestEsp;
-        public boolean composterAutoDeposit;
         public boolean dungeonBreakerBlacklist;
         public boolean mapRoomAdditionsMimic;
         public boolean mapMimicOnInsight;

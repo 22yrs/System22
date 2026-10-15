@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
@@ -70,7 +71,7 @@ public final class DungeonScore {
 
     private static boolean scoreNeeded(Settings st) {
         return st.mapEnabled || Boolean.TRUE.equals(st.mapInfoEnabled)
-                || st.mapScoreMessages || st.tracker;
+                || st.mapScoreMessages || st.tracker || st.dungeonSplits;
     }
 
     private static void tick(Minecraft mc) {
@@ -90,6 +91,7 @@ public final class DungeonScore {
         score = calculateScore();
 
         ScoreMessages.update(mc, score);
+        ErrorReport.run("E747", "Dungeon Splits 300 Score", () -> DungeonSplits.onScore(score));
 
         long now = System.currentTimeMillis();
         if (DataStore.settings.mapScorePaul == 0 && now - lastPaulCheck > 5 * 60_000L) {

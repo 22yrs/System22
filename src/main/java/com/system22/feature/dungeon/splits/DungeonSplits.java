@@ -91,6 +91,47 @@ public class DungeonSplits {
     private static boolean witherKingMissLogged = false;
     private static final long NECRON_MIN_MS = 8_000L, NECRON_MAX_MS = 60_000L;
 
+    public static final String SCORE_300 = "300 Score";
+    public static final String CLEAR     = "Clear";
+    public static final String BOSS      = "Boss";
+
+    public static boolean inBestSplits(String name) {
+        return !name.equals("Boss Entry") && !name.equals(SCORE_300) && !name.equals(CLEAR) && !name.equals(BOSS);
+    }
+
+    public static List<String> pbRows(String floor) {
+        List<String> out = splitNames(floor);
+        int p = out.indexOf("Portal") + 1;
+        if (p == 0) out.add(SCORE_300);
+        else out.addAll(p, List.of(SCORE_300, "Boss Entry"));
+        return out;
+    }
+
+    public static void addSumRows(List<String> rows, String floor) {
+        int e = rows.indexOf("Boss Entry");
+        if (e < 0) return;
+        rows.add(e, CLEAR);
+        if (floor.endsWith("6") || floor.endsWith("7")) rows.add(BOSS);
+    }
+
+    public static long[] splitPb(String floor, String name) {
+        boolean clear = CLEAR.equals(name);
+        if (!clear && !BOSS.equals(name)) return DataStore.getSplitPB(floor, name);
+        List<String> parts = splitNames(floor);
+        int p = parts.indexOf("Portal") + 1;
+        long real = 0, tick = 0;
+        for (String n : clear ? parts.subList(0, p) : parts.subList(p, parts.size())) {
+            long[] pb = DataStore.getSplitPB(floor, n);
+            real = real < 0 || pb == null || pb[0] <= 0 ? -1 : real + pb[0];
+            tick = tick < 0 || pb == null || pb[1] <= 0 ? -1 : tick + pb[1];
+        }
+        long[] be = clear ? DataStore.getSplitPB(floor, "Boss Entry") : null;
+        if (be != null && be[0] > 0 && real > be[0])
+            ErrorReport.alert("E1321", "Dungeon Splits", floor + " Clear " + real + "ms (Blood Open + Blood Clear + Portal personal bests) is slower than the Boss Entry personal best "
+                    + be[0] + "ms, one of those three bests is missing a faster time");
+        return new long[]{ Math.max(0, real), Math.max(0, tick) };
+    }
+
     public static List<String> splitNames(String floor) {
         List<String> out = new ArrayList<>();
         for (Split sp : buildSplits(floor)) out.add(sp.name());
@@ -206,9 +247,13 @@ public class DungeonSplits {
     private static boolean     runFinished    = false;
     private static LastRun     lastRun        = null;
 
-    public record LastRun(long real, long tick, String[] names, long[] reals, long[] ticks) {}
+    public record LastRun(long real, long tick, String[] names, long[] reals, long[] ticks, long score300Real, long score300Tick) {}
 
     private static int         splitStartTick = 0;
+    private static long        runStartMs     = 0;
+    private static int         runStartTick   = 0;
+    private static long        score300Real   = 0;
+    private static long        score300Tick   = 0;
 
     private record SubRun(String top, String[] names, long[] times) {}
 
@@ -333,6 +378,17 @@ public class DungeonSplits {
         else if (shownAsPb)
             ErrorReport.alert("E1318", "Dungeon Splits", "personal best shown but not saved floor=" + currentFloor
                     + " split=" + name + " real=" + real + "ms tick=" + tick + "ms");
+    }
+
+    public static void onScore(int score) {
+        if (!runActive || score < 300 || score300Real > 0) return;
+        score300Real = PacketClock.ms() - runStartMs;
+        score300Tick = (long) Math.max(0, PacketClock.ticks() - runStartTick) * TICK_MS;
+        LOG.info("[DungeonSplits] Split: {} in {}ms", SCORE_300, score300Real);
+        if (score300Real < DataStore.splitMinMs(SCORE_300) && !DungeonState.onAlpha())
+            ErrorReport.alert("E1320", "Dungeon Splits", "300 Score reached " + score300Real + "ms after the run started floor="
+                    + currentFloor + ", under the minimum, personal best not saved");
+        holdPb(SCORE_300, score300Real, score300Tick, false);
     }
 
     private static void holdBossEntryPb() {
@@ -482,6 +538,10 @@ public class DungeonSplits {
         splitIdx       = 0;
         splitStartMs   = PacketClock.ms();
         splitStartTick = PacketClock.ticks();
+        runStartMs     = splitStartMs;
+        runStartTick   = splitStartTick;
+        score300Real   = 0;
+        score300Tick   = 0;
         runActive      = true;
         runFinished    = false;
         pendingTotalAt = 0;
@@ -596,7 +656,7 @@ public class DungeonSplits {
             if (sane && totalReal > 0) {
                 String[] names = new String[activeSplits.size()];
                 for (int i = 0; i < names.length; i++) names[i] = activeSplits.get(i).name();
-                lastRun = new LastRun(totalReal, totalTick, names, completedTimes.clone(), completedTickMs.clone());
+                lastRun = new LastRun(totalReal, totalTick, names, completedTimes.clone(), completedTickMs.clone(), score300Real, score300Tick);
             }
             boolean keep = sane && DataStore.settings.dungeonSplits;
             if (keep) {

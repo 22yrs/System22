@@ -61,6 +61,7 @@ public final class DungeonState {
     public static String normalizeFloor(String input) {
         if (input == null) return null;
         String s = input.trim().toUpperCase(Locale.ROOT);
+        if (s.equals("E") || s.equals("ENTRANCE")) return ENTRANCE;
         if (s.length() == 1 && Character.isDigit(s.charAt(0))) s = "F" + s;
         if (s.length() != 2) return null;
         char t = s.charAt(0), n = s.charAt(1);

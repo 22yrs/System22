@@ -58,7 +58,7 @@ public class SplitsPBCommand {
 
     private static void resetFloor(String rawFloor) {
         String floor = DungeonState.normalizeFloor(rawFloor);
-        if (floor == null) { ChatUtil.msg("§cInvalid floor. Use F1–F7 or M1–M7 (e.g. /splitspb reset m7)."); return; }
+        if (floor == null) { ChatUtil.msg("§cInvalid floor. Use E, F1–F7 or M1–M7 (e.g. /splitspb reset m7)."); return; }
         int n = DataStore.clearSplitPBs(floor);
         if (n == 0) ChatUtil.msg("§7No " + floor + " split PBs to clear.");
         else ChatUtil.msg("§aCleared §f" + n + "§a " + floor + " split PB" + (n == 1 ? "" : "s") + ".");
@@ -66,7 +66,7 @@ public class SplitsPBCommand {
 
     private static void resetSplit(String rawFloor, String rawSplit) {
         String floor = DungeonState.normalizeFloor(rawFloor);
-        if (floor == null) { ChatUtil.msg("§cInvalid floor. Use F1–F7 or M1–M7 (e.g. /splitspb reset m7 necron)."); return; }
+        if (floor == null) { ChatUtil.msg("§cInvalid floor. Use E, F1–F7 or M1–M7 (e.g. /splitspb reset m7 necron)."); return; }
 
         String match = null;
         for (String name : pbSplits(floor)) {
@@ -85,8 +85,7 @@ public class SplitsPBCommand {
     }
 
     private static List<String> pbSplits(String floor) {
-        List<String> out = DungeonSplits.splitNames(floor);
-        out.add(out.indexOf("Portal") + 1, "Boss Entry");
+        List<String> out = DungeonSplits.pbRows(floor);
         int t = out.indexOf("Terminals");
         if (t >= 0) out.addAll(t + 1, SECTIONS);
         return out;
@@ -103,21 +102,22 @@ public class SplitsPBCommand {
     private static void show(String rawFloor) {
         String floor = DungeonState.normalizeFloor(rawFloor);
         if (floor == null) {
-            ChatUtil.msg("§cInvalid floor. Use F1–F7 or M1–M7 (e.g. /splitspb m4).");
+            ChatUtil.msg("§cInvalid floor. Use E, F1–F7 or M1–M7 (e.g. /splitspb m4).");
             return;
         }
 
         List<String> rows = pbSplits(floor);
+        DungeonSplits.addSumRows(rows, floor);
         List<String> realCol = new ArrayList<>();
         List<String> tickCol = new ArrayList<>();
 
         long totalReal = 0, totalTick = 0;
         boolean anyReal = false, anyTick = false;
         for (String name : rows) {
-            long[] pb = DataStore.getSplitPB(floor, name);
+            long[] pb = DungeonSplits.splitPb(floor, name);
             long real = pb != null ? pb[0] : 0;
             long tick = pb != null ? pb[1] : 0;
-            if (!name.equals("Boss Entry") && !SECTIONS.contains(name)) {
+            if (DungeonSplits.inBestSplits(name) && !SECTIONS.contains(name)) {
                 if (real > 0) { totalReal += real; anyReal = true; }
                 if (tick > 0) { totalTick += tick; anyTick = true; }
             }

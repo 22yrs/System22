@@ -802,7 +802,15 @@ public final class Catalog {
                     sec(null,
                         tog("Show indicator", s -> s.mouseLockIndicator, (s, v) -> s.mouseLockIndicator = v),
                         col("Indicator color", s -> s.mouseLockColor, (s, v) -> s.mouseLockColor = v, false).when(s -> s.mouseLockIndicator),
-                        move(nav).when(s -> s.mouseLockIndicator))))),
+                        move(nav).when(s -> s.mouseLockIndicator))),
+                feat("Composter tracker", "Tracks composter fuel and matter | Near the composter, shows what it needs and a key to get it from your sacks",
+                    m(s -> s.composterTracker, (s, v) -> s.composterTracker = v),
+                    sec(null,
+                        new Key("Refill key", s -> s.composterRefillKey, (s, v) -> s.composterRefillKey = v),
+                        tog("Reminder", s -> s.composterReminder, (s, v) -> s.composterReminder = v),
+                        text("Reminder interval", s -> s.composterReminderInterval, (s, v) -> s.composterReminderInterval = v, 32)
+                            .valid(v -> TimeParseUtil.parseToMs(v) > 0).hint("5m").when(s -> s.composterReminder),
+                        tog("Login reminder", s -> s.composterLoginReminder, (s, v) -> s.composterLoginReminder = v))))),
             new Group("Media", List.of(
                 feat("Spotify player", "Shows the song playing in Spotify | Open chat or an inventory to use the controls",
                     m(s -> s.nowPlaying, (s, v) -> s.nowPlaying = v),
@@ -838,15 +846,6 @@ public final class Catalog {
 
     private static List<Group> dev() {
         return List.of(
-            new Group("Garden", List.of(
-                feat("Composter tracker", "Tracks composter fuel and matter",
-                    m(s -> s.composterTracker, (s, v) -> s.composterTracker = v),
-                    sec(null,
-                        tog("Auto refuel", s -> s.composterAutoDeposit, (s, v) -> s.composterAutoDeposit = v).when(s -> false),
-                        tog("Reminder", s -> s.composterReminder, (s, v) -> s.composterReminder = v),
-                        text("Reminder interval", s -> s.composterReminderInterval, (s, v) -> s.composterReminderInterval = v, 32)
-                            .valid(v -> TimeParseUtil.parseToMs(v) > 0).hint("5m").when(s -> s.composterReminder),
-                        tog("Login reminder", s -> s.composterLoginReminder, (s, v) -> s.composterLoginReminder = v))))),
             new Group("Tools", DataStore.settings.legitSaved != null ? List.of() : List.of(
                 feat("Prevent mining secrets", "Stops the dungeon breaker from breaking secret blocks",
                     m(s -> s.dungeonBreakerBlacklist, (s, v) -> s.dungeonBreakerBlacklist = v)),

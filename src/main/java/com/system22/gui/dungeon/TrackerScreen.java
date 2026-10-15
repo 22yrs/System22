@@ -1461,8 +1461,8 @@ public class TrackerScreen extends Screen {
 
     private List<String> pbRows(String f) {
         return pbNames.computeIfAbsent(f, k -> {
-            List<String> out = DungeonSplits.splitNames(k);
-            out.add(out.indexOf("Portal") + 1, BOSS_ENTRY);
+            List<String> out = DungeonSplits.pbRows(k);
+            DungeonSplits.addSumRows(out, k);
             return out;
         });
     }
@@ -1575,9 +1575,9 @@ public class TrackerScreen extends Screen {
         long sumReal = 0, sumTick = 0;
         for (int i = 0; i < names.size(); i++) {
             String n = names.get(i);
-            long[] pb = DataStore.getSplitPB(f, n);
+            long[] pb = DungeonSplits.splitPb(f, n);
             long real = pb == null ? 0 : pb[0], tick = pb == null ? 0 : pb[1];
-            boolean marker = BOSS_ENTRY.equals(n);
+            boolean marker = !DungeonSplits.inBestSplits(n);
             if (!marker) { sumReal += real; sumTick += tick; }
             ry = pbRow(g, x, w, ry, i, n, real, tick, marker, false, A_COPY_PB, i);
         }
@@ -1602,7 +1602,7 @@ public class TrackerScreen extends Screen {
             cx += cw + 4;
         }
         int chipsH = order.isEmpty() ? 0 : 8 + rowsN * 20 + (rowsN - 1) * 4 + 8 + 1;
-        int n = br.names.length + (br.names.length >= 3 ? 1 : 0);
+        int n = br.names.length + (br.names.length >= 3 ? 1 : 0) + 1;
         int headH = 42;
         int h = headH + chipsH + 4 + TH_H + n * TD_H + TD_H + 4 + 5;
         panel(g, x, y, w, h);
@@ -1639,6 +1639,7 @@ public class TrackerScreen extends Screen {
         int ry = by + 4 + TH_H, i = 0;
         for (int k = 0; k < br.names.length; k++) {
             ry = pbRow(g, x, w, ry, i++, br.names[k], br.reals[k], br.ticks[k], false, false, A_COPY_BEST, k);
+            if (k == 1) ry = pbRow(g, x, w, ry, i++, DungeonSplits.SCORE_300, br.score300Real, br.score300Tick, true, false, A_COPY_BEST, -3);
             if (k == 2) ry = pbRow(g, x, w, ry, i++, BOSS_ENTRY, bestEntry(br.reals), bestEntry(br.ticks), true, false, A_COPY_BEST, -2);
         }
         pbRow(g, x, w, ry, i, "Run", br.real, br.tick, false, true, A_COPY_BEST, -1);
@@ -2796,13 +2797,13 @@ public class TrackerScreen extends Screen {
         if (v < 0) {
             long rs = 0, ts = 0;
             for (String n : names) {
-                if (BOSS_ENTRY.equals(n)) continue;
+                if (!DungeonSplits.inBestSplits(n)) continue;
                 long[] pb = DataStore.getSplitPB(f, n);
                 if (pb != null) { rs += pb[0]; ts += pb[1]; }
             }
             copy(f + " Best Splits " + t(rs) + " (" + t(ts) + " tick)");
         } else if (v < names.size()) {
-            long[] pb = DataStore.getSplitPB(f, names.get(v));
+            long[] pb = DungeonSplits.splitPb(f, names.get(v));
             copy(f + " " + names.get(v) + " PB " + t(pb == null ? 0 : pb[0]) + " (" + t(pb == null ? 0 : pb[1]) + " tick)");
         }
     }
@@ -2812,6 +2813,7 @@ public class TrackerScreen extends Screen {
         TrackerStore.BestRun br = TrackerStore.bestRun(f, partySize);
         if (br == null) return;
         if (v == -1) copy(f + " best run " + t(br.real) + " (" + t(br.tick) + " tick)");
+        else if (v == -3) copy(f + " best run " + DungeonSplits.SCORE_300 + " " + t(br.score300Real) + " (" + t(br.score300Tick) + " tick)");
         else if (v == -2) copy(f + " best run " + BOSS_ENTRY + " " + t(bestEntry(br.reals)) + " (" + t(bestEntry(br.ticks)) + " tick)");
         else if (v < br.names.length) copy(f + " best run " + br.names[v] + " " + t(br.reals[v]) + " (" + t(br.ticks[v]) + " tick)");
     }

@@ -9,6 +9,7 @@ import com.system22.data.DataStore;
 import com.system22.data.TrackerStore;
 import com.system22.feature.dev.ComposterCommand;
 import com.system22.feature.dev.LegitToggle;
+import com.system22.feature.dev.ComposterDebug;
 import com.system22.feature.dev.ComposterTracker;
 import com.system22.feature.dev.P3Sim;
 import com.system22.feature.dev.PestEsp;
@@ -106,6 +107,7 @@ public final class CoreBootstrap {
         ClientStatsTracker.register();
         PingTracker.register();
         ComposterTracker.register();
+        ComposterDebug.register();
         TrapperEsp.register();
         PestEsp.register();
         M7BlockOverlay.register();

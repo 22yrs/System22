@@ -78,7 +78,7 @@ public class MouseLock {
 
     private static void setLocked(boolean value) {
         locked = value;
-        ChatUtil.msg(value ? "§aMouse locked. §7Type /mouselock to unlock." : "§eMouse unlocked.");
+        ChatUtil.msg(value ? "§aMouse locked." : "§eMouse unlocked.");
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
