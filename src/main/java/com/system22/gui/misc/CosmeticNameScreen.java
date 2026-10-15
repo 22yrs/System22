@@ -2,6 +2,7 @@ package com.system22.gui.misc;
 
 import com.system22.data.DataStore;
 import com.system22.feature.misc.CosmeticNameRegistry;
+import com.system22.feature.misc.InstallReporter;
 import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.GuiUtil;
 import com.system22.util.NameFilter;
@@ -460,6 +461,7 @@ public class CosmeticNameScreen extends Screen {
     public void onClose() {
         DataStore.saveSettings();
         CosmeticNameRegistry.invalidate();
+        InstallReporter.nameChanged();
         Minecraft.getInstance().setScreen(parent);
     }
 }

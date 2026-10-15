@@ -22,12 +22,21 @@ repositories {
     }
 }
 
+configurations {
+    bundle
+    implementation.extendsFrom bundle
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
 
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     compileOnly "maven.modrinth:sodium:mc26.1.2-0.9.2-fabric"
+
+    bundle "javazoom:jlayer:1.0.1"
+    bundle("com.tianscar.javasound:javasound-aac:0.9.8") { transitive = false }
+    bundle "com.twelvemonkeys.imageio:imageio-webp:3.15.2"
 }
 
 processResources {
@@ -242,6 +251,10 @@ tasks.named("jar").configure {
     }
     inputs.property("coreTag", coreTag ?: "")
     if (jarFor) destinationDirectory = layout.buildDirectory.dir("libs/" + jarFor)
+
+    from({ configurations.bundle.collect { zipTree(it) } }) {
+        exclude "META-INF/**", "net/sourceforge/jaad/spi/**"
+    }
 
     doLast {
         if (project.hasProperty("no_encrypt")) {

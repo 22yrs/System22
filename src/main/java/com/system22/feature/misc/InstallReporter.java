@@ -37,6 +37,7 @@ public final class InstallReporter {
     private static volatile int startupAttempts = 0;
     private static volatile int tokenWaits = 0;
     private static volatile String ign = null;
+    private static volatile String sentName = null;
 
     private InstallReporter() {}
 
@@ -46,6 +47,12 @@ public final class InstallReporter {
             if (pending.get() > 0) flushNow();
         }));
         schedule(FIRST_FLUSH_DELAY_MS);
+    }
+
+    public static void nameChanged() {
+        ErrorReport.run("E845", "Install Reporter Name Change", () -> {
+            if (startupReported && !sharedName().equals(sentName)) flushNow();
+        });
     }
 
     private static void onJoin() {
@@ -68,7 +75,7 @@ public final class InstallReporter {
         flushScheduled = false;
 
         int count = pending.get();
-        if (count <= 0 && startupReported) return;
+        if (count <= 0 && startupReported && sharedName().equals(sentName)) return;
 
         if (Whitelist.getTokenB64() == null) {
             if (tokenWaits++ < MAX_TOKEN_WAITS) schedule(TOKEN_WAIT_MS);
@@ -81,6 +88,7 @@ public final class InstallReporter {
     }
 
     private static void send(int count) {
+        String shared = sharedName();
         JsonObject o = new JsonObject();
         o.addProperty("ign", currentIgn());
         o.addProperty("version", version());
@@ -99,6 +107,8 @@ public final class InstallReporter {
                 if (resp != null && resp.statusCode() == 200) {
                     firstFlushDone = true;
                     startupReported = true;
+                    sentName = shared;
+                    if (!shared.equals(sharedName())) flushNow();
                     return;
                 }
                 if (resp == null || resp.statusCode() != 403) requeue(count);
@@ -137,6 +147,10 @@ public final class InstallReporter {
         if (!s.cosmeticName || !s.cosmeticNameShare) return false;
         String t = cosmeticName();
         return !t.isEmpty() && NameFilter.isClean(t);
+    }
+
+    private static String sharedName() {
+        return sharesName() ? cosmeticName() : "";
     }
 
     static String version() {

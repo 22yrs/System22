@@ -12,6 +12,7 @@ import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.ChatFilters;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FeedbackSender;
+import com.system22.feature.misc.InstallReporter;
 import com.system22.feature.misc.LavaAsWater;
 import com.system22.feature.misc.Updater;
 import com.system22.gui.settings.Catalog;
@@ -305,6 +306,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         commitFocus();
         flush();
         CosmeticNameRegistry.invalidate();
+        InstallReporter.nameChanged();
         super.removed();
     }
 
@@ -1741,7 +1743,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         MapImageLoader.ImageData d = MapImageLoader.getImage(name);
         if (d == null) {
             boolean bad = MapImageLoader.failed(name);
-            text(g, bad ? "Not a valid PNG" : "-", x0, y + ROW / 2f, a(bad ? T.red : T.muted), Font.R9);
+            text(g, bad ? "Not a supported image" : "-", x0, y + ROW / 2f, a(bad ? T.red : T.muted), Font.R9);
             return;
         }
         int[] fit = mapImageFit(d);
@@ -1937,7 +1939,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private static final List<Feature> FILE_ROWS = List.of(
         fileRow("Config Folder", "Folder with your System22 settings file", SettingsScreen::openConfigDir),
-        fileRow("Sounds Folder", "Sound files here show up in every sound picker", SettingsScreen::openSoundsDir));
+        fileRow("Sounds Folder", "OGG, MP3, MP4 and M4A files here show up in every sound picker", SettingsScreen::openSoundsDir));
 
     private float drawAbout(GuiGraphicsExtractor g, float y) {
         float cx = (bodyLeft + bodyRight) / 2f;
