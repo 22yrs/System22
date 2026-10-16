@@ -61,7 +61,6 @@ public class ComposterTracker {
     private static int     boxesNeeded = 0;
     private static int     oilsNeeded  = 0;
     private static int     lastGfsTick = -GFS_GAP_TICKS;
-    private static String  lastPromptLog;
     private static boolean keyHeld     = false;
     private static final ArrayDeque<String> gfsQueue = new ArrayDeque<>();
 
@@ -117,8 +116,6 @@ public class ComposterTracker {
     }
 
     private static void refill() {
-        ComposterDebug.log("refill key pressed | prompt " + promptVisible() + ", sizes known " + !capsUnknown()
-                + ", needs " + boxesNeeded + " box, " + oilsNeeded + " oil, queue " + gfsQueue);
         if (!promptVisible() || capsUnknown()) return;
         if (oilsNeeded  > 0) gfsQueue.add("gfs sunflower_oil " + oilsNeeded);
         if (boxesNeeded > 0) gfsQueue.add("gfs box_of_seeds " + boxesNeeded);
@@ -127,9 +124,7 @@ public class ComposterTracker {
     private static void sendQueued(Minecraft mc) {
         if (mc.screen != null || mc.getConnection() == null || tick - lastGfsTick < GFS_GAP_TICKS) return;
         lastGfsTick = tick;
-        String cmd = gfsQueue.poll();
-        ComposterDebug.log("sending /" + cmd);
-        mc.getConnection().sendCommand(cmd);
+        mc.getConnection().sendCommand(gfsQueue.poll());
     }
 
     private static void updatePrompt(Minecraft mc) {
@@ -142,14 +137,6 @@ public class ComposterTracker {
         int oilsHeld  = near ? countHeld(mc, "Sunflower Oil") : 0;
         boxesNeeded = near ? Math.max(0, needed(lastKnownOM,   DataStore.composterOmMax,   SEEDS_PER_BOX) - boxesHeld) : 0;
         oilsNeeded  = near ? Math.max(0, needed(lastKnownFuel, DataStore.composterFuelMax, FUEL_PER_OIL)  - oilsHeld)  : 0;
-
-        String line = "near " + near + " | organic matter " + lastKnownOM + " of " + DataStore.composterOmMax
-                + ", fuel " + lastKnownFuel + " of " + DataStore.composterFuelMax + " | holding " + boxesHeld + " box, " + oilsHeld
-                + " oil | needs " + boxesNeeded + " box, " + oilsNeeded + " oil | prompt " + promptVisible();
-        if (!line.equals(lastPromptLog)) {
-            lastPromptLog = line;
-            ComposterDebug.log(line);
-        }
     }
 
     private static int needed(float current, float max, float perItem) {
@@ -172,6 +159,7 @@ public class ComposterTracker {
 
     private static boolean promptVisible() {
         return DataStore.settings.composterTracker && onGarden && near && gfsQueue.isEmpty()
+                && tick - lastGfsTick >= GFS_GAP_TICKS
                 && (capsUnknown() || boxesNeeded > 0 || oilsNeeded > 0);
     }
 
@@ -323,9 +311,6 @@ public class ComposterTracker {
         float fuelMax = currentFuelMax > 0 ? currentFuelMax : BASE_FUEL_CAP;
         int boxes = hasOM   ? (int) Math.floor((omMax   - currentOM)   / SEEDS_PER_BOX) : 0;
         int oils  = hasFuel ? (int) Math.floor((fuelMax - currentFuel) / FUEL_PER_OIL)  : 0;
-        ComposterDebug.log("tracker read screen: organic matter " + currentOM + " of " + currentOMMax + ", fuel " + currentFuel + " of " + currentFuelMax
-                + " | needs " + boxes + " box of seeds, " + oils + " sunflower oil | upgradesScanned " + DataStore.composterUpgradesScanned
-                + ", speed " + DataStore.composterSpeedTier + ", cost " + DataStore.composterCostTier);
 
         if (now - lastOpenedMsgMs >= OPENED_COOLDOWN_MS) {
             if (!DataStore.composterUpgradesScanned) {
@@ -356,8 +341,6 @@ public class ComposterTracker {
             else if (line.startsWith("Fuel:"))      fuel = parseAmount(line.substring(5));
         }
         if (om < 0 && fuel < 0) return;
-        if (om != lastKnownOM || fuel != lastKnownFuel)
-            ComposterDebug.log("tracker read tab: organic matter " + om + ", fuel " + fuel + " (was " + lastKnownOM + ", " + lastKnownFuel + ")");
 
         boolean omRefueled   = om   >= 0 && lastKnownOM   >= 0 && om   > lastKnownOM   + 1000f;
         boolean fuelRefueled = fuel >= 0 && lastKnownFuel >= 0 && fuel > lastKnownFuel + 1000f;

@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import com.system22.data.TrackerStore;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +93,36 @@ public class TrackerSession {
         Floor f = floors.get(runFloor);
         if (f == null || clazz == null || amount <= 0) return;
         f.xp.merge(clazz, amount, Long::sum);
+    }
+
+    public void absorb(TrackerSession o) {
+        startedAt = Math.min(startedAt, o.startedAt);
+        lastRunAt = Math.max(lastRunAt, o.lastRunAt);
+        runs         += o.runs;
+        totalRunSecs += o.totalRunSecs;
+        sPlus        += o.sPlus;
+        scored       += o.scored;
+        o.floors.forEach((k, of) -> {
+            Floor f = floors.computeIfAbsent(k, x -> new Floor());
+            f.runs         += of.runs;
+            f.totalRunSecs += of.totalRunSecs;
+            f.sPlus        += of.sPlus;
+            f.scored       += of.scored;
+            of.xp.forEach((c, v) -> { if (v != null) f.xp.merge(c, v, Long::sum); });
+            of.teammates.forEach((n, v) -> { if (v != null) f.teammates.merge(n, v, Integer::sum); });
+            of.splits.forEach((n, v) -> { if (v != null) f.splits.merge(n, v, TrackerSession::sum); });
+            of.mateRuns.forEach((n, v) -> { if (v != null) f.mateRuns.merge(n, v, TrackerSession::sum); });
+        });
+        sortedRuns = -1;
+    }
+
+    private static long[] sum(long[] a, long[] b) {
+        long[] r = Arrays.copyOf(a, Math.max(a.length, b.length));
+        r[0] += b[0];
+        r[1] += b[1];
+        r[2] = a[2] == 0 ? b[2] : b[2] == 0 ? a[2] : Math.min(a[2], b[2]);
+        if (b.length > 3) r[3] = Math.max(r[3], b[3]);
+        return r;
     }
 
     public long elapsedSecs() { return (System.currentTimeMillis() - startedAt) / 1000L; }

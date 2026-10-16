@@ -267,7 +267,7 @@ public class Settings {
     public boolean partyFinderJoinMessageFresh     = true;
     public String  partyFinderJoinMessageFreshText = "&fNo runs tracked with &b{name}";
     public boolean partyFinderJoinMessageNote      = true;
-    public boolean partyFinderJoinMessageTick      = true;
+    public boolean partyFinderJoinMessageTick      = false;
     public Map<String, List<String>> partyFinderJoinMessageStats = new LinkedHashMap<>();
 
     public boolean deathMessage            = false;
@@ -458,6 +458,7 @@ public class Settings {
     public int     trackerTab         = 0;
     public int     trackerFloorIdx    = 13;
     public int     trackerPartySize   = 5;
+    public boolean trackerTickMode    = false;
     public boolean firstInstall = false;
 
     public static final class LegitSaved {}

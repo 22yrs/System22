@@ -133,7 +133,7 @@ public class TrackerScreen extends Screen {
             A_PF_KIND = 41, A_PF_FRESH_ON = 42, A_TPL = 43, A_TPL_RESET = 44, A_PH = 45, A_PF_CLASS = 46,
             A_PF_STAT = 47, A_PF_TIME = 48, A_PF_RESET_CLASS = 49, A_PF_NOTE = 50, A_KB_TOGGLE = 51,
             A_KICK_ROW = 52, A_KICK_SEARCH = 53, A_KICK_SUBMIT = 54, A_KICK_PROFILE = 55, A_KICK_REMOVE = 56,
-            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60;
+            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60, A_S_MERGE = 61;
 
     private static final int ST_IDLE = 0, ST_JVOL = 1, ST_JPITCH = 2, ST_JDELAY = 3, ST_FVOL = 4, ST_FPITCH = 5,
             ST_FREPS = 6, ST_FGAP = 7, ST_KVOL = 8, ST_KPITCH = 9;
@@ -166,7 +166,7 @@ public class TrackerScreen extends Screen {
     private static final DateTimeFormatter TIME12 = DateTimeFormatter.ofPattern("h:mm a", Locale.US).withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter TIME24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(ZoneId.systemDefault());
 
-    private static boolean tickMode = true;
+    private static boolean tickMode;
 
     private final Screen parent;
     private final OpenAnim openAnim = new OpenAnim();
@@ -202,6 +202,7 @@ public class TrackerScreen extends Screen {
     private String sessionFloor;
     private List<TrackerSession> pastSessions;
     private boolean sessionsLoading;
+    private boolean mergeArmed;
     private List<Map.Entry<String, Integer>> teamSorted = List.of();
     private TrackerSession.Floor teamFor;
     private int teamRuns = -1;
@@ -263,6 +264,7 @@ public class TrackerScreen extends Screen {
         floorIdx  = GuiUtil.clamp(s.trackerFloorIdx, 0, TrackerSplits.FLOORS.length - 1);
         floorSel  = floorIdx;
         partySize = GuiUtil.clamp(s.trackerPartySize, 1, 5);
+        tickMode  = s.trackerTickMode;
     }
 
     @Override public boolean isPauseScreen()    { return false; }
@@ -1300,6 +1302,12 @@ public class TrackerScreen extends Screen {
         int aw = btnW(act, false);
         btn(g, DR - aw, y, BTN_H, act, B_QUIET, false, live ? A_S_END : A_S_BACK, 0, null);
         int ax = DR - aw - 6, left;
+        if (pastSessions != null && sessionSel + 1 < pastSessions.size()) {
+            String m = mergeArmed ? "Confirm merge" : "Merge with previous";
+            int mw = btnW(m, false);
+            btn(g, ax - mw, y, BTN_H, m, mergeArmed ? B_DANGER_ON : B_QUIET, false, A_S_MERGE, 0, null);
+            ax -= mw + 6;
+        }
         if (fl.size() > 1) {
             String[] keys = fl.toArray(new String[0]);
             String[] counts = new String[keys.length];
@@ -2454,8 +2462,7 @@ public class TrackerScreen extends Screen {
         double fx = (event.x() - ox) / scale, fy = (event.y() - oy) / scale;
         int mx = (int) Math.floor(fx), my = (int) Math.floor(fy);
         if (mx < 0 || mx >= W || my < 0 || my >= H) {
-            if (soundOpen >= 0) { closeSound(); return true; }
-            if (!event.hasShiftDown()) onClose();
+            if (soundOpen >= 0) closeSound();
             return true;
         }
         int found = -1;
@@ -2485,6 +2492,7 @@ public class TrackerScreen extends Screen {
         if (act != A_NOTE && editingNote) commitNote();
         if (act != A_KNOTE && editingKickNote) commitKickNote();
         if (act != A_LOOT_ARM && act != A_LOOT_CANCEL && act != A_LOOT_WIPE) lootArmed = false;
+        if (act != A_S_MERGE) mergeArmed = false;
         if (found >= 0) {
             Object o = ho[found];
             act(act, hv[found], o);
@@ -2548,7 +2556,11 @@ public class TrackerScreen extends Screen {
                 sPos[SC_KDETAIL] = 0;
                 setTab(TAB_KICKLIST);
             }
-            case A_TIME -> tickMode = v == 1;
+            case A_TIME -> {
+                tickMode = v == 1;
+                s.trackerTickMode = tickMode;
+                DataStore.saveSettings();
+            }
             case A_COPY_SPLIT -> {
                 TrackerPlayer p = TrackerStore.get(selected);
                 String[] rows = TrackerSplits.splitsFor(floor());
@@ -2575,6 +2587,18 @@ public class TrackerScreen extends Screen {
                 toast(saved == null ? "Session discarded (no runs)" : "Session saved");
             }
             case A_S_BACK -> { sessionSel = -1; sessionFloor = null; sPos[SC_SESSION] = 0; }
+            case A_S_MERGE -> {
+                if (!mergeArmed) {
+                    mergeArmed = true;
+                    return;
+                }
+                mergeArmed = false;
+                TrackerSession cur = shownSession(), prev = pastSessions.remove(sessionSel + 1);
+                String old = cur.startedAt + ".json";
+                cur.absorb(prev);
+                TrackerStore.replaceSessionFileAsync(cur, cur.startedAt + ".json", old);
+                toast("Sessions merged");
+            }
             case A_MATE -> openPlayer((String) o, v >= 0 ? TrackerSplits.FLOORS[v] : sessionFloor);
             case A_SET_TRACK -> {
                 s.tracker = !s.tracker;

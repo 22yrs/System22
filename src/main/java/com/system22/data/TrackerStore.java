@@ -346,6 +346,18 @@ public final class TrackerStore {
         write(SESSIONS_DIR.resolve(filename), GSON.toJson(data), filename);
     }
 
+    public static void replaceSessionFileAsync(Object data, String filename, String oldFilename) {
+        String json = GSON.toJson(data);
+        Background.IO.execute(() -> {
+            try {
+                DataStore.writeAtomic(SESSIONS_DIR.resolve(filename), json);
+                Files.deleteIfExists(SESSIONS_DIR.resolve(oldFilename));
+            } catch (Exception e) {
+                ErrorReport.send("E1815", "Tracker Session Merge", e);
+            }
+        });
+    }
+
     public static List<Path> listSessionFiles() {
         try (var s = Files.list(SESSIONS_DIR)) {
             return s.filter(p -> p.getFileName().toString().endsWith(".json"))

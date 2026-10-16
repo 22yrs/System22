@@ -2001,7 +2001,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private static final Set<String> KEEP = Set.of("devMode", "firstInstall", "activeTab", "timeFormatAmPm", "guiFullscreen",
-            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "trackerTab", "trackerFloorIdx", "trackerPartySize", "legitSaved", "legitOff",
+            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "trackerTab", "trackerFloorIdx", "trackerPartySize", "trackerTickMode", "legitSaved", "legitOff",
             "kickList", "kickListAdded", "cosmeticNamePresets", "partyFinderJoinMessageStats");
 
     private void resetAll() {

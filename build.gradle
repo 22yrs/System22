@@ -42,10 +42,14 @@ dependencies {
 processResources {
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "mod_version", project.mod_version
+    inputs.property "loader_version", project.loader_version
+    inputs.property "fabric_version", project.fabric_version
     filteringCharset "UTF-8"
     filesMatching("fabric.mod.json") {
         expand "minecraft_version": project.minecraft_version,
-               "mod_version": project.mod_version
+               "mod_version": project.mod_version,
+               "loader_version": project.loader_version,
+               "fabric_version": project.fabric_version
     }
 }
 

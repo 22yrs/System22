@@ -1,0 +1,20 @@
+Copyright (c) 2026 22yrs. All rights reserved.
+
+System22, including its source code, compiled jars, assets and documentation,
+belongs to 22yrs.
+
+You may not copy, modify, publish, distribute, sublicense, sell or reupload any
+part of System22, in source or compiled form, without written permission from
+22yrs.
+
+A jar given to you by 22yrs is for your own personal use and may not be shared
+with anyone else.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Third-party libraries included in System22 (JLayer, javasound-aac and
+TwelveMonkeys ImageIO) are not covered by this license. They keep their own
+licenses, which are in META-INF/licenses inside the jar and in
+src/main/resources/META-INF/licenses in this repository.

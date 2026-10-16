@@ -79,15 +79,19 @@ public final class CroesusIcons {
             Map.entry("RECORD_11", "music_disc_11"),
             Map.entry("RECORD_12", "music_disc_wait"));
 
-    private static final Map<String, String> TEXTURES = Map.of(
-            "Wither Essence", "c4db4adfa9bf48ff5d41707ae34ea78bd2371659fcd8cd8934749af4cce9b",
-            "Undead Essence", "71d7c816fc8c636d7f50a93a0ba7aaeff06c96a561645e9eb1bef391655c531",
-            "Necron Dye", "3770f6ccaf8861da3c8812825afaec5a95c5f336f728a26f135a2594b4875402",
-            "Livid Dye", "88b0214189b5af8e735c9d22ebcbf6e297a650e87ee53a9270fd724c7b328ffa",
-            "Power Dragon Shard", "28ea6980418efc7ab98d28a1a371213e68e7ce786e6661315aee29b589b43fee",
-            "Apex Dragon Shard", "1e4be873e7c2eb2f106cea349b5fa64b814f819a9372781074fb5091c46deaec",
-            "Thorn Shard", "8b6a72138d69fbbd2fea3fa251cabd87152e4f1c97e5f986bf685571db3cc0",
-            "Scarf Shard", "7de7bbbdf22bfe17980d4e20687e386f11d59ee1db6f8b4762391b79a5ac532d");
+    private static final Map<String, String> TEXTURES = Map.ofEntries(
+            Map.entry("Wither Essence", "c4db4adfa9bf48ff5d41707ae34ea78bd2371659fcd8cd8934749af4cce9b"),
+            Map.entry("Undead Essence", "71d7c816fc8c636d7f50a93a0ba7aaeff06c96a561645e9eb1bef391655c531"),
+            Map.entry("Necron Dye", "3770f6ccaf8861da3c8812825afaec5a95c5f336f728a26f135a2594b4875402"),
+            Map.entry("Livid Dye", "88b0214189b5af8e735c9d22ebcbf6e297a650e87ee53a9270fd724c7b328ffa"),
+            Map.entry("Power Dragon Shard", "28ea6980418efc7ab98d28a1a371213e68e7ce786e6661315aee29b589b43fee"),
+            Map.entry("Apex Dragon Shard", "1e4be873e7c2eb2f106cea349b5fa64b814f819a9372781074fb5091c46deaec"),
+            Map.entry("Thorn Shard", "8b6a72138d69fbbd2fea3fa251cabd87152e4f1c97e5f986bf685571db3cc0"),
+            Map.entry("Scarf Shard", "7de7bbbdf22bfe17980d4e20687e386f11d59ee1db6f8b4762391b79a5ac532d"),
+            Map.entry("Warped Stone", "54d48ac7e65b91467904f2f4d154556776ffa9cd2d526b12a0499bb59cc656c7"),
+            Map.entry("Wither Blood", "bf5d20e0600174dcbab7745d944832fb2063c2bd1490c6505901b28bfaacd8e5"),
+            Map.entry("Precursor Gear", "1ff107e20e95f5f6ab61ae73dc42523a112fc458c333a114812b313a2b8dd8a7"),
+            Map.entry("Dark Orb", "97c4036f80bf3609180c7c4a9568853fd815f154ad8438b92f3851019835b070"));
 
     private static final Map<String, ItemStack> CACHE = new HashMap<>();
     private static Map<String, Look> seen;

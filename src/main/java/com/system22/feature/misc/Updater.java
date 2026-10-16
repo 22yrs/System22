@@ -80,9 +80,16 @@ public final class Updater {
                 if (resp == null || resp.statusCode() != 200) { checked = false; return; }
                 JsonObject o = JsonParser.parseString(resp.body()).getAsJsonObject();
                 if (!o.has("version") || !o.has("sha256") || !o.has("size")) return;
-                if (!System22.MC_VERSION.equals(o.has("mc") ? o.get("mc").getAsString() : null)) return;
                 String v = o.get("version").getAsString();
                 if (!newer(v, System22.MOD_VERSION)) return;
+                String mc = o.has("mc") ? o.get("mc").getAsString() : null;
+                if (!System22.MC_VERSION.equals(mc)) {
+                    if (mc != null) card("E439", "Minecraft Update Message", () -> true,
+                            "System22 " + v + " Is Available",
+                            "Requires Minecraft " + mc,
+                            null, "Update this instance to Minecraft " + mc + " in your launcher, then add the new System22 jar", null);
+                    return;
+                }
                 version = v;
                 size = o.get("size").getAsLong();
                 sha256 = o.get("sha256").getAsString().toLowerCase(Locale.ROOT);
@@ -133,10 +140,12 @@ public final class Updater {
                     .append(Component.literal(d).withStyle(s -> s.withStrikethrough(true).withColor(ErrorReport.DIM)))
                     .append(Component.literal("\n  " + title + "\n").withColor(ErrorReport.WHITE))
                     .append(subLine)
-                    .append(Component.literal("\n  [ " + button + " ]\n").withColor(ErrorReport.BLUE))
+                    .append(Component.literal(button == null ? "\n" : "\n  [ " + button + " ]\n").withColor(ErrorReport.BLUE))
                     .append(Component.literal(d).withStyle(s -> s.withStrikethrough(true).withColor(ErrorReport.DIM)))
-                    .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal(hover).withColor(ErrorReport.GRAY)))
-                            .withClickEvent(new ClickEvent.RunCommand(cmd))));
+                    .withStyle(s -> {
+                        s = s.withHoverEvent(new HoverEvent.ShowText(Component.literal(hover).withColor(ErrorReport.GRAY)));
+                        return cmd == null ? s : s.withClickEvent(new ClickEvent.RunCommand(cmd));
+                    }));
         })), 3, TimeUnit.SECONDS);
     }
 

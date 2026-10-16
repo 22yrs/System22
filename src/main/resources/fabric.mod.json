@@ -3,8 +3,10 @@
   "id": "system22",
   "version": "${mod_version}",
   "name": "System22",
-  "description": "Mostly Dungeons Mod with a few QOL features sprinkled in.",
+  "description": "Hypixel SkyBlock QOL Mod",
   "authors": ["22yrs"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/system22/icon.png",
   "environment": "client",
   "entrypoints": {
     "preLaunch": ["com.system22.auth.CoreLoader"],
@@ -13,8 +15,8 @@
   "accessWidener": "system22.accesswidener",
   "mixins": ["system22.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.18.4",
-    "fabric-api": "*",
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": ">=${fabric_version}",
     "minecraft": "${minecraft_version}"
   }
 }

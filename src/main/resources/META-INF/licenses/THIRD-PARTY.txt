@@ -1,0 +1,14 @@
+System22 includes these libraries:
+
+JLayer 1.0.1 (javazoom:jlayer)
+  Plays MP3 sounds. Licensed under the GNU Lesser General Public License 2.1, see jlayer-LGPL-2.1.txt.
+  Included unchanged, in plain class files under javazoom/ in this jar, so it can be replaced with another build.
+  Source: http://www.javazoom.net/javalayer/javalayer.html and Maven Central (javazoom:jlayer:1.0.1).
+
+javasound-aac 0.9.8 (com.tianscar.javasound:javasound-aac)
+  Plays MP4 and M4A sounds. Licensed under the Apache License 2.0, see javasound-aac-Apache-2.0.txt.
+  The net/sourceforge/jaad/spi package is left out.
+
+TwelveMonkeys ImageIO 3.15.2 (com.twelvemonkeys.imageio:imageio-webp and its dependencies)
+  Reads WebP images. Licensed under the BSD 3-Clause License, see twelvemonkeys-BSD-3.txt.
+  Source: https://github.com/haraldk/TwelveMonkeys
