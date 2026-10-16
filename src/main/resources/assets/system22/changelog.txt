@@ -1,3 +1,42 @@
+0.0.7
+New Features:
+- Screen Image / Text (almost every file type)
+- Custom Sounds not limited to .ogg files
+- Composter Tracker Revamp
+- 300 Score Split (/splitspb & Tracker only)
+- Clear and Boss Splits (/splitspb & Tracker only)
+- /splitspb e (entrance)
+- Merge Sessions (tracker)
+- Report Copied chat message
+- Update Card for 26.2 Release (Coming Soon™)
+- Added 102 Error Codes
+
+Small Changes:
+- Est Run & Est Time are now called Pace
+- Terminal Pace now counts up when a section > the average
+- Split PBs now save when you leave the run early
+- Dragons Subsplits now work (removed relic subsplit)
+- Practice SS = 4 (not 5)
+- Revert TTT Solver to work with the intended room (used to be alpha room)
+- Saves Real/Tick when you exit and reneter the tracker
+- Clicking outside the tracker UI no longer closes it
+- Added working scroll bars to the tracker
+- Fixed some icons in the loot tracker
+- Reduced time it takes for Cosmetic Name Changes to show to other users
+- Changed Mouselock Message
+- Renamed Image folder
+- Added a logo and fixed the description of the mod
+
+Fixes:
+- Fixed a bug where SS wasn't being counted properly
+- Fixed Map Showing nothing sometimes (E208)
+- Fixed a bug where the action bar broke during Crop Fever, and Magma Boss (E1513)
+- Fixed a bug with Doors where the key count can go below 0
+- Bal no longer triggers a dungeon flag
+- Fixed a bug with gemstone tooltip
+- Fixed a bug where leaving a dungeon early showed an error code (E1002)
+- Removed some dead code from version 0.0.3 - 0.0.5
+
 0.0.6
 Fixed Necron Split
 Fixed TTT Solver to work with the new room design
