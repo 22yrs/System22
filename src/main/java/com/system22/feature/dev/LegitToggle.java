@@ -47,6 +47,7 @@ public final class LegitToggle {
         p.mimicEspThroughWalls = s.mimicEspThroughWalls;
         p.trapperEsp = s.trapperEsp;
         p.pestEsp = s.pestEsp;
+        p.customEsp = s.customEsp;
         p.dungeonBreakerBlacklist = s.dungeonBreakerBlacklist;
         p.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
         p.mapMimicOnInsight = s.mapMimicOnInsight;
@@ -64,6 +65,7 @@ public final class LegitToggle {
         s.mimicEspThroughWalls = p.mimicEspThroughWalls;
         s.trapperEsp = p.trapperEsp;
         s.pestEsp = p.pestEsp;
+        s.customEsp = p.customEsp;
         s.dungeonBreakerBlacklist = p.dungeonBreakerBlacklist;
         s.mapRoomAdditionsMimic = p.mapRoomAdditionsMimic;
         s.mapMimicOnInsight = p.mapMimicOnInsight;
@@ -77,6 +79,7 @@ public final class LegitToggle {
         s.mimicEspThroughWalls = false;
         s.trapperEsp = false;
         s.pestEsp = false;
+        s.customEsp = false;
         s.dungeonBreakerBlacklist = false;
         s.mapRoomAdditionsMimic = false;
         s.mapMimicOnInsight = false;

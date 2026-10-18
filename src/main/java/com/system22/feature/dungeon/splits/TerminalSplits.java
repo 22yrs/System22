@@ -27,6 +27,11 @@ public class TerminalSplits {
 
     private static final String MAXOR_LINE = "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!";
     private static final String CORE_LINE  = "The Core entrance is opening";
+    private static final String GATE_LINE  = "The gate has been destroyed";
+    // Hypixel sends each terminal line and the gate as chat and as a subtitle, and mods eat one or the other
+    // (Blade's Terminal Time Stamps cancels the chat packet, Noamm's Terminal Titles the subtitle), so both count
+    // and the second copy is dropped. Two real sections can't finish within this window.
+    private static final long COPY_MS = 1000;
     public  static final String GOLDOR_LINE = "[BOSS] Goldor: Who dares trespass into my domain?";
 
     private static String  pendingFloor         = null;
@@ -50,6 +55,9 @@ public class TerminalSplits {
     private static boolean awaitingGate   = false;
     private static boolean gateFiredEarly = false;
     private static boolean simRun         = false;
+    private static long    lastGateMs     = Long.MIN_VALUE / 2;
+    private static long    lastDoneMs     = Long.MIN_VALUE / 2;
+    private static int     chatDone, subDone, chatGates, subGates;
 
     private static long    cachedEstRealMs = 0;
     private static int     cachedEstTicks  = 0;
@@ -148,6 +156,10 @@ public class TerminalSplits {
 
         if (msg.contains(CORE_LINE)) {
             if (!terminalsEnded) {
+                if (currentSection < 3)
+                    ErrorReport.alert("E1322", "Terminal Splits", "terminals ended in " + (currentSection < 0 ? "no section" : SEC_NAMES[currentSection])
+                            + " awaitingGate=" + awaitingGate + " gateFiredEarly=" + gateFiredEarly + " floor=" + currentFloor
+                            + " doneLines chat=" + chatDone + " sub=" + subDone + " gates chat=" + chatGates + " sub=" + subGates);
                 if (currentSection >= 0 && !secDone[currentSection]) endSection(currentSection);
                 terminalsEnded = true;
                 saveAverages();
@@ -157,6 +169,31 @@ public class TerminalSplits {
 
         if (!terminalPhaseStarted || terminalsEnded) return;
 
+        if (msg.contains(GATE_LINE)) onGate(true);
+        else onProgress(msg, true);
+    }
+
+    public static void onSubtitle(String raw) {
+        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
+                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
+                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
+        if (!terminalPhaseStarted || terminalsEnded) return;
+        String text = ColorUtil.stripColors(raw);
+        if (text.contains(GATE_LINE)) onGate(false);
+        else onProgress(text, false);
+    }
+
+    private static void onGate(boolean chat) {
+        if (chat) chatGates++; else subGates++;
+        if (currentSection < 0 || currentSection >= 3) return;
+        long now = PacketClock.ms();
+        if (now - lastGateMs < COPY_MS) return;
+        lastGateMs = now;
+        if (awaitingGate) advanceSection();
+        else gateFiredEarly = true;
+    }
+
+    private static void onProgress(String msg, boolean chat) {
         int c = -1, t = -1;
         Matcher m = TerminalPatterns.TERMINAL_PAT.matcher(msg);
         if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
@@ -173,6 +210,13 @@ public class TerminalSplits {
 
         if (c < 0) return;
 
+        if (c >= t) {
+            if (chat) chatDone++; else subDone++;
+            long now = PacketClock.ms();
+            if (now - lastDoneMs < COPY_MS) return;
+            lastDoneMs = now;
+        }
+
         lastMessageSection = Math.max(0, currentSection);
         if (currentSection == -1) {
             startSection(0);
@@ -182,22 +226,6 @@ public class TerminalSplits {
             } else if (!awaitingGate) {
                 awaitingGate = true;
             }
-        }
-    }
-
-    public static void onSubtitle(String raw) {
-        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
-                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
-                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
-        if (!terminalPhaseStarted || terminalsEnded) return;
-        if (currentSection < 0 || currentSection >= 3) return;
-        if (raw.indexOf("gate") < 0) return;
-        String text = ColorUtil.stripColors(raw);
-        if (!text.contains("The gate has been destroyed")) return;
-        if (awaitingGate) {
-            advanceSection();
-        } else {
-            gateFiredEarly = true;
         }
     }
 
@@ -211,12 +239,18 @@ public class TerminalSplits {
         gateFiredEarly       = false;
         simRun               = false;
         cachedEstValid       = false;
+        resetCopies();
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
             secStartTick[i] = secEndTick[i] = -1;
             secDone[i]    = false;
             secStarted[i] = false;
         }
+    }
+
+    private static void resetCopies() {
+        lastGateMs = lastDoneMs = Long.MIN_VALUE / 2;
+        chatDone = subDone = chatGates = subGates = 0;
     }
 
     private static void startSection(int idx) {
@@ -318,6 +352,7 @@ public class TerminalSplits {
         gateFiredEarly       = false;
         simRun               = false;
         cachedEstValid       = false;
+        resetCopies();
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
             secStartTick[i] = secEndTick[i] = -1;

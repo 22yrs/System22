@@ -55,6 +55,11 @@ public class Settings {
     public float   timerPopupVolume  = 1.0f;
     public float   timerPopupPitch   = 1.0f;
 
+    public boolean bestiaryHud             = false;
+    public float   bestiaryHudTimeout      = 1.0f;
+    public boolean bestiaryHudActiveOnly   = true;
+    public boolean bestiaryHudResetOnWorld = false;
+
     public boolean oldMasterStar = false;
     public boolean oldGemstones = false;
 
@@ -434,6 +439,12 @@ public class Settings {
     public int   pestLineColor     = 0xFFFF0000;
     public float pestLineWidth     = 3f;
 
+    public boolean customEsp = false;
+    public List<String> customEspBoxMobs  = new ArrayList<>();
+    public List<String> customEspLineMobs = new ArrayList<>();
+    public Map<String, Integer> customEspBoxColors  = new LinkedHashMap<>();
+    public Map<String, Integer> customEspLineColors = new LinkedHashMap<>();
+
     public LegitSaved legitSaved;
     public boolean legitOff = false;
     public LegitPrev legitPrev;
@@ -470,6 +481,7 @@ public class Settings {
         public boolean mimicEspThroughWalls;
         public boolean trapperEsp;
         public boolean pestEsp;
+        public boolean customEsp;
         public boolean dungeonBreakerBlacklist;
         public boolean mapRoomAdditionsMimic;
         public boolean mapMimicOnInsight;

@@ -4,6 +4,7 @@ import com.system22.System22;
 import com.system22.auth.Whitelist;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.feature.dev.CustomEsp;
 import com.system22.feature.dev.LegitToggle;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
 import com.system22.feature.general.PingTracker;
@@ -1120,6 +1121,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 case "cosmetic" -> cosmeticHeight();
                 case "blocks" -> blocksHeight();
                 case "mapImage" -> mapImageHeight();
+                case "customEsp" -> espHeight();
                 default -> ROW;
             };
         }
@@ -1141,6 +1143,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             else if (c.kind.equals("cosmetic")) drawCosmetic(g, y, accent);
             else if (c.kind.equals("blocks")) drawBlocks(g, y, accent);
             else if (c.kind.equals("mapImage")) drawMapImage(g, y);
+            else if (c.kind.equals("customEsp")) drawEspMobs(g, y, accent);
             return;
         }
         if (o instanceof Text t && t.area) {
@@ -1167,17 +1170,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         } else if (o instanceof Num n) {
             drawStepper(g, n, right, cy, accent);
         } else if (o instanceof Model.Color col) {
-            int v = col.get.applyAsInt(s);
-            boolean hov = overBody(right - 22, cy - 11, 24, 22);
-            float sx = right - 9;
-            if (col.alpha) checker(g, sx - 8, cy - 8, sx + 8, cy + 8, 8);
-            SmoothShapes.disc(g, sx, cy, 8, a(col.alpha ? v : (v | 0xFF000000)));
-            SmoothShapes.ring(g, sx, cy, 7.4f, 8.4f, a(hov ? Theme.alpha(accent, 0.9f) : T.line));
-            bodyHit(right - 22, cy - 11, 24, 22, () -> openColor(col, right - 9, cy), reset, CursorTypes.POINTING_HAND, col);
-            if (hov && colorOpt == null) {
-                String hx = hex(v, col.alpha);
-                tip(col, hx, sx - 14 - UiText.width(hx, Font.R9) - 16, cy - 9);
-            }
+            swatch(g, col, right, cy, accent, reset);
         } else if (o instanceof Text t) {
             float fw = Math.min(230, (x1 - x0) * 0.52f);
             drawField(g, o, input(t), right - fw, cy - 9, fw, 18, t.hint, false, false);
@@ -1189,6 +1182,72 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             String name = lis ? "Press a key" : code < 0 ? "None" : InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
             pill(g, kk, name, right, cy, () -> { listening = lis ? null : kk; commitFocus(); }, false, accent);
         }
+    }
+
+    private void swatch(GuiGraphicsExtractor g, Model.Color col, float right, float cy, int accent, Runnable reset) {
+        int v = col.get.applyAsInt(DataStore.settings);
+        boolean hov = overBody(right - 22, cy - 11, 24, 22);
+        float sx = right - 9;
+        if (col.alpha) checker(g, sx - 8, cy - 8, sx + 8, cy + 8, 8);
+        SmoothShapes.disc(g, sx, cy, 8, a(col.alpha ? v : (v | 0xFF000000)));
+        SmoothShapes.ring(g, sx, cy, 7.4f, 8.4f, a(hov ? Theme.alpha(accent, 0.9f) : T.line));
+        bodyHit(right - 22, cy - 11, 24, 22, () -> openColor(col, right - 9, cy), reset, CursorTypes.POINTING_HAND, col);
+        if (hov && colorOpt == null) {
+            String hx = hex(v, col.alpha);
+            tip(col, hx, sx - 14 - UiText.width(hx, Font.R9) - 16, cy - 9);
+        }
+    }
+
+    private static final Object ESP_KEY = new Object();
+    private final TextInput espIn = new TextInput("", 64, false, false);
+    private final Map<String, Model.Color> espCols = new HashMap<>();
+
+    private List<String> espView() {
+        String q = espIn.value.toLowerCase(Locale.ROOT).trim();
+        if (q.isEmpty()) return CustomEsp.NAMES;
+        List<String> out = new ArrayList<>();
+        for (String n : CustomEsp.NAMES) if (n.toLowerCase(Locale.ROOT).contains(q)) out.add(n);
+        return out;
+    }
+
+    private float espHeight() { return 50 + Math.max(1, espView().size()) * ROW; }
+
+    private Model.Color espCol(String n, boolean line) {
+        return espCols.computeIfAbsent((line ? "l:" : "b:") + n, k -> line
+            ? new Model.Color(n + " line", s -> s.customEspLineColors.getOrDefault(n, CustomEsp.LINE_COLOR), (s, v) -> s.customEspLineColors.put(n, v), true)
+            : new Model.Color(n + " box", s -> s.customEspBoxColors.getOrDefault(n, CustomEsp.BOX_COLOR), (s, v) -> s.customEspBoxColors.put(n, v), true));
+    }
+
+    private void espColumn(GuiGraphicsExtractor g, String n, boolean line, float x, float cy, int accent) {
+        List<String> on = line ? DataStore.settings.customEspLineMobs : DataStore.settings.customEspBoxMobs;
+        Model.Color col = espCol(n, line);
+        swatch(g, col, x - 4, cy, accent, () -> resetOpt(col, null));
+        swtch(g, col.label, x, cy, on.contains(n), accent, v -> {
+            on.remove(n);
+            if (v) on.add(n);
+            markDirty();
+        });
+    }
+
+    private void drawEspMobs(GuiGraphicsExtractor g, float y, int accent) {
+        float x0 = bodyLeft + 10, x1 = bodyRight - 10;
+        float lineX = bodyRight - 36, boxX = lineX - DUAL_A;
+        drawField(g, ESP_KEY, espIn, x0, y + 8, x1 - x0, 20, "Search mobs", false, false);
+        textC(g, "Box", boxX + 2, y + 42, a(T.muted), Font.R9);
+        textC(g, "Line", lineX + 2, y + 42, a(T.muted), Font.R9);
+        float ry = y + 50;
+        List<String> view = espView();
+        for (String n : view) {
+            if (ry + ROW > bodyTop && ry < bodyBottom) {
+                float cy = ry + ROW / 2f;
+                separator(g, ry);
+                text(g, UiText.ellipsize(n, boxX - 30 - (bodyLeft + 12), Font.R10), bodyLeft + 12, cy, a(T.text), Font.R10);
+                espColumn(g, n, false, boxX, cy, accent);
+                espColumn(g, n, true, lineX, cy, accent);
+            }
+            ry += ROW;
+        }
+        if (view.isEmpty()) textC(g, "No mobs match your search", (x0 + x1) / 2f, ry + ROW / 2f, a(T.faint), Font.R10);
     }
 
     private void checker(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r) {
@@ -2814,7 +2873,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private boolean isFieldKey(Object k0) {
         return k0 instanceof Text || k0 instanceof FilterKey || K_SEARCH.equals(k0) || k0 == COS_KEY
-                || "sug-body".equals(k0) || k0 == colorHex || k0 == BLK_KEY || k0 == FLT_KEY;
+                || "sug-body".equals(k0) || k0 == colorHex || k0 == BLK_KEY || k0 == FLT_KEY || k0 == ESP_KEY;
     }
 
     private void colorDrag(float px, float py) {
@@ -3042,6 +3101,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (k0 == COS_KEY) return cosInput();
         if (k0 == BLK_KEY) return blkIn;
         if (k0 == FLT_KEY) return fltIn;
+        if (k0 == ESP_KEY) return espIn;
         if ("sug-body".equals(k0)) return sugBody;
         if (k0 instanceof FilterKey fk) {
             List<TextInput> l = filterList();

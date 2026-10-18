@@ -254,7 +254,7 @@ tasks.named("jar").configure {
         archiveClassifier = "UNENCRYPTED"
     }
     inputs.property("coreTag", coreTag ?: "")
-    if (jarFor) destinationDirectory = layout.buildDirectory.dir("libs/" + jarFor)
+    if (jarFor) destinationDirectory = layout.buildDirectory.dir("libs/" + (findProperty("forName") ?: jarFor))
 
     from({ configurations.bundle.collect { zipTree(it) } }) {
         exclude "META-INF/**", "net/sourceforge/jaad/spi/**"

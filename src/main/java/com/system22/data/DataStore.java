@@ -81,6 +81,7 @@ public class DataStore {
     public static final HudPos petSwapTitleHud      = hud("petSwapTitle",      100, 100, 1.0f);
     public static final HudPos timerHud             = hud("timer",             100, 100, 1.0f);
     public static final HudPos timerPopupHud        = hud("timerPopup",         -1,  -1, 1.5f);
+    public static final HudPos bestiaryHud          = hud("bestiary",          100, 100, 1.0f);
     public static final HudPos dungeonMapHud        = hud("dungeonMap",        100, 100, 1.5f);
     public static final HudPos mapInfoHud           = hud("mapInfo",           100, 100, 1.0f);
     public static final HudPos secretDisplayHud     = hud("secretDisplay",     100, 100, 1.0f);

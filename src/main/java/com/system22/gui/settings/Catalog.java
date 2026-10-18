@@ -12,6 +12,7 @@ import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.feature.dungeon.map.ScoreMessages;
 import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
 import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
+import com.system22.feature.general.BestiaryHud;
 import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.general.Timer;
@@ -109,7 +110,8 @@ public final class Catalog {
         java.util.Map.entry("Screen Image", "hud"), java.util.Map.entry("Screen Text", "title"),
         java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
         java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
-        java.util.Map.entry("Pest ESP", "eye"),
+        java.util.Map.entry("Pest ESP", "eye"), java.util.Map.entry("Custom ESP", "eye"),
+        java.util.Map.entry("Bestiary HUD", "bars"),
         java.util.Map.entry("Stream Chat", "bubble"));
 
     private static Toggle tog(String l, Function<Settings, Boolean> g, BiConsumer<Settings, Boolean> s) { return new Toggle(l, g, s); }
@@ -244,7 +246,15 @@ public final class Catalog {
                         sound(s -> s.petSwapTitleSoundId, (s, v) -> s.petSwapTitleSoundId = v).when(s -> s.petSwapTitleSound),
                         vol(s -> s.petSwapTitleVolume, (s, v) -> s.petSwapTitleVolume = (float) v).when(s -> s.petSwapTitleSound),
                         pitch(s -> s.petSwapTitlePitch, (s, v) -> s.petSwapTitlePitch = (float) v).when(s -> s.petSwapTitleSound),
-                        test("Test sound", PetSwapTitle::playConfiguredSound).when(s -> s.petSwapTitleSound))))),
+                        test("Test sound", PetSwapTitle::playConfiguredSound).when(s -> s.petSwapTitleSound))),
+                feat("Bestiary HUD", "Bestiary progress from your tab list with the gain per hour and the time to the next level",
+                    m(s -> s.bestiaryHud, (s, v) -> s.bestiaryHud = v),
+                    sec(null,
+                        num("Idle timeout", 0.1, 60, 0.1, s -> s.bestiaryHudTimeout, (s, v) -> s.bestiaryHudTimeout = (float) v, 1, "m"),
+                        tog("Show active only", s -> s.bestiaryHudActiveOnly, (s, v) -> s.bestiaryHudActiveOnly = v),
+                        tog("Reset on world change", s -> s.bestiaryHudResetOnWorld, (s, v) -> s.bestiaryHudResetOnWorld = v),
+                        btn("Session", "Reset", BestiaryHud::resetSession),
+                        move(nav))))),
             new Group("Hide HUD elements", List.of(
                 feat("Hide XP bar", "Removes the experience bar above the hotbar",
                     m(s -> s.hideXpBar, (s, v) -> s.hideXpBar = v)),
@@ -869,7 +879,10 @@ public final class Catalog {
                         col("Box", s -> s.pestBoxColor, (s, v) -> s.pestBoxColor = v, true),
                         col("Line", s -> s.pestLineColor, (s, v) -> s.pestLineColor = v, true)),
                     sec(null,
-                        num("Line width", 1, 10, 0.5, s -> s.pestLineWidth, (s, v) -> s.pestLineWidth = (float) v, 1, "px"))))),
+                        num("Line width", 1, 10, 0.5, s -> s.pestLineWidth, (s, v) -> s.pestLineWidth = (float) v, 1, "px"))),
+                feat("Custom ESP", "Draws a box and a line through walls on the bestiary mobs you pick",
+                    m(s -> s.customEsp, (s, v) -> s.customEsp = v),
+                    new Section("Mobs", List.of(new Custom("customEsp")))))),
             new Group("Stream", List.of(streamChat()))
         );
     }

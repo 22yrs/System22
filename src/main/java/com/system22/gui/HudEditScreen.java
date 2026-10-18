@@ -14,6 +14,7 @@ import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
+import com.system22.feature.general.BestiaryHud;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
 import com.system22.feature.misc.NowPlaying;
@@ -239,6 +240,7 @@ public class HudEditScreen extends Screen {
             case 20 -> NowPlaying.renderIslandForEdit(g, mc);
             case 21 -> ScreenOverlay.renderImageForEdit(g, mc);
             case 22 -> ScreenOverlay.renderTextForEdit(g, mc);
+            case 23 -> BestiaryHud.renderForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -417,7 +419,7 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 23;
+        static final int COUNT = 24;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
@@ -425,7 +427,7 @@ public class HudEditScreen extends Screen {
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
             DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud,
-            DataStore.screenImageHud, DataStore.screenTextHud
+            DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud
         };
 
         static boolean isEnabled(int id) {
@@ -452,6 +454,7 @@ public class HudEditScreen extends Screen {
                 case 20 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 1;
                 case 21 -> ScreenOverlay.imageEnabled();
                 case 22 -> ScreenOverlay.textEnabled();
+                case 23 -> DataStore.settings.bestiaryHud;
                 default -> false;
             };
         }
@@ -627,6 +630,12 @@ public class HudEditScreen extends Screen {
                     yield new Elem(22, "Screen Text", s,
                             (int) DataStore.screenTextHud.x, (int) DataStore.screenTextHud.y,
                             (int)(ScreenOverlay.textWidth(mc) * s), (int)(mc.font.lineHeight * s));
+                }
+                case 23 -> {
+                    float s = GuiUtil.clampScale(DataStore.bestiaryHud.scale);
+                    yield new Elem(23, "Bestiary HUD", s,
+                            (int) DataStore.bestiaryHud.x, (int) DataStore.bestiaryHud.y,
+                            (int)(BestiaryHud.previewWidth(mc) * s), (int)(BestiaryHud.previewHeight() * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
