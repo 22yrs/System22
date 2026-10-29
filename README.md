@@ -5,11 +5,13 @@
 
 ## Requirements
 
-- Minecraft 26.1.2
-- Fabric Loader 0.18.4 or newer
-- Fabric API 0.154.2 or newer
+- Minecraft 26.3
+- Fabric Loader 0.20.0 or newer
+- Fabric API 0.165.0 or newer
 
 Sodium works with it but isn't needed.
+
+On Minecraft 26.1.2, use version 0.0.9 from the [`26.1.2`](https://github.com/22yrs/System22/tree/26.1.2) branch.
 
 ## Install
 
