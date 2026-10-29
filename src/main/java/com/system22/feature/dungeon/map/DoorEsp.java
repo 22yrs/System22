@@ -30,7 +30,7 @@ public final class DoorEsp {
     private DoorEsp() {}
 
     private static final RenderType FILL = RenderType.create("system22:door_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOitPipelines(RenderUtil.ESP_FILL_OIT).createRenderSetup());
 
     static final Pattern WITHER_KEY_CLAIM = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Wither Key!");
     static final Pattern WITHER_DOOR_OPEN = Pattern.compile("([A-Za-z0-9_]+) opened a WITHER door!");
@@ -137,7 +137,7 @@ public final class DoorEsp {
         ps.translate(-cam.x, -cam.y, -cam.z);
         Room.Tile playerTile = DungeonMap.roomPlayerIn();
         Room playerRoom = playerTile != null ? playerTile.getOwner() : null;
-        out.submitCustomGeometry(ps, FILL, (pose, fill) -> draw(fill, pose.pose(), cam, playerRoom, witherBloodOn, normalOn));
+        RenderUtil.submit(out, ps, FILL, "E713", "Door ESP Render", (pose, fill) -> draw(fill, pose.pose(), cam, playerRoom, witherBloodOn, normalOn));
         ps.popPose();
     }
 

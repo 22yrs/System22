@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
+import com.system22.util.RenderUtil;
 import com.system22.util.ChatUtil;
 import com.system22.util.SoundUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -86,6 +87,7 @@ public class SimonSaysPractice {
     private static final RenderType OVERLAY_FILL = RenderType.create(
         "system22:simon_overlay",
         RenderSetup.builder(OVERLAY_PIPELINE)
+            .setOitPipelines(RenderPipelines.OIT_DEBUG_QUADS)
             .createRenderSetup()
     );
 
@@ -518,7 +520,7 @@ public class SimonSaysPractice {
         int c2 = DataStore.settings.ssSolverColor2;
         int c3 = DataStore.settings.ssSolverColor3;
         int at = clickIndex;
-        out.submitCustomGeometry(ps, OVERLAY_FILL, (pose, vc) -> {
+        RenderUtil.submit(out, ps, OVERLAY_FILL, "E726", "Simon Says Practice Render", (pose, vc) -> {
             Matrix4f matrix = pose.pose();
             if (at     < max) highlight(vc, matrix, fullSequence.get(at),     c1);
             if (at + 1 < max) highlight(vc, matrix, fullSequence.get(at + 1), c2);

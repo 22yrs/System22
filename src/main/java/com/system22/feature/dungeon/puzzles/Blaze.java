@@ -50,6 +50,7 @@ public final class Blaze {
     private static final RenderType FILL = RenderType.create(
         "system22:blaze_filled",
         RenderSetup.builder(RenderPipelines.DEBUG_FILLED_BOX)
+            .setOitPipelines(RenderPipelines.OIT_DEBUG_FILLED_BOX)
             .sortOnUpload()
             .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
             .createRenderSetup()
@@ -58,6 +59,7 @@ public final class Blaze {
     private static final RenderType LINE = RenderType.create(
         "system22:blaze_line",
         RenderSetup.builder(RenderPipelines.LINES_TRANSLUCENT)
+            .setOitPipelines(RenderPipelines.OIT_LINES_TRANSLUCENT)
             .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
             .createRenderSetup()
     );
@@ -250,7 +252,7 @@ public final class Blaze {
         for (int i = 0; i < count; i++) frameBoxes[i] = boxOf(i, s);
         AABB[] boxes = frameBoxes;
 
-        out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+        RenderUtil.submit(out, ps, FILL, "E722", "Blaze Solver Render", (pose, fill) -> {
             for (int i = 0; i < count; i++) RenderUtil.fillBox(fill, pose.pose(), boxes[i], colorOf(i, s));
         });
 
@@ -258,7 +260,7 @@ public final class Blaze {
             float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
             Vec3[] from = new Vec3[Math.min(3, count)];
             for (int i = 1; i < from.length; i++) from[i] = blazes.get(i - 1).getPosition(partial);
-            out.submitCustomGeometry(ps, LINE, (pose, line) -> {
+            RenderUtil.submit(out, ps, LINE, "E722", "Blaze Solver Render", (pose, line) -> {
                 for (int i = 1; i < from.length; i++) {
                     drawLine(line, pose, from[i], boxes[i].getCenter(), colorOf(i, s), s.blazeLineWidth);
                 }

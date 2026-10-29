@@ -278,7 +278,7 @@ public final class CustomEsp {
             new Mob("Blue Jay", "Parrot", null, 1000f));
 
     private static final RenderType FILL = RenderType.create("system22:custom_esp_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOitPipelines(RenderUtil.ESP_FILL_OIT).createRenderSetup());
 
     private static final Set<LivingEntity> shown = new HashSet<>();
     private static final Map<String, String> skins = new HashMap<>();
@@ -580,7 +580,7 @@ public final class CustomEsp {
         boolean anyFill = false;
         for (int i = 0; i < n && !anyFill; i++) anyFill = !outline || bugs.contains(order.get(i));
         if (anyFill) {
-            out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+            RenderUtil.submit(out, ps, FILL, "E750", "Custom ESP Render", (pose, fill) -> {
                 for (int i = 0; i < n; i++) {
                     LivingEntity e = order.get(i);
                     if (outline && !bugs.contains(e)) continue;
@@ -590,7 +590,7 @@ public final class CustomEsp {
         }
 
         if (lines > 0) {
-            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+            RenderUtil.submit(out, ps, TrapperEsp.LINE, "E750", "Custom ESP Render", (pose, line) -> {
                 for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
             });
         }

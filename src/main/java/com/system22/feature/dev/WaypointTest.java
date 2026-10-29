@@ -45,6 +45,7 @@ public class WaypointTest {
     public static final RenderType ESP_FILL = RenderType.create(
         "system22:esp_fill",
         RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE)
+            .setOitPipelines(RenderUtil.ESP_FILL_OIT)
             .createRenderSetup()
     );
 
@@ -64,6 +65,7 @@ public class WaypointTest {
     public static final RenderType ESP_OUTLINE = RenderType.create(
         "system22:esp_outline",
         RenderSetup.builder(ESP_OUTLINE_PIPELINE)
+            .setOitPipelines(RenderUtil.oitFill("system22_esp_outline", PrimitiveTopology.DEBUG_LINES, false, false))
             .createRenderSetup()
     );
 
@@ -107,7 +109,7 @@ public class WaypointTest {
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
 
-        out.submitCustomGeometry(ps, ESP_FILL, (pose, fill) -> {
+        RenderUtil.submit(out, ps, ESP_FILL, "E708", "Waypoint Test Render", (pose, fill) -> {
             Matrix4f matrix = pose.pose();
             for (int ci = 0; ci < COLORS.length; ci++) {
                 float r = COLORS[ci][0], g = COLORS[ci][1], b = COLORS[ci][2];
@@ -118,7 +120,7 @@ public class WaypointTest {
                 }
             }
         });
-        out.submitCustomGeometry(ps, ESP_OUTLINE, (pose, outline) -> {
+        RenderUtil.submit(out, ps, ESP_OUTLINE, "E708", "Waypoint Test Render", (pose, outline) -> {
             Matrix4f matrix = pose.pose();
             for (int ci = 0; ci < COLORS.length; ci++) {
                 float r = COLORS[ci][0], g = COLORS[ci][1], b = COLORS[ci][2];

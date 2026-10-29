@@ -22,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -75,18 +76,22 @@ public final class GyroWandOverlay {
         );
     }
 
-    private static RenderType makeType(String name, RenderPipeline pipeline) {
+    private static RenderType makeType(String name, RenderPipeline pipeline, OitPipelineSet oit) {
         return RenderType.create("system22:" + name,
-            RenderSetup.builder(pipeline).createRenderSetup());
+            RenderSetup.builder(pipeline).setOitPipelines(oit).createRenderSetup());
     }
 
     private static final DepthStencilState DEPTH_TEST    = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
     private static final DepthStencilState NO_DEPTH_TEST = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
 
-    private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DEPTH_TEST,    false));
-    private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   RenderUtil.ESP_FILL_PIPELINE);
-    private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DEPTH_TEST,    true));
-    private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  NO_DEPTH_TEST, true));
+    private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DEPTH_TEST,    false),
+            RenderPipelines.OIT_DEBUG_QUADS);
+    private static final RenderType GYRO_FILL_NODEPTH      = makeType("gyro_fill_nd",   RenderUtil.ESP_FILL_PIPELINE,
+            RenderUtil.ESP_FILL_OIT);
+    private static final RenderType GYRO_FILL_DEPTH_CULL   = makeType("gyro_fill_dc",   buildFillPipeline("gyro_fill_dc",   DEPTH_TEST,    true),
+            RenderUtil.oitFill("system22_gyro_fill_dc", PrimitiveTopology.QUADS, true, true));
+    private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  NO_DEPTH_TEST, true),
+            RenderUtil.oitFill("system22_gyro_fill_ndc", PrimitiveTopology.QUADS, true, false));
 
     public static void register() {
         LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E729", "Gyro Wand Overlay", GyroWandOverlay::render));
@@ -207,7 +212,7 @@ public final class GyroWandOverlay {
         ps.pushPose();
         ps.translate(offset.x, offset.y + 0.01, offset.z);
         RenderType type = depth ? GYRO_FILL_DEPTH : GYRO_FILL_NODEPTH;
-        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+        RenderUtil.submit(out, ps, type, "E729", "Gyro Wand Overlay", (pose, vc) -> {
             Matrix4f m = pose.pose();
 
             int a = (argb >> 24) & 0xFF;
@@ -234,7 +239,7 @@ public final class GyroWandOverlay {
         ps.pushPose();
         ps.translate(offset.x, offset.y, offset.z);
         RenderType type = depth ? GYRO_FILL_DEPTH : GYRO_FILL_NODEPTH;
-        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+        RenderUtil.submit(out, ps, type, "E729", "Gyro Wand Overlay", (pose, vc) -> {
             Matrix4f m = pose.pose();
 
             int a = (argb >> 24) & 0xFF;
@@ -304,7 +309,7 @@ public final class GyroWandOverlay {
         ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
         RenderType type = depth ? GYRO_FILL_DEPTH_CULL : GYRO_FILL_NODEPTH_CULL;
         AABB bb = new AABB(x0, y0, z0, x1, y1, z1);
-        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+        RenderUtil.submit(out, ps, type, "E729", "Gyro Wand Overlay", (pose, vc) -> {
             Matrix4f m = pose.pose();
             RenderUtil.fillBox(vc, m, bb, argb);
             outlineBarsBB(vc, m, (float) bb.minX, (float) bb.minY, (float) bb.minZ,

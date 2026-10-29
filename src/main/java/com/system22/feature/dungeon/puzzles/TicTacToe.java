@@ -521,7 +521,7 @@ public final class TicTacToe {
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        out.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, vc) -> draw(vc, pose.pose(), level));
+        RenderUtil.submit(out, ps, RenderTypes.debugQuads(), "E728", "Tic Tac Toe Solver Render", (pose, vc) -> draw(vc, pose.pose(), level));
         ps.popPose();
     }
 

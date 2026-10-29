@@ -209,7 +209,7 @@ public class DataStore {
 
     private static Settings readSettingsBackup() {
         try {
-            Settings s = GSON.fromJson(Files.readString(SETTINGS_BACKUP), Settings.class);
+            Settings s = parseSettings(Files.readString(SETTINGS_BACKUP));
             if (s != null) {
                 LOG.warn("Restored settings from {}", SETTINGS_BACKUP.getFileName());
                 return s;
@@ -220,6 +220,12 @@ public class DataStore {
             ErrorReport.send("E1801", "Settings Backup", e);
         }
         return new Settings();
+    }
+
+    private static Settings parseSettings(String raw) {
+        Settings s = GSON.fromJson(raw, Settings.class);
+        if (s != null && !JsonParser.parseString(raw).getAsJsonObject().has("keysScancodes")) s.keysScancodes = false;
+        return s;
     }
 
     public static void load() {
@@ -239,7 +245,7 @@ public class DataStore {
         } else {
             try {
                 settingsRaw = Files.readString(SETTINGS_FILE);
-                Settings loaded = GSON.fromJson(settingsRaw, Settings.class);
+                Settings loaded = parseSettings(settingsRaw);
                 if (loaded == null) throw new IOException("settings.json is empty");
                 settings = loaded;
             } catch (Exception e) {
@@ -333,14 +339,17 @@ public class DataStore {
     }
 
     private static void convertKeys() {
-        if (keysScancodes) return;
-        int cls = settings.classMessageKey, comp = settings.composterRefillKey;
-        settings.classMessageKey = scancodeOf(cls);
-        settings.composterRefillKey = scancodeOf(comp);
-        keysScancodes = true;
-        if (cls != settings.classMessageKey || comp != settings.composterRefillKey) saveSettings();
-        saveData();
-        LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
+        if (settings.keysScancodes) return;
+        settings.keysScancodes = true;
+        if (!keysScancodes) {
+            int cls = settings.classMessageKey, comp = settings.composterRefillKey;
+            settings.classMessageKey = scancodeOf(cls);
+            settings.composterRefillKey = scancodeOf(comp);
+            LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
+        }
+        String json = GSON.toJson(settings);
+        writeAsync(SETTINGS_FILE, json, "Settings");
+        writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
     }
 
     private static int scancodeOf(int glfw) {
@@ -399,6 +408,7 @@ public class DataStore {
             case 346 -> InputConstants.KEY_RALT;
             case 347 -> InputConstants.KEY_RGUI;
             case 348 -> 101;
+            case 161 -> 100;
             default -> -1;
         };
     }
@@ -557,7 +567,6 @@ public class DataStore {
         o.addProperty("splitsPbReset", true);
         o.addProperty("lagAveragesCleaned", true);
         o.addProperty("bossPiecesSplit", bossPiecesSplit);
-        o.addProperty("keysScancodes", keysScancodes);
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
         o.addProperty("lastVersion", lastVersion);

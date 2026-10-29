@@ -63,7 +63,7 @@ public final class PestEsp {
             "ewogICJ0aW1lc3RhbXAiIDogMTY5NzQ3MDQ0MzA4MiwKICAicHJvZmlsZUlkIiA6ICJkOGNkMTNjZGRmNGU0Y2IzODJmYWZiYWIwOGIyNzQ4OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJaYWNoeVphY2giLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvN2E3OWQwZmQ2NzdiNTQ1MzA5NjExMTdlZjg0YWRjMjA2ZTJjYzUwNDVjMTM0NGQ2MWQ3NzZiZjhhYzJmZTFiYSIKICAgIH0KICB9Cn0=");
 
     private static final RenderType FILL = RenderType.create("system22:pest_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOitPipelines(RenderUtil.ESP_FILL_OIT).createRenderSetup());
 
     private static final List<ArmorStand> pests = new ArrayList<>();
     private static final Map<ArmorStand, LivingEntity> mobs = new HashMap<>();
@@ -172,13 +172,13 @@ public final class PestEsp {
         AABB nearest = Collections.min(boxes, Comparator.comparingDouble(box -> box.getCenter().distanceToSqr(cam)));
 
         if (s.pestShowBox) {
-            out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+            RenderUtil.submit(out, ps, FILL, "E745", "Pest ESP Render", (pose, fill) -> {
                 for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, box == nearest ? s.pestNearBoxColor : s.pestBoxColor);
             });
         }
 
         if (s.pestShowLine) {
-            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+            RenderUtil.submit(out, ps, TrapperEsp.LINE, "E745", "Pest ESP Render", (pose, line) -> {
                 for (AABB box : boxes) {
                     TrapperEsp.drawLine(line, pose, crosshair, box.getCenter(), box == nearest ? s.pestNearLineColor : s.pestLineColor, s.pestLineWidth);
                 }

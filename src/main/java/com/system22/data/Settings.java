@@ -524,6 +524,7 @@ public class Settings {
     public int     trackerPartySize   = 5;
     public boolean trackerTickMode    = false;
     public boolean firstInstall = false;
+    public boolean keysScancodes = true;
 
     public static final class LegitSaved {}
 

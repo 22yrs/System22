@@ -49,7 +49,7 @@ public final class TrapperEsp {
     private static final float LINE_WIDTH = 3f;
 
     private static final RenderType FILL = RenderType.create("system22:trapper_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOitPipelines(RenderUtil.ESP_FILL_OIT).createRenderSetup());
 
     public static final RenderType LINE = RenderType.create("system22:trapper_line",
             RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
@@ -57,6 +57,7 @@ public final class TrapperEsp {
                     .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                     .build()))
+                .setOitPipelines(RenderUtil.oitLines("system22_trapper_line", false))
                 .createRenderSetup());
 
     private static Pattern target;
@@ -148,10 +149,10 @@ public final class TrapperEsp {
         var s = DataStore.settings;
         int boxColor = live ? s.trapperBoxColor : s.trapperLastBoxColor;
         int lineColor = live ? s.trapperLineColor : s.trapperLastLineColor;
-        out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+        RenderUtil.submit(out, ps, FILL, "E706", "Trapper ESP Render", (pose, fill) -> {
             for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, boxColor);
         });
-        out.submitCustomGeometry(ps, LINE, (pose, line) -> {
+        RenderUtil.submit(out, ps, LINE, "E706", "Trapper ESP Render", (pose, line) -> {
             for (AABB box : boxes) drawLine(line, pose, crosshair, box.getCenter(), lineColor);
         });
 

@@ -124,14 +124,14 @@ public final class MimicEsp {
         ps.translate(-cam.x, -cam.y, -cam.z);
 
         if (s.mimicEspFill) {
-            out.submitCustomGeometry(ps, WaypointTest.ESP_FILL, (pose, fill) -> {
+            RenderUtil.submit(out, ps, WaypointTest.ESP_FILL, "E717", "Mimic ESP Render", (pose, fill) -> {
                 if (chest != null) RenderUtil.fillBox(fill, pose.pose(), chest, s.mimicEspFillColor);
                 if (mobBox != null) RenderUtil.fillBox(fill, pose.pose(), mobBox, s.mimicEspFillColor);
             });
         }
         if (s.mimicEspOutline) {
             float r = ARGB.redFloat(c), g = ARGB.greenFloat(c), b = ARGB.blueFloat(c), a = ARGB.alphaFloat(c);
-            out.submitCustomGeometry(ps, WaypointTest.ESP_OUTLINE, (pose, outline) -> {
+            RenderUtil.submit(out, ps, WaypointTest.ESP_OUTLINE, "E717", "Mimic ESP Render", (pose, outline) -> {
                 if (chest != null) WaypointTest.outlineBox(outline, pose.pose(), chest, r, g, b, a);
                 if (mobBox != null) WaypointTest.outlineBox(outline, pose.pose(), mobBox, r, g, b, a);
             });
@@ -141,7 +141,7 @@ public final class MimicEsp {
         if (chestLine || mobLine) {
             Vector3fc fwd = camera.forwardVector();
             Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
-            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+            RenderUtil.submit(out, ps, TrapperEsp.LINE, "E717", "Mimic ESP Render", (pose, line) -> {
                 if (chestLine) TrapperEsp.drawLine(line, pose, crosshair, chest.getCenter(), s.mimicEspLineColor);
                 if (mobLine) TrapperEsp.drawLine(line, pose, crosshair, mobBox.getCenter(), s.mimicEspLineColor);
             });
