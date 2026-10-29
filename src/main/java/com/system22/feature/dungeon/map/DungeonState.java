@@ -34,7 +34,10 @@ public final class DungeonState {
 
     private static boolean inBoss = false;
     private static boolean started = false;
+    private static boolean ended = false;
     private static long startedAt = 0;
+
+    public static final Pattern RUN_END = Pattern.compile("Defeated .+ in (\\d[\\dhms ]+)", Pattern.MULTILINE);
 
     public static final Map<String, String> BOSS_ENTRY_SNIPPET = Map.of(
         "1", "I'm basically unbeatable",
@@ -76,6 +79,7 @@ public final class DungeonState {
 
     public static boolean isInBoss() { return inBoss; }
     public static boolean hasStarted() { return started; }
+    public static boolean hasEnded() { return ended; }
     public static long startedAt() { return startedAt; }
 
     public static boolean onAlpha() {
@@ -83,9 +87,23 @@ public final class DungeonState {
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).startsWith("alpha.");
     }
 
+    public static boolean onHypixel() {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+        if (server == null || server.ip == null) return false;
+        String host = server.ip.strip().toLowerCase(Locale.ROOT);
+        int port = host.lastIndexOf(':');
+        if (port >= 0) host = host.substring(0, port);
+        if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+        return host.equals("hypixel.net") || host.endsWith(".hypixel.net") || host.equals("hypixel.io") || host.endsWith(".hypixel.io");
+    }
+
+    public static boolean noSave() {
+        return onAlpha() || !onHypixel();
+    }
+
     public static void onChatMessage(String msg) {
         if (msg == null) return;
-        if (msg.indexOf("entered") < 0 && msg.indexOf("[BOSS]") < 0) return;
+        if (msg.indexOf("entered") < 0 && msg.indexOf("[BOSS]") < 0 && msg.indexOf("Defeated") < 0) return;
         Matcher fm = ENTERED_FLOOR.matcher(msg);
         if (fm.find()) {
             int f = parseRomanFloor(fm.group(1));
@@ -99,11 +117,19 @@ public final class DungeonState {
         if (plain.contains(MORT_KEY) && !started) {
             started = true;
             startedAt = PacketClock.ms();
+            if (!isInDungeon() && !onAlpha())
+                ErrorReport.alert("E1220", "Dungeon Detection", "Mort's line came but neither the sidebar nor the tab list says Catacombs, dungeon features stay off | line " + plain.trim());
         }
         if (!inBoss && (started ? isBossEntry(plain)
                     : isInDungeon() && plain.startsWith("[BOSS] ") && !plain.startsWith("[BOSS] The Watcher"))) {
             inBoss = true;
             LOG.info("[DungeonMap] Boss flag set (started={}) by: {}", started, plain);
+        }
+        if (!ended && isInDungeon() && RUN_END.matcher(plain).find()) {
+            ended = true;
+            if (!inBoss && floorNumber() != 0)
+                ErrorReport.alert("E1218", "Dungeon Map", "run ended with no boss flag | floor " + floorNumber()
+                        + " | started " + started + " | line " + plain.trim());
         }
     }
 
@@ -113,12 +139,13 @@ public final class DungeonState {
         if (s.equalsIgnoreCase("Entrance")) return 0;
         int roman = Roman.toInt(s);
         if (roman >= 1 && roman <= 7) return roman;
-        try { return Integer.parseInt(s); } catch (Exception e) { return -1; }
+        try { int n = Integer.parseInt(s); return n >= 0 && n <= 7 ? n : -1; } catch (Exception e) { return -1; }
     }
 
     public static void reset() {
         inBoss = false;
         started = false;
+        ended = false;
         chatFloor = -1;
         cacheTick    = Integer.MIN_VALUE;
         cachedInCata = false;
@@ -146,7 +173,7 @@ public final class DungeonState {
 
     public static String parseFloorKey(String msg) {
         if (msg.contains("The Catacombs, Entrance")) return ENTRANCE;
-        String prefix = (msg.contains("Master Mode") || msg.contains("MM ")) ? "M" : "F";
+        String prefix = (msg.contains("Master Mode") || msg.contains("MM The Catacombs")) ? "M" : "F";
         if (msg.contains("Floor VII")) return prefix + "7";
         if (msg.contains("Floor VI"))  return prefix + "6";
         if (msg.contains("Floor V"))   return prefix + "5";

@@ -26,14 +26,20 @@ public final class TrackerSplits {
     public static final String STORM_KILL  = "Storm Kill";
     public static final String LAG         = "Lag";
 
+    private static final String[] BOSS_ROWS = { "Bonzo", "Scarf", "The Professor", "Thorn", "Livid" };
+
     private static final String[] SEVENS =
         { BLOOD_RUSH, CAMP, SCORE_300, STORM_KILL, SS, TERMS, RUN };
     private static final String[] SIXES  =
-        { BLOOD_CLEAR, SCORE_300, TERRACOTTAS, GIANTS, SADAN, RUN };
-    private static final String[] LOWER  =
-        { BLOOD_CLEAR, SCORE_300, PORTAL, BOSS, RUN };
+        { BLOOD_RUSH, CAMP, BLOOD_CLEAR, SCORE_300, TERRACOTTAS, GIANTS, SADAN, RUN };
+    private static final String[][] LOWER = new String[BOSS_ROWS.length][];
     private static final String[] ENTRANCE =
         { BLOOD_CLEAR, SCORE_300, RUN };
+
+    static {
+        for (int i = 0; i < LOWER.length; i++)
+            LOWER[i] = new String[]{ BLOOD_RUSH, CAMP, BLOOD_CLEAR, SCORE_300, PORTAL, BOSS_ROWS[i], RUN };
+    }
 
     public static String[] splitsFor(String floor) {
         if (floor == null || floor.length() < 2) return SEVENS;
@@ -41,7 +47,19 @@ public final class TrackerSplits {
         char n = floor.charAt(1);
         if (n == '7') return SEVENS;
         if (n == '6') return SIXES;
-        return LOWER;
+        int i = n - '1';
+        return LOWER[i >= 0 && i < LOWER.length ? i : 0];
+    }
+
+    public static String bossRow(String floor) {
+        if (floor == null || floor.length() != 2) return null;
+        int i = floor.charAt(1) - '1';
+        return i >= 0 && i < BOSS_ROWS.length ? BOSS_ROWS[i] : null;
+    }
+
+    private static String rowKey(String split) {
+        for (String b : BOSS_ROWS) if (b.equals(split)) return BOSS;
+        return split;
     }
 
     public static boolean isPartyWide(String split) {
@@ -56,7 +74,7 @@ public final class TrackerSplits {
 
     private static final Map<String, Long> MIN_MS = Map.ofEntries(
         Map.entry(SS,           5_000L),
-        Map.entry(BLOOD_RUSH,   8_000L),
+        Map.entry(BLOOD_RUSH,   5_000L),
         Map.entry(CAMP,        30_000L),
         Map.entry(TERMS,       20_000L),
         Map.entry(RUN,         30_000L),
@@ -71,7 +89,7 @@ public final class TrackerSplits {
     );
 
     public static long minMs(String split) {
-        Long v = split == null ? null : MIN_MS.get(split);
+        Long v = split == null ? null : MIN_MS.get(rowKey(split));
         return v == null ? 0L : v;
     }
 
@@ -79,12 +97,31 @@ public final class TrackerSplits {
         return ms > 0 && ms >= minMs(split);
     }
 
-    public static final int MAX_SPLITS = SEVENS.length;
+    public static final int MAX_SPLITS = Math.max(SEVENS.length, SIXES.length);
+
+    private static final long[] RUSH_SEVENS = { 25_000, 32_000, 20_000, 25_000 };
+    private static final long[] CAMP_SEVENS = { 51_000, 53_000, 48_000, 51_000 };
+
+    private static final Map<String, long[]> RUSH_BANDS = Map.ofEntries(
+        Map.entry("F7", RUSH_SEVENS),
+        Map.entry("M7", RUSH_SEVENS),
+        Map.entry("M6", new long[]{ 39_000,  51_000,  32_000,  39_000 }),
+        Map.entry("F6", new long[]{ 42_000,  57_000,  32_000,  42_000 }),
+        Map.entry("M5", new long[]{ 29_000,  39_000,  23_000,  29_000 }),
+        Map.entry("F5", new long[]{ 43_000,  57_000,  33_000,  43_000 }),
+        Map.entry("M4", new long[]{ 23_000,  30_000,  19_000,  23_000 }),
+        Map.entry("M3", new long[]{ 35_000,  45_000,  28_000,  35_000 }),
+        Map.entry("M2", new long[]{ 26_000,  33_000,  22_000,  26_000 })
+    );
+
+    private static final Map<String, long[]> CAMP_BANDS = Map.ofEntries(
+        Map.entry("F7", CAMP_SEVENS),
+        Map.entry("M7", CAMP_SEVENS),
+        Map.entry("M5", new long[]{ 48_000,  52_000,  45_000,  48_000 })
+    );
 
     private static final Map<String, long[]> BANDS = Map.ofEntries(
         Map.entry(SS,          new long[]{ 13_000,  14_000,  12_000,  13_000 }),
-        Map.entry(BLOOD_RUSH,  new long[]{ 25_000,  32_000,  20_000,  25_000 }),
-        Map.entry(CAMP,        new long[]{ 66_000,  70_000,  61_000,  65_000 }),
         Map.entry(TERMS,       new long[]{ 45_000,  51_000,  40_000,  45_000 }),
         Map.entry(RUN,         new long[]{330_000, 360_000, 310_000, 330_000 }),
         Map.entry(BLOOD_CLEAR, new long[]{ 70_000,  85_000,  62_000,  70_000 }),
@@ -101,7 +138,9 @@ public final class TrackerSplits {
     private static final Map<String, long[]> SCALED_BANDS = new HashMap<>();
 
     public static long[] bands(String floor, String split) {
-        long[] b = BANDS.get(split);
+        if (BLOOD_RUSH.equals(split)) return floor == null ? null : RUSH_BANDS.get(floor);
+        if (CAMP.equals(split))       return floor == null ? null : CAMP_BANDS.get(floor);
+        long[] b = BANDS.get(rowKey(split));
         if (b == null) return null;
         if (!RUN.equals(split) && !SCORE_300.equals(split) && !LAG.equals(split)) return b;
         String key = floor + '/' + split;

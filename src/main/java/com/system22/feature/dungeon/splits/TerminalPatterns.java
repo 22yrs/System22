@@ -5,11 +5,11 @@ import java.util.regex.Pattern;
 public final class TerminalPatterns {
 
     public static final Pattern TERMINAL_PAT = Pattern.compile(
-        "activated a terminal.*\\((\\d+)/(\\d+)\\)", Pattern.CASE_INSENSITIVE);
+        "activated a terminal.*\\((\\d{1,3})/(\\d{1,3})\\)", Pattern.CASE_INSENSITIVE);
     public static final Pattern DEVICE_PAT   = Pattern.compile(
-        "completed a device.*\\((\\d+)/(\\d+)\\)",   Pattern.CASE_INSENSITIVE);
+        "completed a device.*\\((\\d{1,3})/(\\d{1,3})\\)",   Pattern.CASE_INSENSITIVE);
     public static final Pattern LEVER_PAT    = Pattern.compile(
-        "activated a lever.*\\((\\d+)/(\\d+)\\)",    Pattern.CASE_INSENSITIVE);
+        "activated a lever.*\\((\\d{1,3})/(\\d{1,3})\\)",    Pattern.CASE_INSENSITIVE);
 
     private TerminalPatterns() {}
 }

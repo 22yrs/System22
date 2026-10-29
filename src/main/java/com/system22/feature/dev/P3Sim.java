@@ -20,7 +20,7 @@ public class P3Sim {
         return DataStore.settings.p3SimEnabled && DevMode.isActive() && onSimServer();
     }
 
-    private static boolean onSimServer() {
+    public static boolean onSimServer() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
         return server != null
                 && server.ip != null

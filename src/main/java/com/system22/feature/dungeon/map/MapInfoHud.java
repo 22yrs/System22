@@ -47,8 +47,10 @@ public final class MapInfoHud {
         if (tick == lineTick && example == lineExample) return;
         lineTick = tick;
         lineExample = example;
-        cachedL1 = line1(example);
-        cachedL2 = line2(example);
+        ErrorReport.run("E790", "Map Info Lines", () -> {
+            cachedL1 = line1(example);
+            cachedL2 = line2(example);
+        });
     }
 
     private static void render(GuiGraphicsExtractor g, Minecraft mc, boolean edit) {
@@ -104,8 +106,7 @@ public final class MapInfoHud {
     }
 
     private static String line2(boolean example) {
-        return join(deathsPiece(example), mimicPiece(example), princePiece(example), batPiece(example),
-                cryptsPiece(example));
+        return join(deathsPiece(example), cryptsPiece(example), bonusPiece(example));
     }
 
     private static String secretsPiece(boolean example) {
@@ -139,30 +140,27 @@ public final class MapInfoHud {
         return (DataStore.settings.mapInfoNoWords ? "§7D: " : "§fDeaths: ") + d;
     }
 
-    private static String mimicPiece(boolean example) {
-        if (!DataStore.settings.mapInfoShowMimic) return "";
-        String m = example ? "§c✖" : (DungeonScore.mimicKilled ? "§a✔" : "§c✖");
-        return (DataStore.settings.mapInfoNoWords ? "§7M: " : "§fM: ") + m;
+    private static String bonusPiece(boolean example) {
+        StringBuilder sb = new StringBuilder();
+        int floor = DungeonState.floorNumber();
+        boolean mimicFloor = example || floor < 0 || floor >= 6;
+        if (DataStore.settings.mapInfoShowMimic && mimicFloor) letter(sb, 'M', !example && DungeonScore.mimicKilled);
+        if (DataStore.settings.mapInfoShowPrince) letter(sb, 'P', !example && DungeonScore.princeKilled);
+        if (DataStore.settings.mapInfoShowBat)    letter(sb, 'B', !example && DungeonScore.bats() > 0);
+        return sb.toString();
     }
 
-    private static String princePiece(boolean example) {
-        if (!DataStore.settings.mapInfoShowPrince) return "";
-        String p = example ? "§c✖" : (DungeonScore.princeKilled ? "§a✔" : "§c✖");
-        return (DataStore.settings.mapInfoNoWords ? "§7P: " : "§fP: ") + p;
-    }
-
-    private static String batPiece(boolean example) {
-        if (!DataStore.settings.mapInfoShowBat) return "";
-        String b = example ? "§c✖" : (DungeonScore.bats() > 0 ? "§a✔" : "§c✖");
-        return (DataStore.settings.mapInfoNoWords ? "§7B: " : "§fB: ") + b;
+    private static void letter(StringBuilder sb, char c, boolean done) {
+        if (sb.length() > 0) sb.append(' ');
+        sb.append(done ? "§a" : "§c").append(c);
     }
 
     private static String cryptsPiece(boolean example) {
         if (!DataStore.settings.mapInfoShowCrypts) return "";
-        if (example) return DataStore.settings.mapInfoNoWords ? "§c0§7/§a5" : "§fCrypts: §c0";
+        if (example) return DataStore.settings.mapInfoNoWords ? "§c0§7/§a5" : "§fCrypts: §c0§7/5";
         int cr = Math.min(DungeonScore.crypts, 5);
         String cc = cr >= 5 ? "§a" : cr >= 3 ? "§e" : "§c";
-        return DataStore.settings.mapInfoNoWords ? cc + cr + "§7/§a5" : "§fCrypts: " + cc + cr;
+        return DataStore.settings.mapInfoNoWords ? cc + cr + "§7/§a5" : "§fCrypts: " + cc + cr + "§7/5";
     }
 
     public static int baseWidth(Minecraft mc) {

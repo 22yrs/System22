@@ -63,7 +63,7 @@ public final class ChatFilters {
 
     public static boolean isValid(String regex) {
         try {
-            Pattern.compile(regex);
+            Pattern.compile(spaces(regex));
             return true;
         } catch (PatternSyntaxException e) {
             return false;

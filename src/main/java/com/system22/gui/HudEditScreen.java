@@ -14,6 +14,7 @@ import com.system22.feature.dungeon.puzzles.SimonSaysProgressDisplay;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
+import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.general.BestiaryHud;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
@@ -71,6 +72,20 @@ public class HudEditScreen extends Screen {
         "Ctrl+H to center horizontally",
         "Ctrl+V to center vertically"
     };
+
+    @Override
+    protected void init() {
+        super.init();
+        Minecraft mc = Minecraft.getInstance();
+        for (int id = 0; id < Elem.COUNT; id++) {
+            if (!Elem.isEnabled(id) || Elem.POS[id].x < 0 || Elem.POS[id].y < 0) continue;
+            Elem el = Elem.of(id, mc);
+            float[] c = clampStore(el, el.storeX(), el.storeY());
+            if (c[0] == el.storeX() && c[1] == el.storeY()) continue;
+            el.setPos(c[0], c[1]);
+            posDirty = true;
+        }
+    }
 
     @Override public boolean isPauseScreen()    { return false; }
     @Override public boolean shouldCloseOnEsc() { return false; }
@@ -241,6 +256,7 @@ public class HudEditScreen extends Screen {
             case 21 -> ScreenOverlay.renderImageForEdit(g, mc);
             case 22 -> ScreenOverlay.renderTextForEdit(g, mc);
             case 23 -> BestiaryHud.renderForEdit(g, mc);
+            case 24 -> BloodRushSplits.renderForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -419,7 +435,7 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 24;
+        static final int COUNT = 25;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
@@ -427,7 +443,7 @@ public class HudEditScreen extends Screen {
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
             DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud,
-            DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud
+            DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud
         };
 
         static boolean isEnabled(int id) {
@@ -455,6 +471,7 @@ public class HudEditScreen extends Screen {
                 case 21 -> ScreenOverlay.imageEnabled();
                 case 22 -> ScreenOverlay.textEnabled();
                 case 23 -> DataStore.settings.bestiaryHud;
+                case 24 -> DataStore.settings.bloodRushSplits;
                 default -> false;
             };
         }
@@ -482,7 +499,7 @@ public class HudEditScreen extends Screen {
                 }
                 case 2 -> {
                     float s = GuiUtil.clampScale(DataStore.terminalTrackerHud.scale);
-                    int previewW = (int)(mc.font.width("Terminal (5/7)") * s);
+                    int previewW = (int)(TerminalTracker.previewWidth(mc) * s);
                     yield new Elem(2, "Terminal Tracker", s,
                             (int)(DataStore.terminalTrackerHud.x - previewW / 2f), (int) DataStore.terminalTrackerHud.y,
                             previewW, (int)(mc.font.lineHeight * s));
@@ -636,6 +653,12 @@ public class HudEditScreen extends Screen {
                     yield new Elem(23, "Bestiary HUD", s,
                             (int) DataStore.bestiaryHud.x, (int) DataStore.bestiaryHud.y,
                             (int)(BestiaryHud.previewWidth(mc) * s), (int)(BestiaryHud.previewHeight() * s));
+                }
+                case 24 -> {
+                    float s = GuiUtil.clampScale(DataStore.bloodRushHud.scale);
+                    yield new Elem(24, "Blood Rush Splits", s,
+                            (int) DataStore.bloodRushHud.x, (int) DataStore.bloodRushHud.y,
+                            (int)(BloodRushSplits.previewWidth(mc) * s), (int)(BloodRushSplits.previewHeight() * s));
                 }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };

@@ -18,9 +18,6 @@ function Kv([string[]]$kvArgs, [string]$binding = 'INSTALLS') {
 
 function KeyList([string]$raw) { $raw.Substring($raw.IndexOf('[')) | ConvertFrom-Json }
 
-# Same rule as the worker's decideFor: whitelisted in code or by the dashboard (wl:<uuid>),
-# not revoked, not blacklisted. Install records only give the current name and version
-# (their "allowed" is a snapshot from the player's last launch).
 $src = Get-Content (Join-Path $auth 'src\index.js') -Raw
 function SetIds([string]$name) {
     if ($src -notmatch "(?s)const $name = new Set\(\[(.*?)\]\);") { throw "$name not found in system22-auth\src\index.js" }
@@ -93,6 +90,44 @@ $release = [ordered]@{
 } | ConvertTo-Json -Compress
 Set-Content -NoNewline -Encoding ascii -LiteralPath $metaFile -Value $release
 Kv @('key', 'put', 'update:meta', '--path', $metaFile) | Out-Null
+
+$inboxFile = Join-Path $env:TEMP 'system22-inbox.json'
+$utf8 = New-Object System.Text.UTF8Encoding $false
+$note = [pscustomobject][ordered]@{
+    id     = "update-$version"
+    text   = "&fSystem22 &b$version &fis out. Restart your game to update."
+    ts     = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    update = $version
+}
+$inSection = $false
+$noteLines = @(foreach ($l in (Get-Content -Encoding utf8 'src\main\resources\assets\system22\changelog.txt')) {
+    $t = $l.Trim()
+    if ($t -match '^\d+(\.\d+)+$') { $inSection = $t -eq $version; continue }
+    if ($inSection -and $t -like 'Note:*') { $t }
+})
+$news = @(for ($i = 0; $i -lt $noteLines.Count; $i++) {
+    [pscustomobject][ordered]@{
+        id   = "note-$version-$i"
+        text = '&eNote:&f' + $noteLines[$i].Substring(5)
+        ts   = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
+})
+$ids = @($note.id) + @($news | ForEach-Object { $_.id })
+$boxes = @(KeyList (Kv @('key', 'list', '--prefix', 'inbox:')) | ForEach-Object { $_.name })
+foreach ($p in $players) {
+    $key = "inbox:$($p.uuid)"
+    $box = $null
+    if ($boxes -contains $key) {
+        $raw = Kv @('key', 'get', $key)
+        $box = $raw.Substring($raw.IndexOf('{')) | ConvertFrom-Json
+    }
+    $old = @(if ($box) { $box.messages | Where-Object { $_ -and $ids -notcontains $_.id } })
+    $reset = if ($box) { $box.resetName } else { $null }
+    $out = [ordered]@{ messages = @(@($old) + $note + $news | Select-Object -Last 20); resetName = $reset }
+    [System.IO.File]::WriteAllText($inboxFile, (ConvertTo-Json $out -Depth 5 -Compress), $utf8)
+    Kv @('key', 'put', $key, '--path', $inboxFile, '--ttl', '604800') | Out-Null
+}
+Write-Host "Queued the update message and $($news.Count) changelog note(s) for $($players.Count) players"
 
 Write-Host '====================================='
 Write-Host " Published $version"

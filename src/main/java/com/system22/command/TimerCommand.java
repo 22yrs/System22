@@ -2,6 +2,7 @@ package com.system22.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.feature.general.Timer;
 import com.system22.util.ChatUtil;
@@ -36,6 +37,10 @@ public class TimerCommand {
     }
 
     private static void set(String raw) {
+        if (!DataStore.settings.timerDisplay) {
+            ChatUtil.msg("§cTimer is off | Turn it on in /22 > General > Timer");
+            return;
+        }
         long durationMs = TimeParseUtil.parseToMs(raw, 1000L);
         if (durationMs <= 0) {
             ChatUtil.msg("§cInvalid time. Use a number of seconds, or combine h/m/s (e.g. 90, 5m, 2m 40s, 1h30m).");

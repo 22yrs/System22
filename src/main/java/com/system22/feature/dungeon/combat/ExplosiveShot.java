@@ -23,7 +23,7 @@ public class ExplosiveShot {
     private static final long DISPLAY_MS = 3000L;
 
     private static final Pattern PAT = Pattern.compile(
-            "Your Explosive Shot hit (\\d+) enem(?:y|ies) for ([\\d,\\.]+) damage\\.");
+            "Your Explosive Shot hit (\\d{1,4}) enem(?:y|ies) for ([\\d,\\.]+) damage\\.");
 
     public static void onDisconnect() { onWorldLoad(); }
 
@@ -68,9 +68,11 @@ public class ExplosiveShot {
         GuiUtil.drawScaled(g, mc, text, x, y, scale, DataStore.settings.explosiveShotColor, true);
     }
 
-    public static void onChatMessage(String msg) {
-        if (msg.contains("[BOSS] Maxor:")) {
-            inPhase = true;
+    public static void onChatMessage(String raw) {
+        String msg = ChatUtil.stripColor(raw).trim();
+        if (ChatUtil.isPlayerChat(msg)) return;
+        if (msg.startsWith("[BOSS] Maxor:")) {
+            inPhase = DungeonState.isInDungeon();
             return;
         }
         if (msg.contains("[BOSS] Storm: I should have known that I stood no chance")) {
@@ -108,7 +110,7 @@ public class ExplosiveShot {
         String  key  = DungeonState.isMasterMode() ? "M7" : "F7";
         long    prev = getPb(key);
         boolean isPb = perEnemy > 0 && perEnemy > prev;
-        if (isPb && DungeonState.onAlpha())
+        if (isPb && DungeonState.noSave())
             ErrorReport.alpha("E1013", "Explosive Shot", key + " personal best " + perEnemy + " shown but not saved (saved: " + prev + ")");
         else if (isPb) setPb(key, perEnemy);
 

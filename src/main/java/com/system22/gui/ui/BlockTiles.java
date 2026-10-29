@@ -56,7 +56,14 @@ public final class BlockTiles {
         return b == null ? id : b.getName().getString();
     }
 
+    private static Object modelSet;
+
     public static Tile get(String id) {
+        Object set = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+        if (set != modelSet) {
+            modelSet = set;
+            CACHE.clear();
+        }
         if (CACHE.containsKey(id)) return CACHE.get(id);
         Tile t = lookup(id);
         CACHE.put(id, t);

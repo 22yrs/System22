@@ -1,5 +1,8 @@
 package com.system22.data;
 
+import com.system22.feature.dungeon.tracker.TrackerSplits;
+import com.system22.util.ErrorReport;
+
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -102,6 +105,18 @@ public class TrackerPlayer {
 
         public long tickPb() { return tmin; }
 
+        Agg absorb(Agg o) {
+            n += o.n;
+            sum += o.sum;
+            if (o.min > 0 && (min == 0 || o.min < min)) min = o.min;
+            tn += o.tn;
+            tsum += o.tsum;
+            if (o.tmin > 0 && (tmin == 0 || o.tmin < tmin)) tmin = o.tmin;
+            for (long v : o.ring)  if (v > 0) ring[Math.floorMod(head++, RING)] = v;
+            for (long v : o.tring) if (v > 0) tring[Math.floorMod(thead++, RING)] = v;
+            return this;
+        }
+
     }
 
     public void addSplit(String floor, String split, long ms, long tickMs) {
@@ -142,5 +157,14 @@ public class TrackerPlayer {
             }
         }
         runBestChecked = true;
+        ErrorReport.run("E112", "Tracker Boss Rows", this::renameBossRows);
+    }
+
+    private void renameBossRows() {
+        for (Map.Entry<String, Map<String, Agg>> e : splits.entrySet()) {
+            String boss = TrackerSplits.bossRow(e.getKey());
+            Agg old = boss == null || e.getValue() == null ? null : e.getValue().remove(TrackerSplits.BOSS);
+            if (old != null) e.getValue().merge(boss, old, Agg::absorb);
+        }
     }
 }

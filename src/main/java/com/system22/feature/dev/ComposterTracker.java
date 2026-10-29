@@ -5,6 +5,7 @@ import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
+import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.util.Garden;
 import com.system22.util.GuiUtil;
 import com.system22.util.Roman;
@@ -117,8 +118,8 @@ public class ComposterTracker {
 
     private static void refill() {
         if (!promptVisible() || capsUnknown()) return;
-        if (oilsNeeded  > 0) gfsQueue.add("gfs sunflower_oil " + oilsNeeded);
         if (boxesNeeded > 0) gfsQueue.add("gfs box_of_seeds " + boxesNeeded);
+        if (oilsNeeded  > 0) gfsQueue.add("gfs sunflower_oil " + oilsNeeded);
     }
 
     private static void sendQueued(Minecraft mc) {
@@ -349,8 +350,14 @@ public class ComposterTracker {
 
         int speed = DataStore.composterSpeedTier;
         int cost  = DataStore.composterCostTier;
-        long omAt   = om   >= 0 ? now + (long) (om   / drainPerSec(speed, cost, BASE_OM_COST)   * 1000.0) : DataStore.composterFueledAt;
-        long fuelAt = fuel >= 0 ? now + (long) (fuel / drainPerSec(speed, cost, BASE_FUEL_COST) * 1000.0) : DataStore.composterFuelAt;
+        double omDrain   = drainPerSec(speed, cost, BASE_OM_COST);
+        double fuelDrain = drainPerSec(speed, cost, BASE_FUEL_COST);
+        if (omDrain <= 0 || fuelDrain <= 0) {
+            ErrorReport.alert("E1724", "Composter Tracker", "drain per second not above 0, speed tier " + speed + ", cost tier " + cost);
+            return;
+        }
+        long omAt   = om   >= 0 ? now + (long) (om   / omDrain   * 1000.0) : DataStore.composterFueledAt;
+        long fuelAt = fuel >= 0 ? now + (long) (fuel / fuelDrain * 1000.0) : DataStore.composterFuelAt;
         boolean drifted = Math.abs(omAt   - DataStore.composterFueledAt) > TAB_RESAVE_DRIFT_MS
                        || Math.abs(fuelAt - DataStore.composterFuelAt)   > TAB_RESAVE_DRIFT_MS;
         DataStore.composterFueledAt = omAt;
@@ -403,8 +410,8 @@ public class ComposterTracker {
 
     private static int fromRoman(String input) {
         if (input == null || input.isEmpty()) return 0;
-        try { return Integer.parseInt(input.trim()); } catch (NumberFormatException ignored) {}
-        int result = Roman.toInt(input.trim());
+        int result;
+        try { result = Integer.parseInt(input.trim()); } catch (NumberFormatException ignored) { result = Roman.toInt(input.trim()); }
         if (result >= 1 && result <= 25) return result;
         ErrorReport.alert("E1706", "Composter Tracker", "upgrade level not understood: " + input);
         return 0;
@@ -447,7 +454,8 @@ public class ComposterTracker {
     }
 
     private static void checkReminder() {
-        if (Minecraft.getInstance().player == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !CompactTabList.onHypixel(mc)) return;
         long now = System.currentTimeMillis();
         boolean login = false;
         if (loginReminderPending) {

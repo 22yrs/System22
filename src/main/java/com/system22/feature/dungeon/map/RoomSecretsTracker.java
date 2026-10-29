@@ -329,12 +329,12 @@ public final class RoomSecretsTracker {
     private static void onCompleted(String roomName, long realMs, long tickMs) {
         long[] existing = DataStore.getRoomSecretPB(roomName);
         long prevReal = existing != null ? existing[0] : 0;
-        boolean alpha = DungeonState.onAlpha();
+        boolean noSave = DungeonState.noSave();
         boolean wasPb = prevReal <= 0 || realMs < prevReal;
 
-        if (alpha) ErrorReport.alpha("E1014", "Room Secrets", roomName + " " + realMs + "ms not saved"
+        if (noSave) ErrorReport.alpha("E1014", "Room Secrets", roomName + " " + realMs + "ms not saved"
                 + (wasPb ? " (personal best shown, saved: " + prevReal + "ms)" : ""));
-        if (!alpha) {
+        if (!noSave) {
             DataStore.updateRoomSecretPB(roomName, realMs, tickMs);
             DataStore.saveRoomSecretPBs();
         }

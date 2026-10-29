@@ -33,9 +33,9 @@ public final class DoorEsp {
     private static final RenderType FILL = RenderType.create("system22:door_fill",
             RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
 
-    private static final Pattern WITHER_KEY_CLAIM = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Wither Key!");
-    private static final Pattern WITHER_DOOR_OPEN = Pattern.compile("([A-Za-z0-9_]+) opened a WITHER door!");
-    private static final Pattern BLOOD_KEY_CLAIM  = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Blood Key!");
+    static final Pattern WITHER_KEY_CLAIM = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Wither Key!");
+    static final Pattern WITHER_DOOR_OPEN = Pattern.compile("([A-Za-z0-9_]+) opened a WITHER door!");
+    static final Pattern BLOOD_KEY_CLAIM  = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Blood Key!");
 
     private static int witherKeys = 0;
     private static boolean bloodKey = false;

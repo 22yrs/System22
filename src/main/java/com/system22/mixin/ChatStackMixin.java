@@ -51,7 +51,7 @@ public class ChatStackMixin {
         for (int i = 0; i < allMessages.size(); i++) {
             GuiMessage old = allMessages.get(i);
             if (now - old.addedTime() > WINDOW_TICKS) break;
-            int n = system22$count(cache.computeIfAbsent(old, g -> g.content().getString()), key);
+            int n = system22$count(old, cache.computeIfAbsent(old, g -> g.content().getString()), key);
             if (n == 0) continue;
             allMessages.remove(i);
             trimmedMessages.removeIf(l -> l.parent() == old);
@@ -62,21 +62,17 @@ public class ChatStackMixin {
     }
 
     @Unique
-    private static int system22$count(String old, String key) {
+    private static int system22$count(GuiMessage g, String old, String key) {
         if (old.equals(key)) return 1;
-        int kl = key.length();
-        if (old.length() < kl + 4 || old.charAt(old.length() - 1) != ')') return 0;
-        if (!old.regionMatches(0, key, 0, kl)) return 0;
-        if (old.charAt(kl) != ' ' || old.charAt(kl + 1) != '(') return 0;
-        int digits = old.length() - 1 - (kl + 2);
-        if (digits < 1 || digits > 9) return 0;
-        int n = 0;
-        for (int i = kl + 2; i < old.length() - 1; i++) {
-            char c = old.charAt(i);
-            if (c < '0' || c > '9') return 0;
-            n = n * 10 + (c - '0');
+        List<Component> sib = g.content().getSiblings();
+        if (sib.size() != 2 || !sib.get(0).getString().equals(key)) return 0;
+        String tail = sib.get(1).getString();
+        if (tail.length() < 4 || tail.length() > 12 || !tail.startsWith(" (") || !tail.endsWith(")")) return 0;
+        try {
+            return Integer.parseInt(tail.substring(2, tail.length() - 1));
+        } catch (NumberFormatException e) {
+            return 0;
         }
-        return n;
     }
 
     @Unique

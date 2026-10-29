@@ -90,7 +90,7 @@ public class EasierWarps {
 
     private static void add(CommandDispatcher<FabricClientCommandSource> dispatcher, String label, String command, BooleanSupplier enabled) {
         ErrorReport.command("E427", "Easier Warps", dispatcher.register(ClientCommands.literal(label)
-            .requires(src -> enabled.getAsBoolean())
+            .requires(src -> enabled.getAsBoolean() && !Minecraft.getInstance().hasSingleplayerServer())
             .executes(ctx -> { run(command); return 1; })
             .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                 .executes(ctx -> {

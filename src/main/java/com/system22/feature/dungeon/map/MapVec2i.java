@@ -20,7 +20,6 @@ public record MapVec2i(int x, int z) {
 
     public static int roomListIndex(int x, int z) { return x * 6 + z; }
 
-    // Outside the 6x6 grid (boss, spawn edge) is -1; without the check z past the edge wraps into the next column's room.
     public static int index(int x, int z) {
         if (x < -201 || x > -10 || z < -201 || z > -10) return -1;
         return (x + 201) / 32 * 6 + (z + 201) / 32;

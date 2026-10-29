@@ -13,8 +13,8 @@ import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.ChatFilters;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FeedbackSender;
+import com.system22.feature.misc.FluidColors;
 import com.system22.feature.misc.InstallReporter;
-import com.system22.feature.misc.LavaAsWater;
 import com.system22.feature.misc.Updater;
 import com.system22.gui.settings.Catalog;
 import com.system22.gui.settings.Model;
@@ -72,6 +72,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -142,7 +143,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private int colorStart;
     private float cH, cS, cV, cA;
     private int colorDrag;
-    private final TextInput colorHex = new TextInput("", 8, false, false);
+    private final TextInput colorHex = new TextInput("", 9, false, false);
 
     private boolean helpOpen;
     private float[] helpAnchor;
@@ -190,7 +191,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private int cTps, cFps, cPing;
     private long pingAt;
 
-    private static List<String> soundIds;
+    private List<String> soundIds;
 
     public SettingsScreen() {
         super(Component.literal("System22"));
@@ -411,6 +412,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if ((c >>> 24) != 0) SmoothShapes.rect(g, x0, y0, x1, y1, r, c);
     }
 
+    private void topRect(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float rl, float rr, int c) {
+        SmoothShapes.rect(g, x0, y0, x1, y1, rl, rr, 0, 0, c, c, false, 0f);
+    }
+
     private void text(GuiGraphicsExtractor g, String s, float x, float cy, int c, Font f) { UiText.drawMid(g, s, x, cy, c, f); }
 
     private void textR(GuiGraphicsExtractor g, String s, float rx, float cy, int c, Font f) { UiText.drawMidRight(g, s, rx, cy, c, f); }
@@ -505,10 +510,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             SmoothShapes.gradient(g, x0, y0, x1, y0 + wh * 0.42f, r, T.sheen, T.sheen & 0x00FFFFFF, false);
             SmoothShapes.gradient(g, x0, y0, x0 + ww * 0.4f, y1, r, Theme.alpha(T.sheen, 0.45f), T.sheen & 0x00FFFFFF, true);
         }
-        if (!full) {
-            SmoothShapes.stroke(g, x0, y0, x1, y1, r, 1f, T.border);
-            rect(g, x0 + r, y0, x1 - r, y0 + 1f, 0, T.borderTop);
-        }
+        if (!full) SmoothShapes.stroke(g, x0, y0, x1, y1, r, 1f, T.borderTop, T.border, 0.5f);
     }
 
     private int edgesAt(float px, float py) {
@@ -584,7 +586,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         y = sideItem(g, "about", px + 6, y, pw - 12, 30, aboutAct, () -> go(new Page("about", currentCat(), null)), (x, cy, act) -> {
             float r = 12;
             conic(g, x + r, cy, r);
-            textC(g, "22", x + r, cy, 0xFF0B0B0B, Font.SB10);
+            textC(g, "22", x + r, cy + 0.5f, 0xFF0B0B0B, Font.SB10);
             text(g, "System22", x + 2 * r + 7, cy - 5.5f, act ? T.onAccent : T.text, Font.SB10);
             text(g, UiText.ellipsize("Version " + System22.MOD_VERSION, pw - 12 - 2 * r - 15, Font.R9), x + 2 * r + 7, cy + 6f, act ? Theme.alpha(T.onAccent, 0.72f) : T.muted, Font.R9);
         });
@@ -595,7 +597,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 text(g, UiText.ellipsize(Updater.version() + " is ready", pw - 48, Font.R9), x + 2, cy + 6f, act ? Theme.alpha(T.onAccent, 0.72f) : T.muted, Font.R9);
                 float bx = px + pw - 18;
                 SmoothShapes.disc(g, bx, cy, 6.5f, T.red);
-                textC(g, "1", bx, cy, 0xFFFFFFFF, Font.R9);
+                textC(g, "1", bx, cy + 0.5f, 0xFFFFFFFF, Font.R9);
             });
         }
         y += 8;
@@ -615,27 +617,27 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 if (!(page.kind().equals("cat") && page.cat() == ci)) go(new Page("cat", ci, null));
             }, (x, cy, a) -> {
                 int[] tc = TILE[Math.min(TILE.length - 1, c.accent())];
-                tile(g, x + ts / 2f, cy, ts, tc, c.icon());
+                Icons.tile(g, x + ts / 2f, cy, ts, tc, c.icon());
                 text(g, c.name(), x + ts + 7, cy, a ? T.onAccent : T.text, Font.R10);
             });
         }
         y += 8;
         boolean lookAct = page != null && page.kind().equals("look");
         y = sideItem(g, "look", px + 6, y, pw - 12, ih, lookAct, () -> go(new Page("look", currentCat(), null)), (x, cy, a) -> {
-            tile(g, x + ts / 2f, cy, ts, TILE_LOOK, "look");
+            Icons.tile(g, x + ts / 2f, cy, ts, TILE_LOOK, "look");
             text(g, "Appearance", x + ts + 7, cy, a ? T.onAccent : T.text, Font.R10);
         });
         y = sideItem(g, "hud", px + 6, y, pw - 12, ih, false, () -> Minecraft.getInstance().setScreen(new HudEditScreen(this)), (x, cy, a) -> {
-            tile(g, x + ts / 2f, cy, ts, TILE_HUD, "hud");
+            Icons.tile(g, x + ts / 2f, cy, ts, TILE_HUD, "hud");
             text(g, "HUD Editor", x + ts + 7, cy, T.text, Font.R10);
         });
         y += 8;
         boolean sugAct = page != null && page.kind().equals("suggest");
         y = sideItem(g, "suggest", px + 6, y, pw - 12, ih, sugAct, () -> go(new Page("suggest", currentCat(), null)), (x, cy, a) -> {
-            tile(g, x + ts / 2f, cy, ts, TILE_IDEA, "idea");
+            Icons.tile(g, x + ts / 2f, cy, ts, TILE_IDEA, "idea");
             text(g, "Suggestion", x + ts + 7, cy, a ? T.onAccent : T.text, Font.R10);
         });
-        if (!card) drawServerCard(g, px + 6, y + 5, pw - 12, 46);
+        if (!card) drawServerCard(g, px + 6, y + 5, pw - 12, 46, 8);
         g.disableScissor();
 
         if (maxSide > 0) {
@@ -653,7 +655,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         } else sideBar = null;
         clipTop = -1e9f;
         clipBottom = 1e9f;
-        if (card) drawServerCard(g, px + 6, py + ph - 52, pw - 12, 46);
+        if (card) drawServerCard(g, px + 6, py + ph - 52, pw - 12, 46, 4);
     }
 
     private float sideScroll, sideScrollTarget, clipTop = -1e9f, clipBottom = 1e9f;
@@ -684,27 +686,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         return y + h + 1;
     }
 
-    private void tile(GuiGraphicsExtractor g, float cx, float cy, float s, int[] grad, String icon) {
-        float r = s * 0.28f;
-        SmoothShapes.gradient(g, cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, r, grad[0], grad[1], false);
-        rect(g, cx - s / 2 + r * 0.6f, cy - s / 2, cx + s / 2 - r * 0.6f, cy - s / 2 + Math.max(0.5f, s / 36f), 0, 0x59FFFFFF);
-        Icons.draw(icon, g, cx, cy, s * 0.66f, 0xFFFFFFFF);
-    }
+    private static final int[] CONIC = {0xFF4AF068, 0xFF8BE9FD, 0xFFBD93F9, 0xFFFFB86C, 0xFF4AF068};
 
     private void conic(GuiGraphicsExtractor g, float cx, float cy, float r) {
-        int[] stops = {0xFF4AF068, 0xFF8BE9FD, 0xFFBD93F9, 0xFFFFB86C, 0xFF4AF068};
-        int n = 36;
-        float[] from = new float[n], to = new float[n];
-        int[] cols = new int[n];
-        for (int i = 0; i < n; i++) {
-            float t = i / (float) n;
-            from[i] = (float) (t * Math.PI * 2 - Math.PI / 2);
-            to[i] = (float) ((i + 1) / (float) n * Math.PI * 2 - Math.PI / 2) + 0.02f;
-            float st = t * (stops.length - 1);
-            int si = Math.min(stops.length - 2, (int) st);
-            cols[i] = Theme.mix(stops[si], stops[si + 1], st - si);
-        }
-        SmoothShapes.ring(g, cx, cy, 0f, r, from, to, cols);
+        SmoothShapes.conic(g, cx, cy, r, CONIC);
     }
 
     private int onCount(Category c) {
@@ -725,9 +710,9 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         return n;
     }
 
-    private void drawServerCard(GuiGraphicsExtractor g, float x, float y, float w, float h) {
+    private void drawServerCard(GuiGraphicsExtractor g, float x, float y, float w, float h, float rBottom) {
         refreshStats();
-        rect(g, x, y, x + w, y + h, 8, T.group);
+        SmoothShapes.rect(g, x, y, x + w, y + h, 8, 8, rBottom, rBottom, T.group, T.group, false, 0f);
         float cx = x + 9;
         SmoothShapes.disc(g, cx + 2, y + 10, 2.4f, T.accents[0]);
         SmoothShapes.disc(g, cx + 2, y + 10, 4.5f, Theme.alpha(T.accents[0], 0.25f));
@@ -800,13 +785,13 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         float x0 = wx + SIDE, y0 = wy, cy = y0 + HEAD / 2f + 1;
         hit(x0, y0, ww - SIDE, HEAD, null, null, null, "titlebar");
         float px = x0 + 12;
-        rect(g, px, cy - 10, px + 44, cy + 10, 10, T.field);
+        rect(g, px, cy - 10, px + 40, cy + 10, 10, T.field);
         boolean canBack = !back.isEmpty(), canFwd = !fwd.isEmpty();
-        navBtn(g, px + 2, cy, canBack, 0, this::goBack);
-        navBtn(g, px + 22, cy, canFwd, 1, this::goForward);
+        navBtn(g, px, cy, canBack, 0, this::goBack);
+        navBtn(g, px + 20, cy, canFwd, 1, this::goForward);
 
         String title = pageTitle();
-        float tx = px + 54;
+        float tx = px + 50;
         float right = wx + ww - 12;
         float maxTitle = right - 56 - tx;
         String t = UiText.ellipsize(title, maxTitle, Font.SB12);
@@ -1064,7 +1049,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         y += 6;
         groupBox(g, y, y + hh);
         int[] tc = TILE[Math.min(TILE.length - 1, c.accent())];
-        tile(g, x0 + 12 + 15, y + hh / 2f, 30, tc, f.icon != null ? f.icon : c.icon());
+        Icons.tile(g, x0 + 12 + 15, y + hh / 2f, 30, tc, f.icon != null ? f.icon : c.icon());
         text(g, f.name, x0 + 52, y + 16, a(T.text), Font.SB12);
         float ly = y + 30;
         for (String l : descLines) { text(g, l, x0 + 52, ly, a(T.muted), Font.R10); ly += 13; }
@@ -1086,7 +1071,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             float[] heights = new float[vis.size()];
             float total = 0;
             for (int i = 0; i < vis.size(); i++) { heights[i] = optHeight(vis.get(i)); total += heights[i]; }
-            groupBox(g, gy, gy + total);
+            if (!(vis.size() == 1 && vis.get(0) instanceof Custom cu && cu.kind.equals("customEsp"))) groupBox(g, gy, gy + total);
             for (int i = 0; i < vis.size(); i++) {
                 if (i > 0) separator(g, y);
                 drawOpt(g, vis.get(i), y, heights[i], accent);
@@ -1200,54 +1185,165 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private static final Object ESP_KEY = new Object();
     private final TextInput espIn = new TextInput("", 64, false, false);
-    private final Map<String, Model.Color> espCols = new HashMap<>();
 
-    private List<String> espView() {
+    private static final Set<String> ESP_OPEN = new HashSet<>();
+    private static final float ESP_HEAD = 28, ESP_TOOLS = 24, ESP_SUB = 22, ESP_CHIP = 17;
+
+    private float espHeight() { return drawEspMobs(null, 0, 0); }
+
+    private boolean espVis(float y, float h) { return y + h > bodyTop && y < bodyBottom; }
+
+    private Runnable espRun(Runnable r) { return () -> ErrorReport.run("E1112", "Custom ESP Mob List", r); }
+
+    private float drawEspMobs(GuiGraphicsExtractor g, float y, int accent) {
+        List<String> on = DataStore.settings.customEspMobs;
         String q = espIn.value.toLowerCase(Locale.ROOT).trim();
-        if (q.isEmpty()) return CustomEsp.NAMES;
-        List<String> out = new ArrayList<>();
-        for (String n : CustomEsp.NAMES) if (n.toLowerCase(Locale.ROOT).contains(q)) out.add(n);
-        return out;
+        float x0 = bodyLeft, x1 = bodyRight, top = y;
+        if (g != null) {
+            text(g, "Mobs", x0 + 4, y + 7, a(T.text), Font.SB10);
+            if (!on.isEmpty()) text(g, on.size() + " On", x0 + 12 + UiText.width("Mobs", Font.SB10), y + 7, a(T.muted), Font.R10);
+            boolean anyOpen = !ESP_OPEN.isEmpty();
+            float lw = espLink(g, anyOpen ? "Collapse All" : "Expand All", x1 - 4, y + 7, accent, () -> {
+                if (anyOpen) ESP_OPEN.clear();
+                else CustomEsp.AREAS.forEach(ar -> ESP_OPEN.add(ar.name()));
+            });
+            if (!on.isEmpty()) espLink(g, "Turn All Off", x1 - 14 - lw, y + 7, accent, () -> { on.clear(); markDirty(); });
+        }
+        y += 16;
+        if (g != null) drawField(g, ESP_KEY, espIn, x0, y, x1 - x0, 20, "Search mobs", false, false);
+        y += 26;
+        if (!on.isEmpty()) {
+            List<String> picked = new ArrayList<>(on);
+            picked.sort(String.CASE_INSENSITIVE_ORDER);
+            float cx = x0;
+            for (String n : picked) {
+                float w = UiText.width(n, Font.R10) + 27;
+                if (cx > x0 && cx + w > x1) { cx = x0; y += ESP_CHIP + 4; }
+                if (g != null && espVis(y, ESP_CHIP)) espChip(g, n, cx, y, w, accent, on);
+                cx += w + 4;
+            }
+            y += ESP_CHIP + 8;
+        }
+        boolean any = false;
+        for (CustomEsp.Area ar : CustomEsp.AREAS) {
+            List<List<String>> shown = new ArrayList<>();
+            int hits = 0, total = 0, onN = 0;
+            for (CustomEsp.Group gr : ar.groups()) {
+                List<String> ms = q.isEmpty() ? gr.mobs() : gr.mobs().stream().filter(n -> n.toLowerCase(Locale.ROOT).contains(q)).toList();
+                shown.add(ms);
+                hits += ms.size();
+                total += gr.mobs().size();
+                for (String n : gr.mobs()) if (on.contains(n)) onN++;
+            }
+            if (hits == 0) continue;
+            any = true;
+            boolean open = !q.isEmpty() || ESP_OPEN.contains(ar.name());
+            float h = ESP_HEAD;
+            if (open) {
+                h += ESP_TOOLS;
+                for (int i = 0; i < shown.size(); i++) {
+                    if (shown.get(i).isEmpty()) continue;
+                    if (!ar.groups().get(i).name().isEmpty()) h += ESP_SUB;
+                    h += shown.get(i).size() * ROW;
+                }
+            }
+            if (g != null && espVis(y, h)) espArea(g, ar, shown, y, h, open, total, onN, accent, q, on);
+            y += h + 6;
+        }
+        if (!any) {
+            if (g != null) textC(g, "No mobs match your search", (x0 + x1) / 2f, y + ROW / 2f, a(T.faint), Font.R10);
+            y += ROW;
+        }
+        return y - top;
     }
 
-    private float espHeight() { return 50 + Math.max(1, espView().size()) * ROW; }
+    private void espArea(GuiGraphicsExtractor g, CustomEsp.Area ar, List<List<String>> shown, float y, float h, boolean open,
+                         int total, int onN, int accent, String q, List<String> on) {
+        float x0 = bodyLeft, x1 = bodyRight, right = x1 - 10, cy = y + ESP_HEAD / 2f;
+        groupBox(g, y, y + h);
+        boolean hov = overBody(x0, y, x1 - x0, ESP_HEAD) && colorOpt == null && menuOpt == null;
+        float hv = a(ar, hov ? 1f : 0f, 20f);
+        if (hv > 0.01f) rect(g, x0 + 2, y + 1, x1 - 2, y + ESP_HEAD - 1, 9, a(Theme.alpha(T.hover, hv)));
+        Icons.chevron(g, x0 + 15, cy, 9, a(T.muted), open ? 2 : 1);
+        text(g, ar.name(), x0 + 26, cy, a(T.text), Font.SB10);
+        String cnt = total + (total == 1 ? " Mob" : " Mobs");
+        float cw = UiText.width(cnt, Font.R10);
+        text(g, cnt, right - cw, cy, a(T.muted), Font.R10);
+        if (onN > 0) {
+            String b = onN + " On";
+            float bw = UiText.width(b, Font.SB10) + 12, bx = right - cw - 8 - bw;
+            rect(g, bx, cy - 7, bx + bw, cy + 7, 7, a(accent));
+            text(g, b, bx + 6, cy, a(T.onAccent), Font.SB10);
+        }
+        bodyHit(x0, y, x1 - x0, ESP_HEAD, espRun(() -> { if (!ESP_OPEN.remove(ar.name())) ESP_OPEN.add(ar.name()); }), null, CursorTypes.POINTING_HAND, ar);
+        if (!open) return;
 
-    private Model.Color espCol(String n, boolean line) {
-        return espCols.computeIfAbsent((line ? "l:" : "b:") + n, k -> line
-            ? new Model.Color(n + " line", s -> s.customEspLineColors.getOrDefault(n, CustomEsp.LINE_COLOR), (s, v) -> s.customEspLineColors.put(n, v), true)
-            : new Model.Color(n + " box", s -> s.customEspBoxColors.getOrDefault(n, CustomEsp.BOX_COLOR), (s, v) -> s.customEspBoxColors.put(n, v), true));
+        List<String> all = ar.groups().stream().flatMap(gr -> gr.mobs().stream()).toList();
+        float ry = y + ESP_HEAD, tcy = ry + ESP_TOOLS / 2f - 1;
+        if (espVis(ry, ESP_TOOLS)) {
+            text(g, onN + " of " + total + " On", x0 + 26, tcy, a(T.muted), Font.R10);
+            float w = pill(g, ar, "All Off", right, tcy, espRun(() -> { on.removeAll(all); markDirty(); }), false, accent);
+            pill(g, ar, "All On", right - w - 5, tcy, espRun(() -> {
+                for (String n : all) if (!on.contains(n)) on.add(n);
+                markDirty();
+            }), false, accent);
+        }
+        ry += ESP_TOOLS;
+        for (int i = 0; i < shown.size(); i++) {
+            List<String> ms = shown.get(i);
+            if (ms.isEmpty()) continue;
+            String sub = ar.groups().get(i).name();
+            if (!sub.isEmpty()) {
+                if (espVis(ry, ESP_SUB)) text(g, sub, x0 + 26, ry + 13, a(T.muted), Font.SB10);
+                ry += ESP_SUB;
+            }
+            for (int j = 0; j < ms.size(); j++) {
+                if (espVis(ry, ROW)) espMob(g, ar, ms.get(j), ry, j > 0, accent, q, on);
+                ry += ROW;
+            }
+        }
     }
 
-    private void espColumn(GuiGraphicsExtractor g, String n, boolean line, float x, float cy, int accent) {
-        List<String> on = line ? DataStore.settings.customEspLineMobs : DataStore.settings.customEspBoxMobs;
-        Model.Color col = espCol(n, line);
-        swatch(g, col, x - 4, cy, accent, () -> resetOpt(col, null));
-        swtch(g, col.label, x, cy, on.contains(n), accent, v -> {
+    private void espMob(GuiGraphicsExtractor g, CustomEsp.Area ar, String n, float y, boolean sep, int accent, String q, List<String> on) {
+        float x0 = bodyLeft, x1 = bodyRight, cy = y + ROW / 2f, tx = x0 + 26, sx = x1 - 36;
+        if (sep) rect(g, tx, y, x1 - 10, y + 1, 0, a(T.sep));
+        boolean hov = overBody(x0, y, x1 - x0, ROW) && colorOpt == null && menuOpt == null;
+        float hv = a("espm:" + ar.name() + ":" + n, hov ? 1f : 0f, 20f);
+        if (hv > 0.01f) rect(g, x0 + 2, y + 1, x1 - 2, y + ROW - 1, 9, a(Theme.alpha(T.hover, hv)));
+        boolean v = on.contains(n);
+        Runnable flip = espRun(() -> {
             on.remove(n);
-            if (v) on.add(n);
+            if (!v) on.add(n);
             markDirty();
         });
+        String label = UiText.ellipsize(n, sx - 12 - tx, Font.R10);
+        int i = q.isEmpty() || !label.equals(n) ? -1 : n.toLowerCase(Locale.ROOT).indexOf(q);
+        if (i >= 0) {
+            float hx = tx + UiText.width(n.substring(0, i), Font.R10);
+            rect(g, hx - 1, cy - 6, hx + UiText.width(n.substring(i, i + q.length()), Font.R10) + 1, cy + 6, 2, a(Theme.alpha(accent, 0.32f)));
+        }
+        text(g, label, tx, cy, a(T.text), Font.R10);
+        bodyHit(x0, y, sx - 4 - x0, ROW, flip, null, CursorTypes.POINTING_HAND, n);
+        swtch(g, n, sx, cy, v, accent, nv -> flip.run());
     }
 
-    private void drawEspMobs(GuiGraphicsExtractor g, float y, int accent) {
-        float x0 = bodyLeft + 10, x1 = bodyRight - 10;
-        float lineX = bodyRight - 36, boxX = lineX - DUAL_A;
-        drawField(g, ESP_KEY, espIn, x0, y + 8, x1 - x0, 20, "Search mobs", false, false);
-        textC(g, "Box", boxX + 2, y + 42, a(T.muted), Font.R9);
-        textC(g, "Line", lineX + 2, y + 42, a(T.muted), Font.R9);
-        float ry = y + 50;
-        List<String> view = espView();
-        for (String n : view) {
-            if (ry + ROW > bodyTop && ry < bodyBottom) {
-                float cy = ry + ROW / 2f;
-                separator(g, ry);
-                text(g, UiText.ellipsize(n, boxX - 30 - (bodyLeft + 12), Font.R10), bodyLeft + 12, cy, a(T.text), Font.R10);
-                espColumn(g, n, false, boxX, cy, accent);
-                espColumn(g, n, true, lineX, cy, accent);
-            }
-            ry += ROW;
-        }
-        if (view.isEmpty()) textC(g, "No mobs match your search", (x0 + x1) / 2f, ry + ROW / 2f, a(T.faint), Font.R10);
+    private void espChip(GuiGraphicsExtractor g, String n, float x, float y, float w, int accent, List<String> on) {
+        float cy = y + ESP_CHIP / 2f, xc = x + w - 9.5f;
+        boolean hov = overBody(x, y, w, ESP_CHIP);
+        rect(g, x, y, x + w, y + ESP_CHIP, ESP_CHIP / 2f, a(Theme.alpha(accent, 0.16f)));
+        SmoothShapes.stroke(g, x, y, x + w, y + ESP_CHIP, ESP_CHIP / 2f, 1f, a(Theme.alpha(accent, 0.35f)));
+        text(g, n, x + 8, cy, a(T.text), Font.R10);
+        if (hov) SmoothShapes.disc(g, xc, cy, 5.5f, a(Theme.alpha(accent, 0.35f)));
+        Icons.cross(g, xc, cy, 6, a(hov ? T.text : T.muted), 1.3f);
+        bodyHit(x, y, w, ESP_CHIP, espRun(() -> { on.remove(n); markDirty(); }), null, CursorTypes.POINTING_HAND, "espchip:" + n);
+    }
+
+    private float espLink(GuiGraphicsExtractor g, String label, float right, float cy, int accent, Runnable click) {
+        float w = UiText.width(label, Font.R10), x = right - w;
+        text(g, label, x, cy, a(accent), Font.R10);
+        if (overBody(x, cy - 7, w, 14)) rect(g, x, cy + 6, right, cy + 7, 0, a(accent));
+        bodyHit(x, cy - 7, w, 14, espRun(click), null, CursorTypes.POINTING_HAND, label);
+        return w;
     }
 
     private void checker(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r) {
@@ -1372,7 +1468,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (fv > 0.01f) SmoothShapes.stroke(g, x - 1.5f, y - 1.5f, x + w + 1.5f, y + h + 1.5f, 8.5f, 1.5f, a(Theme.alpha(acc(), 0.75f * fv)));
         boolean invalid = key instanceof Text tt && tt.valid != null && !in.value.isEmpty() && !tt.valid.test(in.value);
         if (invalid) SmoothShapes.stroke(g, x - 1, y - 1, x + w + 1, y + h + 1, 8, 1f, a(T.red));
-        boolean isSearch = K_SEARCH.equals(key);
+        boolean isSearch = K_SEARCH.equals(key) || key == ESP_KEY;
         float tx = x + (isSearch ? 20 : 8);
         if (isSearch) Icons.search(g, x + 10, y + h / 2f, 9, a(T.muted));
         float tw = w - (tx - x) - 8;
@@ -1508,7 +1604,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             TextInput in = inputs.get(t);
             if (in != null) { t.set.accept(DataStore.settings, in.value); markDirty(); }
         }
-        if (key instanceof FilterKey) { filtersDirty = true; fltKeep.add(focusedInput()); }
+        if (key instanceof FilterKey) { filtersDirty = true; markDirty(); fltKeep.add(focusedInput()); }
         if (key == FLT_KEY) fltKeep.clear();
         if (key == COS_KEY) { DataStore.settings.cosmeticNameText = cosInput().value; markDirty(); }
         if (key == BLK_KEY) blkScroll = 0;
@@ -2004,7 +2100,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         float cx = (bodyLeft + bodyRight) / 2f;
         y += 10;
         conic(g, cx, y + 20, 20);
-        textC(g, "22", cx, y + 20, 0xFF0B0B0B, Font.SB16);
+        textC(g, "22", cx, y + 20 + Font.SB16.scale / 2f, 0xFF0B0B0B, Font.SB16);
         textC(g, "System22", cx, y + 58, a(T.text), Font.SB16);
         y += 94 + subtitle(g, "Quality of life and dungeon features for Hypixel SkyBlock", cx, y + 75);
         String wl = Whitelist.getTokenB64() != null ? "Active" : Whitelist.isDenied() ? "Not whitelisted" : "Checking";
@@ -2060,7 +2156,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private static final Set<String> KEEP = Set.of("devMode", "firstInstall", "activeTab", "timeFormatAmPm", "guiFullscreen",
-            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "trackerTab", "trackerFloorIdx", "trackerPartySize", "trackerTickMode", "legitSaved", "legitOff",
+            "guiW", "guiH", "guiX", "guiY", "uiTheme", "uiAutoMode", "uiLightAt", "uiDarkAt", "uiGlass", "uiAccent", "uiIconSize", "tracker", "croesusTracker", "trackerTab", "trackerFloorIdx", "trackerPartySize", "trackerTickMode", "legitSaved", "legitOff",
             "kickList", "kickListAdded", "cosmeticNamePresets", "partyFinderJoinMessageStats");
 
     private void resetAll() {
@@ -2075,12 +2171,13 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 ErrorReport.send("E1901", "Reset All Settings", e);
             }
         }
+        LegitToggle.keepDefaults(DataStore.settings);
         LegitToggle.enforce(DataStore.settings);
         inputs.clear();
         cosIn = null;
         CompactTabList.reset();
         CosmeticNameRegistry.invalidate();
-        LavaAsWater.onChange();
+        FluidColors.onChange();
         M7BlockOverlay.onBlocksChanged();
         markDirty();
     }
@@ -2198,16 +2295,15 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         float mx0 = x + 5, my0 = y + 5, mx1 = x + w - 5, my1 = y + h;
         if (glass >= 0) {
             int body = glass == 0 ? (look == 1 ? 0x80FFFFFF : 0xD6030305) : glass == 1 ? (look == 1 ? 0xE6F6F6F8 : 0xF5040406) : (look == 1 ? 0xFFF5F5F7 : 0xFF040406);
-            rect(g, mx0, my0, mx1, my1, 4, a(body));
-            if (glass == 0) rect(g, mx0 + 2, my0, mx1 - 2, my0 + 0.8f, 0, a(0xCCFFFFFF));
+            topRect(g, mx0, my0, mx1, my1, 4, 4, a(body));
+            if (glass == 0) SmoothShapes.stroke(g, mx0, my0, mx1, my1, 4, 0.8f, a(0xCCFFFFFF), 0x00FFFFFF, 0.18f);
         } else if (look == 2) {
-            rect(g, mx0, my0, (mx0 + mx1) / 2f, my1, 4, a(0xFFFFFFFF));
-            rect(g, (mx0 + mx1) / 2f, my0, mx1, my1, 4, a(0xFF0C0C0E));
-            rect(g, (mx0 + mx1) / 2f - 3, my0, (mx0 + mx1) / 2f + 3, my1, 0, a(0xFF0C0C0E));
+            topRect(g, mx0, my0, (mx0 + mx1) / 2f, my1, 4, 0, a(0xFFFFFFFF));
+            topRect(g, (mx0 + mx1) / 2f, my0, mx1, my1, 0, 4, a(0xFF0C0C0E));
         } else {
             boolean lt = look == 1;
-            rect(g, mx0, my0, mx1, my1, 4, a(lt ? 0xFFFFFFFF : 0xFF0C0C0E));
-            rect(g, mx0, my0, mx0 + 12, my1, 4, a(lt ? 0xFFE4E4E8 : 0xFF1C1C20));
+            topRect(g, mx0, my0, mx1, my1, 4, 4, a(lt ? 0xFFFFFFFF : 0xFF0C0C0E));
+            topRect(g, mx0, my0, mx0 + 12, my1, 4, 0, a(lt ? 0xFFE4E4E8 : 0xFF1C1C20));
         }
         if (sv > 0.01f) SmoothShapes.stroke(g, x - 2, y - 2, x + w + 2, y + h + 2, 8, 2f, a(Theme.alpha(acc(), sv)));
         else if (hov) SmoothShapes.stroke(g, x - 1, y - 1, x + w + 1, y + h + 1, 7, 1f, a(T.line));
@@ -2218,7 +2314,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private float drawSuggest(GuiGraphicsExtractor g, float y) {
         float cx = (bodyLeft + bodyRight) / 2f;
         y += 10;
-        tile(g, cx, y + 18, 36, TILE_IDEA, "idea");
+        Icons.tile(g, cx, y + 18, 36, TILE_IDEA, "idea");
         if (sugState == 2) {
             textC(g, "Sent", cx, y + 52, a(T.text), Font.SB16);
             y += 84 + subtitle(g, "Thanks | Every suggestion gets read", cx, y + 68);
@@ -2270,7 +2366,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         Updater.State st = Updater.state();
         y += 10;
         boolean latest = st == Updater.State.NONE;
-        tile(g, cx, y + 18, 36, latest ? TILE_OK : TILE_UPDATE, latest ? "check" : "update");
+        Icons.tile(g, cx, y + 18, 36, latest ? TILE_OK : TILE_UPDATE, latest ? "check" : "update");
         textC(g, "System22 " + (latest ? System22.MOD_VERSION : Updater.version()), cx, y + 52, a(T.text), Font.SB16);
         String sub = switch (st) {
             case NONE -> "You have the latest version";
@@ -2702,18 +2798,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (s.isEmpty()) return soundIds.subList(0, Math.min(60, soundIds.size()));
         List<String> out = new ArrayList<>();
         for (String id : soundIds) if (UiText.searchMatch(id, s)) out.add(id);
-        out.sort(java.util.Comparator.comparingInt((String id) -> soundRank(id.toLowerCase(Locale.ROOT), s)).thenComparing(id -> id));
+        out.sort(java.util.Comparator.comparingInt((String id) -> UiText.soundRank(id.toLowerCase(Locale.ROOT), s)).thenComparing(id -> id));
         return out.size() > 60 ? out.subList(0, 60) : out;
-    }
-
-    private static int soundRank(String id, String q) {
-        if (id.equals(q) || id.equals("minecraft:" + q)) return 0;
-        String last = id.substring(id.lastIndexOf('.') + 1);
-        if (last.equals(q)) return 1;
-        if (id.endsWith("." + q) || id.endsWith("_" + q) || id.endsWith(":" + q)) return 2;
-        if (last.startsWith(q)) return 3;
-        if (id.contains("." + q) || id.contains("_" + q) || id.contains(":" + q)) return 4;
-        return 5;
     }
 
     private float soundScroll;

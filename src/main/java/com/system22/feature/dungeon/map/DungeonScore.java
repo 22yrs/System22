@@ -2,10 +2,12 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.feature.dev.P3Sim;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
+import com.system22.util.PacketClock;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -41,6 +43,9 @@ public final class DungeonScore {
     public static boolean princeKilled;
     public static final Set<String> batKillers = new HashSet<>();
     public static String elapsedTime = "0s";
+    private static String timeLine = "";
+    private static boolean timeSeen = false;
+    private static final long TIME_SLACK_S = 10L;
 
     public static int score;
     public static boolean paul;
@@ -81,7 +86,7 @@ public final class DungeonScore {
         if (!DungeonState.isInDungeon()) return;
         var st = DataStore.settings;
         if (!scoreNeeded(st)) {
-            if (st.roomSecretsTimer) DungeonPlayers.updateRoster(mc);
+            if (st.roomSecretsTimer || st.bloodRushSplits) DungeonPlayers.updateRoster(mc);
             return;
         }
 
@@ -89,6 +94,9 @@ public final class DungeonScore {
         parseSidebar(mc);
         DungeonPlayers.updateRoster(mc);
         score = calculateScore();
+        if (!timeSeen && DungeonState.hasStarted() && PacketClock.ms() - DungeonState.startedAt() > 30_000L
+                && !DungeonState.onAlpha() && !P3Sim.onSimServer())
+            ErrorReport.alert("E1219", "Dungeon Score", "no Time Elapsed line in the tab list 30s into the run, score, 300 Score and score messages can't work");
 
         ScoreMessages.update(mc, score);
         ErrorReport.run("E747", "Dungeon Splits 300 Score", () -> DungeonSplits.onScore(score));
@@ -105,8 +113,26 @@ public final class DungeonScore {
         deaths = 0; percentCleared = 0; puzzleCount = 0; puzzlesCompleted = 0;
         mimicKilled = false; princeKilled = false; batKillers.clear();
         elapsedTime = "0s";
+        timeLine = "";
+        timeSeen = false;
         score = 0;
         ScoreMessages.reset();
+    }
+
+    public static String runTime() {
+        if (!DungeonState.hasStarted()) return elapsedTime;
+        long clock = Math.max(0L, (PacketClock.ms() - DungeonState.startedAt()) / 1000L);
+        long tab = DataStore.timeToSeconds(elapsedTime);
+        if (tab >= 0 && Math.abs(tab - clock) <= TIME_SLACK_S) return elapsedTime;
+        ErrorReport.textMissed("E1336", "Score Messages", "tab time " + elapsedTime + " is not the run clock " + clock
+                + "s, used the clock | tab line " + (timeLine.isEmpty() ? "none" : timeLine));
+        return clockTime(clock);
+    }
+
+    private static String clockTime(long s) {
+        if (s < 60) return s + "s";
+        if (s < 3600) return String.format(Locale.US, "%02dm %02ds", s / 60, s % 60);
+        return String.format(Locale.US, "%02dh %02dm %02ds", s / 3600, s / 60 % 60, s % 60);
     }
 
     public static void onChatMessage(String msg) {
@@ -161,7 +187,7 @@ public final class DungeonScore {
             else if ((m = DEATHS.matcher(line)).matches())           { deaths = parseInt(m.group(1), deaths); }
             else if ((m = PUZZLE_COUNT.matcher(line)).matches())     { puzzleCount = parseInt(m.group(1), puzzleCount); }
             else if ((m = CLEARED.matcher(line)).matches())          { percentCleared = parseInt(m.group(1), percentCleared); }
-            else if ((m = RUN_TIME.matcher(line)).matches())         { elapsedTime = m.group(1); }
+            else if ((m = RUN_TIME.matcher(line)).matches())         { elapsedTime = m.group(1); timeLine = line; timeSeen = true; }
             else if ((m = PUZZLE_LINE.matcher(line)).find() && "✔".equals(m.group(1))) { completedPuzzles++; }
         }
         puzzlesCompleted = completedPuzzles;

@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,11 +53,13 @@ public final class Scan {
     public static BlockPos mimicChest = null;
 
     private static boolean shouldScan = false;
-    private static final Set<Integer> unknownTiles = new HashSet<>();
+    private static final Map<Integer, String> unknownTiles = new HashMap<>();
 
     private static final Block[] BLACKLISTED = { Blocks.CHEST, Blocks.TRAPPED_CHEST };
 
     public static void setBlood(Room r) { blood = r; }
+
+    static void requestScan() { shouldScan = true; }
 
     public static void register() {
         ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> ErrorReport.run("E1201", "Dungeon Room Scan", () -> {
@@ -91,6 +94,11 @@ public final class Scan {
     }
 
     public static void reset() {
+        unknownTiles.forEach((i, detail) -> {
+            Room owner = roomsList[i].getOwner();
+            if (owner != null && owner.getData() == null)
+                ErrorReport.textMissed("E1005", "Dungeon Room Scan", detail + ", still unnamed on the map at the run end");
+        });
         rooms.clear();
         doors.clear();
         doorPositions.clear();
@@ -105,7 +113,7 @@ public final class Scan {
     }
 
     public static void scan(Level world) {
-        if (!DungeonState.isInDungeon()) return;
+        if (!DungeonState.isInDungeon() || DungeonState.hasEnded()) return;
         if (!DungeonMap.anyFeatureEnabled()) return;
         if (!RoomData.isLoaded()) RoomData.loadRoomData();
 
@@ -227,8 +235,8 @@ public final class Scan {
                 RoomData rd = RoomData.getRoomData(coreHash);
                 if (rd == null) {
                     Room known = roomsList[place.roomListIndex()].getOwner();
-                    if ((known == null || known.getData() == null) && unknownTiles.add(place.roomListIndex()))
-                        ErrorReport.textMissed("E1005", "Dungeon Room Scan", "unknown room core " + coreHash
+                    if (known == null || known.getData() == null)
+                        unknownTiles.putIfAbsent(place.roomListIndex(), "unknown room core " + coreHash
                                 + " at x=" + curr.getX() + " z=" + curr.getZ() + " (changed room layout, add it to rooms.json)");
                     continue;
                 }

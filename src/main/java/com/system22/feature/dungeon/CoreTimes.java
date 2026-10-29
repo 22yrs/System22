@@ -49,6 +49,11 @@ public class CoreTimes {
         ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E711", "Core Times", CoreTimes::tick));
     }
 
+    public static boolean inCore(net.minecraft.world.entity.player.Player p) {
+        double x = p.getX(), y = p.getY(), z = p.getZ();
+        return x >= MIN_X && x < MAX_X && y >= MIN_Y && y < MAX_Y && z >= MIN_Z && z < MAX_Z;
+    }
+
     public static void onWorldLoad() { resetState(); }
     public static void onDisconnect() { resetState(); }
 
@@ -95,10 +100,7 @@ public class CoreTimes {
 
             if (!name.equals(localName) && !partyNames.contains(name)) continue;
 
-            double x = p.getX(), y = p.getY(), z = p.getZ();
-            if (x < MIN_X || x >= MAX_X) continue;
-            if (y < MIN_Y || y >= MAX_Y) continue;
-            if (z < MIN_Z || z >= MAX_Z) continue;
+            if (!inCore(p)) continue;
 
             if (playerTimes.containsKey(name)) continue;
 

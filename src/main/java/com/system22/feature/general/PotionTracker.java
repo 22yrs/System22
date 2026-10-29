@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 public class PotionTracker {
 
-    private static final Pattern SOLD = Pattern.compile("^You sold Healing VIII Splash Potion x(\\d+) for ([\\d,]+) Coins!$");
+    private static final Pattern SOLD = Pattern.compile("^You sold Healing VIII Splash Potion x(\\d{1,6}) for (\\d[\\d,]{0,18}) Coins!$");
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.potionTracker || raw == null) return;
@@ -27,13 +27,15 @@ public class PotionTracker {
             if (plain.startsWith("You sold Healing VIII Splash Potion")) ErrorReport.alert("E1504", "Potion Tracker", "sale line not understood: " + plain);
             return;
         }
-        if (DungeonState.onAlpha()) {
+        if (DungeonState.noSave()) {
             ErrorReport.alpha("E1021", "Potion Tracker", "sale not counted: " + plain.trim());
             return;
         }
 
-        DataStore.potionsSold += Integer.parseInt(m.group(1));
-        DataStore.potionCoins += Long.parseLong(m.group(2).replace(",", ""));
+        int sold = Integer.parseInt(m.group(1));
+        long coins = Long.parseLong(m.group(2).replace(",", ""));
+        DataStore.potionsSold += sold;
+        DataStore.potionCoins += coins;
         DataStore.saveData();
 
         String line = String.format(Locale.US, "§fSold: §c%dx §f| Profit: §a%.2fm",

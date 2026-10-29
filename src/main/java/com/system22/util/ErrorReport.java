@@ -71,13 +71,16 @@ public final class ErrorReport {
         });
     }
 
-    // expected game text never came (Hypixel changed a line); log only, the owner reads latest.log
+    public static void logOnce(String code, String feature, String detail) {
+        if (SEEN.add(code + feature)) LOG.warn("[{}] {}: {}", code, feature, detail);
+    }
+
     public static void textMissed(String code, String feature, String detail) {
         LOG.warn("[{}] {} missed its game text\n{}", code, feature, detail);
     }
 
     public static void alpha(String code, String feature, String detail) {
-        LOG.warn("[{}] {} (alpha server): {}", code, feature, detail);
+        LOG.warn("[{}] {} (alpha or not Hypixel, nothing saved): {}", code, feature, detail);
     }
 
     public static void check(String code, String feature, String detail) {

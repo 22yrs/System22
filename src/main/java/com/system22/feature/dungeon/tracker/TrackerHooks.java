@@ -33,7 +33,6 @@ public final class TrackerHooks {
 
     private static final long PRE4_WINDOW_MS = 17_000L;
 
-    private static final Pattern RUN_END       = Pattern.compile("Defeated .+ in ([\\dhms ]+)");
     private static final Pattern DEVICE_DONE   = Pattern.compile("^(\\w{1,16}) completed a device!");
     private static final Pattern DEATH         = Pattern.compile("\\u2620\\s+(\\w{1,16}|You)\\s+.*");
     private static final Pattern TEAM_SCORE    = Pattern.compile("Team Score: (\\d+)");
@@ -75,6 +74,7 @@ public final class TrackerHooks {
 
     private static String xpFloor = null;
     private static long   xpUntil = 0;
+    private static long   savedNoXpAt = 0;
     private static long   xpCata  = 0;
     private static final Map<String, Long> xpClass = new LinkedHashMap<>();
     private static final long XP_WINDOW_MS = 15_000L;
@@ -94,6 +94,7 @@ public final class TrackerHooks {
     public static void onWorldLoad() { resetRun(); }
 
     public static void onDisconnect() {
+        if (awaitingXp) resetRun();
         if (!runActive) flushFloorXp();
         if (session != null) {
             if (session.runs > 0) session.save();
@@ -104,6 +105,13 @@ public final class TrackerHooks {
     }
 
     private static void resetRun() {
+        if (awaitingXp) {
+            if (!DungeonState.onAlpha())
+                ErrorReport.check("E1416", "Dungeon Tracker", "run on " + floor + " ended but no +Catacombs Experience line came before you left, run saved without XP");
+            savedNoXpAt = System.currentTimeMillis();
+            commitRun();
+            return;
+        }
         runActive = false;
         floor     = null;
         runStartMs = 0;
@@ -222,6 +230,11 @@ public final class TrackerHooks {
             }
             if (awaitingXp && "Catacombs".equals(xm.group(2))) commitRun();
             if (xpFloor == null) return;
+            if (savedNoXpAt > 0 && "Catacombs".equals(xm.group(2))) {
+                ErrorReport.check("E1416", "Dungeon Tracker", "the +" + amount + " Catacombs Experience line came "
+                        + (System.currentTimeMillis() - savedNoXpAt) + "ms after the run on " + xpFloor + " was saved without it, XP added");
+                savedNoXpAt = 0;
+            }
             if (session != null) session.addXp(xpFloor, xm.group(2), amount);
             if ("Catacombs".equals(xm.group(2))) xpCata += amount;
             else xpClass.merge(xm.group(2), amount, Long::sum);
@@ -230,7 +243,7 @@ public final class TrackerHooks {
 
         if (!runActive) return;
 
-        Matcher rm = RUN_END.matcher(msg);
+        Matcher rm = DungeonState.RUN_END.matcher(msg);
         if (rm.find()) {
             endRun(DataStore.timeToSeconds(rm.group(1).trim()));
             return;
@@ -250,19 +263,23 @@ public final class TrackerHooks {
     private static boolean handleBoundary(String msg) {
         char n = floor != null && floor.length() >= 2 ? floor.charAt(1) : '7';
         boolean sevens = n == '7';
+        boolean rush = !DungeonState.ENTRANCE.equals(floor);
 
         if (msg.contains(WATCHER_CLEAR)) {
-            if (sevens) {
+            if (rush) {
                 if (splitStart.containsKey(TrackerSplits.CAMP)) finish(TrackerSplits.CAMP);
-                else splitStart.remove(TrackerSplits.BLOOD_RUSH);
-            } else {
+                else if (splitStart.remove(TrackerSplits.BLOOD_RUSH) != null)
+                    ErrorReport.textMissed("E1036", "Dungeon Tracker", "floor=" + floor + " \"" + WATCHER_CLEAR + "\" came with no \""
+                            + WATCHER_TAG + "\" line before it, Blood Rush and Camp not timed on: " + msg);
+            }
+            if (!sevens) {
                 finish(TrackerSplits.BLOOD_CLEAR);
-                if (n != '6' && !DungeonState.ENTRANCE.equals(floor)) begin(TrackerSplits.PORTAL);
+                if (n != '6' && rush) begin(TrackerSplits.PORTAL);
             }
             return true;
         }
 
-        if (sevens && msg.startsWith(WATCHER_TAG)) {
+        if (rush && msg.startsWith(WATCHER_TAG)) {
             if (!splitStart.containsKey(TrackerSplits.CAMP)) {
                 finish(TrackerSplits.BLOOD_RUSH);
                 begin(TrackerSplits.CAMP);
@@ -276,7 +293,7 @@ public final class TrackerHooks {
                 begin(TrackerSplits.TERRACOTTAS);
             } else if (!sevens) {
                 finish(TrackerSplits.PORTAL);
-                begin(TrackerSplits.BOSS);
+                begin(TrackerSplits.bossRow(floor));
             }
             return true;
         }
@@ -323,8 +340,8 @@ public final class TrackerHooks {
         scanRoster();
 
         char n = floor.charAt(1);
-        if (n == '7') begin(TrackerSplits.BLOOD_RUSH);
-        else          begin(TrackerSplits.BLOOD_CLEAR);
+        if (!DungeonState.ENTRANCE.equals(floor)) begin(TrackerSplits.BLOOD_RUSH);
+        if (n != '7') begin(TrackerSplits.BLOOD_CLEAR);
 
         if (DataStore.settings.trackerAutoSession && session == null) session = new TrackerSession();
     }
@@ -338,6 +355,7 @@ public final class TrackerHooks {
         if (xpClass.size() > 1) DataStore.addFloorXp(xpFloor, "Passive", (double) (sum - max) / (xpClass.size() - 1));
         if (xpCata > 0 || max > 0) DataStore.saveFloorXp();
         xpFloor = null;
+        savedNoXpAt = 0;
         xpCata  = 0;
         xpClass.clear();
     }
@@ -351,6 +369,8 @@ public final class TrackerHooks {
 
         DungeonSplits.LastRun split = DungeonSplits.takeLastRun();
         if (secs < MIN_RUN_SECS || split == null) {
+            if (split == null && secs >= MIN_RUN_SECS && !DungeonState.noSave())
+                ErrorReport.alert("E1415", "Dungeon Tracker", "run on " + floor + " (" + secs + "s) not saved: Dungeon Splits threw the run out (a split missed its chat line, see E1002 or E1312 in the log)");
             resetRun();
             return;
         }
@@ -358,8 +378,9 @@ public final class TrackerHooks {
         scanRoster();
 
         char n = floor.charAt(1);
-        if (n == '6')      finish(TrackerSplits.SADAN);
-        else if (n != '7') finish(TrackerSplits.BOSS);
+        String boss = TrackerSplits.bossRow(floor);
+        if (n == '6')          finish(TrackerSplits.SADAN);
+        else if (boss != null) finish(boss);
 
         long runMs   = split.real();
         long runTick = split.tick();
@@ -373,6 +394,7 @@ public final class TrackerHooks {
     }
 
     private static void commitRun() {
+        awaitingXp = false;
         if (teamScore <= 0) {
             int live = DungeonScore.score;
             if (live > 0) teamScore = live;

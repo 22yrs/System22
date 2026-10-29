@@ -15,7 +15,7 @@ public final class UiText {
         final float target;
         final boolean bold;
         public int size = 9;
-        float scale = 1f;
+        public float scale = 1f;
 
         Font(float target, boolean bold) { this.target = target; this.bold = bold; }
     }
@@ -80,7 +80,7 @@ public final class UiText {
     }
 
     public static void drawMidCentered(GuiGraphicsExtractor g, String s, float cx, float cy, int color, Font f) {
-        drawMid(g, s, cx - width(s, f) / 2f, cy, color, f);
+        drawMid(g, s, cx - (width(s, f) - f.scale) / 2f, cy, color, f);
     }
 
     public static void drawMidRight(GuiGraphicsExtractor g, String s, float rx, float cy, int color, Font f) {
@@ -103,6 +103,22 @@ public final class UiText {
     public static boolean searchMatch(String hay, String query) {
         String h = words(hay);
         for (String w : words(query).split(" ")) if (!w.isEmpty() && !h.contains(w)) return false;
+        return true;
+    }
+
+    public static int soundRank(String id, String q) {
+        if (id.equals(q) || id.equals("minecraft:" + q)) return 0;
+        String last = id.substring(id.lastIndexOf('.') + 1);
+        if (last.equals(q)) return 1;
+        if (id.endsWith("." + q) || id.endsWith("_" + q) || id.endsWith(":" + q)) return 2;
+        if (last.startsWith(q)) return 3;
+        if (id.contains("." + q) || id.contains("_" + q) || id.contains(":" + q)) return 4;
+        return wordStarts(id, q) ? 5 : 6;
+    }
+
+    private static boolean wordStarts(String hay, String query) {
+        String h = " " + words(hay);
+        for (String w : words(query).split(" ")) if (!w.isEmpty() && !h.contains(" " + w)) return false;
         return true;
     }
 

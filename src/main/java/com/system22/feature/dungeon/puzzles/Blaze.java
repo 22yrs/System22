@@ -24,6 +24,7 @@ import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -32,9 +33,11 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,8 +69,11 @@ public final class Blaze {
 
     private static final List<ArmorStand> blazes = new ArrayList<>();
     private static final List<ArmorStand> lastOrder = new ArrayList<>();
+    private static final Set<Integer> aliveIds = new HashSet<>();
     private static boolean failed;
-    private static int lastBlazeCount = 0;
+    private static int lastAlive;
+    private static int liveTags;
+    private static int mismatch;
     private static long blazeEntered;
     private static long firstKill;
     private static boolean isLowerBlaze;
@@ -81,19 +87,20 @@ public final class Blaze {
     public static void reset() {
         blazes.clear();
         lastOrder.clear();
+        aliveIds.clear();
         failed = false;
-        lastBlazeCount = 0;
+        lastAlive = 0;
+        liveTags = 0;
+        mismatch = 0;
         blazeEntered = 0L;
         firstKill = 0L;
         isLowerBlaze = false;
         inBlazeRoom = false;
     }
 
-    private static String roomName() {
+    private static Room room() {
         Room.Tile tile = DungeonMap.roomPlayerIn();
-        Room room = tile == null ? null : tile.getOwner();
-        RoomData data = room == null ? null : room.getData();
-        return data == null ? null : data.getName();
+        return tile == null ? null : tile.getOwner();
     }
 
     public static boolean shouldHide(Entity entity) {
@@ -107,20 +114,22 @@ public final class Blaze {
             inBlazeRoom = false;
             return;
         }
-        String name = roomName();
+        Room room = room();
+        RoomData data = room == null ? null : room.getData();
+        String name = data == null ? null : data.getName();
         boolean in = !DungeonState.isInBoss() && ("Lower Blaze".equals(name) || "Higher Blaze".equals(name));
 
         if (in && !inBlazeRoom) {
             isLowerBlaze = "Lower Blaze".equals(name);
-            // Stale count from a previous visit (left with 1 blaze up) would read 0 loaded blazes as solved.
-            lastBlazeCount = 0;
+            lastAlive = 0;
+            mismatch = 0;
             if (blazeEntered == 0L) blazeEntered = System.currentTimeMillis();
         }
         inBlazeRoom = in;
 
         if (in) {
             updateBlazes(mc);
-            if (DataStore.settings.puzzleSolver) checkCompletion(mc);
+            if (DataStore.settings.puzzleSolver) checkCompletion(mc, room);
         }
     }
 
@@ -135,6 +144,7 @@ public final class Blaze {
         if (level == null) return;
 
         HP_MAP.clear();
+        liveTags = 0;
         Map<ArmorStand, Integer> hpMap = HP_MAP;
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof ArmorStand stand)) continue;
@@ -146,6 +156,7 @@ public final class Blaze {
             if (hp < 0) continue;
             hpMap.put(stand, hp);
             blazes.add(stand);
+            if (!"0".equals(m.group(1)) && !(level.getEntity(stand.getId() - 1) instanceof LivingEntity mob && mob.isDeadOrDying())) liveTags++;
         }
 
         blazes.sort(isLowerBlaze ? BY_HP_DESC : BY_HP);
@@ -173,36 +184,56 @@ public final class Blaze {
         }
     }
 
-    private static void checkCompletion(Minecraft mc) {
-        blazes.removeIf(Entity::isRemoved);
+    private static void checkCompletion(Minecraft mc, Room room) {
+        ClientLevel level = mc.level;
+        if (level == null) return;
 
-        if (firstKill == 0L && !blazes.isEmpty() && blazes.size() < lastBlazeCount) {
-            firstKill = System.currentTimeMillis();
+        int alive = 0;
+        boolean died = false;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (!(entity instanceof net.minecraft.world.entity.monster.Blaze mob)) continue;
+            Room.Tile at = DungeonMap.roomIn(mob.getBlockX(), mob.getBlockZ());
+            if (at == null || at.getOwner() != room) continue;
+            if (!dead(level, mob)) { alive++; aliveIds.add(mob.getId()); }
+            else if (aliveIds.remove(mob.getId())) died = true;
         }
+        int before = lastAlive;
+        lastAlive = alive;
+        if (died && firstKill == 0L) firstKill = System.currentTimeMillis();
 
-        if (blazes.isEmpty() && lastBlazeCount == 1 && !failed) {
-            long now = System.currentTimeMillis();
-            long kill = firstKill == 0L ? now : firstKill;
-            long took = now - blazeEntered;
-            if (took <= 0) ErrorReport.alert("E1309", "Blaze Solver", "solve time=" + took + "ms entered=" + blazeEntered + " now=" + now);
-            long prev = DataStore.blazePB;
-            boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb && DungeonState.onAlpha())
-                ErrorReport.alpha("E1011", "Blaze Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
-            else if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
-            String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r. First killed at §b%.2fs",
-                took / 1000.0, (kill - blazeEntered) / 1000.0);
-            ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));
-            String announce = DataStore.settings.blazeCompleteMessage;
-            if (DataStore.settings.blazeSendComplete && announce != null && !announce.isBlank()
-                    && mc.player != null) {
-                ChatUtil.partyChat(announce);
-            }
-            lastBlazeCount = 0;
+        mismatch = liveTags > 0 && alive == 0 ? mismatch + 1 : 0;
+        if (mismatch == 40) ErrorReport.alert("E1327", "Blaze Solver", liveTags + " blaze nametags show health but no living blaze is in the room");
+
+        if (alive > 0 || before == 0 || failed) return;
+        if (!died) {
+            ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent");
             return;
         }
 
-        lastBlazeCount = blazes.size();
+        long now = System.currentTimeMillis();
+        long kill = firstKill == 0L ? now : firstKill;
+        long took = now - blazeEntered;
+        if (took <= 0) ErrorReport.alert("E1309", "Blaze Solver", "solve time=" + took + "ms entered=" + blazeEntered + " now=" + now);
+        long prev = DataStore.blazePB;
+        boolean isPb = took > 0 && (prev <= 0 || took < prev);
+        if (isPb && DungeonState.noSave())
+            ErrorReport.alpha("E1011", "Blaze Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
+        else if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
+        String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r. First killed at §b%.2fs",
+            took / 1000.0, (kill - blazeEntered) / 1000.0);
+        ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));
+        String announce = DataStore.settings.blazeCompleteMessage;
+        if (DataStore.settings.blazeSendComplete && announce != null && !announce.isBlank()
+                && mc.player != null) {
+            ChatUtil.partyChat(announce);
+        }
+    }
+
+    private static boolean dead(ClientLevel level, LivingEntity mob) {
+        if (mob.isDeadOrDying()) return true;
+        if (!(level.getEntity(mob.getId() + 1) instanceof ArmorStand tag) || tag.getCustomName() == null) return false;
+        Matcher m = BLAZE_HEALTH.matcher(tag.getCustomName().getString());
+        return m.find() && "0".equals(m.group(1));
     }
 
     private static void render(LevelRenderContext ctx) {

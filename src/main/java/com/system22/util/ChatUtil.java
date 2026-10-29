@@ -68,9 +68,10 @@ public class ChatUtil {
     }
 
     public static void sendCommandLater(String command, long delayMs) {
+        String safe = net.minecraft.util.StringUtil.filterText(command);
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
             var conn = Minecraft.getInstance().getConnection();
-            if (conn != null) conn.sendCommand(command);
+            if (conn != null) conn.sendCommand(safe);
         }), delayMs, TimeUnit.MILLISECONDS);
     }
 

@@ -60,12 +60,16 @@ public final class ClassMessage {
         if (text == null || text.isBlank()) return;
         if (!DungeonState.isInDungeon()) return;
 
-        String out = expand(text, classNames(mc));
-        if (out == null) return;
+        Map<String, String> names = classNames(mc);
+        String out = expand(text, names);
+        if (out == null) {
+            ChatUtil.msg("§cClass Message not sent | A class in the message isn't in the party");
+            ErrorReport.logOnce("E1417", "Class Message", "not sent, classes in the tab list=" + names.keySet() + " text=" + text);
+            return;
+        }
         ChatUtil.partyChat(out);
     }
 
-    /** True if the text stays within {@link #LIMIT} with every class tag as a 16-char IGN. */
     public static boolean fits(String text) {
         Map<String, String> worst = new HashMap<>(6);
         for (String cls : TAGS.values()) worst.put(cls, "x".repeat(MAX_IGN));

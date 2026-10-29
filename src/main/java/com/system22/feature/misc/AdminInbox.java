@@ -90,6 +90,10 @@ public final class AdminInbox {
             if (!e.isJsonObject()) continue;
             JsonObject m = e.getAsJsonObject();
             if (!m.has("id") || !m.has("text") || !seen.add(m.get("id").getAsString())) continue;
+            if (m.has("update")) {
+                Minecraft.getInstance().execute(() -> ErrorReport.run("E846", "Update Check from Inbox", Updater::recheck));
+                continue;
+            }
             String text = m.get("text").getAsString();
             Minecraft.getInstance().execute(() ->
                 ChatUtil.send(Component.literal(ChatUtil.prefix()).append(CosmeticTextReplacer.buildComponent(text))));

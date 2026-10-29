@@ -1,38 +1,56 @@
-0.0.7
+0.0.9
+Note: Version 0.1.0 Will be on 26.3! Plan Accordingly!
 New Features:
-- Screen Image / Text (almost every file type)
-- Custom Sounds not limited to .ogg files
-- Composter Tracker Revamp
-- 300 Score Split (/splitspb & Tracker only)
-- Clear and Boss Splits (/splitspb & Tracker only)
-- /splitspb e (entrance)
-- Merge Sessions (tracker)
-- Report Copied chat message
-- Update Card for 26.2 Release (Coming Soon™)
-- Added 102 Error Codes
+- Blood Rush Splits
+- F1-F5/M1-M5 Boss Splits
+- F4/M4 Bow Shot Splits
+- Lava Color
+- Water Color
+- Compact Tree Messages
+- Terminal Tracker Customization (colors, sounds, etc)
+- Core Open Title on Terminal Tracker
+- Global Cosmetic Name Change shows quicker (~5 secs used to be ~2-5 minutes)
+- Keybinds Save when updating
+- Map Info M P B
+- Terminal Section Announce
+- Added ~60 error codes
 
-Small Changes:
-- Est Run & Est Time are now called Pace
-- Terminal Pace now counts up when a section > the average
-- Split PBs now save when you leave the run early
-- Dragons Subsplits now work (removed relic subsplit)
-- Practice SS = 4 (not 5)
-- Revert TTT Solver to work with the intended room (used to be alpha room)
-- Saves Real/Tick when you exit and reneter the tracker
-- Clicking outside the tracker UI no longer closes it
-- Added working scroll bars to the tracker
-- Fixed some icons in the loot tracker
-- Reduced time it takes for Cosmetic Name Changes to show to other users
-- Changed Mouselock Message
-- Renamed Image folder
-- Added a logo and fixed the description of the mod
+Tweaks/Changes:
+- Bestiary HUD Redesign
+- Improved Tracker Splits
+- New Split Colors Grouping System
+- Announce All Splits now shows Boss Entry
+- Map Insight now works after the run ends
+- Core Entry Times was moved in the ui (P3)
+- Composter Refill now sends seeds first
+- Blaze Completion message only sends when all blazes are dead
+- TTT Correct Click Improvements (not perfect yet)
+- Improved Sound Searching Mechanic
+- Renamed Prince Crown to Prince Icon
+- PB's only save on hypixel (not any other server, alpha included)
+- HELLA GUI TWEAKS (it bothered me okay)
 
-Fixes:
-- Fixed a bug where SS wasn't being counted properly
-- Fixed Map Showing nothing sometimes (E208)
-- Fixed a bug where the action bar broke during Crop Fever, and Magma Boss (E1513)
-- Fixed a bug with Doors where the key count can go below 0
-- Bal no longer triggers a dungeon flag
-- Fixed a bug with gemstone tooltip
-- Fixed a bug where leaving a dungeon early showed an error code (E1002)
-- Removed some dead code from version 0.0.3 - 0.0.5
+Bug Fixes:
+- Artifact of Control now displays gemstones properly with old gemstones turned on
+- Fixed 300 score sending the wrong time
+- Fixed tracker rarely not reading cata xp line (~1/50 runs)
+- HUDs that went offscreen after GUI resizing get pulled back onscreen
+- Fixed reading some usernames as floors
+- Fixed terminal splits not starting after reconnecting during clear
+- Fixed chat stacking not stacking properly
+- Fixed chat filters not working while in the /22 UI
+- Fixed color UI not receiving #AARRGGBB
+- Fixed Potion Tracking breaking on a huge amount of sells (like 2B)
+- Fixed an error when the party had 6 players
+- Fixed /timer crashing on huge times (like 1B seconds)
+- Fixed Composter Login Reminder showing when not on hypixel
+- Fixed Explo Shot saving PB's when not in a dungeon
+ - Fixed a run getting stuck when the end message had a huge time
+- Fixed Custom Death Messages crashing when the text was only commas
+- Fixed /timer showing an error when the timer was off
+- Fixed !cata crashing on not Minecraft usernames
+- Fixed Compact Tree Messages crashing on odd lines and hiding a player's chat message
+- Fixed the screen images folder being rescanned several times a frame (less lag)
+- Fixed 3x3 overlay showing old textures after a resource pack reload
+- Fixed a player typing "entered The Catacombs, Floor" in chat putting party floor commands on cooldown
+- Fixed a Composter crash when the drain rate was 0

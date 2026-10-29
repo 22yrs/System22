@@ -339,8 +339,14 @@ public final class MapImageLoader {
         return stamp != null && stamp.equals(STAMPS.get(name));
     }
 
+    private static long namesScannedAt;
+
     public static List<String> getImageNames() {
-        rescan();
+        long now = System.currentTimeMillis();
+        if (now - namesScannedAt > 1000) {
+            namesScannedAt = now;
+            rescan();
+        }
         List<String> names = new ArrayList<>();
         names.add(NO_IMAGE);
         var sorted = new ArrayList<>(AVAILABLE.keySet());

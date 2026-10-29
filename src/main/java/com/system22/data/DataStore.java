@@ -54,7 +54,9 @@ public class DataStore {
 
     private static final List<String> SPLIT_ORDER = List.of(
         "Blood Open", "Blood Clear", "300 Score", "Portal", "Boss Entry",
-        "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
+        "First Kill", "Second Kill", "Undeads", "Scarf", "Guardians", "Phase 1", "Phase 2",
+        "Dialogue", "Thorn Kill", "First Bow", "Second Bow", "Third Bow", "Fourth Bow", "Fifth Bow", "Sixth Bow",
+        "Livid Kill",
         "Terracottas", "Giants", "Sadan",
         "Maxor", "Storm", "Terminals", "S1", "S2", "S3", "S4", "Goldor", "Necron", "Dragons",
         "Lag"
@@ -87,6 +89,7 @@ public class DataStore {
     public static final HudPos secretDisplayHud     = hud("secretDisplay",     100, 100, 1.0f);
     public static final HudPos puzzleOverlayHud     = hud("puzzleOverlay",     100, 100, 1.0f);
     public static final HudPos dungeonSplitsHud     = hud("dungeonSplits",     100, 100, 1.0f);
+    public static final HudPos bloodRushHud         = hud("bloodRush",         100, 100, 1.0f);
     public static final HudPos terminalSplitsHud    = hud("terminalSplits",    100, 100, 1.0f);
     public static final HudPos scoreTitleHud        = hud("scoreTitle",         -1,  -1, 1.5f);
     public static final HudPos explosiveShotHud     = hud("explosiveShot",     100, 100, 1.0f);
@@ -127,18 +130,25 @@ public class DataStore {
         Map.entry("Goldor",      1.00),
         Map.entry("Necron",      0.25),
         Map.entry("Dragons",     0.25),
-        Map.entry("Bonzo",       0.75),
-        Map.entry("Scarf",       0.75),
-        Map.entry("Professor",   0.75),
-        Map.entry("Thorn",       0.75),
-        Map.entry("Livid",       0.75)
+        Map.entry("First Kill",     0.75),
+        Map.entry("Second Kill",    0.75),
+        Map.entry("Undeads",        0.75),
+        Map.entry("Scarf",          0.75),
+        Map.entry("Guardians",      0.75),
+        Map.entry("Phase 1",        0.75),
+        Map.entry("Phase 2",        0.75),
+        Map.entry("Dialogue",       0.75),
+        Map.entry("Thorn Kill",     0.75),
+        Map.entry("Livid Kill",     0.75)
     );
+    private static final List<String> OLD_BOSS_SPLITS = List.of("Bonzo", "Scarf", "Professor", "Thorn", "Livid");
     private static final double TERMINAL_OUTLIER_THRESHOLD = 0.50;
     public static final double MAX_LAG_FRACTION = 0.25;
     private static final Map<String, List<String>> SUB_SPLIT_ORDER = Map.of(
         "Maxor",   List.of("crystals", "maxorEnd"),
         "Storm",   List.of("preEnrage", "postEnrage"),
-        "Dragons", List.of("dragon1", "dragon2", "dragon3", "dragon4", "p5end")
+        "Dragons", List.of("dragon1", "dragon2", "dragon3", "dragon4", "p5end"),
+        "Thorn Kill", List.of("First Bow", "Second Bow", "Third Bow", "Fourth Bow", "Fifth Bow", "Sixth Bow")
     );
     public static final Map<String, Map<String, double[]>> splitAverages = new HashMap<>();
     public static final Map<String, Map<String, double[]>> splitLagAverages = new HashMap<>();
@@ -181,6 +191,10 @@ public class DataStore {
     public static long    potionCoins              = 0;
 
     public static String  lastVersion              = null;
+
+    private static boolean bossPiecesSplit         = false;
+
+    public static final Map<String, String> keybinds = new LinkedHashMap<>();
 
     private static void readJson(Path file, String label, Consumer<JsonObject> body) {
         if (!Files.exists(file)) return;
@@ -291,6 +305,8 @@ public class DataStore {
                 if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt();
                 if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong();
                 if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
+                if (json.has("keybinds")) json.getAsJsonObject("keybinds").entrySet().forEach(e -> keybinds.put(e.getKey(), e.getValue().getAsString()));
+                if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean();
             } catch (Exception e) {
                 quarantine(DATA_FILE, e);
             }
@@ -308,6 +324,30 @@ public class DataStore {
                 if (json.has("composterFuelMax"))         composterFuelMax         = json.get("composterFuelMax").getAsFloat();
             } catch (Exception e) { quarantine(COMPOSTER_FILE, e); }
         }
+
+        ErrorReport.run("E111", "Boss Split Data Update", DataStore::dropOldBossSplits);
+    }
+
+    private static void dropOldBossSplits() {
+        if (bossPiecesSplit) return;
+        boolean pbs = dropOldBoss(splitPBs), avgs = dropOldBoss(splitAverages), lag = dropOldBoss(splitLagAverages);
+        if (pbs)  saveSplitPBs();
+        if (avgs) saveSplits();
+        if (lag)  saveSplitLag();
+        bossPiecesSplit = true;
+        saveData();
+        LOG.info("Boss split data update: old whole-boss splits on floors 1 to 5 removed (bests={} averages={} lag={})", pbs, avgs, lag);
+    }
+
+    private static <V> boolean dropOldBoss(Map<String, Map<String, V>> src) {
+        boolean changed = false;
+        for (int i = 1; i <= 5; i++) {
+            for (String mode : new String[]{"F", "M"}) {
+                Map<String, V> f = src.get(mode + i);
+                if (f != null && f.keySet().removeAll(OLD_BOSS_SPLITS)) changed = true;
+            }
+        }
+        return changed;
     }
 
     private static void loadPairMap(JsonObject obj,
@@ -441,9 +481,13 @@ public class DataStore {
         o.addProperty("lastRunFloor", lastRunFloor);
         o.addProperty("splitsPbReset", true);
         o.addProperty("lagAveragesCleaned", true);
+        o.addProperty("bossPiecesSplit", bossPiecesSplit);
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
         o.addProperty("lastVersion", lastVersion);
+        JsonObject keys = new JsonObject();
+        keybinds.forEach(keys::addProperty);
+        o.add("keybinds", keys);
         writeAsync(DATA_FILE, GSON.toJson(o), "Data");
     }
 
@@ -577,7 +621,7 @@ public class DataStore {
     }
 
     public static void addSubSplitAverage(String floor, String topSplit, String subSplit, long ms) {
-        if (floor == null || (!floor.equals("F7") && !floor.equals("M7"))) return;
+        if (floor == null || (!floor.equals("F7") && !floor.equals("M7") && !floor.equals("F4") && !floor.equals("M4"))) return;
         double seconds = ms / 1000.0;
         var topMap = subSplitAverages.computeIfAbsent(floor, k -> new HashMap<>());
         var subMap = topMap.computeIfAbsent(topSplit, k -> new HashMap<>());
@@ -701,11 +745,16 @@ public class DataStore {
             Map.entry("Portal",       1_000L),
             Map.entry("Boss Entry",  30_000L),
             Map.entry("300 Score",   30_000L),
-            Map.entry("Bonzo",        5_000L),
-            Map.entry("Scarf",        5_000L),
-            Map.entry("Professor",    5_000L),
-            Map.entry("Thorn",        5_000L),
-            Map.entry("Livid",        5_000L),
+            Map.entry("First Kill",     1_000L),
+            Map.entry("Second Kill",    1_000L),
+            Map.entry("Undeads",        1_000L),
+            Map.entry("Scarf",          1_000L),
+            Map.entry("Guardians",      1_000L),
+            Map.entry("Phase 1",        1_000L),
+            Map.entry("Phase 2",        1_000L),
+            Map.entry("Dialogue",       1_000L),
+            Map.entry("Thorn Kill",     1_000L),
+            Map.entry("Livid Kill",     1_000L),
             Map.entry("Terracottas", 15_000L),
             Map.entry("Giants",       5_000L),
             Map.entry("Sadan",        5_000L),
@@ -851,7 +900,7 @@ public class DataStore {
     }
 
     private static final Pattern HMS =
-            Pattern.compile("(?:(\\d+)h)?\\s*(?:(\\d+)m)?\\s*(?:(\\d+)s)?");
+            Pattern.compile("(?:(\\d{1,6})h)?\\s*(?:(\\d{1,6})m)?\\s*(?:(\\d{1,6})s)?");
 
     public static long timeToSeconds(String time) {
         if (time == null) return -1;

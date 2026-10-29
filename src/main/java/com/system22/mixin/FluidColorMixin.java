@@ -3,8 +3,8 @@ package com.system22.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
-import com.system22.feature.misc.LavaAsWater;
-import com.system22.util.ErrorReport;
+import com.system22.data.Settings;
+import com.system22.feature.misc.FluidColors;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.resources.model.sprite.MaterialBaker;
@@ -19,22 +19,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Map;
 
 @Mixin(FluidStateModelSet.class)
-public class LavaModelMixin {
+public class FluidColorMixin {
 
     @Inject(method = "bake", at = @At("RETURN"))
-    private static void system22$bakeLava(MaterialBaker baker, CallbackInfoReturnable<Map<Fluid, FluidModel>> cir) {
-        if (!CoreLoader.isLoaded()) return;
-        try {
-            LavaAsWater.bake(baker);
-        } catch (Throwable t) {
-            ErrorReport.send("E915", "Lava as Water", t);
-        }
+    private static void system22$bakeColors(MaterialBaker baker, CallbackInfoReturnable<Map<Fluid, FluidModel>> cir) {
+        if (CoreLoader.isLoaded()) FluidColors.bake(baker);
     }
 
     @ModifyReturnValue(method = "get", at = @At("RETURN"))
-    private FluidModel system22$lavaAsWater(FluidModel original, FluidState state) {
-        if (!CoreLoader.isLoaded() || !DataStore.settings.lavaAsWater) return original;
-        FluidModel m = LavaAsWater.model;
-        return m != null && state.getType().isSame(Fluids.LAVA) ? m : original;
+    private FluidModel system22$fluidColors(FluidModel original, FluidState state) {
+        if (!CoreLoader.isLoaded()) return original;
+        Settings s = DataStore.settings;
+        FluidModel m = s.lavaColor && state.getType().isSame(Fluids.LAVA) ? FluidColors.lava
+                : s.waterColor && state.getType().isSame(Fluids.WATER) ? FluidColors.water
+                : null;
+        return m != null ? m : original;
     }
 }

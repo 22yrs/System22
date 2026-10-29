@@ -6,6 +6,7 @@ import com.system22.util.ErrorReport;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.splits.DungeonSplits;
+import com.system22.feature.dungeon.splits.ThornSplits;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
 import com.system22.util.ChatUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -88,6 +89,8 @@ public class SplitsPBCommand {
         List<String> out = DungeonSplits.pbRows(floor);
         int t = out.indexOf("Terminals");
         if (t >= 0) out.addAll(t + 1, SECTIONS);
+        int k = out.indexOf(ThornSplits.TOP);
+        if (k >= 0) out.addAll(k + 1, ThornSplits.names(floor));
         return out;
     }
 
@@ -107,7 +110,7 @@ public class SplitsPBCommand {
         }
 
         List<String> rows = pbSplits(floor);
-        DungeonSplits.addSumRows(rows, floor);
+        DungeonSplits.addSumRows(rows);
         List<String> realCol = new ArrayList<>();
         List<String> tickCol = new ArrayList<>();
 
@@ -117,7 +120,7 @@ public class SplitsPBCommand {
             long[] pb = DungeonSplits.splitPb(floor, name);
             long real = pb != null ? pb[0] : 0;
             long tick = pb != null ? pb[1] : 0;
-            if (DungeonSplits.inBestSplits(name) && !SECTIONS.contains(name)) {
+            if (DungeonSplits.inBestSplits(name) && !SECTIONS.contains(name) && !ThornSplits.ALL.contains(name)) {
                 if (real > 0) { totalReal += real; anyReal = true; }
                 if (tick > 0) { totalTick += tick; anyTick = true; }
             }

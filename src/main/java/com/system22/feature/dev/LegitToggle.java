@@ -51,6 +51,7 @@ public final class LegitToggle {
         p.dungeonBreakerBlacklist = s.dungeonBreakerBlacklist;
         p.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
         p.mapMimicOnInsight = s.mapMimicOnInsight;
+        p.bloodRushLegit = s.bloodRushLegit;
         return p;
     }
 
@@ -69,6 +70,11 @@ public final class LegitToggle {
         s.dungeonBreakerBlacklist = p.dungeonBreakerBlacklist;
         s.mapRoomAdditionsMimic = p.mapRoomAdditionsMimic;
         s.mapMimicOnInsight = p.mapMimicOnInsight;
+        s.bloodRushLegit = p.bloodRushLegit;
+    }
+
+    public static void keepDefaults(Settings s) {
+        if (s.legitSaved != null) s.legitPrev = copy(s);
     }
 
     public static void enforce(Settings s) {
@@ -83,5 +89,6 @@ public final class LegitToggle {
         s.dungeonBreakerBlacklist = false;
         s.mapRoomAdditionsMimic = false;
         s.mapMimicOnInsight = false;
+        s.bloodRushLegit = true;
     }
 }

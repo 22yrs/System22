@@ -27,6 +27,13 @@ public final class Icons {
         return new P(g, cx, cy, size / 12f, color);
     }
 
+    public static void tile(GuiGraphicsExtractor g, float cx, float cy, float s, int[] grad, String icon) {
+        float r = s * 0.28f;
+        SmoothShapes.gradient(g, cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, r, grad[0], grad[1], false);
+        SmoothShapes.stroke(g, cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, r, Math.max(0.5f, s / 36f), 0x59FFFFFF, 0x00FFFFFF, 0.28f);
+        draw(icon, g, cx, cy, s * 0.66f, 0xFFFFFFFF);
+    }
+
     public static void draw(String key, GuiGraphicsExtractor g, float cx, float cy, float size, int color) {
         switch (key) {
             case "general" -> gear(g, cx, cy, size, color);
@@ -156,6 +163,7 @@ public final class Icons {
             }
             case "drop" -> { p.disc(6, 7.6f, 3.2f); p.tri(6f, 1.2f, 3.2f, 6.6f, 8.8f, 6.6f); }
             case "funnel" -> { p.tri(1.4f, 2f, 10.6f, 2f, 6f, 7f); p.rect(5f, 6f, 7f, 10.6f, 0.4f); }
+            case "book" -> { p.frame(2.2f, 1.4f, 9.8f, 10.6f, 1.1f, 1.2f); p.line(4.4f, 1.6f, 4.4f, 10.4f, 1.1f); p.line(4.4f, 8.4f, 9.6f, 8.4f, 1f); }
             default -> {}
         }
     }
@@ -328,33 +336,18 @@ public final class Icons {
 
     public static void sun(GuiGraphicsExtractor g, float cx, float cy, float size, int color) {
         P p = p(g, cx, cy, size, color);
-        p.disc(6, 6, 2.3f);
+        p.disc(6, 6, 2.2f);
         for (int i = 0; i < 8; i++) {
             float a = i * PI / 4f;
-            float x0 = 6 + (float) Math.cos(a) * 3.9f, y0 = 6 + (float) Math.sin(a) * 3.9f;
+            float x0 = 6 + (float) Math.cos(a) * 4f, y0 = 6 + (float) Math.sin(a) * 4f;
             float x1 = 6 + (float) Math.cos(a) * 5.3f, y1 = 6 + (float) Math.sin(a) * 5.3f;
-            p.line(x0, y0, x1, y1, 1.1f);
+            p.line(x0, y0, x1, y1, 1.4f);
         }
     }
 
     public static void moon(GuiGraphicsExtractor g, float cx, float cy, float size, int color) {
         P p = p(g, cx, cy, size, color);
-        float R = 4.6f, r = 3.8f, ox = 2.4f, oy = -2.0f;
-        float d = (float) Math.sqrt(ox * ox + oy * oy);
-        float a = (R * R - r * r + d * d) / (2f * d);
-        float ao = (float) Math.acos(Math.max(-1f, Math.min(1f, -a / R)));
-        float ai = (float) Math.acos(Math.max(-1f, Math.min(1f, (d - a) / r)));
-        float back = (float) Math.atan2(oy, ox) + PI;
-        int n = 20;
-        for (int i = 0; i < n; i++) {
-            float t0 = -1f + 2f * i / n, t1 = -1f + 2f * (i + 1) / n;
-            float ox0 = 6 + (float) Math.cos(back + t0 * ao) * R, oy0 = 6 + (float) Math.sin(back + t0 * ao) * R;
-            float ox1 = 6 + (float) Math.cos(back + t1 * ao) * R, oy1 = 6 + (float) Math.sin(back + t1 * ao) * R;
-            float ix0 = 6 + ox + (float) Math.cos(back + t0 * ai) * r, iy0 = 6 + oy + (float) Math.sin(back + t0 * ai) * r;
-            float ix1 = 6 + ox + (float) Math.cos(back + t1 * ai) * r, iy1 = 6 + oy + (float) Math.sin(back + t1 * ai) * r;
-            p.tri(ox0, oy0, ox1, oy1, ix0, iy0);
-            p.tri(ox1, oy1, ix1, iy1, ix0, iy0);
-        }
+        SmoothShapes.crescent(g, p.x(6), p.y(6), 4.6f * p.s(), p.x(8.4f), p.y(4f), 3.8f * p.s(), color);
     }
 
     public static void question(GuiGraphicsExtractor g, float cx, float cy, float size, int color) {

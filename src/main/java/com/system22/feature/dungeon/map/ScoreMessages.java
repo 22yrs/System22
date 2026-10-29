@@ -69,9 +69,9 @@ public final class ScoreMessages {
     public static void update(Minecraft mc, int score) {
         if (!DataStore.settings.mapScoreMessages) return;
         if (!runActive) return;
-        String time = DungeonScore.elapsedTime;
         if (score >= 270 && !sent270) {
             sent270 = true;
+            String time = DungeonScore.runTime();
             if (DataStore.settings.mapScore270MessageEnabled)
                 ChatUtil.partyChat(chatText(DataStore.settings.mapScore270Message, time));
             if (DataStore.settings.mapScore270Title)
@@ -81,6 +81,7 @@ public final class ScoreMessages {
         }
         if (score >= 300 && !sent300) {
             sent300 = true;
+            String time = DungeonScore.runTime();
             if (DataStore.settings.mapScore300MessageEnabled)
                 ChatUtil.partyChat(chatText(DataStore.settings.mapScore300Message, time));
             if (DataStore.settings.mapScore300Title)
@@ -98,8 +99,8 @@ public final class ScoreMessages {
         String  key     = pbKey(is300);
         if (key == null && !DungeonState.onAlpha()) ErrorReport.alert("E1213", "Score Messages", "floor unknown, " + (is300 ? "300" : "270") + " score time " + time + " not saved");
         String  prev    = key != null ? DataStore.getScoreBest(key) : null;
-        boolean newBest = key != null && (DungeonState.onAlpha() ? DataStore.beatsScoreBest(key, time) : DataStore.updateScoreBest(key, time));
-        if (key != null && DungeonState.onAlpha())
+        boolean newBest = key != null && (DungeonState.noSave() ? DataStore.beatsScoreBest(key, time) : DataStore.updateScoreBest(key, time));
+        if (key != null && DungeonState.noSave())
             ErrorReport.alpha("E1015", "Score Messages", key + " time " + time + " not saved" + (newBest ? " (personal best shown, saved: " + prev + ")" : ""));
         String  best    = newBest ? time : prev;
 

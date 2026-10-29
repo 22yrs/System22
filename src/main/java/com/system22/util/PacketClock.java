@@ -15,12 +15,10 @@ public final class PacketClock {
 
     public static long ms() { return arrival >= 0 ? arrival / 1_000_000L : nowMs(); }
 
-    // netty thread, once per non-inventory ping
     public static void serverTick() { serverTicks++; }
 
     public static int ticksNow() { return serverTicks; }
 
-    // server ticks counted when the packet being handled arrived, so a later ping can't slip in first
     public static int ticks() { return arrivalTicks >= 0 ? arrivalTicks : serverTicks; }
 
     public static void begin(long nanos, int ticks) { arrival = nanos; arrivalTicks = ticks; }

@@ -67,6 +67,12 @@ public final class Updater {
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> ErrorReport.run("E843", "Update Check", Updater::check));
     }
 
+    public static void recheck() {
+        if (state != State.NONE) return;
+        checked = false;
+        check();
+    }
+
     private static void check() {
         if (checked || !CoreLoader.isLoaded() || modJar() == null) return;
         checked = true;

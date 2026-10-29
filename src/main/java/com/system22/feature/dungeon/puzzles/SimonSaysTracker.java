@@ -273,7 +273,6 @@ public class SimonSaysTracker {
 
     public static int rounds() { return 4; }
 
-    // ponytail: rewrites "n/5" in saved messages to "n/4" (Simon Says went to 4 rounds 2026-10-06); add a <total> placeholder if messages outgrow this
     public static String outOf(String text) {
         return text == null ? null : OUT_OF_FIVE.matcher(text).replaceAll("$1/" + rounds());
     }

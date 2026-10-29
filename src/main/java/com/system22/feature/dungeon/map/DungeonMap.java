@@ -45,7 +45,7 @@ public final class DungeonMap {
         return s.mapEnabled || Boolean.TRUE.equals(s.mapInfoEnabled)
             || s.mapScoreMessages || s.secretDisplay || s.doorEsp
             || s.puzzleOverlay || s.roomSecretsTimer
-            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits;
+            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits || s.bloodRushSplits;
     }
 
     private static final MapVec2i[] FLOOR_SIZES = {
@@ -97,6 +97,7 @@ public final class DungeonMap {
         DungeonPlayers.reset();
         DungeonScore.reset();
         DoorEsp.reset();
+        BloodRushSplits.reset();
         Blaze.reset();
         TicTacToe.reset();
     }
@@ -121,7 +122,7 @@ public final class DungeonMap {
     }
 
     private static void rescanMapItem(ClientboundMapItemDataPacket packet) {
-        if (!DungeonState.isInDungeon()) return;
+        if (!DungeonState.isInDungeon() || DungeonState.hasEnded()) return;
         if (!anyFeatureEnabled()) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -174,6 +175,7 @@ public final class DungeonMap {
 
         SpecialColumn.updateSpecialColumn();
         Prince.updatePrince();
+        ErrorReport.run("E781", "Blood Rush Splits", BloodRushSplits::onMap);
     }
 
     private static boolean initializeSizes(byte[] colors) {

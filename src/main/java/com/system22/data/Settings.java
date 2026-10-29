@@ -1,5 +1,7 @@
 package com.system22.data;
 
+import com.google.gson.annotations.SerializedName;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -193,6 +195,8 @@ public class Settings {
     public boolean splitsShowEst      = true;
     public boolean splitsAnnounceChat = false;
     public boolean splitsAnnouncePb   = false;
+    public boolean splitsThornBowAnnounce   = false;
+    public boolean splitsThornBowAnnouncePb = false;
     public boolean splitsAnnounceTotal = false;
     public boolean splitsAnnounceAllEnd = false;
     public boolean splitsOnlyActive   = false;
@@ -200,6 +204,8 @@ public class Settings {
     public boolean splitsShowTermSections = true;
     public int     splitsTickType     = 0;
     public int     splitsTerminalMode = 0;
+    public boolean splitsShowThornBows = true;
+    public int     splitsThornBowMode  = 0;
     public int     splitsRealCompleted = 0xFF55FF55;
     public int     splitsRealOngoing   = 0xFFFFFF55;
     public int     splitsRealInactive  = 0xFF555555;
@@ -213,6 +219,15 @@ public class Settings {
     public boolean terminalSplitsAnnouncePb = false;
     public Map<String, Integer> splitsNameColors = new LinkedHashMap<>();
     public int     splitsPbColor       = 0xFFFFD700;
+    public boolean bloodRushSplits     = false;
+    public int     bloodRushHideAt     = 0;
+    public boolean bloodRushChat       = true;
+    public boolean bloodRushLegit      = true;
+    public boolean bloodRushArcher     = true;
+    public boolean bloodRushBerserk    = false;
+    public boolean bloodRushHealer     = false;
+    public boolean bloodRushMage       = true;
+    public boolean bloodRushTank       = false;
 
     public boolean mapScoreMessages               = false;
     public boolean mapScore270MessageEnabled      = false;
@@ -289,6 +304,33 @@ public class Settings {
     public int     stormDeathTimeColor = 0xFFFFFFFF;
 
     public boolean terminalTracker   = false;
+    public String  terminalTrackerTerminalText        = "Terminal";
+    public int     terminalTrackerTerminalColor       = 0xFF55FFFF;
+    public String  terminalTrackerDeviceText          = "Device";
+    public int     terminalTrackerDeviceColor         = 0xFFFFFFFF;
+    public String  terminalTrackerLeverText           = "Lever";
+    public int     terminalTrackerLeverColor          = 0xFFFF5555;
+    public String  terminalTrackerGateText            = "Gate Destroyed";
+    public int     terminalTrackerGateColor           = 0xFFFF5555;
+    public String  terminalTrackerCountText           = "(<current>/<max>)";
+    public int     terminalTrackerCountColor          = 0xFFFFFFFF;
+    public boolean terminalTrackerCountProgressColors = true;
+    public String  terminalTrackerBreakGateText       = "Break Gate";
+    public int     terminalTrackerBreakGateColor      = 0xFFAA00AA;
+    public String  terminalTrackerPhaseDoneText       = "Phase Done!";
+    public int     terminalTrackerPhaseDoneColor      = 0xFF55FF55;
+    public boolean terminalTrackerPhaseDoneSound      = true;
+    public String  terminalTrackerPhaseDoneSoundId    = "minecraft:block.note_block.pling";
+    public float   terminalTrackerPhaseDoneVolume     = 1.0f;
+    public float   terminalTrackerPhaseDonePitch      = 2.0f;
+    public String  terminalTrackerCoreText            = "Core Open!";
+    public int     terminalTrackerCoreColor           = 0xFFAA00AA;
+    public boolean terminalTrackerCoreSound           = true;
+    public String  terminalTrackerCoreSoundId         = "minecraft:block.note_block.bit";
+    public float   terminalTrackerCoreVolume          = 1.0f;
+    public float   terminalTrackerCorePitch           = 1.0f;
+    public int     terminalTrackerCoreRepeats         = 5;
+    public float   terminalTrackerCoreRepeatDelay     = 0.1f;
 
     public boolean positionalAlerts      = false;
     public boolean positionalAlertsClass = false;
@@ -379,8 +421,10 @@ public class Settings {
     public boolean nowPlaying             = false;
     public int     nowPlayingStyle        = 0;
     public boolean nowPlayingExpandOnHover = true;
-    public boolean lavaAsWater             = false;
-    public int     lavaAsWaterColor        = 0xFF3F76E4;
+    public boolean lavaColor               = false;
+    public int     lavaColorValue          = 0xFF2234A8;
+    public boolean waterColor              = false;
+    public int     waterColorValue         = 0xFF2234A8;
 
     public boolean screenImage          = false;
     public String  screenImageSelection = "";
@@ -399,6 +443,7 @@ public class Settings {
     public boolean hideBossDialogue  = false;
     public boolean chatFilters = false;
     public boolean chatFiltersHideBlank = false;
+    public boolean compactTreeMessages = false;
 
     public boolean pestTimer            = false;
     public int     pestTimerCooldown    = 300;
@@ -440,10 +485,18 @@ public class Settings {
     public float pestLineWidth     = 3f;
 
     public boolean customEsp = false;
-    public List<String> customEspBoxMobs  = new ArrayList<>();
-    public List<String> customEspLineMobs = new ArrayList<>();
-    public Map<String, Integer> customEspBoxColors  = new LinkedHashMap<>();
-    public Map<String, Integer> customEspLineColors = new LinkedHashMap<>();
+    @SerializedName(value = "customEspMobs", alternate = {"customEspBoxMobs", "customEspLineMobs"})
+    public List<String> customEspMobs = new ArrayList<>();
+    public int     customEspMaxMobs  = 5;
+    public int     customEspMaxLines = 3;
+    public int     customEspRenderType = 0;
+    public boolean customEspShowLine = true;
+    public int customEspNearBoxColor  = 0x6600FF00;
+    public int customEspNearOutlineColor = 0xFF00FF00;
+    public int customEspNearLineColor = 0xFF00FF00;
+    public int customEspBoxColor      = 0x66FFFFFF;
+    public int customEspOutlineColor  = 0xFFFFFFFF;
+    public int customEspLineColor     = 0xFFFFFFFF;
 
     public LegitSaved legitSaved;
     public boolean legitOff = false;
@@ -485,5 +538,6 @@ public class Settings {
         public boolean dungeonBreakerBlacklist;
         public boolean mapRoomAdditionsMimic;
         public boolean mapMimicOnInsight;
+        public boolean bloodRushLegit = true;
     }
 }

@@ -37,7 +37,7 @@ public class PartyCommands {
         if (!DataStore.settings.chatCommands) return;
         String text = ChatUtil.stripColor(raw);
 
-        if (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find()) {
+        if (!ChatUtil.isPlayerChat(text) && (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find())) {
             PartyUtil.startCooldown();
             return;
         }

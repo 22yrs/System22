@@ -31,10 +31,12 @@ public class DungeonSplits {
     private static final int   LINE_H = 10;
     private static final long  TICK_MS = 50L;
 
-    private record Split(String name, String... keys) {
+    private record Split(String name, boolean exact, String... keys) {
+        Split(String name, String... keys) { this(name, false, keys); }
+
         boolean matches(String msg) {
             if (keys == null) return false;
-            for (String k : keys) if (k != null && msg.contains(k)) return true;
+            for (String k : keys) if (k != null && (exact ? msg.equals(k) : msg.contains(k))) return true;
             return false;
         }
     }
@@ -61,8 +63,6 @@ public class DungeonSplits {
 
     private static final String  WATCHER_CLEAR_KEY = "You have proven yourself";
     private static final String  ENTRANCE_OPEN_KEY = "you made it through the Entrance";
-    private static final Pattern RUN_END_PATTERN   =
-            Pattern.compile("Defeated .+ in (\\d[\\dhms ]+)", Pattern.MULTILINE);
 
     private static final Map<String, String> BLOOD_OPEN_KEY = Map.of(
             "1", "Ah, you've finally arrived",
@@ -74,9 +74,23 @@ public class DungeonSplits {
             "7", "Things feel a little more roomy now, eh?"
     );
 
-    private static final Map<String, String> BOSS_NAME = Map.of(
-            "1", "Bonzo", "2", "Scarf", "3", "Professor",
-            "4", "Thorn", "5", "Livid", "6", "Sadan"
+    private static final Map<String, Split[]> BOSS_PIECES = Map.of(
+            "1", new Split[]{
+                    new Split("First Kill",     true, "[BOSS] Bonzo: Oh noes, you got me.. what ever will I do?!"),
+                    new Split("Second Kill",    (String[]) null) },
+            "2", new Split[]{
+                    new Split("Undeads",        true, "[BOSS] Scarf: Those toys are not strong enough I see."),
+                    new Split("Scarf",          (String[]) null) },
+            "3", new Split[]{
+                    new Split("Guardians",      true, "[BOSS] The Professor: Oh? You found my Guardians' one weakness?"),
+                    new Split("Phase 1",        true, "[BOSS] The Professor: I see. You have forced me to use my ultimate technique."),
+                    new Split("Phase 2",        (String[]) null) },
+            "4", new Split[]{
+                    new Split("Dialogue",       true, "[BOSS] Thorn: Dance! Dance with my Spirit animals! And may you perish in a delightful way!"),
+                    new Split("Thorn Kill",     (String[]) null) },
+            "5", new Split[]{
+                    new Split("Dialogue",       true, "[BOSS] Livid: I respect you for making it to here, but I'll be your undoing."),
+                    new Split("Livid Kill",     (String[]) null) }
     );
 
     private static final String TERRACOTTAS_KEY = "ENOUGH!";
@@ -107,11 +121,11 @@ public class DungeonSplits {
         return out;
     }
 
-    public static void addSumRows(List<String> rows, String floor) {
+    public static void addSumRows(List<String> rows) {
         int e = rows.indexOf("Boss Entry");
         if (e < 0) return;
         rows.add(e, CLEAR);
-        if (floor.endsWith("6") || floor.endsWith("7")) rows.add(BOSS);
+        rows.add(BOSS);
     }
 
     public static long[] splitPb(String floor, String name) {
@@ -163,17 +177,17 @@ public class DungeonSplits {
                 s.add(floor.equals("M7") ? new Split("Necron", NECRON_DONE_KEY) : new Split("Necron", (String[]) null));
                 if (floor.equals("M7")) s.add(new Split("Dragons", (String[]) null));
             }
-            default -> s.add(new Split(BOSS_NAME.get(n), (String[]) null));
+            default -> Collections.addAll(s, BOSS_PIECES.get(n));
         }
         return s;
     }
 
     public static void seedDefaults() {
-        seedFloor("1", 55000, 29000);
-        seedFloor("2", 60000, 48000);
-        seedFloor("3", 65000, 53000);
-        seedFloor("4", 65000, 80000);
-        seedFloor("5", 65000, 35000);
+        seedFloor("1", 55000, 13000, 12000);
+        seedFloor("2", 60000, 23000, 15000);
+        seedFloor("3", 65000, 18000, 12000, 21000);
+        seedFloor("4", 65000, 11000, 55000);
+        seedFloor("5", 65000, 13000,  6000);
 
         for (String f : new String[]{"F6", "M6"}) {
             seed(f, "Blood Open",  25000); seed(f, "Blood Clear",  65000);
@@ -209,6 +223,8 @@ public class DungeonSplits {
         seedSub("M7", "Dragons", "dragon3", 8000);
         seedSub("M7", "Dragons", "dragon4", 6430);
         seedSub("M7", "Dragons", "p5end",   4430);
+        for (String bow : ThornSplits.names("F4")) seedSub("F4", ThornSplits.TOP, bow, 12250);
+        for (String bow : ThornSplits.names("M4")) seedSub("M4", ThornSplits.TOP, bow, 10170);
     }
 
     private static void seedSub(String floor, String topSplit, String sub, long ms) {
@@ -218,14 +234,14 @@ public class DungeonSplits {
                 .computeIfAbsent(sub, k -> new double[]{ms / 1000.0, 1});
     }
 
-    private static void seedFloor(String num, long bc, long boss) {
-        String bossName = BOSS_NAME.get(num);
+    private static void seedFloor(String num, long bc, long... pieces) {
+        Split[] boss = BOSS_PIECES.get(num);
         for (String prefix : new String[]{"F", "M"}) {
             String f = prefix + num;
             seed(f, "Blood Open",  25000);
             seed(f, "Blood Clear", bc);
             seed(f, "Portal",       4000);
-            seed(f, bossName,      boss);
+            for (int i = 0; i < pieces.length; i++) seed(f, boss[i].name(), pieces[i]);
         }
     }
 
@@ -306,11 +322,13 @@ public class DungeonSplits {
 
         if (!runActive) return;
 
-        Matcher rem = RUN_END_PATTERN.matcher(msg);
+        Matcher rem = DungeonState.RUN_END.matcher(msg);
         if (rem.find()) {
             LOG.info("[DungeonSplits] Run end: {}", msg.trim());
             closeSubSplits();
             endSplit();
+            long[] bows = ThornSplits.onRunEnd(PacketClock.ms(), PacketClock.ticks());
+            if (bows != null) pendingSubs.add(new SubRun(ThornSplits.TOP, ThornSplits.names(currentFloor).toArray(String[]::new), bows));
             long hypixelSecs = DataStore.timeToSeconds(rem.group(1).trim());
             if (hypixelSecs <= 0 && msg.indexOf(": ") < 0 && !DungeonState.onAlpha())
                 ErrorReport.alert("E1302", "Dungeon Splits", "run end time not read time=" + rem.group(1) + " line=" + msg);
@@ -325,6 +343,7 @@ public class DungeonSplits {
             Split cur = activeSplits.get(splitIdx);
 
             handleSubSplitChat(cur.name(), msg);
+            ThornSplits.onChat(msg);
 
             if (!witherKingMissLogged && "Necron".equals(cur.name()) && msg.startsWith("[BOSS]")
                     && msg.contains(WITHER_KING_LINE) && !msg.contains(NECRON_DONE_KEY)) {
@@ -338,7 +357,6 @@ public class DungeonSplits {
             if (hit < activeSplits.size()) {
                 boolean caughtUp = hit > splitIdx;
                 if (caughtUp) {
-                    // a later split's line came first, so an earlier line changed; skip ahead instead of stalling the rest of the run
                     StringBuilder missed = new StringBuilder();
                     for (int i = splitIdx; i < hit; i++) missed.append(i > splitIdx ? ", " : "").append(activeSplits.get(i).name());
                     ErrorReport.textMissed("E1001", "Dungeon Splits", "floor=" + currentFloor + " missed=" + missed
@@ -370,10 +388,12 @@ public class DungeonSplits {
         splitStartTick = atTick;
         beginSubSplits(splitIdx < activeSplits.size() ? activeSplits.get(splitIdx).name() : null);
         if (currentSubs != null) subStartMs = atMs;
+        if (splitIdx < activeSplits.size() && ThornSplits.TOP.equals(activeSplits.get(splitIdx).name()))
+            ThornSplits.begin(currentFloor, atMs, atTick);
     }
 
     private static void holdPb(String name, long real, long tick, boolean shownAsPb) {
-        if (DungeonState.onAlpha() || !DataStore.settings.dungeonSplits) return;
+        if (DungeonState.noSave() || !DataStore.settings.dungeonSplits) return;
         if (DataStore.updateSplitPB(currentFloor, name, real, tick)) DataStore.saveSplitPBs();
         else if (shownAsPb)
             ErrorReport.alert("E1318", "Dungeon Splits", "personal best shown but not saved floor=" + currentFloor
@@ -412,12 +432,13 @@ public class DungeonSplits {
         long[] pb     = floor != null ? DataStore.getSplitPB(floor, name) : null;
         long   pbMs   = pb != null ? pb[0] : 0;
         long   pbTick = pb != null ? pb[1] : 0;
-        boolean isPb = realMs > 0 && pbMs > 0 && realMs < pbMs;
+        long minMs = DataStore.splitMinMs(name);
+        boolean isPb = realMs >= minMs && realMs > 0 && pbMs > 0 && realMs < pbMs;
 
         if (!announce && !(pbOnly && isPb)) return;
 
         long tickCand = (realMs > 0 && tickMs > realMs + 1000) ? 0 : tickMs;
-        boolean isPbTick = tickCand > 0 && pbTick > 0 && tickCand < pbTick;
+        boolean isPbTick = tickCand >= minMs && tickCand > 0 && pbTick > 0 && tickCand < pbTick;
 
         StringBuilder sb = new StringBuilder(chatColorFor(name) + name + (isPb ? " §d" : " §a") + TrackerSplits.fmtTime(realMs));
         if (DataStore.settings.splitsShowSecond) {
@@ -548,6 +569,7 @@ public class DungeonSplits {
         pendingEndLines.clear();
         lastRun        = null;
         pendingSubs.clear();
+        ThornSplits.reset();
         beginSubSplits(activeSplits.get(0).name());
         LOG.info("[DungeonSplits] Run started: floor={} splits={}", currentFloor, activeSplits.size());
     }
@@ -563,8 +585,9 @@ public class DungeonSplits {
             long   real = completedTimes[splitIdx];
             long   tick = completedTickMs[splitIdx];
             long[] pb   = DataStore.getSplitPB(currentFloor, activeSplits.get(splitIdx).name());
-            beatPb[splitIdx]     = real > 0 && pb != null && pb[0] > 0 && real < pb[0];
-            beatPbTick[splitIdx] = tick > 0 && tick <= real + 1000 && pb != null && pb[1] > 0 && tick < pb[1];
+            long   min  = DataStore.splitMinMs(activeSplits.get(splitIdx).name());
+            beatPb[splitIdx]     = real >= min && real > 0 && pb != null && pb[0] > 0 && real < pb[0];
+            beatPbTick[splitIdx] = tick >= min && tick > 0 && tick <= real + 1000 && pb != null && pb[1] > 0 && tick < pb[1];
             if (atMs < splitStartMs || atTick < splitStartTick)
                 ErrorReport.alert("E1303", "Dungeon Splits", "split=" + activeSplits.get(splitIdx).name() + " clock went backwards startMs=" + splitStartMs
                         + " endMs=" + atMs + " startTick=" + splitStartTick + " endTick=" + atTick);
@@ -576,19 +599,16 @@ public class DungeonSplits {
         if (totalReal <= 0 || (!s.splitsAnnounceTotal && !s.splitsAnnounceAllEnd)) return;
         pendingEndLines.clear();
         if (s.splitsAnnounceAllEnd) ErrorReport.run("E743", "Dungeon Splits End List", () -> {
+            long beReal = 0, beTick = 0;
             for (int i = 0; i < activeSplits.size(); i++) {
-                String name = activeSplits.get(i).name();
                 long real = completedTimes[i];
                 long tick = Math.max(0, completedTickMs[i]);
-                boolean isPb = beatPb[i];
-                boolean isPbTick = s.splitsTickType == 0 && beatPbTick[i];
-                StringBuilder sb = new StringBuilder(chatColorFor(name) + name);
-                if (real <= 0) sb.append(" §7-");
-                else {
-                    sb.append(isPb ? " §d" : " §a").append(TrackerSplits.fmtTime(real));
-                    if (s.splitsShowSecond) sb.append(isPbTick ? " §d" : " §7").append(TrackerSplits.secondStr(real, tick));
-                }
-                pendingEndLines.add(sb.toString());
+                pendingEndLines.add(endLine(activeSplits.get(i).name(), real, tick, beatPb[i], beatPbTick[i]));
+                if (i > 2) continue;
+                beReal = real <= 0 || beReal < 0 ? -1 : beReal + real;
+                beTick += tick;
+                if (i == 2) pendingEndLines.add(endLine("Boss Entry", beReal, beTick,
+                        beatsPb(currentFloor, "Boss Entry", beReal), beatsPbTick(currentFloor, "Boss Entry", beReal, beTick)));
             }
         });
         if (s.splitsAnnounceTotal) {
@@ -596,6 +616,15 @@ public class DungeonSplits {
             pendingEndLines.add("§bLag §c" + TrackerSplits.fmtTime(Math.max(0, totalReal - totalTick)));
         }
         pendingTotalAt = System.currentTimeMillis() + TOTAL_ANNOUNCE_DELAY_MS;
+    }
+
+    private static String endLine(String name, long real, long tick, boolean isPb, boolean isPbTick) {
+        var s = DataStore.settings;
+        StringBuilder sb = new StringBuilder(chatColorFor(name) + name);
+        if (real <= 0) return sb.append(" §7-").toString();
+        sb.append(isPb ? " §d" : " §a").append(TrackerSplits.fmtTime(real));
+        if (s.splitsShowSecond) sb.append(s.splitsTickType == 0 && isPbTick ? " §d" : " §7").append(TrackerSplits.secondStr(real, tick));
+        return sb.toString();
     }
 
     private static final long RUN_SHORTFALL_MS = 60_000L;
@@ -639,8 +668,8 @@ public class DungeonSplits {
             long lagMs = Math.max(0, totalReal - totalTick);
             if (hypixelSecs > 0 && DataStore.settings.dungeonSplits) queueTotalAnnounce(totalReal, totalTick);
 
-            boolean alpha = DungeonState.onAlpha();
-            if (alpha) {
+            boolean noSave = DungeonState.noSave();
+            if (noSave) {
                 StringBuilder beat = new StringBuilder();
                 var pbs = DataStore.splitPBs.get(currentFloor);
                 for (int i = 0; i < activeSplits.size(); i++) {
@@ -652,7 +681,7 @@ public class DungeonSplits {
                         + currentFloor + " total=" + totalReal + "ms tick=" + totalTick + "ms hypixel=" + hypixelSecs + "s");
                 if (beat.length() > 0) ErrorReport.alpha("E1009", "Dungeon Splits", "personal bests shown but not saved: " + beat);
             }
-            boolean sane = !alpha && runIsSane(totalReal, hypixelSecs);
+            boolean sane = !noSave && runIsSane(totalReal, hypixelSecs);
             if (sane && totalReal > 0) {
                 String[] names = new String[activeSplits.size()];
                 for (int i = 0; i < names.length; i++) names[i] = activeSplits.get(i).name();
@@ -696,7 +725,7 @@ public class DungeonSplits {
                 if (!pendingSubs.isEmpty()) DataStore.saveSubSplits();
             }
             pendingSubs.clear();
-            if (!alpha) {
+            if (!noSave) {
                 DataStore.lastRunFloor = currentFloor;
                 DataStore.saveData();
             }
@@ -774,6 +803,8 @@ public class DungeonSplits {
             if (i == 2) renderBossEntryLive(g, mc, row);
 
             if ("Terminals".equals(name)) renderTerminalSubsLive(g, mc, row, state);
+
+            if (ThornSplits.TOP.equals(name)) renderThornBowsLive(g, mc, row);
         }
 
         if (s.splitsShowTotal)
@@ -818,6 +849,27 @@ public class DungeonSplits {
             long tickMs = timed ? Math.max(0, TerminalSplits.getSectionTickMs(i))    : 0;
             int state = rowState(done, ongoing);
             drawRow(g, mc, row, TERM_SECS[i], realMs, tickMs, state);
+        }
+    }
+
+    private static void renderThornBowsLive(GuiGraphicsExtractor g, Minecraft mc, int[] row) {
+        var s = DataStore.settings;
+        if (!s.splitsShowThornBows) return;
+        int cur = ThornSplits.currentBow();
+        int bows = ThornSplits.bowsFor(currentFloor);
+        for (int i = 0; i < bows; i++) {
+            boolean started = ThornSplits.isBowStarted(i);
+            boolean done    = ThornSplits.isBowDone(i);
+            boolean ongoing = runActive && started && !done && cur == i;
+
+            if (s.splitsThornBowMode == 0 && !started) continue;
+            if (s.splitsOnlyActive && !started) continue;
+
+            boolean timed = started && (done || runActive);
+            long realMs = timed ? Math.max(0, ThornSplits.getBowElapsedMs(i)) : 0;
+            long tickMs = timed ? Math.max(0, ThornSplits.getBowTickMs(i))    : 0;
+            int state = rowState(done, ongoing);
+            drawRow(g, mc, row, ThornSplits.name(i), realMs, tickMs, state);
         }
     }
 
@@ -927,9 +979,11 @@ public class DungeonSplits {
             case "Boss Entry"               -> "§9";
             case "Portal"                   -> "§d";
             case "Terracottas", "Terminals" -> "§e";
-            case "Giants", "Goldor"         -> "§6";
+            case "First Kill", "Undeads", "Guardians", "Dialogue" -> "§e";
+            case "Giants", "Goldor", "Phase 1" -> "§6";
             case "Maxor"                    -> "§5";
             case "S1", "S2", "S3", "S4"     -> "§2";
+            case "First Bow", "Second Bow", "Third Bow", "Fourth Bow", "Fifth Bow", "Sixth Bow" -> "§2";
             default                         -> "§3";
         };
     }
@@ -947,14 +1001,14 @@ public class DungeonSplits {
     }
 
     private static boolean beatsPbTick(String floor, String name, long realMs, long tickMs) {
-        if (tickMs <= 0) return false;
+        if (tickMs <= 0 || tickMs < DataStore.splitMinMs(name)) return false;
         if (realMs > 0 && tickMs > realMs + 1000) return false;
         long[] pb = DataStore.getSplitPB(floor, name);
         return pb != null && pb[1] > 0 && tickMs <= pb[1];
     }
 
     private static boolean beatsPb(String floor, String name, long realMs) {
-        if (realMs <= 0) return false;
+        if (realMs <= 0 || realMs < DataStore.splitMinMs(name)) return false;
         long[] pb = DataStore.getSplitPB(floor, name);
         return pb != null && pb[0] > 0 && realMs <= pb[0];
     }
@@ -1046,6 +1100,14 @@ public class DungeonSplits {
             return estimateFromParts(avgs, cur, curElapsed, elapsed, topAvg);
         }
 
+        if (ThornSplits.TOP.equals(name) && ThornSplits.isActive()) {
+            List<String> bows = ThornSplits.names(currentFloor);
+            long[] avgs = new long[bows.size()];
+            for (int i = 0; i < avgs.length; i++) avgs[i] = DataStore.getSubSplitAverage(currentFloor, name, bows.get(i));
+            int bow = ThornSplits.currentBow();
+            return estimateFromParts(avgs, bow, Math.max(0, ThornSplits.getBowElapsedMs(bow)), elapsed, topAvg);
+        }
+
         String cur = currentSubName();
         if (cur == null) return Math.max(topAvg, elapsed);
         long[] avgs = new long[currentSubs.length];
@@ -1085,6 +1147,7 @@ public class DungeonSplits {
         completedSubTimes = null;
         subIdx            = -1;
         pendingSubs.clear();
+        ThornSplits.reset();
         maxorCrystalCount = 0;
         dragonKillCount   = 0;
     }

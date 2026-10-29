@@ -57,6 +57,7 @@ public final class Http {
     }
 
     private static CachedUuid mojangProfile(String ign) throws IOException, InterruptedException {
+        if (ign == null || !ign.matches("\\w{1,16}")) return null;
         String key = ign.toLowerCase(Locale.ROOT);
         CachedUuid c = UUID_CACHE.get(key);
         if (c != null && System.currentTimeMillis() - c.fetchedAt() < UUID_TTL_MS) return c;

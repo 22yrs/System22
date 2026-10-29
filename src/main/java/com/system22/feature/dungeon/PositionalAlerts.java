@@ -83,7 +83,6 @@ public final class PositionalAlerts {
     private static final int     TEXT_COLOR  = 0xFFFFFFFF;
     private static final int     SAFE_COLOR  = 0xFFFF5555;
 
-    // "X Safe Spot" belongs to spot "X": whoever reaches X first owns both for the section
     static {
         for (Spot s : SPOTS) for (Spot p : SPOTS)
             if (s.name.equals(p.name + " " + SAFE_SPOT)) { s.parent = p; p.owned = true; }

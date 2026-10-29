@@ -73,8 +73,8 @@ public class PuzzleOverlay {
             return;
         }
         if (plain.contains("Defeated ") && plain.contains(" in ")) {
+            if (bossHoldLines.isEmpty()) bossHoldLines.addAll(puzzleLines);
             puzzleLines.clear();
-            bossHoldLines.clear();
             lastTabHash   = "";
             puzzleStopped = true;
         }

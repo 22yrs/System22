@@ -101,8 +101,12 @@ public final class StormDeathTime {
     private static void announce(long ms) {
         String  key  = floor != null ? floor : "F7";
         long    prev = getPb(key);
-        boolean isPb = ms > 0 && (prev <= 0 || ms < prev);
-        if (isPb && DungeonState.onAlpha())
+        boolean real = TrackerSplits.plausible(TrackerSplits.STORM_KILL, ms);
+        if (ms > 0 && !real)
+            ErrorReport.alert("E1418", "Storm Death Time", key + " Storm died " + ms + "ms after the start line, under the "
+                    + TrackerSplits.minMs(TrackerSplits.STORM_KILL) + "ms minimum, not saved as a personal best");
+        boolean isPb = real && (prev <= 0 || ms < prev);
+        if (isPb && DungeonState.noSave())
             ErrorReport.alpha("E1012", "Storm Death Time", key + " personal best " + ms + "ms shown but not saved (saved: " + prev + "ms)");
         else if (isPb) setPb(key, ms);
 

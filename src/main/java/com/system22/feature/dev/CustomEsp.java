@@ -1,4 +1,6 @@
 /* Custom ESP and its mob list are from kittycat by TurtleOnFire2: https://github.com/TurtleOnFire2/kittycat (CC0 1.0) */
+/* Nametag to mob link, mob name filter, island names, Special Zealot, Shiny Pig and Moonglade Marsh / Torrhus Canyon critter rules are from SkyHanni: https://github.com/hannibal002/SkyHanni (LGPL 2.1) */
+/* Mob names are from the Hypixel SkyBlock Wiki Bestiary: https://hypixelskyblock.minecraft.wiki/w/Bestiary */
 package com.system22.feature.dev;
 
 import com.mojang.authlib.properties.Property;
@@ -6,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.util.ColorUtil;
 import com.system22.util.DevMode;
 import com.system22.util.ErrorReport;
 import com.system22.util.RenderUtil;
@@ -15,14 +18,35 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.fish.Cod;
+import net.minecraft.world.entity.animal.fish.Salmon;
+import net.minecraft.world.entity.animal.fish.TropicalFish;
+import net.minecraft.world.entity.animal.frog.Frog;
+import net.minecraft.world.entity.animal.frog.Tadpole;
+import net.minecraft.world.entity.animal.panda.Panda;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
@@ -30,10 +54,16 @@ import org.joml.Vector3fc;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public final class CustomEsp {
 
@@ -41,14 +71,127 @@ public final class CustomEsp {
 
     private record Mob(String beName, String name, String texture, float... hp) {}
 
-    private record Shown(String beName, boolean box, boolean line) {}
-
-    public static final int BOX_COLOR  = 0x66FFFFFF;
-    public static final int LINE_COLOR = 0xFFFFFFFF;
-
     private static final int SCAN_TICKS = 10;
+    private static final int NO_AREA_SCANS = 20;
+    private static final double HOLD = 1;
+    private static final int FLICK_TICKS = 10;
+    private static final double BUG_RANGE = 5;
+
+    public record Area(String name, List<Group> groups) {}
+
+    public record Group(String name, List<String> mobs) {}
+
+    public static final List<Area> AREAS = areas("""
+            Private Island: Bat, Creeper, Enderman, Skeleton, Slime, Spider, Witch, Zombie
+            Hub: Crypt Ghoul, Golden Ghoul, Graveyard Zombie, Old Wolf, Shiny Pig, Wolf, Zombie Villager
+            The Farming Islands: Chicken, Cow, Mushroom Cow, Pig, Rabbit, Sheep
+            The Garden: Beetle, Cricket, Dragonfly, Earthworm, Field Mouse, Firefly, Fly, Locust, Lunar Moth, Mite, Mosquito, Moth, Praying Mantis,
+                Rat, Slug, Timestalk Clone, Zombuddy
+            Spider's Den: Arachne, Arachne's Brood, Arachne's Keeper, Broodmother, Dasher Spider, Flint Skeleton, Rain Slime, Silverfish,
+                Slimey Slime, Spider Jockey, Splitter Spider, Toxic Rain Slime, Voracious Spider, Weaver Spider
+            The End: Dragons, End Stone Protector, Enderman, Endermite, Nest Endermite, Obsidian Defender, Seer, Special Zealot, Voidling Extremist,
+                Voidling Fanatic, Zealot, Zealot Bruiser
+            Crimson Isle: Ashfang, Barbarian Duke X, Bezal, Bladesoul, Blaze, Dive Ghast, Flaming Spider, Flare, Ghast, Hellwisp, Kada Knight,
+                Mage Outlaw, Magma Boss, Magma Cube, Magma Cube Rider, Matcho, Millennia-Aged Blaze, Mushroom Bull, Mutated Blaze, Pack Magma Cube,
+                Smoldering Blaze, Vanquisher, Wither Skeleton, Wither Spectre
+            Deep Caverns: Emerald Slime, Lapis Zombie, Miner Skeleton, Miner Zombie, Redstone Pigman, Sneaky Creeper
+            Dwarven Mines: Creeper, Creeperlobber, Diamond Goblin, Fireslinger, Ghost, Glacite Bowman, Glacite Caver, Glacite Mage, Glacite Mutt,
+                Glacite Walker, Goblin, Goblin Flamethrower, Golden Goblin, Knifethrower, Littlefoot, Murderlover, Pitfighter, Powder Ghast,
+                Star Sentry, Superprotectron, Treasure Hoarder, Weakling
+            Crystal Hollows: Automaton, Bal, Boss Corleone, Butterfly, Executive Sebastian, Executive Viper, Executive Wendy, Grunt, Key Guardian,
+                Scatha, Sludge, Stoneworm, Thyst, Yog
+            The Park: Howling Spirit, Pack Spirit, Soul of the Alpha
+            Moonglade Marsh: Azure, Bambuleaf, Birries, Bogged, Chillblade, Chillshot, Cod, Coralot, Dreadwing, Ent, Hewver, Hideonleaf,
+                Honeyhog, Honeymite, Hydrospear, Invisibug, Joydive, Lumisquid, Mochibear, Mossybit, Murkbat, Nessie, Phanflare, Phanpyre, Salmon,
+                Seacurse, Shellwise, Spike, Stag Beetle, Stridersurfer, Tadgang, The Loch Emperor, Tidetot, Verdant, Wetwing, Woodlouse
+            Torrhus Canyon: Ant, Beeheemoth, Blue Jay, Brineling, Bunbun, Cheeky Tiki, Drybark, Dustybit, Ember, Firefox, Giant Isopod, Goldolot,
+                Grizzly Bear, Groundhog, Haggard, Hideonsun, Hivethief, Honeybuzz, Mountain Goat, Pangolin, Parched, Pollendart, Puck, Queen Ant,
+                Sepialot, Shrieky Tiki, Silkbreeze, Sneaky Tiki, Solar, Sprawl, Timil, Torrid, Water Snake
+            Critter Safari / Cavern: Cavernfish, Chuckwalla, Driftling, Flitter, Gemzie, Rockmite, Scrappy, Shyworm, Snoozle
+            Critter Safari / Forest: Bluebird, Fluffling, Foxtrot, Hideonfloor, Honeybug, Macaw, Parakeet, Treefrog, Woodchucker
+            Critter Safari / Haunted: Areita, Bloodbat, Doomspiral, Duplico, Gazer, Gimmiegold, Hideonwall, Hideyho, Litterbug, Solsnatcher
+            Critter Safari / Icy: Billygoat, Mantis Shrimp, Nozzlenose, Polaris, Shuddersquid, Strongarm, Tepid, Troodon, Wumpa
+            Spooky Festival: Crazy Witch, Headless Horseman, Phantom Spirit, Scary Jerry, Trick or Treater, Wither Gourd, Wraith
+            The Catacombs: Angry Archaeologist, Bat, Cellar Spider, Crypt Dreadlord, Crypt Lurker, Crypt Souleater, Fels, Frozen Adventurer, Golem,
+                King Midas, Lonely Spider, Lost Adventurer, Mimic, Scared Skeleton, Shadow Assassin, Skeleton Grunt, Skeleton Lord, Skeleton Master,
+                Skeleton Soldier, Skeletor, Skeletor Prime, Sniper, Super Archer, Super Tank Zombie, Tank Zombie, Terracotta, Undead,
+                Undead Skeleton, Wither Guard, Wither Husk, Wither Miner, Withermancer, Zombie Commander, Zombie Grunt, Zombie Knight, Zombie Lord,
+                Zombie Soldier
+            Fishing / Water: Abyssal Miner, Agarimoo, Blue Ringed Octopus, Carrot King, Catfish, Deep Sea Protector, Frog Man, Guardian Defender,
+                Inkling, Manta Ray, Mithril Grubber, Oasis Rabbit, Oasis Sheep, Poisoned Water Worm, Rider of the Deep, Sea Archer, Sea Leech,
+                Sea Walker, Sea Witch, Snapping Turtle, Squid, Water Hydra, Water Worm, Wiki Tiki
+            Fishing / Lava: Fiery Scuttler, Fire Eel, Fireproof Witch, Flaming Worm, Fried Chicken, Lava Blaze, Lava Flame, Lava Leech, Lava Pigman,
+                Lord Jawbus, Magma Pillar, Magma Slug, Moogma, Plhlegblast, Pyroclastic Worm, Ragnarok, Taurus, Thunder, Volcanic Snail
+            Fishing / Spooky Festival: Grim Reaper, Jumpin' Jack, Nightmare, Phantom Fisher, Scarecrow, Werewolf
+            Fishing / Fishing Festival: Blue Shark, Great White Shark, Nurse Shark, Tiger Shark
+            Fishing / Winter: Frosty, Frozen Steve, Grinch, Nutcracker, Reindrake, Yeti
+            Fishing / Backwater Bayou: Alligator, Banshee, Bayou Sludge, Dumpster Diver, Titanoboa, Trash Gobbler
+            Mythological Creatures: Cretan Bull, Gaia Construct, Harpy, King Minos, Manticore, Minos Champion, Minos Hunter, Minos Inquisitor,
+                Minotaur, Siamese Lynx, Sphinx, Stranded Nymph
+            Jerry: Blue Jerry, Golden Jerry, Green Jerry, Purple Jerry
+            Kuudra: Blazing Golem, Blight, Dropship, Explosive Imp, Inferno Magma Cube, Kuudra Berserker, Kuudra Follower, Kuudra Knocker,
+                Kuudra Landmine, Kuudra Slasher, Magma Follower, Wandering Blaze, Wither Sentry
+            Lotus Atoll: Atoll Croaker, Drowned Captain, Flipflopper, Frog Prince, gorF, Lotum, Lotus Guardian, Lotusfish, Puddle Jumper, Seashine,
+                Tewtil
+            """);
+
+    public static final List<String> NAMES = AREAS.stream().flatMap(a -> a.groups().stream()).flatMap(g -> g.mobs().stream()).distinct().toList();
+
+    private static final Map<String, String> ALIASES = Map.of(
+            "Endstone Protector", "End Stone Protector",
+            "Siamese Lynxes", "Siamese Lynx",
+            "Bagheera", "Siamese Lynx",
+            "Azrael", "Siamese Lynx",
+            "Crypt Undead", "Undead");
+
+    private static final Map<String, List<String>> ISLANDS = Map.ofEntries(
+            Map.entry("Private Island", List.of("Private Island")),
+            Map.entry("Hub", List.of("Hub")),
+            Map.entry("The Farming Islands", List.of("The Farming Islands")),
+            Map.entry("The Garden", List.of("Garden")),
+            Map.entry("Spider's Den", List.of("Spider's Den")),
+            Map.entry("The End", List.of("The End")),
+            Map.entry("Crimson Isle", List.of("Crimson Isle")),
+            Map.entry("Deep Caverns", List.of("Deep Caverns")),
+            Map.entry("Dwarven Mines", List.of("Dwarven Mines", "Mineshaft", "Crystal Hollows")),
+            Map.entry("Crystal Hollows", List.of("Crystal Hollows")),
+            Map.entry("The Park", List.of("The Park")),
+            Map.entry("Moonglade Marsh", List.of("Moonglade Marsh")),
+            Map.entry("Torrhus Canyon", List.of("Torrhus Canyon")),
+            Map.entry("Critter Safari", List.of("Critter Safari")),
+            Map.entry("The Catacombs", List.of("Catacombs")),
+            Map.entry("Fishing / Winter", List.of("Jerry's Workshop")),
+            Map.entry("Fishing / Backwater Bayou", List.of("Backwater Bayou")),
+            Map.entry("Mythological Creatures", List.of("Hub")),
+            Map.entry("Kuudra", List.of("Kuudra")),
+            Map.entry("Lotus Atoll", List.of("Lotus Atoll")));
+
+    private static final Set<String> KNOWN_ISLANDS = Set.of("Private Island", "Private Island Guest", "Hub", "Dark Auction", "Jerry's Workshop",
+            "The Farming Islands", "Garden", "Garden Guest", "Gold Mine", "Deep Caverns", "Dwarven Mines", "Crystal Hollows", "Mineshaft",
+            "Backwater Bayou", "Lotus Atoll", "The Park", "Moonglade Marsh", "Torrhus Canyon", "Spider's Den", "The End", "Crimson Isle",
+            "Dungeon Hub", "Catacombs", "Kuudra", "The Rift", "Critter Safari");
+
+    private static final Map<String, Set<String>> WHERE = where();
+
+    private static final Set<String> ROWS = Set.copyOf(NAMES);
+
+    private static final Set<String> BARE = AREAS.stream().filter(a -> a.name().equals("Torrhus Canyon"))
+            .flatMap(a -> a.groups().stream()).flatMap(g -> g.mobs().stream()).collect(Collectors.toUnmodifiableSet());
+
+    private static final Pattern NAME = Pattern.compile("(?:\\[Lv\\d+\\]|[^A-Za-z])*(.+?)(?:(?: ᛤ)? ([\\d█]).*)?");
+
+    private static final Pattern PREFIX = Pattern.compile("(?:Flaming|Stormy|Speedy|Fortified|Healthy|Healing|Boomer|Golden|Stealth"
+            + "|Blessed|Default|Empyrean|Exalted|Runic|Stalwart|Venerable) .+");
+
+    private static final Pattern JERRY = Pattern.compile("\\w+'s (\\w+ Jerry)a?");
+
+    private static final Pattern SUMMON = Pattern.compile("^\\w+'s ");
+
+    private static final Pattern CORRUPTED = Pattern.compile("(?<![^ ])\\SCorrupted (.+?)\\S(?= [\\d█])");
 
     private static final List<Mob> MOBS = List.of(
+            new Mob("Bat", "Bat", null, 100f),
+
             new Mob("Crypt Ghoul", "Zombie", null, 2000f),
             new Mob("Golden Ghoul", "Zombie", null, 45000f),
             new Mob("Graveyard Zombie", "Zombie", null, 100f),
@@ -89,11 +232,12 @@ public final class CustomEsp {
             new Mob("Kada Knight", "Zombified Piglin", null, 800000f),
             new Mob("Magma Cube", "Magma Cube", null, 400000f, 600000f),
             new Mob("Magma Cube Rider", "Zombified Piglin", null, 1200000f),
+            new Mob("Mage Outlaw", "Mage Outlaw", null, 70000000f),
             new Mob("Matcho", "matcho ", "ef2daabb78a1f7aa12d145d88c0ca46b9e856f5534e9286e555faf0c291f4fd5", 750000f),
             new Mob("Millennia-Aged Blaze", "Blaze", null, 12000000f),
             new Mob("Mushroom Bull", "Mooshroom", null, 1000000f),
             new Mob("Smoldering Blaze", "Blaze", null, 2000000f),
-            new Mob("Tentacle", "Zombie", null, 2500000f),
+            new Mob("Hellwisp", "Zombie", null, 2500000f),
             new Mob("Wither Skeleton", "Wither Skeleton", null, 300000f),
             new Mob("Wither Spectre", "Wither Skeleton", null, 300000f),
 
@@ -129,22 +273,38 @@ public final class CustomEsp {
             new Mob("Pack Spirit", "Wolf", null, 6000f),
             new Mob("Soul of the Alpha", "Wolf", null, 31150f),
 
-            new Mob("Chill", "Stray", null, 400f),
-            new Mob("Tidedot", "Drowned", null, 4000f, 5000f, 6000f));
+            new Mob("Tidetot", "Drowned", null, 4000f),
+            new Mob("Seacurse", "Drowned", null, 5000f),
+            new Mob("Hydrospear", "Drowned", null, 6000f),
 
-    public static final List<String> NAMES = MOBS.stream().map(Mob::beName).distinct().toList();
+            new Mob("Blue Jay", "Parrot", null, 1000f));
 
     private static final RenderType FILL = RenderType.create("system22:custom_esp_fill",
             RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
 
-    private static final Map<LivingEntity, Shown> shown = new LinkedHashMap<>();
+    private static final Set<LivingEntity> shown = new HashSet<>();
     private static final Map<String, String> skins = new HashMap<>();
+    private static final Map<LivingEntity, Integer> tiers = new HashMap<>();
+    private static final Set<ArmorStand> bugs = new HashSet<>();
+    private static volatile Map<Entity, Integer> glow = Map.of();
+    private static String area = "";
+    private static LivingEntity nearest;
+    private static long nearestSince;
     private static int ticks;
+    private static int noArea;
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E749", "Custom ESP", CustomEsp::tick));
         LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E750", "Custom ESP Render", CustomEsp::render));
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> { shown.clear(); skins.clear(); });
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
+            shown.clear();
+            skins.clear();
+            tiers.clear();
+            bugs.clear();
+            glow = Map.of();
+            nearest = null;
+            noArea = 0;
+        });
     }
 
     private static void tick(Minecraft mc) {
@@ -153,26 +313,204 @@ public final class CustomEsp {
             shown.clear();
             return;
         }
-        shown.keySet().removeIf(e -> !e.isAlive());
+        shown.removeIf(e -> !e.isAlive());
+        bugs.removeIf(e -> !e.isAlive());
         if (ticks++ % SCAN_TICKS != 0) return;
 
         shown.clear();
+        for (String n : s.customEspMobs) if (!NAMES.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
+        if (s.customEspRenderType != 0 && s.customEspRenderType != 1) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline) or 1 (Box), drawing outlines");
+        if (s.customEspMobs.isEmpty()) return;
+
+        area = tab(mc, "Area: ");
+        String dungeon = area.isEmpty() ? tab(mc, "Dungeon: ") : "";
+        noArea = area.isEmpty() && dungeon.isEmpty() && !tab(mc, "Server: ").isEmpty() ? noArea + 1 : 0;
+        if (noArea >= NO_AREA_SCANS) {
+            for (String n : s.customEspMobs) {
+                if (WHERE.containsKey(n)) {
+                    ErrorReport.logOnce("E1716", "Custom ESP", "the SkyBlock tab list has had no Area line for 10s, so " + n + " can't be found");
+                    break;
+                }
+            }
+        }
+        String island = island(area.isEmpty() ? dungeon : area);
+        if (!island.isEmpty() && !KNOWN_ISLANDS.contains(island))
+            ErrorReport.logOnce("E1726", "Custom ESP", "the tab list area \"" + island + "\" is not a known island, so mobs tied to an island are not drawn there");
+        Set<String> picked = new HashSet<>();
+        for (String n : s.customEspMobs) if (here(n, island)) picked.add(n);
+        if (picked.isEmpty()) return;
+
         Map<String, List<Mob>> byName = new HashMap<>();
         List<Mob> textured = new ArrayList<>();
         for (Mob m : MOBS) {
-            if (!s.customEspBoxMobs.contains(m.beName) && !s.customEspLineMobs.contains(m.beName)) continue;
+            if (!picked.contains(m.beName)) continue;
             if (m.texture != null) textured.add(m);
             byName.computeIfAbsent(m.name, k -> new ArrayList<>()).add(m);
         }
-        for (String n : s.customEspBoxMobs) if (!NAMES.contains(n)) ErrorReport.alert("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
-        for (String n : s.customEspLineMobs) if (!NAMES.contains(n)) ErrorReport.alert("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
-        if (byName.isEmpty()) return;
 
+        Map<LivingEntity, String> tagRows = new HashMap<>();
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (!(e instanceof LivingEntity mob) || !mob.isAlive()) continue;
-            Mob m = match(mob, textured, byName);
-            if (m != null) shown.put(mob, new Shown(m.beName, s.customEspBoxMobs.contains(m.beName), s.customEspLineMobs.contains(m.beName)));
+            if (!(e instanceof ArmorStand tag)) continue;
+            String n = tagged(tag);
+            LivingEntity mob = n == null ? null : under(mc.level, tag);
+            if (mob == null || !mob.isAlive()) continue;
+            tagRows.put(mob, n);
+            if (picked.contains(n)) shown.add(mob);
         }
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (!(e instanceof LivingEntity mob) || e instanceof ArmorStand || !mob.isAlive()) continue;
+            String n = special(mc.level, mob, area);
+            if (!picked.contains(n)) {
+                Mob m = match(mob, textured, byName);
+                String row = tagRows.get(mob);
+                if (m != null && row != null && !m.beName.equals(row)) {
+                    ErrorReport.logOnce("E1725", "Custom ESP", "\"" + row + "\" tag on " + mob.getName().getString() + " "
+                            + (int) mob.getAttributeBaseValue(Attributes.MAX_HEALTH) + " also fits the " + m.beName + " health row, the tag wins");
+                    m = null;
+                }
+                n = m == null ? null : m.beName;
+            }
+            if (picked.contains(n)) shown.add(mob);
+        }
+        if (picked.contains("Invisibug")) shown.addAll(bugs);
+    }
+
+    public static void onParticle(ClientboundLevelParticlesPacket p) {
+        Settings s = DataStore.settings;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !s.customEsp || !DevMode.isActive() || !s.customEspMobs.contains("Invisibug")
+                || p.getParticle().getType() != ParticleTypes.CRIT || !area.contains("Area: Moonglade Marsh")) return;
+        Vec3 at = new Vec3(p.getX(), p.getY(), p.getZ());
+        for (ArmorStand b : bugs) if (b.position().distanceTo(at) < BUG_RANGE) return;
+        ArmorStand bug = null;
+        double best = Double.MAX_VALUE;
+        for (ArmorStand a : mc.level.getEntitiesOfClass(ArmorStand.class, AABB.ofSize(at, BUG_RANGE * 2, BUG_RANGE * 2, BUG_RANGE * 2))) {
+            double d = a.distanceToSqr(at);
+            if (d < best) {
+                bug = a;
+                best = d;
+            }
+        }
+        if (bug == null || !bug.isAlive() || bug.hasCustomName()) return;
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (!bug.getItemBySlot(slot).isEmpty()) return;
+        }
+        bugs.add(bug);
+        shown.add(bug);
+    }
+
+    public static int outline(Entity e) {
+        Map<Entity, Integer> g = glow;
+        return g.isEmpty() ? 0 : g.getOrDefault(e, 0);
+    }
+
+    private static List<Area> areas(String text) {
+        Map<String, List<Group>> out = new LinkedHashMap<>();
+        for (String line : text.strip().replaceAll(",\\s*\\n\\s*", ", ").split("\n")) {
+            String[] kv = line.split(": ", 2), key = kv[0].split(" / ", 2);
+            out.computeIfAbsent(key[0], k -> new ArrayList<>()).add(new Group(key.length > 1 ? key[1] : "", List.of(kv[1].split(", "))));
+        }
+        List<Area> list = new ArrayList<>();
+        out.forEach((k, v) -> list.add(new Area(k, List.copyOf(v))));
+        return List.copyOf(list);
+    }
+
+    private static String clean(ArmorStand tag) {
+        if (tag.getCustomName() == null) return null;
+        return CORRUPTED.matcher(ColorUtil.stripColors(tag.getCustomName().getString())).replaceFirst("$1");
+    }
+
+    private static String tagged(ArmorStand tag) {
+        String t = clean(tag);
+        if (t == null) return null;
+        if (t.equals("SHINY PIG")) return "Shiny Pig";
+        if (SUMMON.matcher(t).find()) return null;
+        Matcher m = NAME.matcher(t);
+        if (!m.matches()) return null;
+        String n = m.group(1);
+        Matcher jerry = JERRY.matcher(n);
+        if (jerry.matches()) n = jerry.group(1);
+        while (row(n) == null && PREFIX.matcher(n).matches()) n = n.substring(n.indexOf(' ') + 1);
+        n = row(n);
+        if (n == null || m.group(2) == null && !BARE.contains(n)) return null;
+        if (n.equals("Rat") && t.startsWith("[Lv")) return null;
+        return n;
+    }
+
+    private static String row(String name) {
+        String n = ALIASES.getOrDefault(name, name);
+        return ROWS.contains(n) ? n : null;
+    }
+
+    private static Map<String, Set<String>> where() {
+        Map<String, Set<String>> out = new HashMap<>();
+        Set<String> anywhere = new HashSet<>();
+        for (Area a : AREAS) {
+            for (Group g : a.groups()) {
+                List<String> at = ISLANDS.getOrDefault(a.name() + " / " + g.name(), ISLANDS.get(a.name()));
+                for (String n : g.mobs()) {
+                    if (at == null) anywhere.add(n);
+                    else out.computeIfAbsent(n, k -> new HashSet<>()).addAll(at);
+                }
+            }
+        }
+        anywhere.forEach(out::remove);
+        return Map.copyOf(out);
+    }
+
+    static boolean here(String row, String island) {
+        Set<String> at = WHERE.get(row);
+        return at == null || at.contains(island);
+    }
+
+    private static String island(String line) {
+        int i = line.indexOf(": ");
+        return i < 0 ? "" : line.substring(i + 2).strip();
+    }
+
+    private static LivingEntity under(ClientLevel level, ArmorStand tag) {
+        for (int id = tag.getId() - 1; ; id--) {
+            Entity e = level.getEntity(id);
+            if (e instanceof ArmorStand) continue;
+            if (e instanceof Player p && p.getUUID().version() == 4) {
+                ErrorReport.logOnce("E1715", "Custom ESP", "nametag \"" + ColorUtil.stripColors(tag.getCustomName().getString()) + "\" follows real player " + p.getName().getString());
+                return null;
+            }
+            return e instanceof LivingEntity mob ? mob : null;
+        }
+    }
+
+    private static String tab(Minecraft mc, String key) {
+        if (mc.getConnection() == null) return "";
+        for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
+            Component name = info.getTabListDisplayName();
+            if (name != null && name.getString().contains(key)) return name.getString();
+        }
+        return "";
+    }
+
+    private static String special(ClientLevel level, LivingEntity e, String area) {
+        if (e instanceof EnderDragon) return "Dragons";
+        if (e instanceof EnderMan m) {
+            BlockState held = m.getCarriedBlock();
+            return held != null && held.is(Blocks.END_PORTAL_FRAME) ? "Special Zealot" : null;
+        }
+        if (area.contains("Area: Torrhus Canyon")) return e instanceof Shulker ? "Hideonsun" : null;
+        if (!area.contains("Area: Moonglade Marsh")) return null;
+        boolean tagged = level.getEntity(e.getId() + 1) instanceof ArmorStand;
+        return switch (e) {
+            case Tadpole _ when !tagged -> "Birries";
+            case Frog f when !tagged && f.getAttributeBaseValue(Attributes.MAX_HEALTH) == 500 -> "Mossybit";
+            case Panda p when p.isBrown() -> "Mochibear";
+            case Panda p when p.getVariant() == Panda.Gene.NORMAL -> "Bambuleaf";
+            case Axolotl _ -> "Coralot";
+            case Cod _ -> "Cod";
+            case Salmon _ -> "Salmon";
+            case TropicalFish f when f.getPatternColor() == DyeColor.LIGHT_BLUE -> "Azure";
+            case TropicalFish f when f.getPatternColor() == DyeColor.GREEN -> "Verdant";
+            case Shulker h when h.getColor() == DyeColor.GREEN -> "Hideonleaf";
+            default -> null;
+        };
     }
 
     private static Mob match(LivingEntity e, List<Mob> textured, Map<String, List<Mob>> byName) {
@@ -193,7 +531,7 @@ public final class CustomEsp {
                 try {
                     return new String(Base64.getDecoder().decode(v), StandardCharsets.UTF_8);
                 } catch (IllegalArgumentException ex) {
-                    ErrorReport.alert("E1713", "Custom ESP", "skin texture of " + p.getName().getString() + " is not base64");
+                    ErrorReport.logOnce("E1713", "Custom ESP", "skin texture of " + p.getName().getString() + " is not base64");
                     return "";
                 }
             });
@@ -202,11 +540,8 @@ public final class CustomEsp {
     }
 
     private static void render(LevelRenderContext ctx) {
+        glow = Map.of();
         if (shown.isEmpty()) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1712", "Custom ESP", "render buffers are " + ctx.bufferSource());
-            return;
-        }
 
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -215,32 +550,67 @@ public final class CustomEsp {
         Vector3fc fwd = camera.forwardVector();
         Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
 
+        Settings s = DataStore.settings;
+        Map<LivingEntity, Double> key = new HashMap<>();
+        for (LivingEntity e : shown) if (!e.isRemoved()) key.put(e, box(e, partial).getCenter().distanceTo(cam) - HOLD * tiers.getOrDefault(e, 0));
+        List<LivingEntity> order = new ArrayList<>(key.keySet());
+        order.sort(Comparator.comparingDouble(key::get));
+        hold(mc, order);
+        int n =Math.min(order.size(), s.customEspMaxMobs);
+        int lines = s.customEspShowLine ? Math.min(n, s.customEspMaxLines) : 0;
+        tiers.clear();
+        for (int i = 0; i < n; i++) tiers.put(order.get(i), (i == 0 ? 1 : 0) + (lines > 1 && i < lines ? 1 : 0) + (n > Math.max(lines, 1) ? 1 : 0));
+        if (n == 0) return;
+        boolean outline = s.customEspRenderType != 1;
+        if (outline) {
+            Map<Entity, Integer> next = new HashMap<>();
+            for (int i = 0; i < n; i++) {
+                if (!bugs.contains(order.get(i))) next.put(order.get(i), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
+            }
+            glow = next;
+        }
+
+        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
+            ErrorReport.logOnce("E1712", "Custom ESP", "render buffers are " + ctx.bufferSource());
+            return;
+        }
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         PoseStack.Pose pose = ps.last();
-        Settings s = DataStore.settings;
 
-        VertexConsumer fill = buffers.getBuffer(FILL);
-        for (var en : shown.entrySet()) {
-            if (en.getValue().box() && !en.getKey().isRemoved()) {
-                RenderUtil.fillBox(fill, pose.pose(), box(en.getKey(), partial), s.customEspBoxColors.getOrDefault(en.getValue().beName(), BOX_COLOR));
-            }
+        VertexConsumer fill = null;
+        for (int i = 0; i < n; i++) {
+            LivingEntity e = order.get(i);
+            if (outline && !bugs.contains(e)) continue;
+            if (fill == null) fill = buffers.getBuffer(FILL);
+            RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
         }
-        buffers.endBatch(FILL);
+        if (fill != null) buffers.endBatch(FILL);
 
-        VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
-        for (var en : shown.entrySet()) {
-            if (en.getValue().line() && !en.getKey().isRemoved()) {
-                TrapperEsp.drawLine(line, pose, crosshair, box(en.getKey(), partial).getCenter(), s.customEspLineColors.getOrDefault(en.getValue().beName(), LINE_COLOR));
-            }
+        if (lines > 0) {
+            VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
+            for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
+            buffers.endBatch(TrapperEsp.LINE);
         }
-        buffers.endBatch(TrapperEsp.LINE);
 
         ps.popPose();
     }
 
+    private static void hold(Minecraft mc, List<LivingEntity> order) {
+        if (order.isEmpty() || order.get(0) == nearest) return;
+        long now = mc.level.getGameTime();
+        if (now - nearestSince < FLICK_TICKS && order.remove(nearest)) {
+            order.add(0, nearest);
+            return;
+        }
+        nearest = order.get(0);
+        nearestSince = now;
+    }
+
     private static AABB box(Entity e, float partial) {
-        return e.getBoundingBox().move(e.getPosition(partial).subtract(e.position()));
+        Vec3 p = e.getPosition(partial);
+        if (bugs.contains(e)) return new AABB(p.x - 0.2, p.y + 0.4, p.z - 0.2, p.x + 0.4, p.y + 1, p.z + 0.4);
+        return e.getBoundingBox().move(p.subtract(e.position()));
     }
 }

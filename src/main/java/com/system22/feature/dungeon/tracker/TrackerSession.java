@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.tracker;
 
 import com.google.gson.annotations.SerializedName;
 import com.system22.data.TrackerStore;
+import com.system22.util.ErrorReport;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -145,18 +146,28 @@ public class TrackerSession {
 
     public void upgradeLegacy() {
         if (floors == null) floors = new LinkedHashMap<>();
-        if (floor == null || !floors.isEmpty()) return;
-        Floor f = new Floor();
-        f.runs         = runs;
-        f.totalRunSecs = totalRunSecs;
-        f.sPlus        = sPlus;
-        f.scored       = scored;
-        if (xp != null)     f.xp     = xp;
-        if (splits != null) f.splits = splits;
-        if (teammates != null) {
-            for (String t : teammates) f.teammates.put(t, 0);
+        if (floor != null && floors.isEmpty()) {
+            Floor f = new Floor();
+            f.runs         = runs;
+            f.totalRunSecs = totalRunSecs;
+            f.sPlus        = sPlus;
+            f.scored       = scored;
+            if (xp != null)     f.xp     = xp;
+            if (splits != null) f.splits = splits;
+            if (teammates != null) {
+                for (String t : teammates) f.teammates.put(t, 0);
+            }
+            floors.put(floor, f);
         }
-        floors.put(floor, f);
+        ErrorReport.run("E113", "Tracker Session Boss Rows", this::renameBossRows);
+    }
+
+    private void renameBossRows() {
+        floors.forEach((k, f) -> {
+            String boss = TrackerSplits.bossRow(k);
+            long[] old = boss == null || f == null || f.splits == null ? null : f.splits.remove(TrackerSplits.BOSS);
+            if (old != null) f.splits.merge(boss, old, TrackerSession::sum);
+        });
     }
 
     public String save() {

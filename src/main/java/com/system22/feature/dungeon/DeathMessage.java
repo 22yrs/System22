@@ -5,6 +5,7 @@ import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
 
+import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,10 +35,9 @@ public class DeathMessage {
         text = text.replace("<name>", name);
 
         if (text.contains(",")) {
-            String[] options = text.split(",");
-            String pick = options[ThreadLocalRandom.current().nextInt(options.length)].trim();
-            if (pick.isEmpty()) return;
-            text = pick;
+            String[] options = Arrays.stream(text.split(",")).map(String::trim).filter(o -> !o.isEmpty()).toArray(String[]::new);
+            if (options.length == 0) return;
+            text = options[ThreadLocalRandom.current().nextInt(options.length)];
         }
 
         ChatUtil.partyChat(text);

@@ -32,6 +32,7 @@ public class TimeParseUtil {
         while (m.find()) {
             if (m.start() != end) return -1;
             end = m.end();
+            if (m.group(1).length() > 9) return -1;
             long n = Long.parseLong(m.group(1));
             String unit = m.group(2);
             long mult;

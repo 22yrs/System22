@@ -249,6 +249,7 @@ public class TrackerScreen extends Screen {
     private int cachedRosterSize = -1, cachedFloorIdx = -1, cachedVersion = -1, cachedOnFloor;
 
     private final Map<String, List<String>> pbNames = new HashMap<>();
+    private final Map<String, String[]> bestNames = new HashMap<>();
 
     private record LootRow(String name, String display, int qty, double each, double value, int type, int color,
                            ItemStack icon, String qtyText, String eachText, String valueText) {}
@@ -541,7 +542,8 @@ public class TrackerScreen extends Screen {
             case "Boss Entry"               -> 0xFF8C8CFF;
             case "Portal"                   -> 0xFFFF80FF;
             case "Terracottas", "Terminals" -> 0xFFFFE46B;
-            case "Giants", "Goldor"         -> 0xFFFFB347;
+            case "First Kill", "Undeads", "Guardians", "Dialogue" -> 0xFFFFE46B;
+            case "Giants", "Goldor", "Phase 1" -> 0xFFFFB347;
             case "Maxor"                    -> 0xFFC77DDE;
             default                         -> 0xFF45C9C9;
         };
@@ -1470,7 +1472,7 @@ public class TrackerScreen extends Screen {
     private List<String> pbRows(String f) {
         return pbNames.computeIfAbsent(f, k -> {
             List<String> out = DungeonSplits.pbRows(k);
-            DungeonSplits.addSumRows(out, k);
+            DungeonSplits.addSumRows(out);
             return out;
         });
     }
@@ -1610,7 +1612,8 @@ public class TrackerScreen extends Screen {
             cx += cw + 4;
         }
         int chipsH = order.isEmpty() ? 0 : 8 + rowsN * 20 + (rowsN - 1) * 4 + 8 + 1;
-        int n = br.names.length + (br.names.length >= 3 ? 1 : 0) + 1;
+        String[] names = runNames(f);
+        int n = names.length + (names.length >= 3 ? 1 : 0) + 1;
         int headH = 42;
         int h = headH + chipsH + 4 + TH_H + n * TD_H + TD_H + 4 + 5;
         panel(g, x, y, w, h);
@@ -1645,8 +1648,8 @@ public class TrackerScreen extends Screen {
         labelR(g, "Real", x + Math.round(w * 0.708f), by + 12, C_MUTED);
         labelR(g, "Tick", x + Math.round(w * 0.91f), by + 12, C_MUTED);
         int ry = by + 4 + TH_H, i = 0;
-        for (int k = 0; k < br.names.length; k++) {
-            ry = pbRow(g, x, w, ry, i++, br.names[k], br.reals[k], br.ticks[k], false, false, A_COPY_BEST, k);
+        for (int k = 0; k < names.length; k++) {
+            ry = pbRow(g, x, w, ry, i++, names[k], runPart(br, names, br.reals, k), runPart(br, names, br.ticks, k), false, false, A_COPY_BEST, k);
             if (k == 1) ry = pbRow(g, x, w, ry, i++, DungeonSplits.SCORE_300, br.score300Real, br.score300Tick, true, false, A_COPY_BEST, -3);
             if (k == 2) ry = pbRow(g, x, w, ry, i++, BOSS_ENTRY, bestEntry(br.reals), bestEntry(br.ticks), true, false, A_COPY_BEST, -2);
         }
@@ -1667,6 +1670,14 @@ public class TrackerScreen extends Screen {
         if (key.equals(me)) return "You";
         TrackerPlayer p = TrackerStore.get(key);
         return (p != null ? p.shown() : key);
+    }
+
+    private String[] runNames(String f) {
+        return bestNames.computeIfAbsent(f, k -> DungeonSplits.splitNames(k).toArray(new String[0]));
+    }
+
+    private static long runPart(TrackerStore.BestRun br, String[] names, long[] v, int k) {
+        return k < br.names.length && k < v.length && names[k].equals(br.names[k]) ? v[k] : 0;
     }
 
     private static long bestEntry(long[] v) {
@@ -1983,6 +1994,7 @@ public class TrackerScreen extends Screen {
         sPos[SC_POP] = 0;
         String q = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
         for (String id : soundIds) if (com.system22.gui.ui.UiText.searchMatch(id, q)) soundMatches.add(id);
+        if (!q.isEmpty()) soundMatches.sort(Comparator.comparingInt((String id) -> com.system22.gui.ui.UiText.soundRank(id.toLowerCase(Locale.ROOT), q)).thenComparing(id -> id));
     }
 
     private int joinBodyH() {
@@ -2839,7 +2851,10 @@ public class TrackerScreen extends Screen {
         if (v == -1) copy(f + " best run " + t(br.real) + " (" + t(br.tick) + " tick)");
         else if (v == -3) copy(f + " best run " + DungeonSplits.SCORE_300 + " " + t(br.score300Real) + " (" + t(br.score300Tick) + " tick)");
         else if (v == -2) copy(f + " best run " + BOSS_ENTRY + " " + t(bestEntry(br.reals)) + " (" + t(bestEntry(br.ticks)) + " tick)");
-        else if (v < br.names.length) copy(f + " best run " + br.names[v] + " " + t(br.reals[v]) + " (" + t(br.ticks[v]) + " tick)");
+        else {
+            String[] names = runNames(f);
+            if (v < names.length) copy(f + " best run " + names[v] + " " + t(runPart(br, names, br.reals, v)) + " (" + t(runPart(br, names, br.ticks, v)) + " tick)");
+        }
     }
 
     private void copy(String text) {

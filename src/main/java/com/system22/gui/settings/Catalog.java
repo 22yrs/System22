@@ -8,6 +8,8 @@ import com.system22.feature.dev.streamchat.StreamChatConfig;
 import com.system22.feature.dungeon.ClassMessage;
 import com.system22.feature.dungeon.PositionalAlerts;
 import com.system22.feature.dungeon.splits.DungeonSplits;
+import com.system22.feature.dungeon.splits.TerminalTracker;
+import com.system22.feature.dungeon.splits.ThornSplits;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.feature.dungeon.map.ScoreMessages;
 import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
@@ -19,7 +21,7 @@ import com.system22.feature.general.Timer;
 import com.system22.feature.general.actionbar.ActionbarParser;
 import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.CosmeticNameRegistry;
-import com.system22.feature.misc.LavaAsWater;
+import com.system22.feature.misc.FluidColors;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.dungeon.TrackerScreen;
 import com.system22.gui.settings.Model.Button;
@@ -106,7 +108,8 @@ public final class Catalog {
         java.util.Map.entry("Hide Boss Dialogue", "eyeSlash"), java.util.Map.entry("Chat Filters", "funnel"),
         java.util.Map.entry("Pest Timer", "stopwatch"), java.util.Map.entry("Mouse Lock", "lock"),
         java.util.Map.entry("Gyro Wand Overlay", "target"), java.util.Map.entry("Tactical Insertion Timer", "stopwatch"),
-        java.util.Map.entry("Spotify Player", "note"), java.util.Map.entry("Lava as Water", "drop"),
+        java.util.Map.entry("Spotify Player", "note"), java.util.Map.entry("Lava Color", "drop"),
+        java.util.Map.entry("Water Color", "drop"),
         java.util.Map.entry("Screen Image", "hud"), java.util.Map.entry("Screen Text", "title"),
         java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
         java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
@@ -143,20 +146,30 @@ public final class Catalog {
     }
 
     private static Opt[] splitColors() {
-        return Stream.concat(Stream.of("Blood Open", "Blood Clear", "Portal", "Boss Entry", "Bonzo", "Scarf", "Professor", "Thorn", "Livid",
-                "Terracottas", "Giants", "Sadan", "Maxor", "Storm", "Terminals", "Goldor", "Necron", "Dragons").map(Catalog::nameCol),
+        return Stream.concat(Stream.of("Blood Open", "Blood Clear", "Portal", "Boss Entry", "Run Time").map(Catalog::nameCol),
             Stream.of(
-                col("Personal best", s -> s.splitsPbColor, (s, v) -> s.splitsPbColor = v, false),
-                nameCol("Run Time"),
-                nameCol("Pace", "Estimated Run Time")))
+                nameCol("Pace", "Estimated Run Time"),
+                col("Personal best", s -> s.splitsPbColor, (s, v) -> s.splitsPbColor = v, false)))
             .toArray(Opt[]::new);
     }
 
-    private static Opt[] terminalColors() {
-        return Stream.concat(
-                Stream.of(nameCol("Terminal Time"), nameCol("Terminal Pace", "Estimated Terminal Time")).map(c -> c.<Opt>when(s -> s.terminalSplits)),
-                Stream.of("S1", "S2", "S3", "S4").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits || s.splitsShowTermSections)))
-            .toArray(Opt[]::new);
+    private static Section floorColors(String title, String... names) {
+        return sec(title, Stream.of(names).map(Catalog::nameCol).toArray(Opt[]::new));
+    }
+
+    private static Section thornColors() {
+        return sec("Floor 4 | Thorn", Stream.concat(Stream.of("Dialogue", "Thorn Kill").map(Catalog::nameCol),
+                ThornSplits.ALL.stream().map(n -> nameCol(n).<Opt>when(s -> s.splitsShowThornBows || s.splitsThornBowAnnounce || s.splitsThornBowAnnouncePb)))
+            .toArray(Opt[]::new));
+    }
+
+    private static Section necronColors() {
+        return sec("Floor 7 | Necron", Stream.of(
+                Stream.of("Maxor", "Storm", "Terminals").<Opt>map(Catalog::nameCol),
+                Stream.of("S1", "S2", "S3", "S4").map(n -> nameCol(n).<Opt>when(s -> s.terminalSplits || s.splitsShowTermSections)),
+                Stream.of("Goldor", "Necron", "Dragons").<Opt>map(Catalog::nameCol),
+                Stream.of(nameCol("Terminal Time"), nameCol("Terminal Pace", "Estimated Terminal Time")).map(c -> c.<Opt>when(s -> s.terminalSplits)))
+            .flatMap(Function.identity()).toArray(Opt[]::new));
     }
 
     private static Text text(String l, Function<Settings, String> g, BiConsumer<Settings, String> s, int max) { return new Text(l, g, s, max); }
@@ -326,7 +339,7 @@ public final class Catalog {
                         num("Player name scale", 0, 1.5, 0.05, s -> s.mapPlayerNamesScaling, (s, v) -> s.mapPlayerNamesScaling = (float) v, 2, "x"),
                         col("Player name color", s -> s.mapPlayerNameColor, (s, v) -> s.mapPlayerNameColor = v, true)),
                     sec("Rooms",
-                        tog("Render prince crown", s -> s.mapRoomAdditionsPrince, (s, v) -> s.mapRoomAdditionsPrince = v),
+                        tog("Show prince icon", s -> s.mapRoomAdditionsPrince, (s, v) -> s.mapRoomAdditionsPrince = v),
                         tog("Render mimic room color", s -> s.mapRoomAdditionsMimic, (s, v) -> s.mapRoomAdditionsMimic = v).when(s -> s.legitSaved == null),
                         tog("Mimic room on insight", s -> s.mapMimicOnInsight, (s, v) -> s.mapMimicOnInsight = v).when(s -> s.legitSaved == null && s.mapLegitMode && s.mapInsightLegit),
                         num("Darken multiplier", 0, 1, 0.05, s -> s.mapDarkenMultiplier, (s, v) -> s.mapDarkenMultiplier = (float) v, 2, "")),
@@ -476,6 +489,20 @@ public final class Catalog {
                             (s, i) -> { s.splitsAnnounceChat = i == 2; s.splitsAnnouncePb = i > 0; }),
                         tog("Announce run time", s -> s.splitsAnnounceTotal, (s, v) -> s.splitsAnnounceTotal = v),
                         tog("Announce all splits after run", s -> s.splitsAnnounceAllEnd, (s, v) -> s.splitsAnnounceAllEnd = v)),
+                    sec("Thorn bows",
+                        tog("Show Thorn bows", s -> s.splitsShowThornBows, (s, v) -> s.splitsShowThornBows = v),
+                        choice("Thorn bow mode", List.of("Progressive", "Full"), s -> s.splitsThornBowMode, (s, i) -> s.splitsThornBowMode = i).when(s -> s.splitsShowThornBows),
+                        choice("Announce Thorn bows", List.of("Off", "Personal bests only", "Every bow"),
+                            s -> s.splitsThornBowAnnounce ? 2 : s.splitsThornBowAnnouncePb ? 1 : 0,
+                            (s, i) -> { s.splitsThornBowAnnounce = i == 2; s.splitsThornBowAnnouncePb = i > 0; })),
+                    sec("Terminal splits",
+                        tog("Terminal splits", s -> s.terminalSplits, (s, v) -> s.terminalSplits = v),
+                        tog("Show terminal pace",s -> s.terminalSplitsShowEst, (s, v) -> s.terminalSplitsShowEst = v).when(s -> s.terminalSplits),
+                        choice("Display window", List.of("From boss to end", "From boss to terminals", "Terminals only", "From terminals to end"),
+                            s -> s.terminalSplitsMode, (s, i) -> s.terminalSplitsMode = i).when(s -> s.terminalSplits),
+                        choice("Announce sections", List.of("Off", "Personal bests only", "Every section"),
+                            s -> s.terminalSplitsAnnounce ? 2 : s.terminalSplitsAnnouncePb ? 1 : 0,
+                            (s, i) -> { s.terminalSplitsAnnounce = i == 2; s.terminalSplitsAnnouncePb = i > 0; })),
                     sec("Real time colors",
                         col("Completed", s -> s.splitsRealCompleted, (s, v) -> s.splitsRealCompleted = v, false),
                         col("Ongoing", s -> s.splitsRealOngoing, (s, v) -> s.splitsRealOngoing = v, false),
@@ -484,16 +511,14 @@ public final class Catalog {
                         col("Completed", s -> s.splitsTickCompleted, (s, v) -> s.splitsTickCompleted = v, false).when(s -> s.splitsShowSecond),
                         col("Ongoing", s -> s.splitsTickOngoing, (s, v) -> s.splitsTickOngoing = v, false).when(s -> s.splitsShowSecond),
                         col("Inactive", s -> s.splitsTickInactive, (s, v) -> s.splitsTickInactive = v, false).when(s -> s.splitsShowSecond && !s.splitsOnlyActive)),
-                    sec("Terminal splits",
-                        tog("Terminal splits", s -> s.terminalSplits, (s, v) -> s.terminalSplits = v),
-                        tog("Show terminal pace",s -> s.terminalSplitsShowEst, (s, v) -> s.terminalSplitsShowEst = v).when(s -> s.terminalSplits),
-                        choice("Display window", List.of("From boss to end", "From boss to terminals", "Terminals only", "From terminals to end"),
-                            s -> s.terminalSplitsMode, (s, i) -> s.terminalSplitsMode = i).when(s -> s.terminalSplits),
-                        choice("Announce sections", List.of("Off", "Personal bests only", "Every section"),
-                            s -> s.terminalSplitsAnnounce ? 2 : s.terminalSplitsAnnouncePb ? 1 : 0,
-                            (s, i) -> { s.terminalSplitsAnnounce = i == 2; s.terminalSplitsAnnouncePb = i > 0; }).when(s -> s.terminalSplits)),
                     sec("Split colors", splitColors()),
-                    sec("Terminal split colors", terminalColors()),
+                    floorColors("Floor 1 | Bonzo", "First Kill", "Second Kill"),
+                    floorColors("Floor 2 | Scarf", "Undeads", "Scarf"),
+                    floorColors("Floor 3 | Professor", "Guardians", "Phase 1", "Phase 2"),
+                    thornColors(),
+                    floorColors("Floor 5 | Livid", "Dialogue", "Livid Kill"),
+                    floorColors("Floor 6 | Sadan", "Terracottas", "Giants", "Sadan"),
+                    necronColors(),
                     sec("Reset",
                         new Button("Reset all split data", () -> splitsResetArmed ? "Confirm Reset" : "Reset", () -> {
                             if (!splitsResetArmed) { splitsResetArmed = true; return; }
@@ -504,6 +529,21 @@ public final class Catalog {
                             ? "This permanently deletes every split personal best, average, sub-split and terminal section on every floor | Click Confirm Reset to continue"
                             : "Clears every split personal best, average, sub-split and terminal section on every floor",
                             s -> splitsResetArmed))),
+                feat("Blood rush splits", "Times each room of the blood rush from entry to its door opening, split into clear, key and door | The slowest room shows in red",
+                    m(s -> s.bloodRushSplits, (s, v) -> s.bloodRushSplits = v),
+                    sec(null,
+                        tog("Legit mode", s -> s.bloodRushLegit, (s, v) -> s.bloodRushLegit = v).when(s -> s.legitSaved == null),
+                        info("Turn off to list the rooms on the blood rush path from the moment you enter the run, before you reach them").when(s -> s.legitSaved == null && s.bloodRushLegit),
+                        choice("Hide at", List.of("Blood open", "Boss entry"), s -> s.bloodRushHideAt, (s, i) -> s.bloodRushHideAt = i),
+                        tog("Chat summary after blood open", s -> s.bloodRushChat, (s, v) -> s.bloodRushChat = v),
+                        move(nav)),
+                    sec("Classes",
+                        info("The HUD and chat summary only show when you play a class that is on"),
+                        tog("Archer", s -> s.bloodRushArcher, (s, v) -> s.bloodRushArcher = v),
+                        tog("Berserk", s -> s.bloodRushBerserk, (s, v) -> s.bloodRushBerserk = v),
+                        tog("Healer", s -> s.bloodRushHealer, (s, v) -> s.bloodRushHealer = v),
+                        tog("Mage", s -> s.bloodRushMage, (s, v) -> s.bloodRushMage = v),
+                        tog("Tank", s -> s.bloodRushTank, (s, v) -> s.bloodRushTank = v))),
                 feat("270/300 score", "Title and messages when the run reaches 270 and 300 score",
                     m(s -> s.mapScoreMessages, (s, v) -> s.mapScoreMessages = v),
                     sec(null,
@@ -529,9 +569,7 @@ public final class Catalog {
                         sound(s -> s.mapScoreTitleSoundId, (s, v) -> s.mapScoreTitleSoundId = v).when(s -> s.mapScoreTitleSound),
                         vol(s -> s.mapScoreTitleVolume, (s, v) -> s.mapScoreTitleVolume = (float) v).when(s -> s.mapScoreTitleSound),
                         pitch(s -> s.mapScoreTitlePitch, (s, v) -> s.mapScoreTitlePitch = (float) v).when(s -> s.mapScoreTitleSound),
-                        test("Test sound", ScoreMessages::playConfiguredSound).when(s -> s.mapScoreTitleSound))),
-                feat("Core entry times", "Logs when each player enters the core",
-                    m(s -> s.coreTimes, (s, v) -> s.coreTimes = v)))),
+                        test("Test sound", ScoreMessages::playConfiguredSound).when(s -> s.mapScoreTitleSound))))),
             new Group("Items and visuals", List.of(
                 feat("Gyro wand overlay", "Shows the gyro wand range and cooldown",
                     m(s -> s.gyroWandOverlay, (s, v) -> s.gyroWandOverlay = v),
@@ -552,10 +590,14 @@ public final class Catalog {
                 feat("Tactical insertion timer", "Countdown until the tactical insertion pulls you back",
                     m(s -> s.tacticalInsertionTimer, (s, v) -> s.tacticalInsertionTimer = v),
                     sec(null, move(nav))),
-                feat("Lava as water", "Lava looks like water | Client side",
-                    m(s -> s.lavaAsWater, (s, v) -> { s.lavaAsWater = v; LavaAsWater.onChange(); }),
+                feat("Lava color", "Changes the color of lava | Client side",
+                    m(s -> s.lavaColor, (s, v) -> { s.lavaColor = v; FluidColors.onChange(); }),
                     sec(null,
-                        col("Color", s -> s.lavaAsWaterColor, (s, v) -> { s.lavaAsWaterColor = v; LavaAsWater.onChange(); }, false))))),
+                        col("Color", s -> s.lavaColorValue, (s, v) -> { s.lavaColorValue = v; FluidColors.onChange(); }, false))),
+                feat("Water color", "Changes the color of water | Client side",
+                    m(s -> s.waterColor, (s, v) -> { s.waterColor = v; FluidColors.onChange(); }),
+                    sec(null,
+                        col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))))),
             new Group("Tracking", List.of(
                 action("Dungeon tracker", "Run history, loot and Party Finder tools", "Open",
                     () -> Minecraft.getInstance().setScreen(new TrackerScreen(nav.self(), null, -1))),
@@ -612,7 +654,45 @@ public final class Catalog {
             new Group("P3", List.of(
                 feat("Terminal tracker", "Counts terminals, levers and devices for each player",
                     m(s -> s.terminalTracker, (s, v) -> s.terminalTracker = v),
-                    sec(null, move(nav))),
+                    sec(null, move(nav)),
+                    sec("Terminal",
+                        text("Text", s -> s.terminalTrackerTerminalText, (s, v) -> s.terminalTrackerTerminalText = v, 64),
+                        col("Color", s -> s.terminalTrackerTerminalColor, (s, v) -> s.terminalTrackerTerminalColor = v, false)),
+                    sec("Device",
+                        text("Text", s -> s.terminalTrackerDeviceText, (s, v) -> s.terminalTrackerDeviceText = v, 64),
+                        col("Color", s -> s.terminalTrackerDeviceColor, (s, v) -> s.terminalTrackerDeviceColor = v, false)),
+                    sec("Lever",
+                        text("Text", s -> s.terminalTrackerLeverText, (s, v) -> s.terminalTrackerLeverText = v, 64),
+                        col("Color", s -> s.terminalTrackerLeverColor, (s, v) -> s.terminalTrackerLeverColor = v, false)),
+                    sec("Gate destroyed",
+                        text("Text", s -> s.terminalTrackerGateText, (s, v) -> s.terminalTrackerGateText = v, 64),
+                        col("Color", s -> s.terminalTrackerGateColor, (s, v) -> s.terminalTrackerGateColor = v, false)),
+                    sec("Count",
+                        text("Format", s -> s.terminalTrackerCountText, (s, v) -> s.terminalTrackerCountText = v, 64),
+                        info("<current> is the count so far and <max> is the total, like (5/7)"),
+                        col("Color", s -> s.terminalTrackerCountColor, (s, v) -> s.terminalTrackerCountColor = v, false),
+                        tog("Progress colors on numbers", s -> s.terminalTrackerCountProgressColors, (s, v) -> s.terminalTrackerCountProgressColors = v)),
+                    sec("Break gate",
+                        text("Text", s -> s.terminalTrackerBreakGateText, (s, v) -> s.terminalTrackerBreakGateText = v, 64),
+                        col("Color", s -> s.terminalTrackerBreakGateColor, (s, v) -> s.terminalTrackerBreakGateColor = v, false)),
+                    sec("Phase done",
+                        text("Text", s -> s.terminalTrackerPhaseDoneText, (s, v) -> s.terminalTrackerPhaseDoneText = v, 64),
+                        col("Color", s -> s.terminalTrackerPhaseDoneColor, (s, v) -> s.terminalTrackerPhaseDoneColor = v, false),
+                        tog("Play sound", s -> s.terminalTrackerPhaseDoneSound, (s, v) -> s.terminalTrackerPhaseDoneSound = v),
+                        sound(s -> s.terminalTrackerPhaseDoneSoundId, (s, v) -> s.terminalTrackerPhaseDoneSoundId = v).when(s -> s.terminalTrackerPhaseDoneSound),
+                        vol(s -> s.terminalTrackerPhaseDoneVolume, (s, v) -> s.terminalTrackerPhaseDoneVolume = (float) v).when(s -> s.terminalTrackerPhaseDoneSound),
+                        pitch(s -> s.terminalTrackerPhaseDonePitch, (s, v) -> s.terminalTrackerPhaseDonePitch = (float) v).when(s -> s.terminalTrackerPhaseDoneSound),
+                        test("Test sound", TerminalTracker::playPhaseDoneSound).when(s -> s.terminalTrackerPhaseDoneSound)),
+                    sec("Core open",
+                        text("Text", s -> s.terminalTrackerCoreText, (s, v) -> s.terminalTrackerCoreText = v, 64),
+                        col("Color", s -> s.terminalTrackerCoreColor, (s, v) -> s.terminalTrackerCoreColor = v, false),
+                        tog("Play sound", s -> s.terminalTrackerCoreSound, (s, v) -> s.terminalTrackerCoreSound = v),
+                        sound(s -> s.terminalTrackerCoreSoundId, (s, v) -> s.terminalTrackerCoreSoundId = v).when(s -> s.terminalTrackerCoreSound),
+                        vol(s -> s.terminalTrackerCoreVolume, (s, v) -> s.terminalTrackerCoreVolume = (float) v).when(s -> s.terminalTrackerCoreSound),
+                        pitch(s -> s.terminalTrackerCorePitch, (s, v) -> s.terminalTrackerCorePitch = (float) v).when(s -> s.terminalTrackerCoreSound),
+                        num("Play count", 1, 10, 1, s -> s.terminalTrackerCoreRepeats, (s, v) -> s.terminalTrackerCoreRepeats = (int) Math.round(v), 0, "x").when(s -> s.terminalTrackerCoreSound),
+                        num("Delay between plays", 0.1, 1.5, 0.1, s -> s.terminalTrackerCoreRepeatDelay, (s, v) -> s.terminalTrackerCoreRepeatDelay = (float) v, 1, "s").when(s -> s.terminalTrackerCoreSound),
+                        test("Test sound", TerminalTracker::playCoreSound).when(s -> s.terminalTrackerCoreSound))),
                 feat("Positional alerts", "Title when a teammate reaches a P3 spot",
                     m(s -> s.positionalAlerts, (s, v) -> s.positionalAlerts = v),
                     sec(null,
@@ -676,7 +756,9 @@ public final class Catalog {
                         text("Message", s -> s.classMessageText, (s, v) -> s.classMessageText = v, ClassMessage.LIMIT).area()
                             .valid(ClassMessage::fits),
                         info("<healer> <mage> <berserk> <archer> <tank> become that player (counts as 16 chars) | Dungeons only"),
-                        new Key("Keybind", s -> s.classMessageKey, (s, v) -> s.classMessageKey = v))))),
+                        new Key("Keybind", s -> s.classMessageKey, (s, v) -> s.classMessageKey = v))),
+                feat("Core entry times", "Logs when each player enters the core",
+                    m(s -> s.coreTimes, (s, v) -> s.coreTimes = v)))),
             new Group("P4", List.of(
                 feat("3x3 blocks", "Changes the blocks on the 3x3 platform",
                     m(s -> s.m7BlockOverlay, (s, v) -> s.m7BlockOverlay = v),
@@ -777,8 +859,15 @@ public final class Catalog {
                         info("Each filter is a regex for the whole message | Brackets need \\ like \\[NPC\\]")),
                     new Section("Filters", List.of(new Custom("filters")))),
                 feat("Hide boss dialogue", "Hides boss lines in dungeons",
-                    m(s -> s.hideBossDialogue, (s, v) -> s.hideBossDialogue = v))))
+                    m(s -> s.hideBossDialogue, (s, v) -> s.hideBossDialogue = v)),
+                feat("Compact tree messages", "Tree gifts keep only the rewards, bonus and mob lines | Sweep details become one line",
+                    m(s -> s.compactTreeMessages, (s, v) -> s.compactTreeMessages = v))))
         );
+    }
+
+    private static long pestMs(String v) {
+        long ms = TimeParseUtil.parseToMs(v, 1000L);
+        return ms <= 86_400_000L ? ms : -1;
     }
 
     private static List<Group> misc(Nav nav) {
@@ -788,11 +877,11 @@ public final class Catalog {
                     m(s -> s.pestTimer, (s, v) -> s.pestTimer = v),
                     sec(null,
                         text("Spawn cooldown", s -> TimeParseUtil.formatShort(s.pestTimerCooldown * 1000L),
-                            (s, v) -> { long ms = TimeParseUtil.parseToMs(v, 1000L); if (ms > 0) s.pestTimerCooldown = (int) (ms / 1000); }, 64)
-                            .valid(v -> TimeParseUtil.parseToMs(v, 1000L) > 0).hint("2m 40s"),
+                            (s, v) -> { long ms = pestMs(v); if (ms > 0) s.pestTimerCooldown = (int) (ms / 1000); }, 64)
+                            .valid(v -> pestMs(v) > 0).hint("2m 40s"),
                         text("Title before spawn", s -> TimeParseUtil.formatShort(s.pestTimerWarning * 1000L),
-                            (s, v) -> { long ms = TimeParseUtil.parseToMs(v, 1000L); if (ms > 0) s.pestTimerWarning = (int) (ms / 1000); }, 64)
-                            .valid(v -> TimeParseUtil.parseToMs(v, 1000L) > 0).hint("30s"),
+                            (s, v) -> { long ms = pestMs(v); if (ms > 0) s.pestTimerWarning = (int) (ms / 1000); }, 64)
+                            .valid(v -> pestMs(v) > 0).hint("30s"),
                         text("Title text", s -> s.pestTimerText, (s, v) -> s.pestTimerText = v, 64),
                         info("<time> shows the countdown"),
                         col("Title color", s -> s.pestTimerColor, (s, v) -> s.pestTimerColor = v, false),
@@ -880,9 +969,22 @@ public final class Catalog {
                         col("Line", s -> s.pestLineColor, (s, v) -> s.pestLineColor = v, true)),
                     sec(null,
                         num("Line width", 1, 10, 0.5, s -> s.pestLineWidth, (s, v) -> s.pestLineWidth = (float) v, 1, "px"))),
-                feat("Custom ESP", "Draws a box and a line through walls on the bestiary mobs you pick",
+                feat("Custom ESP", "Draws a box or an outline, and a line, through walls on the bestiary mobs you pick",
                     m(s -> s.customEsp, (s, v) -> s.customEsp = v),
-                    new Section("Mobs", List.of(new Custom("customEsp")))))),
+                    sec(null,
+                        choice("Render type", List.of("Outline", "Box"), s -> s.customEspRenderType == 1 ? 1 : 0, (s, i) -> s.customEspRenderType = i),
+                        tog("Show line", s -> s.customEspShowLine, (s, v) -> s.customEspShowLine = v),
+                        num("Max mobs", 1, 20, 1, s -> s.customEspMaxMobs, (s, v) -> s.customEspMaxMobs = (int) Math.round(v), 0, ""),
+                        num("Max lines", 1, 20, 1, s -> s.customEspMaxLines, (s, v) -> s.customEspMaxLines = (int) Math.round(v), 0, "")),
+                    sec("Nearest mob",
+                        col("Box", s -> s.customEspNearBoxColor, (s, v) -> s.customEspNearBoxColor = v, true).when(s -> s.customEspRenderType == 1),
+                        col("Outline", s -> s.customEspNearOutlineColor, (s, v) -> s.customEspNearOutlineColor = v, false).when(s -> s.customEspRenderType != 1),
+                        col("Line", s -> s.customEspNearLineColor, (s, v) -> s.customEspNearLineColor = v, true)),
+                    sec("Other mobs",
+                        col("Box", s -> s.customEspBoxColor, (s, v) -> s.customEspBoxColor = v, true).when(s -> s.customEspRenderType == 1),
+                        col("Outline", s -> s.customEspOutlineColor, (s, v) -> s.customEspOutlineColor = v, false).when(s -> s.customEspRenderType != 1),
+                        col("Line", s -> s.customEspLineColor, (s, v) -> s.customEspLineColor = v, true)),
+                    new Section(null, List.of(new Custom("customEsp")))))),
             new Group("Stream", List.of(streamChat()))
         );
     }

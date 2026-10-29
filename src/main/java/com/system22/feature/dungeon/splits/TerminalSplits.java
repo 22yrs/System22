@@ -28,9 +28,6 @@ public class TerminalSplits {
     private static final String MAXOR_LINE = "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!";
     private static final String CORE_LINE  = "The Core entrance is opening";
     private static final String GATE_LINE  = "The gate has been destroyed";
-    // Hypixel sends each terminal line and the gate as chat and as a subtitle, and mods eat one or the other
-    // (Blade's Terminal Time Stamps cancels the chat packet, Noamm's Terminal Titles the subtitle), so both count
-    // and the second copy is dropped. Two real sections can't finish within this window.
     private static final long COPY_MS = 1000;
     public  static final String GOLDOR_LINE = "[BOSS] Goldor: Who dares trespass into my domain?";
 
@@ -131,10 +128,13 @@ public class TerminalSplits {
         }
 
         if (msg.contains(MAXOR_LINE)) {
-            if ("F7".equals(pendingFloor) || "M7".equals(pendingFloor)) {
-                currentFloor = pendingFloor;
+            String f = pendingFloor != null ? pendingFloor : DungeonState.sidebarFloorKey();
+            if ("F7".equals(f) || "M7".equals(f)) {
+                currentFloor = f;
                 pendingFloor = null;
                 startBoss();
+            } else if (!P3Sim.onSimServer() && !DungeonState.onAlpha()) {
+                ErrorReport.alert("E1332", "Terminal Splits", "Maxor's entry line came but the floor is " + f + " (entry line and sidebar), terminal sections not started");
             }
             return;
         }
@@ -268,7 +268,7 @@ public class TerminalSplits {
         secEndMs[idx]   = PacketClock.ms();
         secEndTick[idx] = PacketClock.ticks();
         secDone[idx]    = true;
-        if (DataStore.settings.terminalSplits)
+        if (DataStore.settings.terminalSplits || DataStore.settings.dungeonSplits)
             DungeonSplits.announce(currentFloor, SEC_NAMES[idx], secEndMs[idx] - secStartMs[idx],
                     (long) (secEndTick[idx] - secStartTick[idx]) * TICK_MS,
                     DataStore.settings.terminalSplitsAnnounce, DataStore.settings.terminalSplitsAnnouncePb);
@@ -291,7 +291,7 @@ public class TerminalSplits {
         if (currentFloor == null) return;
         var s = DataStore.settings;
         if (!s.terminalSplits && !s.dungeonSplits && !s.simonSaysProgress && !s.simonSaysChatAnnounce && !s.positionalAlerts) return;
-        if (DungeonState.onAlpha()) {
+        if (DungeonState.noSave()) {
             StringBuilder secs = new StringBuilder();
             for (int i = 0; i < 4; i++)
                 if (secDone[i] && secStartTick[i] >= 0 && secEndTick[i] > secStartTick[i])

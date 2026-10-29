@@ -14,6 +14,7 @@ import com.system22.util.DevMode;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
 
 public class OpenGuiCommand {
 
@@ -41,7 +42,7 @@ public class OpenGuiCommand {
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                     .executes(ctx -> { pending = true; return 1; }))));
         }
-        ErrorReport.command("E430", "Loot Command", dispatcher.register(ClientCommands.literal("loot").executes(ctx -> { pendingCroesus = true; return 1; })));
+        ErrorReport.command("E430", "Loot Command", dispatcher.register(ClientCommands.literal("loot").requires(src -> !Minecraft.getInstance().hasSingleplayerServer()).executes(ctx -> { pendingCroesus = true; return 1; })));
         ErrorReport.command("E511", "Waypoint Test Command", dispatcher.register(ClientCommands.literal("wptoggle").requires(src -> DevMode.isActive()).executes(ctx -> {
             WaypointTest.enabled = !WaypointTest.enabled;
             ChatUtil.msg("Waypoint test: " + (WaypointTest.enabled ? "§aON" : "§cOFF"));

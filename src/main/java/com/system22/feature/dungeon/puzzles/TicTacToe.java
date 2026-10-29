@@ -338,7 +338,7 @@ public final class TicTacToe {
         owner.setData(rd);
         owner.setType(rd.getType());
         ErrorReport.textMissed("E1006", "Tic Tac Toe Solver", "board at " + top.toShortString()
-                + " is in a room the scan didn't know, named it Tic Tac Toe (its core is in E1005)");
+                + " is in a room the scan didn't know, named it Tic Tac Toe");
     }
 
     private static ItemFrame mapFrameAt(ClientLevel level, BlockPos pos) {
@@ -369,18 +369,20 @@ public final class TicTacToe {
         solvedAnnounced = false;
 
         if (movesMade == 0) return;
+        if (movesMade % 2 == 0) {
+            prefire(room);
+            return;
+        }
+
         if (movesMade == 1) {
             if (board[4] == Move.None) addButton(room, 4);
             else for (int i : new int[] {0, 2, 6, 8}) addButton(room, i);
-            return;
-        }
-
-        if (movesMade % 2 == 1) {
+        } else {
             for (int i : bestMoves(board, Move.O)) addButton(room, i);
-            return;
         }
-
-        prefire(room);
+        certainCount = solutionButtons.size();
+        if (certainCount == 0)
+            ErrorReport.alert("E1326", "Tic Tac Toe Solver", "your turn but no safe button lit, board " + Arrays.toString(board));
     }
 
     private static void prefire(Room room) {
@@ -424,7 +426,7 @@ public final class TicTacToe {
             if (took <= 0) ErrorReport.alert("E1314", "Tic Tac Toe Solver", "solve time=" + took + "ms entered=" + enteredAt);
             long prev = DataStore.ticTacToePB;
             boolean isPb = took > 0 && (prev <= 0 || took < prev);
-            if (isPb && DungeonState.onAlpha())
+            if (isPb && DungeonState.noSave())
                 ErrorReport.alpha("E1010", "Tic Tac Toe Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
             else if (isPb) { DataStore.ticTacToePB = took; DataStore.savePbs(); }
             String line = String.format(Locale.US, "Tic Tac Toe solved in §b%.2fs", took / 1000.0);

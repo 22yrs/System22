@@ -261,6 +261,11 @@ public final class DungeonPlayers {
         return null;
     }
 
+    static String classOf(String name) {
+        DungeonPlayer p = find(name);
+        return p == null ? null : p.clazz;
+    }
+
     public static boolean shouldRenderNames(Minecraft mc) {
         if (mc.player == null) return false;
         if (MapColors.peeking()) return true;

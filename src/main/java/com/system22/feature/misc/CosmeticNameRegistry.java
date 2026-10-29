@@ -61,6 +61,11 @@ public final class CosmeticNameRegistry {
         forceRebuild = true;
     }
 
+    static void accept(String body) {
+        published = parse(body);
+        invalidate();
+    }
+
     private static void onTick() {
         if (!CoreLoader.isLoaded()) return;
         Settings s = DataStore.settings;
@@ -119,6 +124,10 @@ public final class CosmeticNameRegistry {
 
     private static void fetch() {
         fetchScheduled = false;
+        if (LiveSocket.isOpen()) {
+            scheduleFetch(REFRESH_INTERVAL_MS);
+            return;
+        }
         Settings s = DataStore.settings;
         if (!CoreLoader.isLoaded() || !s.cosmeticNameGlobal) {
             published = Map.of();
@@ -132,8 +141,7 @@ public final class CosmeticNameRegistry {
                 .build())
             .thenAccept(resp -> {
                 if (resp != null && resp.statusCode() == 200) {
-                    published = parse(resp.body());
-                    invalidate();
+                    if (!LiveSocket.isOpen()) accept(resp.body());
                     scheduleFetch(REFRESH_INTERVAL_MS);
                     return;
                 }

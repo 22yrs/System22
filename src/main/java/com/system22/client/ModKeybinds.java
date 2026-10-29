@@ -1,14 +1,25 @@
 package com.system22.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.command.OpenGuiCommand;
 import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
 import com.system22.feature.general.ChatPeek;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public final class ModKeybinds {
 
@@ -40,6 +51,8 @@ public final class ModKeybinds {
             new KeyMapping("key.system22.chat_peek", GLFW.GLFW_KEY_Z, CATEGORY)
         );
 
+        ErrorReport.run("E110", "Keybind Backup", ModKeybinds::syncBackup);
+
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E701", "Keybinds", client -> {
             ChatPeek.tick();
             while (PRACTICE_SS.consumeClick()) {
@@ -49,5 +62,30 @@ public final class ModKeybinds {
                 OpenGuiCommand.openSettings();
             }
         }));
+    }
+
+    private static void syncBackup() {
+        Path file = FabricLoader.getInstance().getGameDir().resolve("options.txt");
+        Map<String, String> found = new LinkedHashMap<>();
+        if (Files.exists(file)) {
+            try {
+                for (String line : Files.readAllLines(file)) {
+                    int i = line.indexOf(':');
+                    if (line.startsWith("key_key.system22.") && i > 0) found.put(line.substring(4, i), line.substring(i + 1));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        if (found.isEmpty()) {
+            for (KeyMapping k : List.of(PRACTICE_SS, OPEN_GUI, MAP_INSIGHT, CHAT_PEEK)) {
+                String saved = DataStore.keybinds.get(k.getName());
+                if (saved != null) k.setKey(InputConstants.getKey(saved));
+            }
+        } else if (!found.equals(DataStore.keybinds)) {
+            DataStore.keybinds.clear();
+            DataStore.keybinds.putAll(found);
+            DataStore.saveData();
+        }
     }
 }

@@ -31,6 +31,7 @@ import com.system22.feature.dungeon.combat.DungeonBreaker;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.croesus.CroesusTracker;
+import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.dungeon.map.DoorEsp;
 import com.system22.feature.dungeon.map.DungeonMap;
 import com.system22.feature.dungeon.map.DungeonScore;
@@ -70,14 +71,16 @@ import com.system22.feature.general.Timer;
 import com.system22.feature.general.actionbar.ActionbarParser;
 import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.ChatFilters;
+import com.system22.feature.misc.TreeChat;
 import com.system22.feature.misc.AdminInbox;
 import com.system22.feature.misc.Updater;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.InstallReporter;
+import com.system22.feature.misc.LiveSocket;
 import com.system22.feature.misc.NowPlaying;
 import com.system22.feature.misc.ScreenOverlay;
-import com.system22.feature.misc.LavaAsWater;
+import com.system22.feature.misc.FluidColors;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.misc.partycommands.PartyTracker;
 import com.system22.gui.SettingsScreen;
@@ -117,6 +120,7 @@ public final class CoreBootstrap {
         PuzzleOverlay.register();
         ClockOverlay.register();
         BestiaryHud.register();
+        BloodRushSplits.register();
         DungeonSplits.register();
         TerminalTracker.register();
         TerminalSplits.register();
@@ -151,12 +155,13 @@ public final class CoreBootstrap {
         MouseLock.register();
         NowPlaying.register();
         ScreenOverlay.register();
-        LavaAsWater.register();
+        FluidColors.register();
         ActionbarParser.register();
         FirstInstallMessage.register();
         InstallReporter.register();
         CosmeticNameRegistry.register();
         AdminInbox.register();
+        LiveSocket.register();
         Updater.register();
 
         OpenGuiCommand.registerTickHandler();
@@ -178,6 +183,15 @@ public final class CoreBootstrap {
             LegitToggle.register(dispatcher);
         });
 
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (overlay) return true;
+            try {
+                return !TreeChat.shouldHide(message, plainOf(message));
+            } catch (Throwable t) {
+                ErrorReport.send("E629", "Compact Tree Messages", t);
+                return true;
+            }
+        });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             try {
                 String msg = plainOf(message);
@@ -285,6 +299,7 @@ public final class CoreBootstrap {
             if (game) ErrorReport.chat("E623", "Potion Tracker", PotionTracker::onChatMessage, msg);
             ErrorReport.chat("E624", "Mouse Lock", MouseLock::onChatMessage, msg);
             ErrorReport.chat("E625", "Trapper ESP", TrapperEsp::onChatMessage, msg);
+            if (game) ErrorReport.chat("E628", "Blood Rush Splits", BloodRushSplits::onChatMessage, msg);
         }
     }
 }
