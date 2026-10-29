@@ -11,6 +11,8 @@
 
 Sodium works with it but isn't needed.
 
+Version 0.1.0 and newer are on Minecraft 26.3, in the [`26.3`](https://github.com/22yrs/System22/tree/26.3) branch.
+
 ## Install
 
 1. Put the System22 jar in your `mods` folder.
