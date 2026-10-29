@@ -206,7 +206,7 @@ public final class StreamChat {
         Component c;
         int budget = 16;
         while (budget-- > 0 && (c = QUEUE.poll()) != null) {
-            mc.gui.getChat().addClientSystemMessage(c);
+            mc.gui.hud.getChat().addClientSystemMessage(c);
         }
     }
 

@@ -1,8 +1,10 @@
 package com.system22.feature.dev;
 
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
@@ -17,9 +19,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
@@ -48,14 +49,15 @@ public final class TrapperEsp {
     private static final float LINE_WIDTH = 3f;
 
     private static final RenderType FILL = RenderType.create("system22:trapper_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
 
     public static final RenderType LINE = RenderType.create("system22:trapper_line",
             RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
                     .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/trapper_line"))
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                     .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
                     .build()))
-                .setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+                .createRenderSetup());
 
     private static Pattern target;
     private static final List<Entity> mobs = new ArrayList<>();
@@ -63,7 +65,7 @@ public final class TrapperEsp {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E705", "Trapper ESP", TrapperEsp::tick));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E706", "Trapper ESP Render", TrapperEsp::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E706", "Trapper ESP Render", TrapperEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> lastSeen = null);
     }
 
@@ -118,8 +120,9 @@ public final class TrapperEsp {
     private static void render(LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!active(mc)) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1707", "Trapper ESP", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1707", "Trapper ESP", "render collector is missing");
             return;
         }
 
@@ -133,7 +136,7 @@ public final class TrapperEsp {
         if (!live && lastSeen != null) boxes.add(lastSeen);
         if (boxes.isEmpty()) return;
 
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         Vector3fc fwd = camera.forwardVector();
         Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
@@ -141,16 +144,16 @@ public final class TrapperEsp {
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        PoseStack.Pose pose = ps.last();
 
         var s = DataStore.settings;
-        VertexConsumer fill = buffers.getBuffer(FILL);
-        for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, live ? s.trapperBoxColor : s.trapperLastBoxColor);
-        buffers.endBatch(FILL);
-
-        VertexConsumer line = buffers.getBuffer(LINE);
-        for (AABB box : boxes) drawLine(line, pose, crosshair, box.getCenter(), live ? s.trapperLineColor : s.trapperLastLineColor);
-        buffers.endBatch(LINE);
+        int boxColor = live ? s.trapperBoxColor : s.trapperLastBoxColor;
+        int lineColor = live ? s.trapperLineColor : s.trapperLastLineColor;
+        out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+            for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, boxColor);
+        });
+        out.submitCustomGeometry(ps, LINE, (pose, line) -> {
+            for (AABB box : boxes) drawLine(line, pose, crosshair, box.getCenter(), lineColor);
+        });
 
         ps.popPose();
     }

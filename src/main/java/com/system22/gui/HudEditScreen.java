@@ -1,5 +1,6 @@
 package com.system22.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.PositionalAlerts;
 import com.system22.feature.dungeon.SecretsDisplay;
@@ -31,7 +32,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -93,23 +93,22 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int k = event.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE) {
+        if (k == InputConstants.KEY_ESCAPE) {
             posDirty = true;
             flushPositions();
-            Minecraft.getInstance().setScreen(parent);
+            Minecraft.getInstance().gui.setScreen(parent);
             return true;
         }
-        long win = Minecraft.getInstance().getWindow().handle();
-        boolean ctrl = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL)  == GLFW.GLFW_PRESS
-                    || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
-        if (ctrl && k == GLFW.GLFW_KEY_H) { centerSelected(true, false); return true; }
-        if (ctrl && k == GLFW.GLFW_KEY_V) { centerSelected(false, true); return true; }
-        if (k == GLFW.GLFW_KEY_TAB) { cycleSelected(Minecraft.getInstance().hasShiftDown() ? -1 : 1); return true; }
+        boolean ctrl = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                    || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
+        if (ctrl && k == InputConstants.KEY_H) { centerSelected(true, false); return true; }
+        if (ctrl && k == InputConstants.KEY_V) { centerSelected(false, true); return true; }
+        if (k == InputConstants.KEY_TAB) { cycleSelected(Minecraft.getInstance().hasShiftDown() ? -1 : 1); return true; }
         int dx = 0, dy = 0;
-        if (k == GLFW.GLFW_KEY_LEFT)  dx = -1;
-        if (k == GLFW.GLFW_KEY_RIGHT) dx =  1;
-        if (k == GLFW.GLFW_KEY_UP)    dy = -1;
-        if (k == GLFW.GLFW_KEY_DOWN)  dy =  1;
+        if (k == InputConstants.KEY_LEFT)  dx = -1;
+        if (k == InputConstants.KEY_RIGHT) dx =  1;
+        if (k == InputConstants.KEY_UP)    dy = -1;
+        if (k == InputConstants.KEY_DOWN)  dy =  1;
         if (dx != 0 || dy != 0) { nudgeSelected(dx, dy); return true; }
         return true;
     }
@@ -375,7 +374,7 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() != 0) return true;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
         int p = pick(event.x(), event.y(), Minecraft.getInstance());
         selectedId    = p >= 0 && p < Elem.COUNT ? p : -1;
         abSelectedIdx = p >= Elem.COUNT ? p - Elem.COUNT : -1;
@@ -386,7 +385,7 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double mouseX, double mouseY) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (dragId >= 0) {
             Elem el = Elem.of(dragId, Minecraft.getInstance());
             float[] c = clampStore(el, el.storeX() + (float) mouseX, el.storeY() + (float) mouseY);
@@ -407,9 +406,9 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0 && dragId >= 0) { dragId = -1; posDirty = true; }
-        if (event.button() == 0 && abDragIdx >= 0) { abDragIdx = -1; posDirty = true; }
-        if (event.button() == 0) flushPositions();
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && dragId >= 0) { dragId = -1; posDirty = true; }
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && abDragIdx >= 0) { abDragIdx = -1; posDirty = true; }
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) flushPositions();
         return super.mouseReleased(event);
     }
 

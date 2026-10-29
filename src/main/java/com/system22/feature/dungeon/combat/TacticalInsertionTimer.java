@@ -41,7 +41,7 @@ public class TacticalInsertionTimer {
             if (!DataStore.settings.tacticalInsertionTimer) return;
             if (timerEndTick.get() == 0) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, false);
         }));
     }

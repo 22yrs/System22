@@ -325,7 +325,7 @@ public final class Scan {
                 r1.setRushRoom(true);
                 r2.setRushRoom(true);
                 type = Door.Type.WITHER;
-            } else if (block == Blocks.RED_TERRACOTTA) {
+            } else if (block == Blocks.DYED_TERRACOTTA.red()) {
                 type = Door.Type.BLOOD;
             } else {
                 type = Door.Type.NORMAL;
@@ -407,14 +407,14 @@ public final class Scan {
                         tile.getPos().getX() + rotation.pos.getX(),
                         room.getHeight(),
                         tile.getPos().getZ() + rotation.pos.getZ());
-                if (level.getBlockState(bp).getBlock() != Blocks.BLUE_TERRACOTTA) continue;
+                if (level.getBlockState(bp).getBlock() != Blocks.DYED_TERRACOTTA.blue()) continue;
                 if (room.getTiles().size() == 1) { clay = bp; break; }
                 boolean ok = true;
                 for (Direction facing : Direction.Plane.HORIZONTAL) {
                     int dx = facing.getAxis() == Direction.Axis.X ? facing.getStepX() : 0;
                     int dz = facing.getAxis() == Direction.Axis.Z ? facing.getStepZ() : 0;
                     Block nb = level.getBlockState(bp.offset(dx, 0, dz)).getBlock();
-                    if (nb != Blocks.AIR && nb != Blocks.BLUE_TERRACOTTA) { ok = false; break; }
+                    if (nb != Blocks.AIR && nb != Blocks.DYED_TERRACOTTA.blue()) { ok = false; break; }
                 }
                 if (ok) { clay = bp; break; }
             }

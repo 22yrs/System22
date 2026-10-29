@@ -270,8 +270,8 @@ public final class DungeonPlayers {
         if (mc.player == null) return false;
         if (MapColors.peeking()) return true;
         if (isHoldingLeap(mc)) return true;
-        if (mc.screen != null && mc.screen.getTitle() != null) {
-            String title = mc.screen.getTitle().getString();
+        if (mc.gui.screen() != null && mc.gui.screen().getTitle() != null) {
+            String title = mc.gui.screen().getTitle().getString();
             return "Spirit Leap".equals(title) || "Teleport to Player".equals(title);
         }
         return false;

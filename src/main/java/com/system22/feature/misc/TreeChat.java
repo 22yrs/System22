@@ -105,16 +105,16 @@ public final class TreeChat {
         Component line = Component.literal("Sweep: " + s).withStyle(ChatFormatting.DARK_GREEN)
                 .append(Component.literal(" -> ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(Double.parseDouble(l.replace(",", "")) + " logs").withStyle(ChatFormatting.GREEN));
-        Minecraft.getInstance().gui.getChat().addClientSystemMessage(line);
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(line);
     }
 
     private static void dropSeparator() {
         Minecraft mc = Minecraft.getInstance();
-        ChatComponentAccessor chat = (ChatComponentAccessor) mc.gui.getChat();
+        ChatComponentAccessor chat = (ChatComponentAccessor) mc.gui.hud.getChat();
         List<GuiMessage> all = chat.getAllMessages();
         if (all.isEmpty()) return;
         GuiMessage last = all.get(0);
-        if (mc.gui.getGuiTicks() - last.addedTime() > 5 || !separator(last.content().getString().strip())) return;
+        if (mc.gui.hud.getGuiTicks() - last.addedTime() > 5 || !separator(last.content().getString().strip())) return;
         all.remove(0);
         chat.getTrimmedMessages().removeIf(l -> l.parent() == last);
     }

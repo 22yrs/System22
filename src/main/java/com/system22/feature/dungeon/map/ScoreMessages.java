@@ -34,7 +34,7 @@ public final class ScoreMessages {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "score_messages"), ErrorReport.hud("E755", "Score Messages HUD", (g, delta) -> {
             if (!DataStore.settings.mapScoreMessages) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || currentText == null) return;
+            if (mc.gui.hud.isHidden() || currentText == null) return;
             long now = System.currentTimeMillis();
             if (now >= displayUntilMs) { currentText = null; return; }
             float alpha = (now >= fadeStartMs)

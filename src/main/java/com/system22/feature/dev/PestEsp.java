@@ -14,8 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.component.DataComponents;
@@ -64,7 +63,7 @@ public final class PestEsp {
             "ewogICJ0aW1lc3RhbXAiIDogMTY5NzQ3MDQ0MzA4MiwKICAicHJvZmlsZUlkIiA6ICJkOGNkMTNjZGRmNGU0Y2IzODJmYWZiYWIwOGIyNzQ4OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJaYWNoeVphY2giLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvN2E3OWQwZmQ2NzdiNTQ1MzA5NjExMTdlZjg0YWRjMjA2ZTJjYzUwNDVjMTM0NGQ2MWQ3NzZiZjhhYzJmZTFiYSIKICAgIH0KICB9Cn0=");
 
     private static final RenderType FILL = RenderType.create("system22:pest_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
 
     private static final List<ArmorStand> pests = new ArrayList<>();
     private static final Map<ArmorStand, LivingEntity> mobs = new HashMap<>();
@@ -73,7 +72,7 @@ public final class PestEsp {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E744", "Pest ESP", PestEsp::tick));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E745", "Pest ESP Render", PestEsp::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E745", "Pest ESP Render", PestEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> clear());
     }
 
@@ -143,8 +142,9 @@ public final class PestEsp {
     private static void render(LevelRenderContext ctx) {
         var s = DataStore.settings;
         if (pests.isEmpty() || !s.pestShowLine && !s.pestShowBox) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1708", "Pest ESP", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1708", "Pest ESP", "render collector is missing");
             return;
         }
 
@@ -160,7 +160,7 @@ public final class PestEsp {
         }
         if (boxes.isEmpty()) return;
 
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         Vector3fc fwd = camera.forwardVector();
         Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
@@ -168,22 +168,21 @@ public final class PestEsp {
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        PoseStack.Pose pose = ps.last();
 
         AABB nearest = Collections.min(boxes, Comparator.comparingDouble(box -> box.getCenter().distanceToSqr(cam)));
 
         if (s.pestShowBox) {
-            VertexConsumer fill = buffers.getBuffer(FILL);
-            for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, box == nearest ? s.pestNearBoxColor : s.pestBoxColor);
-            buffers.endBatch(FILL);
+            out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+                for (AABB box : boxes) RenderUtil.fillBox(fill, pose.pose(), box, box == nearest ? s.pestNearBoxColor : s.pestBoxColor);
+            });
         }
 
         if (s.pestShowLine) {
-            VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
-            for (AABB box : boxes) {
-                TrapperEsp.drawLine(line, pose, crosshair, box.getCenter(), box == nearest ? s.pestNearLineColor : s.pestLineColor, s.pestLineWidth);
-            }
-            buffers.endBatch(TrapperEsp.LINE);
+            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+                for (AABB box : boxes) {
+                    TrapperEsp.drawLine(line, pose, crosshair, box.getCenter(), box == nearest ? s.pestNearLineColor : s.pestLineColor, s.pestLineWidth);
+                }
+            });
         }
 
         ps.popPose();

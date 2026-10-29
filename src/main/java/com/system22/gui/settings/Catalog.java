@@ -1,5 +1,6 @@
 package com.system22.gui.settings;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.data.Settings;
@@ -44,7 +45,6 @@ import com.system22.util.SoundUtil;
 import com.system22.util.TimeParseUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -206,7 +206,7 @@ public final class Catalog {
     private static Toggle m(Function<Settings, Boolean> g, BiConsumer<Settings, Boolean> s) { return tog("", g, s); }
 
     private static Button move(Nav nav) {
-        return btn("Position on screen", "Move", () -> Minecraft.getInstance().setScreen(new HudEditScreen(nav.self())));
+        return btn("Position on screen", "Move", () -> Minecraft.getInstance().gui.setScreen(new HudEditScreen(nav.self())));
     }
 
     private static Button test(String l, Runnable r) { return btn(l, "Play", r); }
@@ -303,7 +303,7 @@ public final class Catalog {
     }
 
     private static Button imagesFolder() {
-        return btn("Images folder", "Open", () -> { MapImageLoader.rescan(); Util.getPlatform().openPath(MapImageLoader.getImagesPath()); });
+        return btn("Images folder", "Open", () -> { MapImageLoader.rescan(); Blaze3D.openPath(MapImageLoader.getImagesPath()); });
     }
 
     private static List<Group> dungeon(Nav nav) {
@@ -600,7 +600,7 @@ public final class Catalog {
                         col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))))),
             new Group("Tracking", List.of(
                 action("Dungeon tracker", "Run history, loot and Party Finder tools", "Open",
-                    () -> Minecraft.getInstance().setScreen(new TrackerScreen(nav.self(), null, -1))),
+                    () -> Minecraft.getInstance().gui.setScreen(new TrackerScreen(nav.self(), null, -1))),
                 feat("Track runs", "Saves every run to the tracker",
                     m(s -> s.tracker, (s, v) -> s.tracker = v),
                     sec(null, tog("Auto start session", s -> s.trackerAutoSession, (s, v) -> s.trackerAutoSession = v))),

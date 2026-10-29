@@ -15,7 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -91,7 +91,7 @@ public final class TicTacToe {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E727", "Tic Tac Toe Solver", TicTacToe::tick));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E728", "Tic Tac Toe Solver Render", TicTacToe::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E728", "Tic Tac Toe Solver Render", TicTacToe::render));
     }
 
     public static void reset() {
@@ -508,22 +508,24 @@ public final class TicTacToe {
     private static void render(LevelRenderContext ctx) {
         if (!DataStore.settings.puzzleSolver || !DataStore.settings.ticTacToeEnabled) return;
         if (solutionButtons.isEmpty()) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1316", "Tic Tac Toe", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1316", "Tic Tac Toe", "render collector is missing");
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f matrix = ps.last().pose();
-        RenderType fill = RenderTypes.debugQuads();
-        VertexConsumer vc = buffers.getBuffer(fill);
+        out.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, vc) -> draw(vc, pose.pose(), level));
+        ps.popPose();
+    }
 
+    private static void draw(VertexConsumer vc, Matrix4f matrix, ClientLevel level) {
         var s = DataStore.settings;
         double o = BLOCK_OUTSET;
         boolean alphaGrid = gridTop != null;
@@ -541,9 +543,6 @@ public final class TicTacToe {
             if (alphaGrid) fillButton(vc, matrix, button, buttonColor);
             else           fillBlockOverlay(vc, matrix, level, button, buttonColor);
         }
-
-        buffers.endBatch(fill);
-        ps.popPose();
     }
 
     private static void fillBlockOverlay(VertexConsumer vc, Matrix4f m, ClientLevel level, BlockPos pos, int argb) {

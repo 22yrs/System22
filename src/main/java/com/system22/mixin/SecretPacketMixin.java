@@ -39,7 +39,7 @@ public class SecretPacketMixin {
     private void system22$onRemoveEntities(ClientboundRemoveEntitiesPacket packet, CallbackInfo ci) {
         if (!system22$onClientThread()) return;
         try {
-            SecretAttribution.onRemoveEntities(packet.getEntityIds());
+            SecretAttribution.onRemoveEntities(packet.entityIds());
         } catch (Throwable t) {
             ErrorReport.send("E303", "Secret Item Tracking", t);
         }

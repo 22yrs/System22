@@ -38,7 +38,7 @@ public class PetSwapTitle {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pet_swap_title"), ErrorReport.hud("E768", "Pet Swap Title HUD", (g, delta) -> {
             if (!DataStore.settings.petSwapTitle) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || currentName == null) return;
+            if (mc.gui.hud.isHidden() || currentName == null) return;
 
             long now = System.currentTimeMillis();
             if (now >= displayUntilMs) { currentName = null; return; }
@@ -103,7 +103,7 @@ public class PetSwapTitle {
                 if (ch == '§' && i + 1 < text.length()) {
                     ChatFormatting f = ChatFormatting.getByCode(text.charAt(++i));
                     if (f == ChatFormatting.RESET) color = baseColor;
-                    else if (f != null && f.getColor() != null) color = 0xFF000000 | f.getColor();
+                    else if (f != null && TextColor.fromLegacyFormat(f) != null) color = 0xFF000000 | TextColor.fromLegacyFormat(f).getValue();
                     continue;
                 }
                 colors[plain.length()] = color;

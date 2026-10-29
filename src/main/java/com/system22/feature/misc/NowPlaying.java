@@ -2,10 +2,12 @@ package com.system22.feature.misc;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.system22.data.DataStore;
 import com.system22.gui.ui.Theme;
 import com.system22.util.ErrorReport;
@@ -35,6 +37,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -107,7 +110,7 @@ public class NowPlaying {
         for (int i = 0; i < PHASE.length; i++) PHASE[i] = (float) (Math.random() * Math.PI * 2);
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "now_playing"), ErrorReport.hud("E771", "Spotify Player HUD", (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (!interactiveScreen(mc.screen) && !(mc.screen instanceof HudEditScreen)) draw(g, mc, false);
+            if (!interactiveScreen(mc.gui.screen()) && !(mc.gui.screen() instanceof HudEditScreen)) draw(g, mc, false);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E739", "Spotify Player", client -> tick()));
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
@@ -128,7 +131,7 @@ public class NowPlaying {
     }
 
     private static void draw(GuiGraphicsExtractor g, Minecraft mc, boolean live) {
-        if (!DataStore.settings.nowPlaying || mc.options.hideGui) return;
+        if (!DataStore.settings.nowPlaying || mc.gui.hud.isHidden()) return;
         Track t = track;
         if (t == null) return;
         if (island()) renderIsland(g, mc, t, live);
@@ -798,7 +801,7 @@ public class NowPlaying {
 
     private static boolean click(double x, double y, int button) {
         Track t = track;
-        if (button != 0 || !DataStore.settings.nowPlaying || t == null || !interactive()) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !DataStore.settings.nowPlaying || t == null || !interactive()) return false;
         Layout l = layout(Minecraft.getInstance());
         double px = (x - l.x) / l.s, py = (y - l.y) / l.s;
         if (volShown()) {
@@ -832,9 +835,9 @@ public class NowPlaying {
             case 2 -> send("next");
             case 3 -> {
                 if (volume >= 0) volOpen = !volOpen;
-                else Util.getPlatform().openUri("ms-settings:sound");
+                else Blaze3D.openUri(URI.create("ms-settings:sound"));
             }
-            default -> { if (onArt(l, px, py)) Util.getPlatform().openUri("spotify:"); }
+            default -> { if (onArt(l, px, py)) Blaze3D.openUri(URI.create("spotify:")); }
         }
         return true;
     }

@@ -26,13 +26,13 @@ public final class ScreenOverlay {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "screen_image"), ErrorReport.hud("E774", "Screen Image HUD", (g, delta) -> {
             if (!imageEnabled()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderImageForEdit(g, mc);
         }));
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "screen_text"), ErrorReport.hud("E775", "Screen Text HUD", (g, delta) -> {
             if (!textEnabled()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderTextForEdit(g, mc);
         }));
     }

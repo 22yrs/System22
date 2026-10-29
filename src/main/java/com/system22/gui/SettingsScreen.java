@@ -48,6 +48,7 @@ import com.system22.util.NameFilter;
 import com.system22.util.OpenAnim;
 import com.system22.util.SmoothShapes;
 import com.system22.util.SoundUtil;
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
@@ -61,9 +62,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 import net.minecraft.world.level.block.Block;
-import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -306,6 +305,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     @Override
     public void removed() {
         commitFocus();
+        syncTextInput();
         flush();
         CosmeticNameRegistry.invalidate();
         InstallReporter.nameChanged();
@@ -316,7 +316,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     public void onClose() {
         commitFocus();
         flush();
-        Minecraft.getInstance().setScreen(null);
+        Minecraft.getInstance().gui.setScreen(null);
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -442,6 +442,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         long now = System.nanoTime();
         dt = lastNs == 0 ? 0.016f : Math.max(0.001f, Math.min(0.05f, (now - lastNs) / 1e9f));
         lastNs = now;
+        syncTextInput();
         if (dev != DevMode.isActive()) { dev = DevMode.isActive(); cats = Catalog.build(this); if (currentCat() >= cats.size()) page = new Page("cat", 0, null); }
         T = Theme.current();
         computeScale();
@@ -627,7 +628,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             Icons.tile(g, x + ts / 2f, cy, ts, TILE_LOOK, "look");
             text(g, "Appearance", x + ts + 7, cy, a ? T.onAccent : T.text, Font.R10);
         });
-        y = sideItem(g, "hud", px + 6, y, pw - 12, ih, false, () -> Minecraft.getInstance().setScreen(new HudEditScreen(this)), (x, cy, a) -> {
+        y = sideItem(g, "hud", px + 6, y, pw - 12, ih, false, () -> Minecraft.getInstance().gui.setScreen(new HudEditScreen(this)), (x, cy, a) -> {
             Icons.tile(g, x + ts / 2f, cy, ts, TILE_HUD, "hud");
             text(g, "HUD Editor", x + ts + 7, cy, T.text, Font.R10);
         });
@@ -1164,7 +1165,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         } else if (o instanceof Key kk) {
             boolean lis = listening == kk;
             int code = kk.get.applyAsInt(s);
-            String name = lis ? "Press a key" : code < 0 ? "None" : InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
+            String name = lis ? "Press a key" : code < 0 ? "None" : InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();
             pill(g, kk, name, right, cy, () -> { listening = lis ? null : kk; commitFocus(); }, false, accent);
         }
     }
@@ -2078,11 +2079,11 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private static void openConfigDir() {
-        Util.getPlatform().openPath(FabricLoader.getInstance().getConfigDir().resolve("System22"));
+        Blaze3D.openPath(FabricLoader.getInstance().getConfigDir().resolve("System22"));
     }
 
     private static void openSoundsDir() {
-        Util.getPlatform().openPath(SoundUtil.soundsDir());
+        Blaze3D.openPath(SoundUtil.soundsDir());
     }
 
     private static Feature fileRow(String name, String desc, Runnable open) {
@@ -2909,11 +2910,11 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             float[] r = colorRect();
             if (!(px >= r[0] && px < r[0] + r[2] && py >= r[1] && py < r[1] + r[3])) { colorDone(); return true; }
         }
-        if (helpOpen && btn == 0) {
+        if (helpOpen && btn == InputConstants.MOUSE_BUTTON_LEFT) {
             Hit h = topHit(px, py);
             if (h == null || !"helppop".equals(h.key())) { helpOpen = false; if (h == null || !"help".equals(String.valueOf(h.key()))) return true; }
         }
-        if (btn == 0 && !full) {
+        if (btn == InputConstants.MOUSE_BUTTON_LEFT && !full) {
             int e = edgesAt(px, py);
             if (e != 0) {
                 commitFocus();
@@ -2926,7 +2927,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         }
         Hit h = topHit(px, py);
         Object prevFocus = focusKey;
-        if (btn == 0) {
+        if (btn == InputConstants.MOUSE_BUTTON_LEFT) {
             if (h != null && h.click() != null) {
                 Object hk = h.key();
                 boolean keep = hk != null && (hk == focusKey || isFieldKey(hk)
@@ -2950,7 +2951,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             }
             return true;
         }
-        if (btn == 1) {
+        if (btn == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (h != null && h.right() != null) { h.right().run(); return true; }
             return true;
         }
@@ -3091,35 +3092,35 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
         if (listening != null) {
-            listening.set.accept(DataStore.settings, key == GLFW.GLFW_KEY_ESCAPE ? -1 : key);
+            listening.set.accept(DataStore.settings, key == InputConstants.KEY_ESCAPE ? -1 : key);
             listening = null;
             markDirty();
             return true;
         }
         if (menuOpt != null) {
             int n = menuOpt.options.get().size();
-            if (key == GLFW.GLFW_KEY_ESCAPE) { menuOpt = null; return true; }
-            if (key == GLFW.GLFW_KEY_DOWN) { menuHover = Math.min(n - 1, menuHover + 1); return true; }
-            if (key == GLFW.GLFW_KEY_UP) { menuHover = Math.max(0, menuHover - 1); return true; }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) { if (menuHover >= 0) pickMenu(menuHover); return true; }
+            if (key == InputConstants.KEY_ESCAPE) { menuOpt = null; return true; }
+            if (key == InputConstants.KEY_DOWN) { menuHover = Math.min(n - 1, menuHover + 1); return true; }
+            if (key == InputConstants.KEY_UP) { menuHover = Math.max(0, menuHover - 1); return true; }
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) { if (menuHover >= 0) pickMenu(menuHover); return true; }
             return true;
         }
         if (focusKey != null) {
             TextInput in = focusedInput();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 if (focusKey == colorHex) { focusKey = null; colorHex.set(hexField(colorOpt.get.applyAsInt(DataStore.settings), colorOpt.alpha)); }
                 else if (focusKey == K_SEARCH) { search.set(""); focusKey = null; }
                 else revertFocus();
                 return true;
             }
             if (in != null) {
-                if ("sug-body".equals(focusKey) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+                if ("sug-body".equals(focusKey) && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)) {
                     if (e.hasShiftDown()) in.insert("\n");
                     else ErrorReport.run("E1110", "Suggestion Send", this::sendSuggestion);
                     return true;
                 }
                 if (in.keyPressed(e)) { liveUpdate(focusKey); return true; }
-                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                     if (focusKey == colorHex) { applyHex(); focusKey = null; colorHex.set(hexField(colorOpt.get.applyAsInt(DataStore.settings), colorOpt.alpha)); return true; }
                     if (focusKey == BLK_KEY) { blkEnter(); return true; }
                     if (focusKey instanceof Text t && t.sound) {
@@ -3129,33 +3130,33 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                     commitFocus();
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_TAB) { commitFocus(); return true; }
+                if (key == InputConstants.KEY_TAB) { commitFocus(); return true; }
                 return true;
             }
         }
         if (colorOpt != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) { colorCancel(); return true; }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { colorDone(); return true; }
+            if (key == InputConstants.KEY_ESCAPE) { colorCancel(); return true; }
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) { colorDone(); return true; }
             return true;
         }
-        if (helpOpen && key == GLFW.GLFW_KEY_ESCAPE) { helpOpen = false; return true; }
-        if (key == GLFW.GLFW_KEY_SLASH || (e.hasControlDown() && key == GLFW.GLFW_KEY_F)) {
+        if (helpOpen && key == InputConstants.KEY_ESCAPE) { helpOpen = false; return true; }
+        if (key == InputConstants.KEY_SLASH || (e.hasControlDown() && key == InputConstants.KEY_F)) {
             focusKey = K_SEARCH;
             search.selectAll();
-            swallowChar = key == GLFW.GLFW_KEY_SLASH;
+            swallowChar = key == InputConstants.KEY_SLASH;
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (!search.value.isEmpty()) { search.set(""); return true; }
             if (!page.kind().equals("cat") && !back.isEmpty()) { goBack(); return true; }
             onClose();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_E) { onClose(); return true; }
-        if (e.hasAltDown() && key == GLFW.GLFW_KEY_LEFT) { goBack(); return true; }
-        if (e.hasAltDown() && key == GLFW.GLFW_KEY_RIGHT) { goForward(); return true; }
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
-            int ci = key - GLFW.GLFW_KEY_1;
+        if (key == InputConstants.KEY_E) { onClose(); return true; }
+        if (e.hasAltDown() && key == InputConstants.KEY_LEFT) { goBack(); return true; }
+        if (e.hasAltDown() && key == InputConstants.KEY_RIGHT) { goForward(); return true; }
+        if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) {
+            int ci = key - InputConstants.KEY_1;
             if (ci < cats.size()) { search.set(""); go(new Page("cat", ci, null)); }
             return true;
         }
@@ -3178,6 +3179,14 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private boolean swallowChar;
+    private boolean textInputOn;
+
+    private void syncTextInput() {
+        boolean want = focusKey != null;
+        if (want == textInputOn) return;
+        textInputOn = want;
+        minecraft.onTextInputFocusChange(this, want);
+    }
 
     private TextInput focusedInput() {
         Object k0 = focusKey;

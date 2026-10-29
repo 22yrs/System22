@@ -19,14 +19,14 @@ public abstract class TitleScreenMixin extends Screen {
     @Inject(method = "init", at = @At("RETURN"))
     private void system22$gate(CallbackInfo ci) {
         if (!CoreLoader.isLoaded() || Whitelist.isDenied()) {
-            Minecraft.getInstance().setScreen(new LockoutScreen());
+            Minecraft.getInstance().gui.setScreen(new LockoutScreen());
         }
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void system22$tickGate(CallbackInfo ci) {
         if (!CoreLoader.isLoaded() || Whitelist.isDenied()) {
-            Minecraft.getInstance().setScreen(new LockoutScreen());
+            Minecraft.getInstance().gui.setScreen(new LockoutScreen());
         }
     }
 }

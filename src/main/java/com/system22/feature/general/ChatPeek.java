@@ -22,14 +22,14 @@ public final class ChatPeek {
             return false;
         }
         if (!k.isDown()) return false;
-        return mc.screen == null && mc.player != null;
+        return mc.gui.screen() == null && mc.player != null;
     }
 
     public static void tick() {
         boolean down = active();
         if (wasDown && !down) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.gui != null) mc.gui.getChat().resetChatScroll();
+            if (mc.gui != null) mc.gui.hud.getChat().resetChatScroll();
         }
         wasDown = down;
     }
@@ -38,7 +38,7 @@ public final class ChatPeek {
         if (!active()) return false;
         double lines = Mth.clamp(amount, -1.0, 1.0);
         if (!Minecraft.getInstance().hasShiftDown()) lines *= 7.0;
-        Minecraft.getInstance().gui.getChat().scrollChat((int) lines);
+        Minecraft.getInstance().gui.hud.getChat().scrollChat((int) lines);
         return true;
     }
 }

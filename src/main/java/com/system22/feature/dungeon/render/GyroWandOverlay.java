@@ -1,15 +1,14 @@
 package com.system22.feature.dungeon.render;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
@@ -21,9 +20,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -64,15 +62,14 @@ public final class GyroWandOverlay {
 
     private static RenderPipeline buildFillPipeline(String name, DepthStencilState depth, boolean cull) {
         return RenderPipelines.register(
-            RenderPipeline.builder()
-                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
+            RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                 .withVertexShader("core/position_color")
                 .withFragmentShader("core/position_color")
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withDepthStencilState(depth)
                 .withCull(cull)
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/" + name))
                 .build()
         );
@@ -80,10 +77,10 @@ public final class GyroWandOverlay {
 
     private static RenderType makeType(String name, RenderPipeline pipeline) {
         return RenderType.create("system22:" + name,
-            RenderSetup.builder(pipeline).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+            RenderSetup.builder(pipeline).createRenderSetup());
     }
 
-    private static final DepthStencilState DEPTH_TEST    = new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false);
+    private static final DepthStencilState DEPTH_TEST    = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
     private static final DepthStencilState NO_DEPTH_TEST = new DepthStencilState(CompareOp.ALWAYS_PASS, false);
 
     private static final RenderType GYRO_FILL_DEPTH        = makeType("gyro_fill_d",    buildFillPipeline("gyro_fill_d",    DEPTH_TEST,    false));
@@ -92,7 +89,7 @@ public final class GyroWandOverlay {
     private static final RenderType GYRO_FILL_NODEPTH_CULL = makeType("gyro_fill_ndc",  buildFillPipeline("gyro_fill_ndc",  NO_DEPTH_TEST, true));
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E729", "Gyro Wand Overlay", GyroWandOverlay::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E729", "Gyro Wand Overlay", GyroWandOverlay::render));
     }
 
     public static void onChatMessage(String msg) {
@@ -150,7 +147,7 @@ public final class GyroWandOverlay {
 
     private static BlockHitResult raycastCached(double maxDist) {
         Minecraft mc = Minecraft.getInstance();
-        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        int tick = mc.gui == null ? 0 : mc.gui.hud.getGuiTicks();
         if (tick != cachedHitTick) {
             cachedHitTick = tick;
             cachedHit = raycastBlock(maxDist);
@@ -174,8 +171,9 @@ public final class GyroWandOverlay {
     private static void render(LevelRenderContext ctx) {
         if (!DataStore.settings.gyroWandOverlay) return;
         if (!isHoldingWand()) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1414", "Gyro Wand Overlay", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1414", "Gyro Wand Overlay", "render collector is missing");
             return;
         }
         BlockHitResult hit = raycastCached(25.0);
@@ -189,103 +187,101 @@ public final class GyroWandOverlay {
                 : DataStore.settings.gyroWandColor;
         int blockArgb = DataStore.settings.gyroWandBlockColor;
 
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
 
         if (DataStore.settings.gyroWandBlock) {
-            drawBlockHighlight(ps, buffers, cam, block, blockArgb,
+            drawBlockHighlight(ps, out, cam, block, blockArgb,
                     DataStore.settings.gyroWandBlockDepth);
         }
 
         if (DataStore.settings.gyroWandFillArea) {
-            drawFillDisc(ps, buffers, center.subtract(cam),
+            drawFillDisc(ps, out, center.subtract(cam),
                     DataStore.settings.gyroWandColor, DataStore.settings.gyroWandDepth);
         }
-        drawRing(ps, buffers, center.subtract(cam), ringArgb, DataStore.settings.gyroWandDepth);
+        drawRing(ps, out, center.subtract(cam), ringArgb, DataStore.settings.gyroWandDepth);
     }
 
-    private static void drawFillDisc(PoseStack ps, MultiBufferSource.BufferSource buffers,
+    private static void drawFillDisc(PoseStack ps, SubmitNodeCollector out,
                                      Vec3 offset, int argb, boolean depth) {
         ps.pushPose();
         ps.translate(offset.x, offset.y + 0.01, offset.z);
         RenderType type = depth ? GYRO_FILL_DEPTH : GYRO_FILL_NODEPTH;
-        VertexConsumer vc = buffers.getBuffer(type);
-        Matrix4f m = ps.last().pose();
+        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+            Matrix4f m = pose.pose();
 
-        int a = (argb >> 24) & 0xFF;
-        int r = (argb >> 16) & 0xFF;
-        int g = (argb >>  8) & 0xFF;
-        int b =  argb        & 0xFF;
+            int a = (argb >> 24) & 0xFF;
+            int r = (argb >> 16) & 0xFF;
+            int g = (argb >>  8) & 0xFF;
+            int b =  argb        & 0xFF;
 
-        for (int i = 0; i < SEGMENTS; i++) {
-            float x1 = COS[i] * RADIUS;
-            float z1 = SIN[i] * RADIUS;
-            float x2 = COS[i + 1] * RADIUS;
-            float z2 = SIN[i + 1] * RADIUS;
-            vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
-            vc.addVertex(m, x1, 0f, z1).setColor(r, g, b, a);
-            vc.addVertex(m, x2, 0f, z2).setColor(r, g, b, a);
-            vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
-        }
-
-        buffers.endBatch(type);
+            for (int i = 0; i < SEGMENTS; i++) {
+                float x1 = COS[i] * RADIUS;
+                float z1 = SIN[i] * RADIUS;
+                float x2 = COS[i + 1] * RADIUS;
+                float z2 = SIN[i + 1] * RADIUS;
+                vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
+                vc.addVertex(m, x1, 0f, z1).setColor(r, g, b, a);
+                vc.addVertex(m, x2, 0f, z2).setColor(r, g, b, a);
+                vc.addVertex(m, 0f, 0f, 0f).setColor(r, g, b, a);
+            }
+        });
         ps.popPose();
     }
 
-    private static void drawRing(PoseStack ps, MultiBufferSource.BufferSource buffers,
+    private static void drawRing(PoseStack ps, SubmitNodeCollector out,
                                  Vec3 offset, int argb, boolean depth) {
         ps.pushPose();
         ps.translate(offset.x, offset.y, offset.z);
         RenderType type = depth ? GYRO_FILL_DEPTH : GYRO_FILL_NODEPTH;
-        VertexConsumer vc = buffers.getBuffer(type);
-        Matrix4f m = ps.last().pose();
+        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+            Matrix4f m = pose.pose();
 
-        int a = (argb >> 24) & 0xFF;
-        int r = (argb >> 16) & 0xFF;
-        int g = (argb >>  8) & 0xFF;
-        int b =  argb        & 0xFF;
+            int a = (argb >> 24) & 0xFF;
+            int r = (argb >> 16) & 0xFF;
+            int g = (argb >>  8) & 0xFF;
+            int b =  argb        & 0xFF;
 
-        float h  = DataStore.settings.gyroWandRingHeight;
-        float tk = DataStore.settings.gyroWandLineThick;
-        float rOut = RADIUS + tk * 0.5f;
-        float rIn  = RADIUS - tk * 0.5f;
-        for (int i = 0; i < SEGMENTS; i++) {
-            float c1 = COS[i],     s1 = SIN[i];
-            float c2 = COS[i + 1], s2 = SIN[i + 1];
-            if (tk < 0.01f) {
-                vc.addVertex(m, c1 * RADIUS, 0f, s1 * RADIUS).setColor(r, g, b, a);
-                vc.addVertex(m, c2 * RADIUS, 0f, s2 * RADIUS).setColor(r, g, b, a);
-                vc.addVertex(m, c2 * RADIUS, h,  s2 * RADIUS).setColor(r, g, b, a);
-                vc.addVertex(m, c1 * RADIUS, h,  s1 * RADIUS).setColor(r, g, b, a);
-            } else {
-                float x1o = c1 * rOut, z1o = s1 * rOut;
-                float x2o = c2 * rOut, z2o = s2 * rOut;
-                float x1i = c1 * rIn,  z1i = s1 * rIn;
-                float x2i = c2 * rIn,  z2i = s2 * rIn;
-                vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
-                vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
-                vc.addVertex(m, x2o, h,  z2o).setColor(r, g, b, a);
-                vc.addVertex(m, x1o, h,  z1o).setColor(r, g, b, a);
-                vc.addVertex(m, x1i, h,  z1i).setColor(r, g, b, a);
-                vc.addVertex(m, x2i, h,  z2i).setColor(r, g, b, a);
-                vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
-                vc.addVertex(m, x1i, 0f, z1i).setColor(r, g, b, a);
-                vc.addVertex(m, x1i, h, z1i).setColor(r, g, b, a);
-                vc.addVertex(m, x1o, h, z1o).setColor(r, g, b, a);
-                vc.addVertex(m, x2o, h, z2o).setColor(r, g, b, a);
-                vc.addVertex(m, x2i, h, z2i).setColor(r, g, b, a);
-                vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
-                vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
-                vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
-                vc.addVertex(m, x1i, 0f, z1i).setColor(r, g, b, a);
+            float h  = DataStore.settings.gyroWandRingHeight;
+            float tk = DataStore.settings.gyroWandLineThick;
+            float rOut = RADIUS + tk * 0.5f;
+            float rIn  = RADIUS - tk * 0.5f;
+            for (int i = 0; i < SEGMENTS; i++) {
+                float c1 = COS[i],     s1 = SIN[i];
+                float c2 = COS[i + 1], s2 = SIN[i + 1];
+                if (tk < 0.01f) {
+                    vc.addVertex(m, c1 * RADIUS, 0f, s1 * RADIUS).setColor(r, g, b, a);
+                    vc.addVertex(m, c2 * RADIUS, 0f, s2 * RADIUS).setColor(r, g, b, a);
+                    vc.addVertex(m, c2 * RADIUS, h,  s2 * RADIUS).setColor(r, g, b, a);
+                    vc.addVertex(m, c1 * RADIUS, h,  s1 * RADIUS).setColor(r, g, b, a);
+                } else {
+                    float x1o = c1 * rOut, z1o = s1 * rOut;
+                    float x2o = c2 * rOut, z2o = s2 * rOut;
+                    float x1i = c1 * rIn,  z1i = s1 * rIn;
+                    float x2i = c2 * rIn,  z2i = s2 * rIn;
+                    vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
+                    vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
+                    vc.addVertex(m, x2o, h,  z2o).setColor(r, g, b, a);
+                    vc.addVertex(m, x1o, h,  z1o).setColor(r, g, b, a);
+                    vc.addVertex(m, x1i, h,  z1i).setColor(r, g, b, a);
+                    vc.addVertex(m, x2i, h,  z2i).setColor(r, g, b, a);
+                    vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
+                    vc.addVertex(m, x1i, 0f, z1i).setColor(r, g, b, a);
+                    vc.addVertex(m, x1i, h, z1i).setColor(r, g, b, a);
+                    vc.addVertex(m, x1o, h, z1o).setColor(r, g, b, a);
+                    vc.addVertex(m, x2o, h, z2o).setColor(r, g, b, a);
+                    vc.addVertex(m, x2i, h, z2i).setColor(r, g, b, a);
+                    vc.addVertex(m, x2i, 0f, z2i).setColor(r, g, b, a);
+                    vc.addVertex(m, x2o, 0f, z2o).setColor(r, g, b, a);
+                    vc.addVertex(m, x1o, 0f, z1o).setColor(r, g, b, a);
+                    vc.addVertex(m, x1i, 0f, z1i).setColor(r, g, b, a);
+                }
             }
-        }
-
-        buffers.endBatch(type);
+        });
         ps.popPose();
     }
 
-    private static void drawBlockHighlight(PoseStack ps, MultiBufferSource.BufferSource buffers,
+    private static void drawBlockHighlight(PoseStack ps, SubmitNodeCollector out,
                                            Vec3 cam, BlockPos pos, int argb, boolean depth) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -306,14 +302,14 @@ public final class GyroWandOverlay {
 
         ps.pushPose();
         ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
-        Matrix4f m = ps.last().pose();
-
         RenderType type = depth ? GYRO_FILL_DEPTH_CULL : GYRO_FILL_NODEPTH_CULL;
-        VertexConsumer vc = buffers.getBuffer(type);
-        RenderUtil.fillBox(vc, m, x0, y0, z0, x1, y1, z1, argb);
-        outlineBarsBB(vc, m, (float) x0, (float) y0, (float) z0,
-                              (float) x1, (float) y1, (float) z1, argb | 0xFF000000);
-        buffers.endBatch(type);
+        AABB bb = new AABB(x0, y0, z0, x1, y1, z1);
+        out.submitCustomGeometry(ps, type, (pose, vc) -> {
+            Matrix4f m = pose.pose();
+            RenderUtil.fillBox(vc, m, bb, argb);
+            outlineBarsBB(vc, m, (float) bb.minX, (float) bb.minY, (float) bb.minZ,
+                                  (float) bb.maxX, (float) bb.maxY, (float) bb.maxZ, argb | 0xFF000000);
+        });
         ps.popPose();
     }
 

@@ -44,7 +44,7 @@ public class ChatStackMixin {
     private Component system22$stackInner(Component msg) {
         String key = msg.getString();
         if (system22$separator(key)) return msg;
-        int now = minecraft.gui.getGuiTicks();
+        int now = minecraft.gui.hud.getGuiTicks();
         IdentityHashMap<GuiMessage, String> cache = system22$textCache;
         if (cache == null) cache = system22$textCache = new IdentityHashMap<>();
         cache.keySet().removeIf(g -> now - g.addedTime() > WINDOW_TICKS);

@@ -69,7 +69,7 @@ public class CosmeticTextReplacer {
                 ChatFormatting f = ChatFormatting.getByCode(src.charAt(i + 1));
                 if (f != null) {
                     if (f == ChatFormatting.RESET) baseStyle = Style.EMPTY;
-                    else if (f.isColor()) baseStyle = baseStyle.withColor(TextColor.fromLegacyFormat(f));
+                    else if (TextColor.fromLegacyFormat(f) != null) baseStyle = baseStyle.withColor(TextColor.fromLegacyFormat(f));
                     else baseStyle = baseStyle.applyFormat(f);
                     i += 2;
                     continue;

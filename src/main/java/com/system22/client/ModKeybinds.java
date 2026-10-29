@@ -11,7 +11,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -36,19 +35,19 @@ public final class ModKeybinds {
 
     public static void register() {
         PRACTICE_SS = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.system22.practice_ss", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
+            new KeyMapping("key.system22.practice_ss", InputConstants.UNKNOWN.getValue(), CATEGORY)
         );
 
         OPEN_GUI = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.system22.open_gui", GLFW.GLFW_KEY_RIGHT_CONTROL, CATEGORY)
+            new KeyMapping("key.system22.open_gui", InputConstants.KEY_RCONTROL, CATEGORY)
         );
 
         MAP_INSIGHT = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.system22.map_insight", GLFW.GLFW_KEY_UNKNOWN, CATEGORY)
+            new KeyMapping("key.system22.map_insight", InputConstants.UNKNOWN.getValue(), CATEGORY)
         );
 
         CHAT_PEEK = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.system22.chat_peek", GLFW.GLFW_KEY_Z, CATEGORY)
+            new KeyMapping("key.system22.chat_peek", InputConstants.KEY_Z, CATEGORY)
         );
 
         ErrorReport.run("E110", "Keybind Backup", ModKeybinds::syncBackup);

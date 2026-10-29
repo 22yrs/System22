@@ -1,9 +1,9 @@
 package com.system22.gui.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -108,29 +108,29 @@ public final class TextInput {
         if (e.isPaste()) { insert(kb.getClipboard()); return true; }
         boolean shift = e.hasShiftDown(), word = e.hasControlDown();
         switch (e.key()) {
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_BACKSPACE -> {
                 if (hasSel()) deleteRange(selStart(), selEnd());
                 else deleteRange(word ? wordLeft(cursor) : cursor - 1, cursor);
                 return true;
             }
-            case GLFW.GLFW_KEY_DELETE -> {
+            case InputConstants.KEY_DELETE -> {
                 if (hasSel()) deleteRange(selStart(), selEnd());
                 else deleteRange(cursor, word ? wordRight(cursor) : cursor + 1);
                 return true;
             }
-            case GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_LEFT -> {
                 if (hasSel() && !shift) move(selStart(), false);
                 else move(word ? wordLeft(cursor) : cursor - 1, shift);
                 return true;
             }
-            case GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_RIGHT -> {
                 if (hasSel() && !shift) move(selEnd(), false);
                 else move(word ? wordRight(cursor) : cursor + 1, shift);
                 return true;
             }
-            case GLFW.GLFW_KEY_HOME -> { move(0, shift); return true; }
-            case GLFW.GLFW_KEY_END  -> { move(value.length(), shift); return true; }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+            case InputConstants.KEY_HOME -> { move(0, shift); return true; }
+            case InputConstants.KEY_END  -> { move(value.length(), shift); return true; }
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 if (newlines && !e.hasShiftDown()) { insert("\n"); return true; }
                 return false;
             }

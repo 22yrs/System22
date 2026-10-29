@@ -60,7 +60,7 @@ public final class BestiaryHud {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "bestiary_hud"), ErrorReport.hud("E777", "Bestiary HUD", (g, delta) -> {
             if (!DataStore.settings.bestiaryHud || rows.isEmpty()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             draw(g, mc, rows, active);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E778", "Bestiary HUD", BestiaryHud::tick));

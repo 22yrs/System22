@@ -18,7 +18,7 @@ public class SimonSaysProgressDisplay {
             if (!TerminalSplits.isInPhase1()) return;
             if (SimonSaysTracker.isPlayerInSSRange()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             if (SimonSaysTracker.isCompletedDisplayActive()) {
                 if (!DataStore.settings.ssProgressShowCompleted) return;
                 renderAt(g, mc, formatCompleted(),

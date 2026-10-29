@@ -49,7 +49,7 @@ public class TerminalTracker {
                 coreOpen = false;
                 return;
             }
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, display, DataStore.terminalTrackerHud.x, DataStore.terminalTrackerHud.y, DataStore.terminalTrackerHud.scale * (coreOpen ? 2 : 1));
         }));
     }

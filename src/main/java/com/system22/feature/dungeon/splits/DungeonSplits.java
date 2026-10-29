@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -290,7 +291,7 @@ public class DungeonSplits {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "dungeon_splits"), ErrorReport.hud("E760", "Dungeon Splits HUD", (g, delta) -> {
             if (!DataStore.settings.dungeonSplits) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             render(g, mc, DataStore.dungeonSplitsHud.x, DataStore.dungeonSplitsHud.y, DataStore.dungeonSplitsHud.scale, false);
         }));
 
@@ -996,8 +997,8 @@ public class DungeonSplits {
 
     public static int defaultNameColor(String name) {
         if (name.endsWith("Time")) return 0xFF55FFFF;
-        Integer rgb = ChatFormatting.getByCode(chatColorFor(name).charAt(1)).getColor();
-        return 0xFF000000 | (rgb == null ? 0 : rgb);
+        TextColor rgb = TextColor.fromLegacyFormat(ChatFormatting.getByCode(chatColorFor(name).charAt(1)));
+        return 0xFF000000 | (rgb == null ? 0 : rgb.getValue());
     }
 
     private static boolean beatsPbTick(String floor, String name, long realMs, long tickMs) {
@@ -1018,7 +1019,7 @@ public class DungeonSplits {
     private static long estCachedTick = 0;
 
     private static void ensureEstimates(Minecraft mc) {
-        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        int tick = mc.gui == null ? 0 : mc.gui.hud.getGuiTicks();
         if (tick == estTick) return;
         estTick = tick;
         estCachedReal = estimateTotal();

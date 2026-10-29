@@ -66,7 +66,7 @@ public final class BloodRushSplits {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "blood_rush_splits"), ErrorReport.hud("E780", "Blood Rush Splits", (g, delta) -> {
             if (!DataStore.settings.bloodRushSplits || (rooms.isEmpty() && (path == null || path.isEmpty() || !showPath()))) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || !DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
+            if (mc.gui.hud.isHidden() || !DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
             if ((done && DataStore.settings.bloodRushHideAt == 0) || !classOn(mc)) return;
             if (card == null || !done) card = build(PacketClock.nowMs());
             draw(g, mc, card);

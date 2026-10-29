@@ -102,7 +102,7 @@ public final class PositionalAlerts {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "positional_alerts"),
             ErrorReport.hud("E756", "Positional Alerts HUD", (g, delta) -> {
                 Minecraft mc = Minecraft.getInstance();
-                if (!lines.isEmpty() && !mc.options.hideGui) renderLines(g, mc, lines);
+                if (!lines.isEmpty() && !mc.gui.hud.isHidden()) renderLines(g, mc, lines);
             }));
     }
 

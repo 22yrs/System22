@@ -94,7 +94,7 @@ public class TerminalSplits {
             if (!DataStore.settings.terminalSplits) return;
             if (!shouldDisplay()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc,
                 DataStore.terminalSplitsHud.x, DataStore.terminalSplitsHud.y, DataStore.terminalSplitsHud.scale, false);
         }));

@@ -194,7 +194,7 @@ public final class DungeonState {
 
     private static void refresh() {
         Minecraft mc = Minecraft.getInstance();
-        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        int tick = mc.gui == null ? 0 : mc.gui.hud.getGuiTicks();
         if (tick == cacheTick) return;
         cacheTick = tick;
         scanSidebar();

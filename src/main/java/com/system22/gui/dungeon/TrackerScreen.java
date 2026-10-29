@@ -1,5 +1,6 @@
 package com.system22.gui.dungeon;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.data.DataStore;
 import com.system22.data.TrackerPlayer;
 import com.system22.data.TrackerStore;
@@ -34,7 +35,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -2470,7 +2470,7 @@ public class TrackerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
-        if (event.button() != 0) return true;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
         double fx = (event.x() - ox) / scale, fy = (event.y() - oy) / scale;
         int mx = (int) Math.floor(fx), my = (int) Math.floor(fy);
         if (mx < 0 || mx >= W || my < 0 || my >= H) {
@@ -2990,8 +2990,8 @@ public class TrackerScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER, esc = key == GLFW.GLFW_KEY_ESCAPE;
-        if (key == GLFW.GLFW_KEY_TAB) return true;
+        boolean enter = key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER, esc = key == InputConstants.KEY_ESCAPE;
+        if (key == InputConstants.KEY_TAB) return true;
         if (soundOpen >= 0) {
             if (esc) { closeSound(); return true; }
             if (enter) {
@@ -3047,6 +3047,6 @@ public class TrackerScreen extends Screen {
         saveTemplate();
         DataStore.saveSettings();
         TrackerStore.flushNow();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 }

@@ -32,7 +32,7 @@ public final class FluidColors {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E740", "Lava and Water Color", mc -> {
             if (rebuildIn < 0 || rebuildIn-- > 0) return;
-            if (mc.level != null) mc.levelRenderer.allChanged();
+            if (mc.level != null) mc.levelExtractor.allChanged();
         }));
     }
 

@@ -17,7 +17,7 @@ public final class MapHud {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "dungeon_map"), ErrorReport.hud("E753", "Dungeon Map HUD", (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
             if (!DataStore.settings.mapEnabled) return;
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             if (!DungeonState.isInDungeon()) return;
             if (DungeonState.isInBoss() && !MapColors.peeking()) return;
             renderAt(g, mc, DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y, DataStore.dungeonMapHud.scale, false);

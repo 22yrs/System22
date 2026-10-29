@@ -21,7 +21,7 @@ public final class MapInfoHud {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "map_info_hud"), ErrorReport.hud("E754", "Map Info HUD", (g, delta) -> {
             if (!enabled()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             if (!DungeonState.isInDungeon()) return;
             if (DataStore.settings.mapInfoMapTied) {
                 if (!DataStore.settings.mapEnabled) return;
@@ -43,7 +43,7 @@ public final class MapInfoHud {
     private static String  cachedL2 = "";
 
     private static void ensureLines(Minecraft mc, boolean example) {
-        int tick = mc.gui == null ? 0 : mc.gui.getGuiTicks();
+        int tick = mc.gui == null ? 0 : mc.gui.hud.getGuiTicks();
         if (tick == lineTick && example == lineExample) return;
         lineTick = tick;
         lineExample = example;

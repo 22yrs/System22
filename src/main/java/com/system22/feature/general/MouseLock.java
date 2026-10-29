@@ -27,7 +27,7 @@ public class MouseLock {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "mouse_lock"), ErrorReport.hud("E766", "Mouse Lock HUD", (g, delta) -> {
             if (!locked || !DataStore.settings.mouseLockIndicator) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderForEdit(g, mc);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E732", "Mouse Lock", client -> tick()));

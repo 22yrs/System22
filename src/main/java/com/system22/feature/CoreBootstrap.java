@@ -249,8 +249,8 @@ public final class CoreBootstrap {
             ErrorReport.run("E834", "Compact Tab List Reset", CompactTabList::reset);
             ErrorReport.run("E835", "Dungeon Tracker Disconnect", TrackerHooks::onDisconnect);
             ErrorReport.run("E836", "Chat Filters Save", ChatFilters::flushDeleted);
-            if (Minecraft.getInstance().screen instanceof SettingsScreen) {
-                Minecraft.getInstance().setScreen(null);
+            if (Minecraft.getInstance().gui.screen() instanceof SettingsScreen) {
+                Minecraft.getInstance().gui.setScreen(null);
             }
         });
     }

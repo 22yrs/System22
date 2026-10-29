@@ -9,7 +9,7 @@ import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.general.actionbar.ActionbarParser;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = Gui.class, priority = Integer.MAX_VALUE)
+@Mixin(value = Hud.class, priority = Integer.MAX_VALUE)
 public class GuiMixin {
 
     @ModifyVariable(method = "setOverlayMessage", at = @At("HEAD"), argsOnly = true, index = 1)

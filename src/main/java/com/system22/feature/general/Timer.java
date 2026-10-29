@@ -31,14 +31,14 @@ public class Timer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_hud"), ErrorReport.hud("E769", "Timer HUD", (g, delta) -> {
             if (!DataStore.settings.timerDisplay || endAtMs <= 0) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, currentText());
         }));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_popup"), ErrorReport.hud("E770", "Timer Popup HUD", (g, delta) -> {
             if (!DataStore.settings.timerDisplay || !popupActive) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
 
             long now = System.currentTimeMillis();
             if (now >= displayUntilMs) { popupActive = false; return; }

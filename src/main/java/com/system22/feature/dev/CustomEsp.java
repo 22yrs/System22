@@ -5,7 +5,6 @@ package com.system22.feature.dev;
 
 import com.mojang.authlib.properties.Property;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
 import com.system22.util.ColorUtil;
@@ -20,8 +19,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
@@ -41,7 +39,7 @@ import net.minecraft.world.entity.animal.frog.Tadpole;
 import net.minecraft.world.entity.animal.panda.Panda;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -280,7 +278,7 @@ public final class CustomEsp {
             new Mob("Blue Jay", "Parrot", null, 1000f));
 
     private static final RenderType FILL = RenderType.create("system22:custom_esp_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
 
     private static final Set<LivingEntity> shown = new HashSet<>();
     private static final Map<String, String> skins = new HashMap<>();
@@ -295,7 +293,7 @@ public final class CustomEsp {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E749", "Custom ESP", CustomEsp::tick));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E750", "Custom ESP Render", CustomEsp::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E750", "Custom ESP Render", CustomEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             shown.clear();
             skins.clear();
@@ -379,8 +377,8 @@ public final class CustomEsp {
         Settings s = DataStore.settings;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !s.customEsp || !DevMode.isActive() || !s.customEspMobs.contains("Invisibug")
-                || p.getParticle().getType() != ParticleTypes.CRIT || !area.contains("Area: Moonglade Marsh")) return;
-        Vec3 at = new Vec3(p.getX(), p.getY(), p.getZ());
+                || p.particle().getType() != ParticleTypes.CRIT || !area.contains("Area: Moonglade Marsh")) return;
+        Vec3 at = new Vec3(p.x(), p.y(), p.z());
         for (ArmorStand b : bugs) if (b.position().distanceTo(at) < BUG_RANGE) return;
         ArmorStand bug = null;
         double best = Double.MAX_VALUE;
@@ -491,7 +489,7 @@ public final class CustomEsp {
 
     private static String special(ClientLevel level, LivingEntity e, String area) {
         if (e instanceof EnderDragon) return "Dragons";
-        if (e instanceof EnderMan m) {
+        if (e instanceof Enderman m) {
             BlockState held = m.getCarriedBlock();
             return held != null && held.is(Blocks.END_PORTAL_FRAME) ? "Special Zealot" : null;
         }
@@ -545,7 +543,7 @@ public final class CustomEsp {
 
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         Vector3fc fwd = camera.forwardVector();
         Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
@@ -570,28 +568,31 @@ public final class CustomEsp {
             glow = next;
         }
 
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.logOnce("E1712", "Custom ESP", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.logOnce("E1712", "Custom ESP", "render collector is missing");
             return;
         }
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        PoseStack.Pose pose = ps.last();
 
-        VertexConsumer fill = null;
-        for (int i = 0; i < n; i++) {
-            LivingEntity e = order.get(i);
-            if (outline && !bugs.contains(e)) continue;
-            if (fill == null) fill = buffers.getBuffer(FILL);
-            RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
+        boolean anyFill = false;
+        for (int i = 0; i < n && !anyFill; i++) anyFill = !outline || bugs.contains(order.get(i));
+        if (anyFill) {
+            out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+                for (int i = 0; i < n; i++) {
+                    LivingEntity e = order.get(i);
+                    if (outline && !bugs.contains(e)) continue;
+                    RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
+                }
+            });
         }
-        if (fill != null) buffers.endBatch(FILL);
 
         if (lines > 0) {
-            VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
-            for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
-            buffers.endBatch(TrapperEsp.LINE);
+            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+                for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
+            });
         }
 
         ps.popPose();

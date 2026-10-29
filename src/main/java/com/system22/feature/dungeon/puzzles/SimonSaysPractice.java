@@ -1,15 +1,14 @@
 package com.system22.feature.dungeon.puzzles;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
@@ -19,12 +18,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -33,6 +31,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -71,15 +71,14 @@ public class SimonSaysPractice {
     private static final double HIGHLIGHT_INFLATE = 0.012;
 
     private static final RenderPipeline OVERLAY_PIPELINE = RenderPipelines.register(
-        RenderPipeline.builder()
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
+        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withVertexShader("core/position_color")
             .withFragmentShader("core/position_color")
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
             .withCull(false)
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/simon_overlay"))
             .build()
     );
@@ -87,7 +86,6 @@ public class SimonSaysPractice {
     private static final RenderType OVERLAY_FILL = RenderType.create(
         "system22:simon_overlay",
         RenderSetup.builder(OVERLAY_PIPELINE)
-            .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
 
@@ -103,6 +101,7 @@ public class SimonSaysPractice {
     private static final List<Placement> structure         = new ArrayList<>();
     private static BlockModelRenderState[] renderStates    = new BlockModelRenderState[0];
     private static BlockState[]            renderSources   = new BlockState[0];
+    private static BlockModelResolver      blockModels;
     private static final List<AABB>      clickBoxes        = new ArrayList<>();
     private static final List<BlockPos>  gridWallPositions = new ArrayList<>();
     private static AABB                  startClickbox     = null;
@@ -135,7 +134,7 @@ public class SimonSaysPractice {
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E724", "Simon Says Practice", SimonSaysPractice::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E725", "Simon Says Practice Blocks", SimonSaysPractice::renderBlocks));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E726", "Simon Says Practice Render", SimonSaysPractice::renderHighlights));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E726", "Simon Says Practice Render", SimonSaysPractice::renderHighlights));
     }
 
     public static void toggle() {
@@ -391,9 +390,9 @@ public class SimonSaysPractice {
 
     private static void clientSwing(Minecraft mc) {
         if (mc.player == null) return;
-        mc.player.swinging    = true;
-        mc.player.swingingArm = InteractionHand.MAIN_HAND;
-        mc.player.swingTime   = -1;
+        ItemStack held = mc.player.getMainHandItem();
+        SwingAnimation anim = held.isEmpty() ? SwingAnimation.DEFAULT : held.getInteractAnimation();
+        mc.player.swingState.start(InteractionHand.MAIN_HAND, anim, mc.player.getModifiedSwingDuration(anim));
     }
 
     public static void playSolverSound() {
@@ -469,7 +468,7 @@ public class SimonSaysPractice {
         if (!active || structure.isEmpty()) return;
 
         Minecraft mc = Minecraft.getInstance();
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -489,7 +488,8 @@ public class SimonSaysPractice {
             if (renderState == null) renderState = renderStates[i] = new BlockModelRenderState();
             if (renderSources[i] != state) {
                 if (displayContext == null) displayContext = BlockDisplayContext.create();
-                mc.blockModelResolver.update(renderState, state, displayContext);
+                if (blockModels == null) blockModels = new BlockModelResolver(mc.getModelManager());
+                blockModels.update(renderState, state, displayContext);
                 renderSources[i] = state;
             }
             ps.pushPose();
@@ -502,31 +502,29 @@ public class SimonSaysPractice {
     private static void renderHighlights(LevelRenderContext ctx) {
         if (!active || structure.isEmpty()) return;
         if (waitingForStart) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1315", "Simon Says Practice", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1315", "Simon Says Practice", "render collector is missing");
             return;
         }
 
-        buffers.endBatch(Sheets.cutoutBlockSheet());
-        buffers.endBatch(Sheets.translucentBlockItemSheet());
-
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f matrix = ps.last().pose();
-        VertexConsumer vc = buffers.getBuffer(OVERLAY_FILL);
 
         int max = Math.min(stageEnd, revealedHighlights());
         int c1 = DataStore.settings.ssSolverColor1;
         int c2 = DataStore.settings.ssSolverColor2;
         int c3 = DataStore.settings.ssSolverColor3;
-        if (clickIndex     < max) highlight(vc, matrix, fullSequence.get(clickIndex),     c1);
-        if (clickIndex + 1 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 1), c2);
-        if (clickIndex + 2 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 2), c3);
-        if (clickIndex + 3 < max) highlight(vc, matrix, fullSequence.get(clickIndex + 3), c3);
-
-        buffers.endBatch(OVERLAY_FILL);
+        int at = clickIndex;
+        out.submitCustomGeometry(ps, OVERLAY_FILL, (pose, vc) -> {
+            Matrix4f matrix = pose.pose();
+            if (at     < max) highlight(vc, matrix, fullSequence.get(at),     c1);
+            if (at + 1 < max) highlight(vc, matrix, fullSequence.get(at + 1), c2);
+            if (at + 2 < max) highlight(vc, matrix, fullSequence.get(at + 2), c3);
+            if (at + 3 < max) highlight(vc, matrix, fullSequence.get(at + 3), c3);
+        });
         ps.popPose();
     }
 

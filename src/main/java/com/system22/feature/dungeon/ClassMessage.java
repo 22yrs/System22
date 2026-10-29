@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -44,11 +43,11 @@ public final class ClassMessage {
                 return;
             }
             int key = DataStore.settings.classMessageKey;
-            if (key == GLFW.GLFW_KEY_UNKNOWN || mc.screen != null || mc.player == null) {
+            if (key < 0 || mc.gui.screen() != null || mc.player == null) {
                 held = false;
                 return;
             }
-            boolean down = InputConstants.isKeyDown(mc.getWindow(), key);
+            boolean down = InputConstants.isKeyDown(key);
             if (down && !held) send(mc);
             held = down;
         }));

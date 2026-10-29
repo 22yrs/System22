@@ -55,35 +55,35 @@ public class OpenGuiCommand {
             if (client.player == null) return;
             if (pendingHud) {
                 pendingHud = false;
-                client.setScreen(new HudEditScreen(client.screen));
+                client.gui.setScreen(new HudEditScreen(client.gui.screen()));
                 return;
             }
             if (pendingTracker) {
                 pendingTracker = false;
                 String target = trackerTarget;
                 trackerTarget = null;
-                client.setScreen(new TrackerScreen(client.screen, target, target == null ? -1 : TrackerScreen.TAB_PLAYERS));
+                client.gui.setScreen(new TrackerScreen(client.gui.screen(), target, target == null ? -1 : TrackerScreen.TAB_PLAYERS));
                 return;
             }
             if (pendingCroesus) {
                 pendingCroesus = false;
-                client.setScreen(new TrackerScreen(client.screen, null, TrackerScreen.TAB_LOOT));
+                client.gui.setScreen(new TrackerScreen(client.gui.screen(), null, TrackerScreen.TAB_LOOT));
                 return;
             }
             if (pendingPage != null) {
                 String p = pendingPage;
                 pendingPage = null;
                 SettingsScreen s = new SettingsScreen();
-                client.setScreen(s);
+                client.gui.setScreen(s);
                 s.openPage(p);
                 return;
             }
             if (!pending) return;
             pending = false;
-            if (client.screen instanceof SettingsScreen) {
-                client.setScreen(null);
+            if (client.gui.screen() instanceof SettingsScreen) {
+                client.gui.setScreen(null);
             } else {
-                client.setScreen(new SettingsScreen());
+                client.gui.setScreen(new SettingsScreen());
             }
         }));
     }

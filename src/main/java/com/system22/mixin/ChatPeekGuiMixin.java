@@ -3,12 +3,12 @@ package com.system22.mixin;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.general.ChatPeek;
 import com.system22.util.ErrorReport;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-@Mixin(Gui.class)
+@Mixin(Hud.class)
 public class ChatPeekGuiMixin {
 
     @ModifyArg(

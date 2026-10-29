@@ -1,5 +1,6 @@
 package com.system22.gui.misc;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.feature.dev.streamchat.StreamChat;
 import com.system22.feature.dev.streamchat.StreamChatConfig;
 import com.system22.util.GuiUtil;
@@ -11,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -245,7 +245,7 @@ public class StreamChatConfigScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
         int mx = (int) event.x(), my = (int) event.y();
-        if (event.button() != 0) return super.mouseClicked(event, isDoubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, isDoubleClick);
 
         int dy = py + TITLE_H / 2;
         if (my >= dy - 4 && my <= dy + 4 && mx >= px + 8 && mx <= px + 17) { onClose(); return true; }
@@ -304,14 +304,14 @@ public class StreamChatConfigScreen extends Screen {
         boolean typing = (twitchBox != null && twitchBox.isFocused())
                       || (youtubeBox != null && youtubeBox.isFocused());
         if (typing) {
-            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_ESCAPE) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_ESCAPE) {
                 StreamChatConfig.save();
                 blurAll();
                 return true;
             }
             return super.keyPressed(event);
         }
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_ENTER) {
+        if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) {
             onClose(); return true;
         }
         return super.keyPressed(event);
@@ -320,7 +320,7 @@ public class StreamChatConfigScreen extends Screen {
     @Override
     public void onClose() {
         StreamChatConfig.save();
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     private enum Field { TWITCH, YOUTUBE }

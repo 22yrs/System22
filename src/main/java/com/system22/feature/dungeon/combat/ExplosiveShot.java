@@ -43,7 +43,7 @@ public class ExplosiveShot {
                 shownAt = -1L;
                 return;
             }
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, displayText, resolvedX(mc), resolvedY(mc), DataStore.explosiveShotHud.scale);
         }));
     }

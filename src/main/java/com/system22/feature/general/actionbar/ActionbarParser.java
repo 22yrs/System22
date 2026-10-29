@@ -261,7 +261,7 @@ public class ActionbarParser {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "actionbar_parser"), ErrorReport.hud("E764", "Action Bar HUD", (g, delta) -> {
             if (!DataStore.settings.actionbarParser) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || mc.player == null) return;
+            if (mc.gui.hud.isHidden() || mc.player == null) return;
             long now = System.currentTimeMillis();
             for (Stat st : STATS) {
                 if (!st.isCustom()) continue;

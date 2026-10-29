@@ -22,7 +22,7 @@ public final class StreamChatCommand {
                 .requires(src -> DevMode.isActive())
                 .executes(ctx -> {
                     Minecraft mc = Minecraft.getInstance();
-                    mc.execute(() -> mc.setScreen(new StreamChatConfigScreen(null)));
+                    mc.execute(() -> mc.gui.setScreen(new StreamChatConfigScreen(null)));
                     return 1;
                 })
                 .then(ClientCommands.literal("connect").executes(ctx -> {

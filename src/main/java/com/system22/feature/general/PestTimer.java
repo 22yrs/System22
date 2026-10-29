@@ -39,7 +39,7 @@ public class PestTimer {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "pest_timer_title"), ErrorReport.hud("E767", "Pest Timer Title HUD", (g, delta) -> {
             if (displayUntilMs == 0L || !DataStore.settings.pestTimer) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             long now = System.currentTimeMillis();
             if (now >= displayUntilMs) { displayUntilMs = 0L; return; }
             float alpha = now >= fadeStartMs ? Math.max(0f, 1f - (now - fadeStartMs) / (float) FADE_MS) : 1f;

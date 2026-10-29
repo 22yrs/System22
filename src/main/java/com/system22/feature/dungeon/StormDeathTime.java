@@ -37,7 +37,7 @@ public final class StormDeathTime {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "storm_death_time"), ErrorReport.hud("E763", "Storm Death Time HUD", (g, delta) -> {
             if (!hudEnabled() || !showing()) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, DataStore.stormDeathTimerHud.x, DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, false);
         }));
     }

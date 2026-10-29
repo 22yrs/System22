@@ -1,6 +1,7 @@
 package com.system22.data;
 
 import com.google.gson.Gson;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -193,6 +194,7 @@ public class DataStore {
     public static String  lastVersion              = null;
 
     private static boolean bossPiecesSplit         = false;
+    private static boolean keysScancodes           = false;
 
     public static final Map<String, String> keybinds = new LinkedHashMap<>();
 
@@ -307,6 +309,7 @@ public class DataStore {
                 if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
                 if (json.has("keybinds")) json.getAsJsonObject("keybinds").entrySet().forEach(e -> keybinds.put(e.getKey(), e.getValue().getAsString()));
                 if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean();
+                if (json.has("keysScancodes")) keysScancodes = json.get("keysScancodes").getAsBoolean();
             } catch (Exception e) {
                 quarantine(DATA_FILE, e);
             }
@@ -326,6 +329,78 @@ public class DataStore {
         }
 
         ErrorReport.run("E111", "Boss Split Data Update", DataStore::dropOldBossSplits);
+        ErrorReport.run("E114", "Key Setting Update", DataStore::convertKeys);
+    }
+
+    private static void convertKeys() {
+        if (keysScancodes) return;
+        int cls = settings.classMessageKey, comp = settings.composterRefillKey;
+        settings.classMessageKey = scancodeOf(cls);
+        settings.composterRefillKey = scancodeOf(comp);
+        keysScancodes = true;
+        if (cls != settings.classMessageKey || comp != settings.composterRefillKey) saveSettings();
+        saveData();
+        LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
+    }
+
+    private static int scancodeOf(int glfw) {
+        if (glfw >= 'A' && glfw <= 'Z') return InputConstants.KEY_A + glfw - 'A';
+        if (glfw >= '1' && glfw <= '9') return InputConstants.KEY_1 + glfw - '1';
+        if (glfw >= 290 && glfw <= 301) return InputConstants.KEY_F1 + glfw - 290;
+        if (glfw >= 302 && glfw <= 313) return InputConstants.KEY_F13 + glfw - 302;
+        if (glfw >= 321 && glfw <= 329) return InputConstants.KEY_NUMPAD1 + glfw - 321;
+        return switch (glfw) {
+            case '0' -> InputConstants.KEY_0;
+            case ' ' -> InputConstants.KEY_SPACE;
+            case '\'' -> InputConstants.KEY_APOSTROPHE;
+            case ',' -> InputConstants.KEY_COMMA;
+            case '-' -> InputConstants.KEY_MINUS;
+            case '.' -> InputConstants.KEY_PERIOD;
+            case '/' -> InputConstants.KEY_SLASH;
+            case ';' -> InputConstants.KEY_SEMICOLON;
+            case '=' -> InputConstants.KEY_EQUALS;
+            case '[' -> InputConstants.KEY_LBRACKET;
+            case '\\' -> InputConstants.KEY_BACKSLASH;
+            case ']' -> InputConstants.KEY_RBRACKET;
+            case '`' -> InputConstants.KEY_GRAVE;
+            case 256 -> InputConstants.KEY_ESCAPE;
+            case 257 -> InputConstants.KEY_RETURN;
+            case 258 -> InputConstants.KEY_TAB;
+            case 259 -> InputConstants.KEY_BACKSPACE;
+            case 260 -> InputConstants.KEY_INSERT;
+            case 261 -> InputConstants.KEY_DELETE;
+            case 262 -> InputConstants.KEY_RIGHT;
+            case 263 -> InputConstants.KEY_LEFT;
+            case 264 -> InputConstants.KEY_DOWN;
+            case 265 -> InputConstants.KEY_UP;
+            case 266 -> InputConstants.KEY_PAGEUP;
+            case 267 -> InputConstants.KEY_PAGEDOWN;
+            case 268 -> InputConstants.KEY_HOME;
+            case 269 -> InputConstants.KEY_END;
+            case 280 -> InputConstants.KEY_CAPSLOCK;
+            case 281 -> InputConstants.KEY_SCROLLLOCK;
+            case 282 -> InputConstants.KEY_NUMLOCK;
+            case 283 -> InputConstants.KEY_PRINTSCREEN;
+            case 284 -> InputConstants.KEY_PAUSE;
+            case 320 -> InputConstants.KEY_NUMPAD0;
+            case 330 -> 99;
+            case 331 -> 84;
+            case 332 -> InputConstants.KEY_MULTIPLY;
+            case 333 -> 86;
+            case 334 -> InputConstants.KEY_ADD;
+            case 335 -> InputConstants.KEY_NUMPADENTER;
+            case 336 -> InputConstants.KEY_NUMPADEQUALS;
+            case 340 -> InputConstants.KEY_LSHIFT;
+            case 341 -> InputConstants.KEY_LCONTROL;
+            case 342 -> InputConstants.KEY_LALT;
+            case 343 -> InputConstants.KEY_LGUI;
+            case 344 -> InputConstants.KEY_RSHIFT;
+            case 345 -> InputConstants.KEY_RCONTROL;
+            case 346 -> InputConstants.KEY_RALT;
+            case 347 -> InputConstants.KEY_RGUI;
+            case 348 -> 101;
+            default -> -1;
+        };
     }
 
     private static void dropOldBossSplits() {
@@ -482,6 +557,7 @@ public class DataStore {
         o.addProperty("splitsPbReset", true);
         o.addProperty("lagAveragesCleaned", true);
         o.addProperty("bossPiecesSplit", bossPiecesSplit);
+        o.addProperty("keysScancodes", keysScancodes);
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
         o.addProperty("lastVersion", lastVersion);

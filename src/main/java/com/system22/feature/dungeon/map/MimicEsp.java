@@ -13,7 +13,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -38,7 +38,7 @@ public final class MimicEsp {
 
     public static void register() {
         LevelRenderEvents.BEFORE_GIZMOS.register(ErrorReport.beforeGizmos("E716", "Mimic Highlight", MimicEsp::renderHighlight));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E717", "Mimic ESP Render", MimicEsp::renderEsp));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E717", "Mimic ESP Render", MimicEsp::renderEsp));
         ClientTickEvents.END_LEVEL_TICK.register(ErrorReport.levelTick("E718", "Mimic ESP", MimicEsp::tick));
     }
 
@@ -109,42 +109,42 @@ public final class MimicEsp {
         AABB chest = chestBox(mc, true);
         AABB mobBox = mobBox(mc, true);
         if (chest == null && mobBox == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1216", "Mimic ESP", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1216", "Mimic ESP", "render collector is missing");
             return;
         }
         var s = DataStore.settings;
         int c = s.mimicEspOutlineColor;
 
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f m = ps.last().pose();
 
         if (s.mimicEspFill) {
-            VertexConsumer fill = buffers.getBuffer(WaypointTest.ESP_FILL);
-            if (chest != null) RenderUtil.fillBox(fill, m, chest, s.mimicEspFillColor);
-            if (mobBox != null) RenderUtil.fillBox(fill, m, mobBox, s.mimicEspFillColor);
-            buffers.endBatch(WaypointTest.ESP_FILL);
+            out.submitCustomGeometry(ps, WaypointTest.ESP_FILL, (pose, fill) -> {
+                if (chest != null) RenderUtil.fillBox(fill, pose.pose(), chest, s.mimicEspFillColor);
+                if (mobBox != null) RenderUtil.fillBox(fill, pose.pose(), mobBox, s.mimicEspFillColor);
+            });
         }
         if (s.mimicEspOutline) {
-            VertexConsumer outline = buffers.getBuffer(WaypointTest.ESP_OUTLINE);
             float r = ARGB.redFloat(c), g = ARGB.greenFloat(c), b = ARGB.blueFloat(c), a = ARGB.alphaFloat(c);
-            if (chest != null) WaypointTest.outlineBox(outline, m, chest, r, g, b, a);
-            if (mobBox != null) WaypointTest.outlineBox(outline, m, mobBox, r, g, b, a);
-            buffers.endBatch(WaypointTest.ESP_OUTLINE);
+            out.submitCustomGeometry(ps, WaypointTest.ESP_OUTLINE, (pose, outline) -> {
+                if (chest != null) WaypointTest.outlineBox(outline, pose.pose(), chest, r, g, b, a);
+                if (mobBox != null) WaypointTest.outlineBox(outline, pose.pose(), mobBox, r, g, b, a);
+            });
         }
         boolean chestLine = chest != null && s.mimicEspLine;
         boolean mobLine = mobBox != null && s.mimicEspMobLine;
         if (chestLine || mobLine) {
             Vector3fc fwd = camera.forwardVector();
             Vec3 crosshair = cam.add(fwd.x(), fwd.y(), fwd.z());
-            VertexConsumer line = buffers.getBuffer(TrapperEsp.LINE);
-            if (chestLine) TrapperEsp.drawLine(line, ps.last(), crosshair, chest.getCenter(), s.mimicEspLineColor);
-            if (mobLine) TrapperEsp.drawLine(line, ps.last(), crosshair, mobBox.getCenter(), s.mimicEspLineColor);
-            buffers.endBatch(TrapperEsp.LINE);
+            out.submitCustomGeometry(ps, TrapperEsp.LINE, (pose, line) -> {
+                if (chestLine) TrapperEsp.drawLine(line, pose, crosshair, chest.getCenter(), s.mimicEspLineColor);
+                if (mobLine) TrapperEsp.drawLine(line, pose, crosshair, mobBox.getCenter(), s.mimicEspLineColor);
+            });
         }
         ps.popPose();
     }

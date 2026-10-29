@@ -23,7 +23,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.Objects;
@@ -88,7 +87,7 @@ public class ComposterTracker {
             Minecraft mc = Minecraft.getInstance();
 
             int key = DataStore.settings.composterRefillKey;
-            boolean down = key != GLFW.GLFW_KEY_UNKNOWN && mc.screen == null && InputConstants.isKeyDown(mc.getWindow(), key);
+            boolean down = key >= 0 && mc.gui.screen() == null && InputConstants.isKeyDown(key);
             if (down && !keyHeld) refill();
             keyHeld = down;
 
@@ -111,7 +110,7 @@ public class ComposterTracker {
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "composter_refill"), ErrorReport.hud("E776", "Composter Refill HUD", (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || mc.screen != null || !promptVisible()) return;
+            if (mc.gui.hud.isHidden() || mc.gui.screen() != null || !promptVisible()) return;
             drawLine(g, mc);
         }));
     }
@@ -123,7 +122,7 @@ public class ComposterTracker {
     }
 
     private static void sendQueued(Minecraft mc) {
-        if (mc.screen != null || mc.getConnection() == null || tick - lastGfsTick < GFS_GAP_TICKS) return;
+        if (mc.gui.screen() != null || mc.getConnection() == null || tick - lastGfsTick < GFS_GAP_TICKS) return;
         lastGfsTick = tick;
         mc.getConnection().sendCommand(gfsQueue.poll());
     }
@@ -179,8 +178,8 @@ public class ComposterTracker {
         if (boxesNeeded > 0) item(out, boxesNeeded, boxesNeeded == 1 ? "Box of Seeds" : "Boxes of Seeds");
         if (oilsNeeded  > 0) item(boxesNeeded > 0 ? bar(out) : out, oilsNeeded, "Sunflower Oil");
         int key = DataStore.settings.composterRefillKey;
-        String tail = key == GLFW.GLFW_KEY_UNKNOWN ? "Set a key in /22"
-                : "Press " + InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+        String tail = key < 0 ? "Set a key in /22"
+                : "Press " + InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString();
         return bar(out).append(Component.literal(tail).withColor(TEXT_COLOR));
     }
 
@@ -221,14 +220,14 @@ public class ComposterTracker {
     }
 
     private static void checkContainer(Minecraft mc) {
-        if (mc.player == null || mc.screen == null) {
+        if (mc.player == null || mc.gui.screen() == null) {
             wasComposterOpen     = false;
             shownThisOpen        = false;
             upgradeScreenScanned = false;
             return;
         }
 
-        String title = ColorUtil.stripColors(mc.screen.getTitle().getString());
+        String title = ColorUtil.stripColors(mc.gui.screen().getTitle().getString());
 
         if (title.equals("Composter Upgrades")) {
             wasComposterOpen = false;

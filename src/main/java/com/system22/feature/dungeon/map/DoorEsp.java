@@ -10,8 +10,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -31,7 +30,7 @@ public final class DoorEsp {
     private DoorEsp() {}
 
     private static final RenderType FILL = RenderType.create("system22:door_fill",
-            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOutputTarget(OutputTarget.MAIN_TARGET).createRenderSetup());
+            RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).createRenderSetup());
 
     static final Pattern WITHER_KEY_CLAIM = Pattern.compile("(?:\\[[A-Za-z+]+] )?([A-Za-z0-9_]+) has obtained Wither Key!");
     static final Pattern WITHER_DOOR_OPEN = Pattern.compile("([A-Za-z0-9_]+) opened a WITHER door!");
@@ -45,7 +44,7 @@ public final class DoorEsp {
     private static final Set<BlockPos> doorBlockPositions = new LinkedHashSet<>();
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E713", "Door ESP Render", DoorEsp::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E713", "Door ESP Render", DoorEsp::render));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E714", "Door ESP", DoorEsp::tickRefreshDoorBlocks));
     }
 
@@ -126,19 +125,23 @@ public final class DoorEsp {
         if (!DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1215", "Door ESP", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1215", "Door ESP", "render collector is missing");
             return;
         }
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f matrix = ps.last().pose();
-        VertexConsumer fill = buffers.getBuffer(FILL);
         Room.Tile playerTile = DungeonMap.roomPlayerIn();
         Room playerRoom = playerTile != null ? playerTile.getOwner() : null;
+        out.submitCustomGeometry(ps, FILL, (pose, fill) -> draw(fill, pose.pose(), cam, playerRoom, witherBloodOn, normalOn));
+        ps.popPose();
+    }
+
+    private static void draw(VertexConsumer fill, Matrix4f matrix, Vec3 cam, Room playerRoom, boolean witherBloodOn, boolean normalOn) {
 
         if (witherBloodOn) {
             int mode = DataStore.settings.mapDoorEsp;
@@ -182,9 +185,6 @@ public final class DoorEsp {
                 }
             }
         }
-
-        buffers.endBatch(FILL);
-        ps.popPose();
     }
 
     private static boolean touchesFairy(Door d) {

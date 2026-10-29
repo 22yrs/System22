@@ -16,10 +16,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
@@ -51,19 +50,15 @@ public final class Blaze {
     private static final RenderType FILL = RenderType.create(
         "system22:blaze_filled",
         RenderSetup.builder(RenderPipelines.DEBUG_FILLED_BOX)
-            .bufferSize(RenderType.SMALL_BUFFER_SIZE)
             .sortOnUpload()
             .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-            .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
 
     private static final RenderType LINE = RenderType.create(
         "system22:blaze_line",
         RenderSetup.builder(RenderPipelines.LINES_TRANSLUCENT)
-            .bufferSize(RenderType.SMALL_BUFFER_SIZE)
             .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-            .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
 
@@ -81,7 +76,7 @@ public final class Blaze {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(ErrorReport.startTick("E721", "Blaze Solver", Blaze::tick));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E722", "Blaze Solver Render", Blaze::render));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E722", "Blaze Solver Render", Blaze::render));
     }
 
     public static void reset() {
@@ -243,31 +238,31 @@ public final class Blaze {
         if (blazes.isEmpty()) return;
 
         var s = DataStore.settings;
-        MultiBufferSource.BufferSource buffers = ctx.bufferSource();
-        Vec3 cam = ctx.gameRenderer().getMainCamera().position();
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        Vec3 cam = ctx.gameRenderer().mainCamera().position();
 
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        PoseStack.Pose pose = ps.last();
-        Matrix4f matrix = pose.pose();
 
         int count = blazes.size();
         if (frameBoxes.length < count) frameBoxes = new AABB[count];
         for (int i = 0; i < count; i++) frameBoxes[i] = boxOf(i, s);
+        AABB[] boxes = frameBoxes;
 
-        VertexConsumer fill = buffers.getBuffer(FILL);
-        for (int i = 0; i < count; i++) RenderUtil.fillBox(fill, matrix, frameBoxes[i], colorOf(i, s));
-        buffers.endBatch(FILL);
+        out.submitCustomGeometry(ps, FILL, (pose, fill) -> {
+            for (int i = 0; i < count; i++) RenderUtil.fillBox(fill, pose.pose(), boxes[i], colorOf(i, s));
+        });
 
         if (count > 1 && s.blazeShowLines && s.blazeLineWidth > 0f) {
             float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-            VertexConsumer line = buffers.getBuffer(LINE);
-            for (int i = 1; i < Math.min(3, count); i++) {
-                drawLine(line, pose, blazes.get(i - 1).getPosition(partial),
-                    frameBoxes[i].getCenter(), colorOf(i, s), s.blazeLineWidth);
-            }
-            buffers.endBatch(LINE);
+            Vec3[] from = new Vec3[Math.min(3, count)];
+            for (int i = 1; i < from.length; i++) from[i] = blazes.get(i - 1).getPosition(partial);
+            out.submitCustomGeometry(ps, LINE, (pose, line) -> {
+                for (int i = 1; i < from.length; i++) {
+                    drawLine(line, pose, from[i], boxes[i].getCenter(), colorOf(i, s), s.blazeLineWidth);
+                }
+            });
         }
 
         ps.popPose();

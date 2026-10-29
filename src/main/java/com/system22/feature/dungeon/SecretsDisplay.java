@@ -37,7 +37,7 @@ public final class SecretsDisplay {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "secrets_display"), ErrorReport.hud("E759", "Secrets Display HUD", (g, delta) -> {
             if (!DataStore.settings.secretDisplay) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui || mc.player == null) return;
+            if (mc.gui.hud.isHidden() || mc.player == null) return;
             render(g, mc);
         }));
     }

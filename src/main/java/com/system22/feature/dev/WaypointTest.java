@@ -1,11 +1,11 @@
 package com.system22.feature.dev;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.*;
 import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
@@ -13,9 +13,8 @@ import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.gizmos.GizmoStyle;
@@ -46,20 +45,18 @@ public class WaypointTest {
     public static final RenderType ESP_FILL = RenderType.create(
         "system22:esp_fill",
         RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE)
-            .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
 
     private static final RenderPipeline ESP_OUTLINE_PIPELINE = RenderPipelines.register(
-        RenderPipeline.builder()
-            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-            .withUniform("Projection",        UniformType.UNIFORM_BUFFER)
+        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withVertexShader("core/position_color")
             .withFragmentShader("core/position_color")
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withCull(false)
-            .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.DEBUG_LINES)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.DEBUG_LINES)
             .withLocation(Identifier.fromNamespaceAndPath("system22", "pipeline/esp_outline"))
             .build()
     );
@@ -67,13 +64,12 @@ public class WaypointTest {
     public static final RenderType ESP_OUTLINE = RenderType.create(
         "system22:esp_outline",
         RenderSetup.builder(ESP_OUTLINE_PIPELINE)
-            .setOutputTarget(OutputTarget.MAIN_TARGET)
             .createRenderSetup()
     );
 
     public static void register() {
         LevelRenderEvents.BEFORE_GIZMOS.register(ErrorReport.beforeGizmos("E707", "Waypoint Test Highlight", WaypointTest::renderHighlight));
-        LevelRenderEvents.END_MAIN.register(ErrorReport.endMain("E708", "Waypoint Test Render", WaypointTest::renderEsp));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E708", "Waypoint Test Render", WaypointTest::renderEsp));
     }
 
     private static void renderHighlight(LevelRenderContext ctx) {
@@ -100,36 +96,37 @@ public class WaypointTest {
     private static void renderEsp(LevelRenderContext ctx) {
         if (!enabled || !DevMode.isActive()) return;
         if (Minecraft.getInstance().level == null) return;
-        if (!(ctx.bufferSource() instanceof MultiBufferSource.BufferSource buffers)) {
-            ErrorReport.alert("E1709", "Waypoint Test", "render buffers are " + ctx.bufferSource());
+        SubmitNodeCollector out = ctx.submitNodeCollector();
+        if (out == null) {
+            ErrorReport.alert("E1709", "Waypoint Test", "render collector is missing");
             return;
         }
 
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
         PoseStack ps = ctx.poseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
 
-        Matrix4f matrix = ps.last().pose();
-        VertexConsumer fill    = buffers.getBuffer(ESP_FILL);
-        VertexConsumer outline = buffers.getBuffer(ESP_OUTLINE);
-
-        for (int ci = 0; ci < COLORS.length; ci++) {
-            float r = COLORS[ci][0], g = COLORS[ci][1], b = COLORS[ci][2];
-            for (int oi = 0; oi < OPACITIES.length; oi++) {
-                float a = OPACITIES[oi];
-
-                AABB box105 = new AABB(ci * 3, 105, oi * 3, ci * 3 + 1, 106, oi * 3 + 1);
-                RenderUtil.fillBox(fill, matrix, box105, ARGB.colorFromFloat(a, r, g, b));
-
-                AABB box110 = new AABB(ci * 3, 110, oi * 3, ci * 3 + 1, 111, oi * 3 + 1);
-                RenderUtil.fillBox(fill,    matrix, box110, ARGB.colorFromFloat(a, r, g, b));
-                outlineBox(outline, matrix, box110, r, g, b, 1.0f);
+        out.submitCustomGeometry(ps, ESP_FILL, (pose, fill) -> {
+            Matrix4f matrix = pose.pose();
+            for (int ci = 0; ci < COLORS.length; ci++) {
+                float r = COLORS[ci][0], g = COLORS[ci][1], b = COLORS[ci][2];
+                for (int oi = 0; oi < OPACITIES.length; oi++) {
+                    float a = OPACITIES[oi];
+                    RenderUtil.fillBox(fill, matrix, new AABB(ci * 3, 105, oi * 3, ci * 3 + 1, 106, oi * 3 + 1), ARGB.colorFromFloat(a, r, g, b));
+                    RenderUtil.fillBox(fill, matrix, new AABB(ci * 3, 110, oi * 3, ci * 3 + 1, 111, oi * 3 + 1), ARGB.colorFromFloat(a, r, g, b));
+                }
             }
-        }
-
-        buffers.endBatch(ESP_FILL);
-        buffers.endBatch(ESP_OUTLINE);
+        });
+        out.submitCustomGeometry(ps, ESP_OUTLINE, (pose, outline) -> {
+            Matrix4f matrix = pose.pose();
+            for (int ci = 0; ci < COLORS.length; ci++) {
+                float r = COLORS[ci][0], g = COLORS[ci][1], b = COLORS[ci][2];
+                for (int oi = 0; oi < OPACITIES.length; oi++) {
+                    outlineBox(outline, matrix, new AABB(ci * 3, 110, oi * 3, ci * 3 + 1, 111, oi * 3 + 1), r, g, b, 1.0f);
+                }
+            }
+        });
         ps.popPose();
     }
 

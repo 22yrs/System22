@@ -21,7 +21,7 @@ public class ClockOverlay {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "clock_overlay"), ErrorReport.hud("E765", "Clock Overlay HUD", (g, delta) -> {
             if (!DataStore.settings.clockDisplay) return;
             Minecraft mc = Minecraft.getInstance();
-            if (mc.options.hideGui) return;
+            if (mc.gui.hud.isHidden()) return;
             renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
         }));
     }
