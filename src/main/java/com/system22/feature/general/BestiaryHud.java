@@ -32,6 +32,7 @@ public final class BestiaryHud {
     private BestiaryHud() {}
 
     private static final Pattern LINE = Pattern.compile("(.+) (\\d+): ([\\d,]+)/([\\d,]+)");
+    private static final Pattern MAXED = Pattern.compile("(.+) (?:\\d+|[XVI]+): MAX");
     private static final int SCAN_TICKS = 20;
     private static final int LEVEL_UP_TICKS = 60;
 
@@ -84,10 +85,21 @@ public final class BestiaryHud {
         for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
             Component name = info.getTabListDisplayName();
             if (name == null) continue;
-            Matcher m = LINE.matcher(ColorUtil.stripColors(name.getString()));
+            String line = ColorUtil.stripColors(name.getString()).strip();
+            if (line.endsWith(": MAX")) {
+                maxed(line);
+                continue;
+            }
+            Matcher m = LINE.matcher(line);
             if (m.find()) read(m);
         }
         rows = build();
+    }
+
+    private static void maxed(String line) {
+        Matcher m = MAXED.matcher(line);
+        if (m.matches() && bestiaries.remove(m.group(1)) != null)
+            ErrorReport.logOnce("E1609", "Bestiary HUD", "\"" + line + "\" is maxed, its row was removed");
     }
 
     private static void read(Matcher m) {

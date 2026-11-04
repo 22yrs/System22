@@ -2,7 +2,7 @@ package com.system22.feature.general;
 
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
-import com.system22.util.Garden;
+import com.system22.util.Location;
 import com.system22.util.GuiUtil;
 import com.system22.util.SoundUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -63,7 +63,7 @@ public class PestTimer {
 
     private static void tick() {
         if (spawnAtMs == 0L) return;
-        if (!DataStore.settings.pestTimer || !Garden.isOn()) {
+        if (!DataStore.settings.pestTimer || !Location.inGarden()) {
             spawnAtMs      = 0L;
             displayUntilMs = 0L;
             return;

@@ -87,6 +87,7 @@ import com.system22.gui.SettingsScreen;
 import com.system22.gui.ui.Theme;
 import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
+import com.system22.util.Location;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -99,6 +100,7 @@ public final class CoreBootstrap {
     private CoreBootstrap() {}
 
     public static void init() {
+        Location.register();
         DataStore.load();
         TrackerStore.load();
         ChatFilters.load();

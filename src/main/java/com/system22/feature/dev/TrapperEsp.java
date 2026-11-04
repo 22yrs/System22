@@ -11,6 +11,7 @@ import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.DevMode;
+import com.system22.util.Location;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -18,7 +19,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -97,16 +97,7 @@ public final class TrapperEsp {
     }
 
     private static boolean active(Minecraft mc) {
-        return target != null && DevMode.isActive() && DataStore.settings.trapperEsp && onFarmingIslands(mc);
-    }
-
-    private static boolean onFarmingIslands(Minecraft mc) {
-        if (mc.getConnection() == null) return false;
-        for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
-            Component display = info.getTabListDisplayName();
-            if (display != null && display.getString().contains("Farming Islands")) return true;
-        }
-        return false;
+        return target != null && DevMode.isActive() && DataStore.settings.trapperEsp && "The Farming Islands".equals(Location.island());
     }
 
     private static Entity mobUnder(Minecraft mc, ArmorStand stand) {

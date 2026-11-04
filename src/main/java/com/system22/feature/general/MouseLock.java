@@ -4,7 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.system22.data.DataStore;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
-import com.system22.util.Garden;
+import com.system22.util.Location;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -49,7 +49,7 @@ public class MouseLock {
     public static void onCommand(String command) {
         if (locked || !DataStore.settings.mouseLock) return;
         if (!isWarpGarden(command)) return;
-        if (Garden.isOn()) setLocked(true);
+        if (Location.inGarden()) setLocked(true);
     }
 
     public static void onChatMessage(String msg) {
@@ -61,7 +61,7 @@ public class MouseLock {
 
     private static void tick() {
         if (!locked) return;
-        if (!DataStore.settings.mouseLock || !Garden.isOn()) setLocked(false);
+        if (!DataStore.settings.mouseLock || !Location.inGarden()) setLocked(false);
     }
 
     private static void toggle() {
@@ -69,7 +69,7 @@ public class MouseLock {
             ChatUtil.msg("§cMouse Lock is turned off in the settings.");
             return;
         }
-        if (!locked && !Garden.isOn()) {
+        if (!locked && !Location.inGarden()) {
             ChatUtil.msg("§cMouse Lock only works on the Garden.");
             return;
         }
