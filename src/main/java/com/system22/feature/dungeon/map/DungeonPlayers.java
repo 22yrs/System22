@@ -32,7 +32,7 @@ public final class DungeonPlayers {
     public static final class DungeonPlayer {
         String name;
         String clazz = "Unknown";
-        PlayerSkin skin;
+        PlayerInfo info;
         Player entity;
         boolean dead = false;
 
@@ -46,7 +46,7 @@ public final class DungeonPlayers {
 
         String getName() { return name; }
         boolean isDead() { return dead; }
-        PlayerSkin getSkin() { return skin; }
+        PlayerSkin getSkin() { return info == null ? null : info.getSkin(); }
         Player getEntity() { return entity; }
 
         void setMapTarget(float tx, float tz, float tyaw) {
@@ -137,6 +137,17 @@ public final class DungeonPlayers {
         updateFrom(mc, ordered, true);
     }
 
+    public static void relink(Minecraft mc) {
+        if (mc.level == null || teammates.isEmpty()) return;
+        for (DungeonPlayer p : teammates) {
+            if (p.entity != null && p.entity.isAlive()) continue;
+            p.entity = null;
+            for (Player e : mc.level.players()) {
+                if (e.getGameProfile().name().equals(p.name)) { p.entity = e; break; }
+            }
+        }
+    }
+
     private static boolean updateFrom(Minecraft mc, Collection<PlayerInfo> infos, boolean allowAdd) {
         for (PlayerInfo info : infos) {
             Component disp = CosmeticName.rawTabName(info);
@@ -155,7 +166,7 @@ public final class DungeonPlayers {
             }
             p.dead = "DEAD".equals(clazz);
             if (!"DEAD".equals(clazz)) p.clazz = clazz;
-            p.skin = info.getSkin();
+            p.info = info;
             p.entity = null;
             if (mc.level != null) {
                 for (Player e : mc.level.players()) {

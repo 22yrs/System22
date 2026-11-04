@@ -8,6 +8,7 @@ import com.system22.feature.dungeon.map.Room;
 import com.system22.feature.dungeon.map.RoomData;
 import com.system22.feature.dungeon.map.Scan;
 import com.system22.util.ErrorReport;
+import com.system22.util.Location;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -50,7 +51,7 @@ public class PuzzleOverlay {
     private static String  lastTabHash    = "";
     private static boolean puzzleStopped  = false;
     private static boolean dungeonStarted = false;
-    private static int     tick           = 0;
+    private static int     scannedTab     = -1;
     private static boolean countOff       = false;
 
     private static final Pattern COUNT = Pattern.compile("\\((\\d{1,2})\\)");
@@ -116,6 +117,7 @@ public class PuzzleOverlay {
         puzzleLines.clear();
         bossHoldLines.clear();
         lastTabHash    = "";
+        scannedTab     = -1;
         puzzleStopped  = false;
         dungeonStarted = false;
         countOff       = false;
@@ -139,11 +141,14 @@ public class PuzzleOverlay {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E723", "Puzzle Overlay", client -> {
             if (!DataStore.settings.puzzleOverlay || puzzleStopped) return;
-            if (++tick % 15 != 0) return;
             if (!DungeonState.isInDungeon()) {
+                scannedTab = -1;
                 if (!puzzleLines.isEmpty()) { puzzleLines.clear(); lastTabHash = ""; }
                 return;
             }
+            int changes = Location.tabChanges();
+            if (changes == scannedTab) return;
+            scannedTab = changes;
             scanTab(Minecraft.getInstance());
         }));
 

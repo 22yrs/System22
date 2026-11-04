@@ -7,6 +7,7 @@ import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.util.ErrorReport;
 import com.system22.util.ColorUtil;
 import com.system22.util.GuiUtil;
+import com.system22.util.Location;
 import com.system22.util.PacketClock;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -69,6 +70,9 @@ public final class DungeonScore {
 
     private static final int TICK_INTERVAL = 4;
     private static int tickCounter = 0;
+    private static int parsedTab  = -1;
+    private static int parsedSide = -1;
+    private static int rosterTab  = -1;
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E715", "Dungeon Score", mc -> tick(mc)));
@@ -85,14 +89,20 @@ public final class DungeonScore {
         tickCounter = 0;
         if (!DungeonState.isInDungeon()) return;
         var st = DataStore.settings;
+        int tab = Location.tabChanges();
         if (!scoreNeeded(st)) {
-            if (st.roomSecretsTimer || st.bloodRushSplits) DungeonPlayers.updateRoster(mc);
+            if (st.roomSecretsTimer || st.bloodRushSplits) roster(mc, tab);
             return;
         }
 
-        parseTab(mc);
-        parseSidebar(mc);
-        DungeonPlayers.updateRoster(mc);
+        int side = Location.sidebarChanges();
+        if (tab != parsedTab || side != parsedSide) {
+            parsedTab = tab;
+            parsedSide = side;
+            parseTab(mc);
+            parseSidebar(mc);
+        }
+        roster(mc, tab);
         score = calculateScore();
         if (!timeSeen && DungeonState.hasStarted() && PacketClock.ms() - DungeonState.startedAt() > 30_000L
                 && !DungeonState.onAlpha() && !P3Sim.onSimServer())
@@ -108,7 +118,19 @@ public final class DungeonScore {
         }
     }
 
+    private static void roster(Minecraft mc, int tab) {
+        if (tab == rosterTab) {
+            DungeonPlayers.relink(mc);
+            return;
+        }
+        rosterTab = tab;
+        DungeonPlayers.updateRoster(mc);
+    }
+
     public static void reset() {
+        parsedTab = -1;
+        parsedSide = -1;
+        rosterTab = -1;
         secretsFound = 0; secretsPercent = 0; crypts = 0; completedRooms = 0;
         deaths = 0; percentCleared = 0; puzzleCount = 0; puzzlesCompleted = 0;
         mimicKilled = false; princeKilled = false; batKillers.clear();

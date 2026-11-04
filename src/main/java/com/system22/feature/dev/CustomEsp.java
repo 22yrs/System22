@@ -1,6 +1,9 @@
 /* Custom ESP and its mob list are from kittycat by TurtleOnFire2: https://github.com/TurtleOnFire2/kittycat (CC0 1.0) */
 /* Nametag to mob link, mob name filter, island names, Special Zealot, Shiny Pig and Moonglade Marsh / Torrhus Canyon critter rules are from SkyHanni: https://github.com/hannibal002/SkyHanni (LGPL 2.1) */
 /* Mob names are from the Hypixel SkyBlock Wiki Bestiary: https://hypixelskyblock.minecraft.wiki/w/Bestiary */
+/* Lotus Atoll critter and Hideyho rules are from GanKura: https://github.com/GanKuraDee/GanKura (LGPL 3.0) */
+/* Critter Safari name tag rule is from critterMod: https://github.com/MrCloudy2/critterMod (MIT) */
+/* Sparkling critter tag word is from Skyblocker: https://github.com/SkyblockerMod/Skyblocker (LGPL 3.0) */
 package com.system22.feature.dev;
 
 import com.mojang.authlib.properties.Property;
@@ -11,6 +14,7 @@ import com.system22.data.Settings;
 import com.system22.util.ColorUtil;
 import com.system22.util.DevMode;
 import com.system22.util.ErrorReport;
+import com.system22.util.Location;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -19,13 +23,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.Entity;
@@ -33,16 +35,21 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.dolphin.Dolphin;
 import net.minecraft.world.entity.animal.fish.Cod;
 import net.minecraft.world.entity.animal.fish.Salmon;
 import net.minecraft.world.entity.animal.fish.TropicalFish;
 import net.minecraft.world.entity.animal.frog.Frog;
+import net.minecraft.world.entity.animal.frog.FrogVariants;
 import net.minecraft.world.entity.animal.frog.Tadpole;
 import net.minecraft.world.entity.animal.panda.Panda;
+import net.minecraft.world.entity.animal.squid.GlowSquid;
+import net.minecraft.world.entity.animal.turtle.Turtle;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
@@ -76,6 +83,8 @@ public final class CustomEsp {
     private static final double HOLD = 1;
     private static final int FLICK_TICKS = 10;
     private static final double BUG_RANGE = 5;
+    private static final double LABEL_SIZE = 0.8;
+    private static final float LOTUM_WIDTH = 0.7f;
 
     public record Area(String name, List<Group> groups) {}
 
@@ -158,7 +167,7 @@ public final class CustomEsp {
             Map.entry("The Park", List.of("The Park")),
             Map.entry("Moonglade Marsh", List.of("Moonglade Marsh")),
             Map.entry("Torrhus Canyon", List.of("Torrhus Canyon")),
-            Map.entry("Critter Safari", List.of("Critter Safari")),
+            Map.entry("Critter Safari", List.of("Safari")),
             Map.entry("The Catacombs", List.of("Catacombs")),
             Map.entry("Fishing / Winter", List.of("Jerry's Workshop")),
             Map.entry("Fishing / Backwater Bayou", List.of("Backwater Bayou")),
@@ -169,19 +178,20 @@ public final class CustomEsp {
     private static final Set<String> KNOWN_ISLANDS = Set.of("Private Island", "Private Island Guest", "Hub", "Dark Auction", "Jerry's Workshop",
             "The Farming Islands", "Garden", "Garden Guest", "Gold Mine", "Deep Caverns", "Dwarven Mines", "Crystal Hollows", "Mineshaft",
             "Backwater Bayou", "Lotus Atoll", "The Park", "Moonglade Marsh", "Torrhus Canyon", "Spider's Den", "The End", "Crimson Isle",
-            "Dungeon Hub", "Catacombs", "Kuudra", "The Rift", "Critter Safari");
+            "Dungeon Hub", "Catacombs", "Kuudra", "The Rift", "Safari");
 
     private static final Map<String, Set<String>> WHERE = where();
 
     private static final Set<String> ROWS = Set.copyOf(NAMES);
 
-    private static final Set<String> BARE = AREAS.stream().filter(a -> a.name().equals("Torrhus Canyon"))
-            .flatMap(a -> a.groups().stream()).flatMap(g -> g.mobs().stream()).collect(Collectors.toUnmodifiableSet());
+    private static final Set<String> CRITTERS = rows("Critter Safari");
+
+    private static final Set<String> BARE = rows("Torrhus Canyon", "Critter Safari", "Lotus Atoll");
 
     private static final Pattern NAME = Pattern.compile("(?:\\[Lv\\d+\\]|[^A-Za-z])*(.+?)(?:(?: ᛤ)? ([\\d█]).*)?");
 
     private static final Pattern PREFIX = Pattern.compile("(?:Flaming|Stormy|Speedy|Fortified|Healthy|Healing|Boomer|Golden|Stealth"
-            + "|Blessed|Default|Empyrean|Exalted|Runic|Stalwart|Venerable) .+");
+            + "|Blessed|Default|Empyrean|Exalted|Runic|Stalwart|Venerable|SPARKLING) .+");
 
     private static final Pattern JERRY = Pattern.compile("\\w+'s (\\w+ Jerry)a?");
 
@@ -287,7 +297,6 @@ public final class CustomEsp {
     private static final Map<LivingEntity, Integer> tiers = new HashMap<>();
     private static final Set<ArmorStand> bugs = new HashSet<>();
     private static volatile Map<Entity, Integer> glow = Map.of();
-    private static String area = "";
     private static LivingEntity nearest;
     private static long nearestSince;
     private static int ticks;
@@ -322,9 +331,8 @@ public final class CustomEsp {
         if (s.customEspRenderType != 0 && s.customEspRenderType != 1) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline) or 1 (Box), drawing outlines");
         if (s.customEspMobs.isEmpty()) return;
 
-        area = tab(mc, "Area: ");
-        String dungeon = area.isEmpty() ? tab(mc, "Dungeon: ") : "";
-        noArea = area.isEmpty() && dungeon.isEmpty() && !tab(mc, "Server: ").isEmpty() ? noArea + 1 : 0;
+        String island = Location.island();
+        noArea = island.isEmpty() && Location.skyBlockTab() ? noArea + 1 : 0;
         if (noArea >= NO_AREA_SCANS) {
             for (String n : s.customEspMobs) {
                 if (WHERE.containsKey(n)) {
@@ -333,7 +341,6 @@ public final class CustomEsp {
                 }
             }
         }
-        String island = island(area.isEmpty() ? dungeon : area);
         if (!island.isEmpty() && !KNOWN_ISLANDS.contains(island))
             ErrorReport.logOnce("E1726", "Custom ESP", "the tab list area \"" + island + "\" is not a known island, so mobs tied to an island are not drawn there");
         Set<String> picked = new HashSet<>();
@@ -352,14 +359,14 @@ public final class CustomEsp {
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof ArmorStand tag)) continue;
             String n = tagged(tag);
-            LivingEntity mob = n == null ? null : under(mc.level, tag);
+            LivingEntity mob = n == null ? null : under(mc.level, tag, n);
             if (mob == null || !mob.isAlive()) continue;
             tagRows.put(mob, n);
             if (picked.contains(n)) shown.add(mob);
         }
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity mob) || e instanceof ArmorStand || !mob.isAlive()) continue;
-            String n = special(mc.level, mob, area);
+            String n = special(mc.level, mob, island);
             if (!picked.contains(n)) {
                 Mob m = match(mob, textured, byName);
                 String row = tagRows.get(mob);
@@ -379,7 +386,7 @@ public final class CustomEsp {
         Settings s = DataStore.settings;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !s.customEsp || !DevMode.isActive() || !s.customEspMobs.contains("Invisibug")
-                || p.getParticle().getType() != ParticleTypes.CRIT || !area.contains("Area: Moonglade Marsh")) return;
+                || p.getParticle().getType() != ParticleTypes.CRIT || !"Moonglade Marsh".equals(Location.island())) return;
         Vec3 at = new Vec3(p.getX(), p.getY(), p.getZ());
         for (ArmorStand b : bugs) if (b.position().distanceTo(at) < BUG_RANGE) return;
         ArmorStand bug = null;
@@ -402,6 +409,12 @@ public final class CustomEsp {
     public static int outline(Entity e) {
         Map<Entity, Integer> g = glow;
         return g.isEmpty() ? 0 : g.getOrDefault(e, 0);
+    }
+
+    private static Set<String> rows(String... areas) {
+        Set<String> names = Set.of(areas);
+        return AREAS.stream().filter(a -> names.contains(a.name()))
+                .flatMap(a -> a.groups().stream()).flatMap(g -> g.mobs().stream()).collect(Collectors.toUnmodifiableSet());
     }
 
     private static List<Area> areas(String text) {
@@ -463,12 +476,9 @@ public final class CustomEsp {
         return at == null || at.contains(island);
     }
 
-    private static String island(String line) {
-        int i = line.indexOf(": ");
-        return i < 0 ? "" : line.substring(i + 2).strip();
-    }
 
-    private static LivingEntity under(ClientLevel level, ArmorStand tag) {
+    private static LivingEntity under(ClientLevel level, ArmorStand tag, String row) {
+        if (CRITTERS.contains(row)) return critter(level, tag, row);
         for (int id = tag.getId() - 1; ; id--) {
             Entity e = level.getEntity(id);
             if (e instanceof ArmorStand) continue;
@@ -476,27 +486,53 @@ public final class CustomEsp {
                 ErrorReport.logOnce("E1715", "Custom ESP", "nametag \"" + ColorUtil.stripColors(tag.getCustomName().getString()) + "\" follows real player " + p.getName().getString());
                 return null;
             }
-            return e instanceof LivingEntity mob ? mob : null;
+            return e instanceof LivingEntity mob ? head(level, mob, row) : null;
         }
     }
 
-    private static String tab(Minecraft mc, String key) {
-        if (mc.getConnection() == null) return "";
-        for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
-            Component name = info.getTabListDisplayName();
-            if (name != null && name.getString().contains(key)) return name.getString();
-        }
-        return "";
+    private static LivingEntity critter(ClientLevel level, ArmorStand tag, String row) {
+        Entity e = level.getEntity(tag.getId() - 1);
+        if (e instanceof LivingEntity mob && !(e instanceof ArmorStand) && !(e instanceof Player p && p.getUUID().version() == 4)) return mob;
+        ErrorReport.logOnce("E1728", "Custom ESP " + row, "tag has no living mob right before it (" + (e == null ? "nothing" : e.getName().getString()) + "), box drawn at the tag");
+        return tag;
     }
 
-    private static String special(ClientLevel level, LivingEntity e, String area) {
+    private static LivingEntity head(ClientLevel level, LivingEntity mob, String row) {
+        if (!hitbox(mob)) return mob;
+        LivingEntity head = mob;
+        int parts = 1;
+        for (int id = mob.getId() - 1; ; id--) {
+            Entity e = level.getEntity(id);
+            if (e instanceof ArmorStand a && (a.getCustomName() == null || "Armor Stand".equals(clean(a)))) continue;
+            if (!(e instanceof LivingEntity l) || !hitbox(l)) break;
+            head = l;
+            parts++;
+        }
+        if (parts > 1) ErrorReport.logOnce("E1727", "Custom ESP " + row, "tag sits on " + parts + " hitbox slimes, drawn on the head (id " + head.getId() + ") not the tail (id " + mob.getId() + ")");
+        return head;
+    }
+
+    private static boolean hitbox(LivingEntity e) {
+        return e instanceof Slime && e.getAttributeBaseValue(Attributes.MAX_HEALTH) >= Integer.MAX_VALUE;
+    }
+
+    private static String special(ClientLevel level, LivingEntity e, String island) {
         if (e instanceof EnderDragon) return "Dragons";
         if (e instanceof EnderMan m) {
             BlockState held = m.getCarriedBlock();
             return held != null && held.is(Blocks.END_PORTAL_FRAME) ? "Special Zealot" : null;
         }
-        if (area.contains("Area: Torrhus Canyon")) return e instanceof Shulker ? "Hideonsun" : null;
-        if (!area.contains("Area: Moonglade Marsh")) return null;
+        if (island.equals("Torrhus Canyon")) return e instanceof Shulker ? "Hideonsun" : null;
+        if (island.equals("Safari")) return e instanceof Player && e.getUUID().version() != 4 && e.getName().getString().equals("Hideyho") ? "Hideyho" : null;
+        if (island.equals("Lotus Atoll")) return switch (e) {
+            case TropicalFish _ -> "Lotusfish";
+            case Turtle _ -> "Tewtil";
+            case Dolphin _ -> "Flipflopper";
+            case GlowSquid _ -> "Seashine";
+            case Frog f when f.getBbWidth() <= LOTUM_WIDTH && !f.getVariant().is(FrogVariants.COLD) -> "Lotum";
+            default -> null;
+        };
+        if (!island.equals("Moonglade Marsh")) return null;
         boolean tagged = level.getEntity(e.getId() + 1) instanceof ArmorStand;
         return switch (e) {
             case Tadpole _ when !tagged -> "Birries";
@@ -565,7 +601,7 @@ public final class CustomEsp {
         if (outline) {
             Map<Entity, Integer> next = new HashMap<>();
             for (int i = 0; i < n; i++) {
-                if (!bugs.contains(order.get(i))) next.put(order.get(i), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
+                if (!(order.get(i) instanceof ArmorStand)) next.put(order.get(i), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
             }
             glow = next;
         }
@@ -582,7 +618,7 @@ public final class CustomEsp {
         VertexConsumer fill = null;
         for (int i = 0; i < n; i++) {
             LivingEntity e = order.get(i);
-            if (outline && !bugs.contains(e)) continue;
+            if (outline && !(e instanceof ArmorStand)) continue;
             if (fill == null) fill = buffers.getBuffer(FILL);
             RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
         }
@@ -611,6 +647,7 @@ public final class CustomEsp {
     private static AABB box(Entity e, float partial) {
         Vec3 p = e.getPosition(partial);
         if (bugs.contains(e)) return new AABB(p.x - 0.2, p.y + 0.4, p.z - 0.2, p.x + 0.4, p.y + 1, p.z + 0.4);
+        if (e instanceof ArmorStand) return AABB.ofSize(p, LABEL_SIZE, LABEL_SIZE, LABEL_SIZE);
         return e.getBoundingBox().move(p.subtract(e.position()));
     }
 }

@@ -6,7 +6,7 @@ import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
 import com.system22.feature.general.tablist.CompactTabList;
-import com.system22.util.Garden;
+import com.system22.util.Location;
 import com.system22.util.GuiUtil;
 import com.system22.util.Roman;
 import com.system22.util.TimeParseUtil;
@@ -93,7 +93,7 @@ public class ComposterTracker {
             keyHeld = down;
 
             if (tick % 20 == 0) {
-                boolean nowOnGarden = Garden.isOn();
+                boolean nowOnGarden = Location.inGarden();
                 if (!nowOnGarden) {
                     wasComposterOpen = false;
                     near = false;

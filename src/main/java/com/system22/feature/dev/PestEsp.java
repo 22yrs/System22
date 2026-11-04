@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.util.DevMode;
 import com.system22.util.ErrorReport;
-import com.system22.util.Garden;
+import com.system22.util.Location;
 import com.system22.util.RenderUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -85,7 +85,7 @@ public final class PestEsp {
     }
 
     private static void tick(Minecraft mc) {
-        if (mc.level == null || !DataStore.settings.pestEsp || !DevMode.isActive() || !Garden.isOn()) {
+        if (mc.level == null || !DataStore.settings.pestEsp || !DevMode.isActive() || !Location.inGarden()) {
             clear();
             return;
         }
