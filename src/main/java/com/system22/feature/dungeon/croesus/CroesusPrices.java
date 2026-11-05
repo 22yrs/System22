@@ -1,5 +1,9 @@
 package com.system22.feature.dungeon.croesus;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.system22.data.DataStore;
@@ -237,7 +241,10 @@ public final class CroesusPrices {
         }
         m = ESSENCE.matcher(name);
         if (m.matches()) return "ESSENCE_" + m.group(1).toUpperCase(Locale.ROOT);
-        return names.getOrDefault(name, "");
+        id = names.get(name);
+        if (id != null) return id;
+        if (!names.isEmpty()) ErrorReport.logOnce("E1419", "Croesus Item List | " + name, "not on the drop list, so no icon or price");
+        return "";
     }
 
     public static String fmt(double v) {
@@ -287,7 +294,7 @@ public final class CroesusPrices {
             .thenAccept(resp -> {
                 try {
                     if (resp.statusCode() != 200) throw new IOException("HTTP " + resp.statusCode());
-                    Files.move(ITEMS_TMP, ITEMS_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    trimDownload();
                     readItemsFile();
                 } catch (Exception e) {
                     if (resp.statusCode() == 200) ErrorReport.send("E1410", "Croesus Item List", e);
@@ -295,6 +302,29 @@ public final class CroesusPrices {
                 }
             })
             .exceptionally(t -> { fail(ITEMS_URL, t, () -> { itemsAt = 0; up(1, false); }); return null; });
+    }
+
+    private static void trimDownload() throws IOException {
+        JsonArray kept = new JsonArray();
+        try (JsonReader r = new JsonReader(Files.newBufferedReader(ITEMS_TMP))) {
+            r.beginObject();
+            while (r.hasNext()) {
+                if (!r.nextName().equals("items")) { r.skipValue(); continue; }
+                r.beginArray();
+                while (r.hasNext()) {
+                    JsonObject item = JsonParser.parseReader(r).getAsJsonObject();
+                    JsonElement id = item.get("id");
+                    if (id != null && drop(id.getAsString())) kept.add(item);
+                }
+                r.endArray();
+            }
+            r.endObject();
+        }
+        if (kept.isEmpty()) throw new IOException("no drops");
+        JsonObject out = new JsonObject();
+        out.add("items", kept);
+        Files.writeString(ITEMS_TMP, out.toString());
+        Files.move(ITEMS_TMP, ITEMS_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private static void readItemsFile() throws IOException {
@@ -334,9 +364,9 @@ public final class CroesusPrices {
                     }
                 }
                 r.endObject();
-                if (id == null) continue;
+                if (id == null || !drop(id)) continue;
                 if (name != null && !id.startsWith("STARRED_")) n.put(ChatUtil.stripColor(name).trim(), id);
-                if (sell > 0 && drop(id)) p.put(id, sell);
+                if (sell > 0) p.put(id, sell);
                 if (material != null) l.put(id, new CroesusIcons.Look(tier, material, damage, texture, model, rgb(color), glow));
             }
             r.endArray();
