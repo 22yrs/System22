@@ -30,6 +30,7 @@ public final class ErrorReport {
     private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
     private static final List<Component> PENDING = new ArrayList<>();
     private static final List<String> REPORTS = new ArrayList<>();
+    private static final List<Object[]> RECENT = new ArrayList<>();
     private static final Field COMMAND = commandField();
 
     public static final int GRAY = 0x8E8E93;
@@ -61,7 +62,31 @@ public final class ErrorReport {
         show(code, feature, detail.length() > 60 ? detail.substring(0, 60) + "..." : detail, report);
     }
 
+    public static String recent(long withinMs) {
+        long now = System.currentTimeMillis();
+        StringBuilder sb = new StringBuilder();
+        synchronized (RECENT) {
+            for (int i = RECENT.size() - 1, n = 0; i >= 0 && n < 5; i--) {
+                Object[] r = RECENT.get(i);
+                long age = now - (long) r[0];
+                if (age > withinMs) break;
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(r[1]).append(' ').append(r[2]).append(" (").append(Math.max(1, age / 60000)).append("m ago)");
+                n++;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void remember(String code, String feature) {
+        synchronized (RECENT) {
+            RECENT.add(new Object[]{System.currentTimeMillis(), code, feature});
+            if (RECENT.size() > 20) RECENT.remove(0);
+        }
+    }
+
     private static void show(String code, String feature, String where, String report) {
+        remember(code, feature);
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
         mc.execute(() -> {
