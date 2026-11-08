@@ -4,7 +4,9 @@ import com.google.gson.JsonObject;
 import com.system22.auth.Whitelist;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.util.Background;
+import com.system22.util.ErrorReport;
 import com.system22.util.Http;
+import com.system22.util.Location;
 import net.minecraft.client.Minecraft;
 
 import java.net.URI;
@@ -20,7 +22,7 @@ public final class FeedbackSender {
     private FeedbackSender() {}
 
     public static void send(String type, String title, String details, Consumer<String> onDone) {
-        String context = context();
+        String context = where();
         Background.SCHEDULER.execute(() -> {
             if (Whitelist.getTokenB64() == null) Whitelist.refreshNow();
             post(type, title, details, context, onDone);
@@ -61,14 +63,20 @@ public final class FeedbackSender {
             });
     }
 
-    private static String context() {
+    public static String where() {
         try {
-            if (!DungeonState.isInDungeon()) return "";
-            int floor = DungeonState.floorNumber();
-            if (floor > 0) return (DungeonState.isMasterMode() ? "M" : "F") + floor;
-            if (floor == 0) return "Entrance";
-            return "Catacombs";
+            if (DungeonState.isInDungeon()) {
+                int floor = DungeonState.floorNumber();
+                if (floor > 0) return (DungeonState.isMasterMode() ? "M" : "F") + floor;
+                if (floor == 0) return "Entrance";
+                return "Catacombs";
+            }
+            String island = Location.island();
+            if (island == null) return "";
+            island = island.trim();
+            return island.length() > 40 ? island.substring(0, 40) : island;
         } catch (Throwable t) {
+            ErrorReport.send("E1518", "Suggestion Location", t);
             return "";
         }
     }

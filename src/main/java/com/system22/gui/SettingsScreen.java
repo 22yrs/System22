@@ -161,8 +161,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private String pbArmed;
 
     private int sugType = -1, sugState;
+    private boolean sugMoreOpen;
     private String sugError;
-    private final TextInput sugBody = new TextInput("", 2000, true, true);
+    private final TextInput sugBody = new TextInput("", 600, true, true);
+    private final TextInput sugMore = new TextInput("", 1400, true, true);
 
     private List<TextInput> filters;
     private boolean filtersDirty;
@@ -1480,7 +1482,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (area) {
             List<int[]> lines = TextInput.wrap(in.value, tw, Font.R10);
             float ly = y + 10;
-            if (in.value.isEmpty() && !focused) text(g, hint, tx, ly, a(T.faint), Font.R10);
+            if (in.value.isEmpty() && !focused && hint != null) {
+                float hy = ly;
+                for (int[] hl : TextInput.wrap(hint, tw, Font.R10)) { text(g, hint.substring(hl[0], hl[1]).trim(), tx, hy, a(T.faint), Font.R10); hy += 12; }
+            }
             for (int[] ln : lines) {
                 String part = in.value.substring(ln[0], ln[1]).replace("\n", "");
                 if (focused && in.hasSel()) {
@@ -2020,7 +2025,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 for (Feature f : gr.features()) if (groupHit || matches(f, q)) keep.add(f);
                 if (keep.isEmpty()) continue;
                 n += keep.size();
-                text(g, c.name() + "  ›  " + gr.title(), bodyLeft + 4, y + 13, a(T.accent(c.accent())), Font.SB10);
+                text(g, c.name() + "  Ã¢â‚¬Âº  " + gr.title(), bodyLeft + 4, y + 13, a(T.accent(c.accent())), Font.SB10);
                 y += 22;
                 String[] subs = new String[keep.size()];
                 float total = 0;
@@ -2041,7 +2046,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         for (Feature f : FILE_ROWS) if (matches(f, q)) files.add(f);
         if (!files.isEmpty()) {
             n += files.size();
-            text(g, "System22  ›  Settings File", bodyLeft + 4, y + 13, a(T.accent(cats.get(currentCat()).accent())), Font.SB10);
+            text(g, "System22  Ã¢â‚¬Âº  Settings File", bodyLeft + 4, y + 13, a(T.accent(cats.get(currentCat()).accent())), Font.SB10);
             y += 22;
             groupBox(g, y, y + files.size() * ROW);
             for (int i = 0; i < files.size(); i++) {
@@ -2319,7 +2324,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             textC(g, "Sent", cx, y + 52, a(T.text), Font.SB16);
             y += 84 + subtitle(g, "Thanks | Every suggestion gets read", cx, y + 68);
             pill(g, "sug-again", "Send Another", cx + (UiText.width("Send Another", Font.R10) + 20) / 2f, y + 10, () -> {
-                sugState = 0; sugType = -1; sugError = null; sugBody.set("");
+                sugState = 0; sugType = -1; sugMoreOpen = false; sugError = null; sugBody.set(""); sugMore.set("");
             }, false, acc());
             return y + 30;
         }
@@ -2329,14 +2334,33 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         text(g, "Type", bodyLeft + 12, y + ROW / 2f, a(T.text), Font.R10);
         drawChoice(g, sugKind, bodyRight - 10, y + ROW / 2f, acc());
         y += ROW + 8;
-        float bh = Math.max(5, TextInput.wrap(sugBody.value, bodyRight - bodyLeft - 16, Font.R10).size()) * 12 + 14;
-        drawField(g, "sug-body", sugBody, bodyLeft, y, bodyRight - bodyLeft, bh, "Explain it as well as you can", false, true);
-        y += bh + 8;
-        String err = sugError;
-        if (err != null) text(g, err, bodyLeft + 4, y + 9, a(T.red), Font.R10);
+        float fw = bodyRight - bodyLeft;
+        String ph = sugType == 0 ? "What's the bug? A few words is fine" : sugType == 1 ? "What's the idea? A few words is fine" : "Pick a type, then say what it is";
+        float bh = Math.max(2, TextInput.wrap(sugBody.value.isEmpty() ? ph : sugBody.value, fw - 16, Font.R10).size()) * 12 + 14;
+        drawField(g, "sug-body", sugBody, bodyLeft, y, fw, bh, ph, false, true);
+        y += bh + 6;
+        if (sugMoreOpen) {
+            String mh = sugType == 1 ? "Anything else, like how it would work" : "Steps, how often, or paste an error report";
+            float sh = Math.max(3, TextInput.wrap(sugMore.value.isEmpty() ? mh : sugMore.value, fw - 16, Font.R10).size()) * 12 + 14;
+            drawField(g, "sug-more", sugMore, bodyLeft, y, fw, sh, mh, false, true);
+            y += sh + 6;
+        } else {
+            float lw = UiText.width("+ Add Details", Font.R10);
+            boolean lh = overBody(bodyLeft, y, lw + 8, 14);
+            text(g, "+ Add Details", bodyLeft + 4, y + 7, a(lh ? acc() : T.muted), Font.R10);
+            bodyHit(bodyLeft, y, lw + 8, 14, () -> { sugMoreOpen = true; focusKey = "sug-more"; sugMore.blink = System.currentTimeMillis(); }, null, CursorTypes.POINTING_HAND, "sug-add");
+            y += 16;
+        }
         boolean ready = sugType >= 0 && !sugBody.value.isBlank() && sugState == 0;
         float bw = UiText.width(sugState == 1 ? "Sending" : "Send", Font.R10) + 28;
         float bx = bodyRight - bw, bcy = y + 9;
+        float room = bx - bodyLeft - 14;
+        String err = sugError;
+        if (err != null) text(g, UiText.ellipsize(err, room, Font.R10), bodyLeft + 4, y + 9, a(T.red), Font.R10);
+        else {
+            String where = FeedbackSender.where();
+            text(g, UiText.ellipsize("Enter to send | " + System22.MOD_VERSION + (where.isEmpty() ? "" : " | " + where), room, Font.R10), bodyLeft + 4, y + 9, a(T.faint), Font.R10);
+        }
         boolean hov = ready && overBody(bx, bcy - 10, bw, 20);
         int ac = acc();
         rect(g, bx, bcy - 10, bodyRight, bcy + 10, 10, a(ready ? (hov ? Theme.lighten(ac, 0.1f) : ac) : T.field));
@@ -2345,17 +2369,30 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         return y + 30;
     }
 
+    private static boolean sugKey(Object k) {
+        return "sug-body".equals(k) || "sug-more".equals(k);
+    }
+
     private void sendSuggestion() {
         if (sugType < 0) { sugError = "Pick a type first"; return; }
-        if (sugBody.value.isBlank()) { sugError = "Explain it first"; return; }
+        if (sugBody.value.isBlank()) { sugError = sugType == 0 ? "Say what the bug is first" : "Say what the idea is first"; return; }
         if (sugState != 0) return;
         commitFocus();
         sugState = 1;
         sugError = null;
-        String body = sugBody.value.trim();
-        String first = body.split("\n", 2)[0].trim();
+        boolean bug = sugType == 0;
+        String text = sugBody.value.trim();
+        String first = text.split("\n", 2)[0].trim();
         String title = first.length() > 60 ? first.substring(0, 57).trim() + "..." : first;
-        FeedbackSender.send(sugType == 0 ? "bug" : "idea", title, body, res -> {
+        StringBuilder body = new StringBuilder();
+        if (!text.equals(title)) body.append(text);
+        if (!sugMore.value.isBlank()) body.append(body.length() > 0 ? "\n\n" : "").append("More details:\n").append(sugMore.value.trim());
+        if (bug) {
+            String recent = "";
+            try { recent = ErrorReport.recent(15 * 60000L); } catch (Throwable t) { ErrorReport.send("E1519", "Suggestion Recent Errors", t); }
+            if (!recent.isEmpty()) body.append(body.length() > 0 ? "\n\n" : "").append("Recent errors: ").append(recent);
+        }
+        FeedbackSender.send(bug ? "bug" : "idea", title, body.toString(), res -> {
             if (res == null) sugState = 2;
             else { sugState = 0; sugError = res; }
         });
@@ -2959,7 +2996,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private boolean isFieldKey(Object k0) {
         return k0 instanceof Text || k0 instanceof FilterKey || K_SEARCH.equals(k0) || k0 == COS_KEY
-                || "sug-body".equals(k0) || k0 == colorHex || k0 == BLK_KEY || k0 == FLT_KEY || k0 == ESP_KEY;
+                || sugKey(k0) || k0 == colorHex || k0 == BLK_KEY || k0 == FLT_KEY || k0 == ESP_KEY;
     }
 
     private void colorDrag(float px, float py) {
@@ -3113,9 +3150,16 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 return true;
             }
             if (in != null) {
-                if ("sug-body".equals(focusKey) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
-                    if (e.hasShiftDown()) in.insert("\n");
-                    else ErrorReport.run("E1110", "Suggestion Send", this::sendSuggestion);
+                if (sugKey(focusKey) && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+                    boolean send = e.hasControlDown() || ("sug-body".equals(focusKey) && !e.hasShiftDown());
+                    if (send) ErrorReport.run("E1110", "Suggestion Send", this::sendSuggestion);
+                    else { in.insert("\n"); liveUpdate(focusKey); }
+                    return true;
+                }
+                if (sugKey(focusKey) && key == GLFW.GLFW_KEY_TAB && sugMoreOpen) {
+                    focusKey = "sug-body".equals(focusKey) ? "sug-more" : "sug-body";
+                    TextInput next = focusedInput();
+                    if (next != null) next.blink = System.currentTimeMillis();
                     return true;
                 }
                 if (in.keyPressed(e)) { liveUpdate(focusKey); return true; }
@@ -3189,6 +3233,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         if (k0 == FLT_KEY) return fltIn;
         if (k0 == ESP_KEY) return espIn;
         if ("sug-body".equals(k0)) return sugBody;
+        if ("sug-more".equals(k0)) return sugMore;
         if (k0 instanceof FilterKey fk) {
             List<TextInput> l = filterList();
             return fk.i() < l.size() ? l.get(fk.i()) : null;
