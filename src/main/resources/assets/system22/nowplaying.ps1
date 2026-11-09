@@ -127,7 +127,8 @@ while ($true) {
         $c = if ($cover.StartsWith("$key#")) { $cover } else { '' }
         $out = '{"title":"' + (Esc $p.Title) + '","artist":"' + (Esc $(if ($artists) { $artists } else { $p.Artist })) + '","playing":' + ($pb.PlaybackStatus -eq 'Playing').ToString().ToLower() +
             ',"pos":' + [long]$t.Position.TotalMilliseconds + ',"dur":' + [long]($t.EndTime - $t.StartTime).TotalMilliseconds +
-            ',"at":' + $t.LastUpdatedTime.ToUnixTimeMilliseconds() + ',"vol":' + $vol + ',"cover":"' + (Esc $c) + '"}'
+            ',"at":' + $t.LastUpdatedTime.ToUnixTimeMilliseconds() + ',"vol":' + $vol + ',"cover":"' + (Esc $c) +
+            '","album":"' + (Esc $p.AlbumTitle) + '","mainArtist":"' + (Esc $p.Artist) + '"}'
     } else { $out = '{}' }
     if ($out -ne $lastOut -and -not ($look -and $clock.ElapsedMilliseconds -lt $hold)) { [Console]::Out.WriteLine($out); [Console]::Out.Flush(); $lastOut = $out }
     $wait = if ($look -and -not $look.IsCompleted) { @($read, $look) } else { @($read) }

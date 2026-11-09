@@ -79,6 +79,7 @@ import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.InstallReporter;
 import com.system22.feature.misc.LiveSocket;
 import com.system22.feature.misc.NowPlaying;
+import com.system22.feature.misc.Notch;
 import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.misc.FluidColors;
 import com.system22.feature.misc.partycommands.PartyCommands;
@@ -156,6 +157,7 @@ public final class CoreBootstrap {
         PestTimer.register();
         MouseLock.register();
         NowPlaying.register();
+        Notch.register();
         ScreenOverlay.register();
         FluidColors.register();
         ActionbarParser.register();

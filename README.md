@@ -40,7 +40,7 @@ Each jar is made for one player, so don't share yours. Updates show up in `/22` 
 - Chat peek, chat stacking, chat filters, hide boss dialogue
 - Action bar customizer, clock, timer (`/timer`), pet swap title, compact tab list
 - Hide XP bar, absorption hearts and mount health
-- Screen image and screen text, Spotify player, cosmetic name changer
+- Screen image and screen text, Notch (song, lyrics, clock, FPS, TPS and ping at the top), cosmetic name changer
 - Easier warps and calls, old master stars and gemstones
 
 **Garden**

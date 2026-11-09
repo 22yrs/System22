@@ -9,4 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface PlayerTabOverlayAccessor {
     @Accessor("footer")
     Component getFooter();
+
+    @Accessor("visible")
+    boolean system22$visible();
 }
