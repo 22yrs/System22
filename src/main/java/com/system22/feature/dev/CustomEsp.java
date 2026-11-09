@@ -33,6 +33,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.bee.Bee;
 import net.minecraft.world.entity.animal.dolphin.Dolphin;
 import net.minecraft.world.entity.animal.fish.Cod;
 import net.minecraft.world.entity.animal.fish.Salmon;
@@ -83,6 +84,7 @@ public final class CustomEsp {
     private static final double BUG_RANGE = 5;
     private static final double LABEL_SIZE = 0.8;
     private static final float LOTUM_WIDTH = 0.7f;
+    private static final double BEEHEEMOTH_HP = 1_000_000;
 
     public record Area(String name, List<Group> groups) {}
 
@@ -519,6 +521,11 @@ public final class CustomEsp {
         if (e instanceof Enderman m) {
             BlockState held = m.getCarriedBlock();
             return held != null && held.is(Blocks.END_PORTAL_FRAME) ? "Special Zealot" : null;
+        }
+        if (e instanceof Bee && e.getAttributeBaseValue(Attributes.MAX_HEALTH) == BEEHEEMOTH_HP) {
+            if (island.equals("Torrhus Canyon")) return "Beeheemoth";
+            if (!island.isEmpty()) ErrorReport.logOnce("E1729", "Custom ESP", "a 1,000,000 health Bee is in \"" + island + "\", not Torrhus Canyon, so it is not drawn as Beeheemoth");
+            return null;
         }
         if (island.equals("Torrhus Canyon")) return e instanceof Shulker ? "Hideonsun" : null;
         if (island.equals("Safari")) return e instanceof Player && e.getUUID().version() != 4 && e.getName().getString().equals("Hideyho") ? "Hideyho" : null;

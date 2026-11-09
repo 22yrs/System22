@@ -166,6 +166,17 @@ public final class SmoothShapes {
         g.guiRenderState.addGuiElement(new Crescent(pose, cx, cy, r0, ix, iy, r1, color, px, scissor, bounds));
     }
 
+    public static void shoulder(GuiGraphicsExtractor g, float x, float y, float w, float h, int dir, int color) {
+        if (w <= 0f || h <= 0f || color >>> 24 == 0) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        float px = pixel(pose);
+        ScreenRectangle scissor = g.scissorStack.peek();
+        float x0 = Math.min(x, x + dir * w) - px, x1 = Math.max(x, x + dir * w) + px;
+        ScreenRectangle bounds = bounds(x0, y - px, x1, y + h + px, pose, scissor);
+        if (bounds == null) return;
+        g.guiRenderState.addGuiElement(new Shoulder(pose, x, y, w, h, dir, color, px, scissor, bounds));
+    }
+
     private static void annulus(GuiGraphicsExtractor g, float cx, float cy, float r0, float r1,
                                 float[] from, float[] to, int[] colors, int color) {
         if (r1 <= r0) return;
@@ -428,6 +439,44 @@ public final class SmoothShapes {
                     new float[]{ax + ra0 * (float) Math.cos(a0), ax + ra1 * (float) Math.cos(a1), bx + ra2 * (float) Math.cos(a2), bx + ra3 * (float) Math.cos(a3)},
                     new float[]{ay + ra0 * (float) Math.sin(a0), ay + ra1 * (float) Math.sin(a1), by + ra2 * (float) Math.sin(a2), by + ra3 * (float) Math.sin(a3)},
                     new int[]{c0, c1, c2, c3});
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record Shoulder(Matrix3x2f pose, float x, float y, float w, float h, int dir, int color, float px,
+                            ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        private static final float HANDLE = 0.62f;
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            int clear = fade(color, 0f);
+            float ix = x - dir * px;
+            SmoothShapes.quad(vc, pose, new float[]{ix, x, x, ix}, new float[]{y, y, y + h, y + h}, new int[]{color, color, color, color});
+            float p0x = x + dir * w, p0y = y, p1x = x + dir * w * (1 - HANDLE), p1y = y;
+            float p2x = x, p2y = y + h * (1 - HANDLE), p3x = x, p3y = y + h;
+            int n = Math.min(48, Math.max(10, (int) Math.ceil((w + h) / px * 0.5f)));
+            float ax = p0x, ay = p0y;
+            for (int i = 1; i <= n; i++) {
+                float t = (float) i / n, u = 1 - t;
+                float bx = u * u * u * p0x + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * p3x;
+                float by = u * u * u * p0y + 3 * u * u * t * p1y + 3 * u * t * t * p2y + t * t * t * p3y;
+                boolean flip = (ax - x) * (by - y) - (ay - y) * (bx - x) > 0f;
+                vc.addVertexWith2DPose(pose, x, y).setColor(color);
+                vc.addVertexWith2DPose(pose, flip ? bx : ax, flip ? by : ay).setColor(color);
+                vc.addVertexWith2DPose(pose, flip ? ax : bx, flip ? ay : by).setColor(color);
+                vc.addVertexWith2DPose(pose, x, y).setColor(color);
+                float sx = bx - ax, sy = by - ay, len = (float) Math.sqrt(sx * sx + sy * sy);
+                if (len > 0f) {
+                    float nx = sy / len * px, ny = -sx / len * px;
+                    if (nx * ((ax + bx) / 2f - x) + ny * ((ay + by) / 2f - y) < 0f) { nx = -nx; ny = -ny; }
+                    SmoothShapes.quad(vc, pose, new float[]{ax, bx, bx + nx, ax + nx}, new float[]{ay, by, by + ny, ay + ny}, new int[]{color, color, clear, clear});
+                }
+                ax = bx;
+                ay = by;
+            }
         }
 
         @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }

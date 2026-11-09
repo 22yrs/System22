@@ -19,7 +19,6 @@ import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.general.BestiaryHud;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
-import com.system22.feature.misc.NowPlaying;
 import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
@@ -250,8 +249,6 @@ public class HudEditScreen extends Screen {
             case 16 -> PestTimer.renderForEdit(g, mc);
             case 17 -> MouseLock.renderForEdit(g, mc);
             case 18 -> PositionalAlerts.renderForEdit(g, mc);
-            case 19 -> NowPlaying.renderCardForEdit(g, mc);
-            case 20 -> NowPlaying.renderIslandForEdit(g, mc);
             case 21 -> ScreenOverlay.renderImageForEdit(g, mc);
             case 22 -> ScreenOverlay.renderTextForEdit(g, mc);
             case 23 -> BestiaryHud.renderForEdit(g, mc);
@@ -465,8 +462,7 @@ public class HudEditScreen extends Screen {
                 case 16 -> DataStore.settings.pestTimer;
                 case 17 -> DataStore.settings.mouseLock && DataStore.settings.mouseLockIndicator;
                 case 18 -> DataStore.settings.positionalAlerts;
-                case 19 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 0;
-                case 20 -> DataStore.settings.nowPlaying && DataStore.settings.nowPlayingStyle == 1;
+                case 19, 20 -> false;
                 case 21 -> ScreenOverlay.imageEnabled();
                 case 22 -> ScreenOverlay.textEnabled();
                 case 23 -> DataStore.settings.bestiaryHud;
@@ -622,19 +618,7 @@ public class HudEditScreen extends Screen {
                             (int)(PositionalAlerts.resolvedX(mc) - previewW / 2f), (int) PositionalAlerts.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s * PositionalAlerts.previewLines()));
                 }
-                case 19 -> {
-                    float s = NowPlaying.cardScale();
-                    yield new Elem(19, "Spotify Player", s,
-                            (int) NowPlaying.cardX(mc), (int) NowPlaying.cardY(mc),
-                            (int)(NowPlaying.cardWidth() * s), (int)(NowPlaying.cardHeight() * s));
-                }
-                case 20 -> {
-                    float s = NowPlaying.islandScale();
-                    int w = (int)(NowPlaying.islandWidth() * s);
-                    yield new Elem(20, "Spotify Player", s,
-                            (int)(NowPlaying.islandX(mc) - w / 2f), (int) NowPlaying.islandY(mc),
-                            w, (int)(NowPlaying.islandHeight() * s));
-                }
+                case 19, 20 -> new Elem(id, "Notch", 1f, 0, 0, 0, 0);
                 case 21 -> {
                     float s = GuiUtil.clampScale(DataStore.screenImageHud.scale);
                     yield new Elem(21, "Screen Image", s,
@@ -672,8 +656,6 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupX(mc);
                 case 16 -> PestTimer.resolvedX(mc);
                 case 18 -> PositionalAlerts.resolvedX(mc);
-                case 19 -> NowPlaying.cardX(mc);
-                case 20 -> NowPlaying.islandX(mc);
                 default -> POS[id].x;
             };
         }
@@ -686,8 +668,6 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupY(mc);
                 case 16 -> PestTimer.resolvedY(mc);
                 case 18 -> PositionalAlerts.resolvedY(mc);
-                case 19 -> NowPlaying.cardY(mc);
-                case 20 -> NowPlaying.islandY(mc);
                 default -> POS[id].y;
             };
         }
