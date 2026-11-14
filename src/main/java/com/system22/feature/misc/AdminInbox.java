@@ -64,6 +64,7 @@ public final class AdminInbox {
         JsonElement inbox = root.get("inbox");
         if (inbox == null || !inbox.isJsonObject()) return;
         hubPushes = true;
+        if (Minecraft.getInstance().player == null) return;
         handle(inbox.getAsJsonObject());
         Background.SCHEDULER.schedule(AdminInbox::drain, DRAIN_MS, TimeUnit.MILLISECONDS);
     }

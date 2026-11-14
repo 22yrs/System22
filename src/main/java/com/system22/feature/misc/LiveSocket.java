@@ -2,15 +2,18 @@ package com.system22.feature.misc;
 
 import com.system22.auth.CoreLoader;
 import com.system22.auth.Whitelist;
+import com.system22.data.DataStore;
 import com.system22.util.Background;
 import com.system22.util.ErrorReport;
 import com.system22.util.Http;
 import com.system22.util.Warn;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
 import java.net.URI;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +24,7 @@ public final class LiveSocket {
     private static final long PING_MS = 30_000L;
     private static final long MIN_RETRY_MS = 5_000L;
     private static final long MAX_RETRY_MS = 5 * 60_000L;
+    private static final long TOKEN_WAIT_MS = 2_000L;
 
     private static volatile WebSocket socket;
     private static boolean wanted;
@@ -28,28 +32,67 @@ public final class LiveSocket {
     private static boolean retryScheduled;
     private static long retryMs = MIN_RETRY_MS;
     private static ScheduledFuture<?> pinger;
+    private static CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
 
     private LiveSocket() {}
 
     public static void register() {
+        ClientLifecycleEvents.CLIENT_STARTED.register(c -> ErrorReport.run("E1924", "Live Connection Startup", LiveSocket::start));
         ClientPlayConnectionEvents.JOIN.register((h, s, c) -> ErrorReport.run("E847", "Live Connection", LiveSocket::start));
-        ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> ErrorReport.run("E848", "Live Connection Close", LiveSocket::stop));
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> ErrorReport.run("E848", "Live Connection Close", LiveSocket::stop));
     }
 
     public static boolean isOpen() {
         return socket != null;
     }
 
+    public static boolean send(String text, Runnable failed) {
+        WebSocket w;
+        synchronized (LiveSocket.class) {
+            w = socket;
+            if (w == null) return false;
+            sending = sending.handle((r, e) -> null)
+                .thenCompose(x -> w.sendText(text, true))
+                .handle((r, e) -> {
+                    if (e != null) {
+                        Warn.once("LiveSocket.send", e);
+                        if (failed != null) failed.run();
+                    }
+                    return null;
+                });
+        }
+        return true;
+    }
+
+    public static void ircChanged() {
+        IrcChat.settingChanged();
+        ErrorReport.run("E1918", "IRC Hello", () -> send(IrcChat.hello(DataStore.settings.ircChat), null));
+    }
+
     private static synchronized void start() {
+        if (wanted) return;
         wanted = true;
         connect();
     }
 
-    private static synchronized void stop() {
-        wanted = false;
-        WebSocket w = socket;
-        dropped();
-        if (w != null) w.sendClose(WebSocket.NORMAL_CLOSURE, "");
+    private static void stop() {
+        WebSocket w;
+        CompletableFuture<?> chain;
+        synchronized (LiveSocket.class) {
+            wanted = false;
+            w = socket;
+            chain = sending;
+            dropped();
+        }
+        if (w == null) return;
+        CompletableFuture<?> done = chain.handle((r, e) -> null)
+            .thenCompose(x -> w.sendText("{\"t\":\"bye\"}", true))
+            .handle((r, e) -> null)
+            .thenCompose(x -> w.sendClose(WebSocket.NORMAL_CLOSURE, ""));
+        try {
+            done.get(600, TimeUnit.MILLISECONDS);
+        } catch (Exception ignored) {
+        }
     }
 
     private static synchronized void connect() {
@@ -57,7 +100,8 @@ public final class LiveSocket {
         if (!wanted || socket != null || connecting) return;
         String token = Whitelist.getTokenB64();
         if (!CoreLoader.isLoaded() || token == null) {
-            retry();
+            if (Whitelist.isDenied()) retry();
+            else schedule(TOKEN_WAIT_MS);
             return;
         }
         connecting = true;
@@ -80,15 +124,17 @@ public final class LiveSocket {
             return;
         }
         socket = ws;
+        sending = CompletableFuture.completedFuture(null);
         retryMs = MIN_RETRY_MS;
         pinger = Background.SCHEDULER.scheduleWithFixedDelay(LiveSocket::ping, PING_MS, PING_MS, TimeUnit.MILLISECONDS);
+        if (DataStore.settings.ircChat) ErrorReport.run("E1918", "IRC Hello", () -> send(IrcChat.hello(true), null));
     }
 
     private static void ping() {
         WebSocket w = socket;
         if (w == null) return;
         if (w.isInputClosed() || w.isOutputClosed()) closed(w);
-        else w.sendText("ping", true);
+        else send("ping", null);
     }
 
     private static synchronized void closed(WebSocket ws) {
@@ -105,10 +151,14 @@ public final class LiveSocket {
     }
 
     private static synchronized void retry() {
-        if (!wanted || retryScheduled) return;
+        if (schedule(retryMs)) retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+    }
+
+    private static synchronized boolean schedule(long delayMs) {
+        if (!wanted || retryScheduled) return false;
         retryScheduled = true;
-        Background.SCHEDULER.schedule(LiveSocket::connect, retryMs, TimeUnit.MILLISECONDS);
-        retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+        Background.SCHEDULER.schedule(LiveSocket::connect, delayMs, TimeUnit.MILLISECONDS);
+        return true;
     }
 
     private static final class Listener implements WebSocket.Listener {
@@ -123,6 +173,7 @@ public final class LiveSocket {
                 if (msg.startsWith("{")) {
                     ErrorReport.run("E849", "Live Connection Message", () -> CosmeticNameRegistry.accept(msg));
                     ErrorReport.run("E850", "Live Connection Inbox", () -> AdminInbox.pushed(msg));
+                    ErrorReport.run("E1917", "IRC Chat Message", () -> IrcChat.pushed(msg));
                 }
             }
             ws.request(1);

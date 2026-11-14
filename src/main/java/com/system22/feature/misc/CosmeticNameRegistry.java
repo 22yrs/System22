@@ -62,7 +62,9 @@ public final class CosmeticNameRegistry {
     }
 
     static void accept(String body) {
-        published = parse(body);
+        Map<String, String> names = parse(body);
+        if (names == null) return;
+        published = names;
         invalidate();
     }
 
@@ -157,7 +159,8 @@ public final class CosmeticNameRegistry {
         Map<String, String> out = new HashMap<>();
         try {
             JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-            if (!root.has("names") || !root.get("names").isJsonObject()) return Map.of();
+            if (!root.has("names")) return null;
+            if (!root.get("names").isJsonObject()) return Map.of();
             for (var e : root.getAsJsonObject("names").entrySet()) {
                 JsonElement v = e.getValue();
                 if (v == null || !v.isJsonPrimitive()) continue;

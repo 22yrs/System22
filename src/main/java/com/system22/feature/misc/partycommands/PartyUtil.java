@@ -115,10 +115,10 @@ public class PartyUtil {
         return t > 0 && t < active ? t : active * PASSIVE_RATIO;
     }
 
-    public static boolean hasTrackedXp(int floorIdx, String kind) {
+    public static boolean hasTrackedXp(int floorIdx, String kind, String replyTarget) {
         if (DataStore.getFloorXp(FLOOR_LABELS[floorIdx], kind) > 0) return true;
         String f = FLOOR_LABELS[floorIdx];
-        mc(() -> ChatUtil.msg("§cNo §f" + f + " §cXP tracked yet §8| §7Finish an §f" + f + " §7run to unlock this"));
+        fail(replyTarget, "§cNo §f" + f + " §cXP tracked yet §8| §7Finish an §f" + f + " §7run to unlock this", true);
         return false;
     }
 
@@ -135,6 +135,10 @@ public class PartyUtil {
     }
 
     public static void sendDelayed(String cmd, String replyTarget) {
+        if (IrcCommands.isIrc(replyTarget)) {
+            if (cmd.startsWith("pc ")) IrcCommands.answer(replyTarget, cmd.substring(3), false);
+            return;
+        }
         String finalCmd = (replyTarget != null && cmd.startsWith("pc "))
                 ? "msg " + replyTarget + " " + cmd.substring(3)
                 : cmd;
@@ -142,6 +146,11 @@ public class PartyUtil {
     }
 
     public static void mc(Runnable r) { Minecraft.getInstance().execute(r); }
+
+    public static void fail(String replyTarget, String msg, boolean retry) {
+        if (IrcCommands.isIrc(replyTarget)) IrcCommands.answer(replyTarget, msg, retry);
+        else mc(() -> ChatUtil.msg(msg));
+    }
 
     private record CachedProfile(JsonObject member, long fetchedAt) {}
 
@@ -169,8 +178,9 @@ public class PartyUtil {
     private record Lookup(String uuid, int code, JsonObject cached, String body) {}
 
     public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
+        IrcCommands.touch(replyTarget);
         if (Whitelist.getTokenB64() == null) {
-            mc(() -> ChatUtil.msg("§cNot whitelisted for API access."));
+            fail(replyTarget, "§cNot whitelisted for API access.", true);
             return;
         }
 
@@ -183,7 +193,10 @@ public class PartyUtil {
                 }
             }, Background.SCHEDULER)
             .thenCompose(uuid -> {
-                if (uuid == null) return CompletableFuture.completedFuture(null);
+                if (uuid == null) {
+                    if (IrcCommands.isIrc(replyTarget)) IrcCommands.answer(replyTarget, ign + " not found", false);
+                    return CompletableFuture.completedFuture(null);
+                }
                 JsonObject hit = cachedProfile(uuid);
                 if (hit != null)
                     return CompletableFuture.completedFuture(new Lookup(uuid, 200, hit, null));
@@ -200,16 +213,16 @@ public class PartyUtil {
                 if (result == null) return;
                 String uuid = result.uuid();
                 int code = result.code();
-                if (code == 401) { mc(() -> ChatUtil.msg("§cAuth token rejected. Restart Minecraft")); return; }
+                if (code == 401) { fail(replyTarget, "§cAuth token rejected. Restart Minecraft", true); return; }
                 if (code == 403) {
                     boolean removed = result.body() != null && result.body().contains("api access removed");
-                    mc(() -> ChatUtil.msg(removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access."));
+                    fail(replyTarget, removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access.", true);
                     return;
                 }
-                if (code != 200) { mc(() -> ChatUtil.msg("§cAPI error " + code)); return; }
+                if (code != 200) { fail(replyTarget, "§cAPI error " + code, true); return; }
                 if (result.cached() != null) { onMember.accept(uuid, result.cached()); return; }
                 JsonObject member = getMember(result.body(), uuid);
-                if (member == null) { mc(() -> ChatUtil.msg("§c" + ign + " has no SkyBlock data")); return; }
+                if (member == null) { fail(replyTarget, "§c" + ign + " has no SkyBlock data", false); return; }
                 cacheProfile(uuid, member);
                 onMember.accept(uuid, member);
             })
@@ -217,7 +230,7 @@ public class PartyUtil {
                 Throwable c = e.getCause() != null ? e.getCause() : e;
                 if (!(c instanceof IOException) && c.getClass() != RuntimeException.class) ErrorReport.send("E1601", "Party Command Lookup", c);
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
-                if (msg != null) mc(() -> ChatUtil.msg("§cLookup failed: " + msg));
+                if (msg != null) fail(replyTarget, "§cLookup failed: " + msg, true);
                 return null;
             });
     }

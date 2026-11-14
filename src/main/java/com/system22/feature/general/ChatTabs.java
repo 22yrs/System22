@@ -2,6 +2,7 @@ package com.system22.feature.general;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.data.DataStore;
+import com.system22.feature.misc.IrcChat;
 import com.system22.mixin.ChatComponentAccessor;
 import com.system22.util.ChatUtil;
 import net.minecraft.client.Minecraft;
@@ -23,7 +24,8 @@ public final class ChatTabs {
         PARTY("Party"),
         GUILD("Guild"),
         PRIVATE("Private"),
-        COOP("Co-op");
+        COOP("Co-op"),
+        IRC("IRC");
 
         final String label;
 
@@ -81,7 +83,13 @@ public final class ChatTabs {
     }
 
     private static boolean shown(Tab t) {
-        return t != Tab.COOP || DataStore.settings.chatTabsCoop;
+        if (t == Tab.COOP) return DataStore.settings.chatTabsCoop;
+        if (t == Tab.IRC) return DataStore.settings.ircChat;
+        return true;
+    }
+
+    public static boolean ircTyping() {
+        return open && on() && selected == Tab.IRC && shown(Tab.IRC);
     }
 
     private static Tab effective() {
@@ -138,6 +146,7 @@ public final class ChatTabs {
 
     static Tab channel(String raw) {
         String s = firstLine(ChatUtil.stripColor(raw));
+        if (s.startsWith(IrcChat.LINE_PREFIX) || s.startsWith(IrcChat.BRIDGE_PREFIX)) return Tab.IRC;
         if (s.startsWith("Party > ") || s.startsWith("P > ")) return Tab.PARTY;
         if (s.startsWith("Guild > ") || s.startsWith("G > ") || s.startsWith("Officer > ") || s.startsWith("O > ")) return Tab.GUILD;
         if (s.startsWith("Co-op > ")) return Tab.COOP;

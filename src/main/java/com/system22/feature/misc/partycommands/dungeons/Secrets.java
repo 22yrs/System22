@@ -2,7 +2,6 @@ package com.system22.feature.misc.partycommands.dungeons;
 
 import com.google.gson.JsonObject;
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ChatUtil;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -30,7 +29,7 @@ public class Secrets {
                 String spr = PartyUtil.formatSecretsPerRun(member);
                 PartyUtil.sendDelayed("pc " + ign + " has " + String.format(Locale.US, "%,d", secrets) + " secrets. " + spr + " S/R", replyTarget);
             } catch (Exception ignored) {
-                PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no dungeon data"));
+                PartyUtil.fail(replyTarget, "§c" + ign + " has no dungeon data", false);
             }
         });
     }

@@ -47,19 +47,23 @@ public class PartyCommands {
             String ign = wm.group(1);
             String msg = wm.group(2);
             String normalized = "Party > " + ign + ": " + msg;
-            dispatch(normalized, ign, true);
+            dispatch(normalized, ign, true, false);
             return;
         }
 
         if (!text.contains("Party > ")) return;
-        dispatch(text, null, false);
+        dispatch(text, null, false, false);
     }
 
-    private static boolean en(boolean priv, boolean partyFlag, boolean privFlag) {
-        return priv ? privFlag : partyFlag;
+    private static boolean en(boolean irc, boolean priv, boolean partyFlag, boolean privFlag) {
+        return irc || (priv ? privFlag : partyFlag);
     }
 
-    private static void dispatch(String text, String replyTarget, boolean priv) {
+    public static void dispatchIrc(String text, String replyTarget) {
+        dispatch(text, replyTarget, false, true);
+    }
+
+    private static void dispatch(String text, String replyTarget, boolean priv, boolean irc) {
         Matcher cm = ANY_CMD.matcher(text);
         if (!cm.find()) return;
         String sender = cm.group(1);
@@ -68,46 +72,46 @@ public class PartyCommands {
         boolean bare  = rest.isEmpty();
         Settings s = DataStore.settings;
         switch (word) {
-            case "time", "clock" -> { if (bare && en(priv, s.partyTime, s.privTime)) sendTime(replyTarget); }
+            case "time", "clock" -> { if (bare && en(irc, priv, s.partyTime, s.privTime)) sendTime(replyTarget); }
             case "ai", "allinv" -> {
-                if (bare && en(priv, s.partyAllInvite, s.privAllInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
+                if (bare && en(irc, priv, s.partyAllInvite, s.privAllInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p setting allinvite", replyTarget);
             }
             case "disband", "d", "dis" -> {
-                if (bare && en(priv, s.partyDisband, s.privDisband) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p disband", replyTarget);
+                if (bare && en(irc, priv, s.partyDisband, s.privDisband) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p disband", replyTarget);
             }
-            case "kick", "k" -> { if (en(priv, s.partyKick, s.privKick)) Kick.tryHandle(text, replyTarget); }
+            case "kick", "k" -> { if (en(irc, priv, s.partyKick, s.privKick)) Kick.tryHandle(text, replyTarget); }
             case "inv" -> {
-                if (IGN.matcher(rest).matches() && en(priv, s.partyInvite, s.privInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p invite " + rest, replyTarget);
+                if (IGN.matcher(rest).matches() && en(irc, priv, s.partyInvite, s.privInvite) && PartyTracker.mayLead(priv)) PartyUtil.sendDelayed("p invite " + rest, replyTarget);
             }
             case "fps" -> {
-                if (bare && en(priv, s.partyFps, s.privFps)) {
+                if (bare && en(irc, priv, s.partyFps, s.privFps)) {
                     if (ClientStatsTracker.getCurrentFps() <= 0) ErrorReport.alert("E1514", "Client Stats", "FPS read as 0 for the fps command");
                     PartyUtil.sendDelayed("pc FPS: " + ClientStatsTracker.getCurrentFps()
                             + ", Avg: " + ClientStatsTracker.getAvgFps(), replyTarget);
                 }
             }
             case "tps" -> {
-                if (bare && en(priv, s.partyTps, s.privTps)) {
+                if (bare && en(irc, priv, s.partyTps, s.privTps)) {
                     if (TpsTracker.none()) ErrorReport.alert("E1515", "TPS Tracker", "no server tick has been counted, 20.0 sent for the tps command");
                     PartyUtil.sendDelayed(String.format(Locale.US, "pc TPS: %.1f, Avg: %.1f",
                             TpsTracker.getCurrentTps(), TpsTracker.getAvgTps()), replyTarget);
                 }
             }
-            case "ping" -> { if (bare && en(priv, s.partyPing, s.privPing)) sendPing(replyTarget); }
+            case "ping" -> { if (bare && en(irc, priv, s.partyPing, s.privPing)) sendPing(replyTarget); }
             case "gay" -> {
-                if (bare && en(priv, s.partyGay, s.privGay)) {
+                if (bare && en(irc, priv, s.partyGay, s.privGay)) {
                     PartyUtil.sendDelayed("pc " + sender + " is " + randomPct() + "% gay", replyTarget);
                 }
             }
             case "cookie" -> {
-                if (bare && en(priv, s.partyCookie, s.privCookie)) ErrorReport.run("E422", "Cookie Command", () -> sendCookie(replyTarget));
+                if (bare && en(irc, priv, s.partyCookie, s.privCookie)) ErrorReport.run("E422", "Cookie Command", () -> sendCookie(replyTarget));
             }
             case "racism" -> {
-                if (bare && en(priv, s.partyRacism, s.privRacism)) {
+                if (bare && en(irc, priv, s.partyRacism, s.privRacism)) {
                     PartyUtil.sendDelayed("pc " + sender + " is " + randomPct() + "% racist. Racism is not allowed!", replyTarget);
                 }
             }
-            default -> dispatchApi(text, replyTarget, priv, s);
+            default -> dispatchApi(text, replyTarget, priv, irc, s);
         }
     }
 
@@ -133,6 +137,7 @@ public class PartyCommands {
     }
 
     private static void sendPing(String replyTarget) {
+        IrcCommands.touch(replyTarget);
         PingTracker.request();
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> {
             int cur = PingTracker.getCurrentPing();
@@ -142,16 +147,16 @@ public class PartyCommands {
         }), PING_REPLY_DELAY_MS, TimeUnit.MILLISECONDS);
     }
 
-    private static void dispatchApi(String text, String replyTarget, boolean priv, Settings s) {
-        if (en(priv, s.partyInstance,     s.privInstance)     && Instances.tryHandle(text, replyTarget))           return;
-        if (en(priv, s.partyPb,           s.privPb)           && PersonalBest.tryHandle(text, replyTarget))        return;
-        if (en(priv, s.partyStats,        s.privStats)        && DungeonStats.tryHandle(text, replyTarget))        return;
-        if (en(priv, s.partyCata,         s.privCata)         && CatacombsLevel.tryHandle(text, replyTarget))      return;
-        if (en(priv, s.partyRtc,          s.privRtc)          && RunsTilCata.tryHandle(text, replyTarget))         return;
-        if (en(priv, s.partyRtca,         s.privRtca)         && RunsTilClassAverage.tryHandle(text, replyTarget)) return;
-        if (en(priv, s.partySecrets,      s.privSecrets)      && Secrets.tryHandle(text, replyTarget))             return;
-        if (en(priv, s.partyMp,           s.privMp)           && MagicPower.tryHandle(text, replyTarget))          return;
-        if (en(priv, s.partyClassAverage, s.privClassAverage) && ClassAverage.tryHandle(text, replyTarget))        return;
-        if (en(priv, s.partyRuns,         s.privRuns)         && Runs.tryHandle(text, replyTarget))                return;
+    private static void dispatchApi(String text, String replyTarget, boolean priv, boolean irc, Settings s) {
+        if (en(irc, priv, s.partyInstance,     s.privInstance)     && Instances.tryHandle(text, replyTarget))           return;
+        if (en(irc, priv, s.partyPb,           s.privPb)           && PersonalBest.tryHandle(text, replyTarget))        return;
+        if (en(irc, priv, s.partyStats,        s.privStats)        && DungeonStats.tryHandle(text, replyTarget))        return;
+        if (en(irc, priv, s.partyCata,         s.privCata)         && CatacombsLevel.tryHandle(text, replyTarget))      return;
+        if (en(irc, priv, s.partyRtc,          s.privRtc)          && RunsTilCata.tryHandle(text, replyTarget))         return;
+        if (en(irc, priv, s.partyRtca,         s.privRtca)         && RunsTilClassAverage.tryHandle(text, replyTarget)) return;
+        if (en(irc, priv, s.partySecrets,      s.privSecrets)      && Secrets.tryHandle(text, replyTarget))             return;
+        if (en(irc, priv, s.partyMp,           s.privMp)           && MagicPower.tryHandle(text, replyTarget))          return;
+        if (en(irc, priv, s.partyClassAverage, s.privClassAverage) && ClassAverage.tryHandle(text, replyTarget))        return;
+        if (en(irc, priv, s.partyRuns,         s.privRuns)         && Runs.tryHandle(text, replyTarget))                return;
     }
 }

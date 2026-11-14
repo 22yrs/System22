@@ -23,6 +23,8 @@ import com.system22.feature.general.actionbar.ActionbarParser;
 import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FluidColors;
+import com.system22.feature.misc.IrcChat;
+import com.system22.feature.misc.LiveSocket;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.dungeon.TrackerScreen;
 import com.system22.gui.settings.Model.Button;
@@ -109,7 +111,7 @@ public final class Catalog {
         java.util.Map.entry("Pest Timer", "stopwatch"), java.util.Map.entry("Mouse Lock", "lock"),
         java.util.Map.entry("Gyro Wand Overlay", "target"), java.util.Map.entry("Tactical Insertion Timer", "stopwatch"),
         java.util.Map.entry("Notch", "note"), java.util.Map.entry("Lava Color", "drop"),
-        java.util.Map.entry("Water Color", "drop"),
+        java.util.Map.entry("Water Color", "drop"), java.util.Map.entry("Clear Swamp Water", "drop"),
         java.util.Map.entry("Screen Image", "hud"), java.util.Map.entry("Screen Text", "title"),
         java.util.Map.entry("Cosmetic Name Changer", "person"), java.util.Map.entry("Composter Tracker", "list"),
         java.util.Map.entry("Prevent Mining Secrets", "lock"), java.util.Map.entry("Trapper Mob ESP", "eye"),
@@ -597,7 +599,10 @@ public final class Catalog {
                 feat("Water color", "Changes the color of water | Client side",
                     m(s -> s.waterColor, (s, v) -> { s.waterColor = v; FluidColors.onChange(); }),
                     sec(null,
-                        col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))))),
+                        col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))),
+                feat("Clear swamp water", "Removes the underwater fog in swamp biomes (Galatea, Bayou) | Client side",
+                    m(s -> s.clearSwampWater, (s, v) -> s.clearSwampWater = v),
+                    sec(null)))),
             new Group("Tracking", List.of(
                 action("Dungeon tracker", "Run history, loot and Party Finder tools", "Open",
                     () -> Minecraft.getInstance().gui.setScreen(new TrackerScreen(nav.self(), null, -1))),
@@ -854,7 +859,16 @@ public final class Catalog {
                 feat("Chat tabs", "All, Party, Guild and Private tabs above the open chat | Each tab keeps its own history and stays picked when chat closes",
                     m(s -> s.chatTabs, (s, v) -> s.chatTabs = v),
                     sec(null,
-                        tog("Co-op tab", s -> s.chatTabsCoop, (s, v) -> s.chatTabsCoop = v))))),
+                        tog("Co-op tab", s -> s.chatTabsCoop, (s, v) -> s.chatTabsCoop = v))),
+                feat("IRC chat", "Chat with other System22 players through the System22 server, never Hypixel | /irc <message>, /chat 22 or the IRC tab in Chat tabs",
+                    m(s -> s.ircChat, (s, v) -> { s.ircChat = v; LiveSocket.ircChanged(); }),
+                    sec(null,
+                        tog("Custom name color", s -> s.ircNameColorCustom, (s, v) -> { s.ircNameColorCustom = v; IrcChat.colorChanged(); }),
+                        col("Name color", s -> s.ircNameColor, (s, v) -> { s.ircNameColor = v; IrcChat.colorChanged(); }, false).when(s -> s.ircNameColorCustom),
+                        info("Off gives your name a color picked from it | Everyone sees the same color"),
+                        tog("Swear filter", s -> s.ircSwearFilter, (s, v) -> s.ircSwearFilter = v),
+                        tog("Reply to IRC commands", s -> s.ircCommands, (s, v) -> s.ircCommands = v),
+                        info("Answers IRC commands like .c or !fps from your game | Never types in Hypixel chat"))))),
             new Group("Filtering", List.of(
                 feat("Chat filters", "Hides chat lines that match your filters",
                     m(s -> s.chatFilters, (s, v) -> s.chatFilters = v),

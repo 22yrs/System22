@@ -443,6 +443,7 @@ public class Settings {
     public int     lavaColorValue          = 0xFF2234A8;
     public boolean waterColor              = false;
     public int     waterColorValue         = 0xFF2234A8;
+    public boolean clearSwampWater         = false;
 
     public boolean screenImage          = false;
     public String  screenImageSelection = "";
@@ -460,6 +461,11 @@ public class Settings {
     public boolean chatStacking = false;
     public boolean chatTabs = false;
     public boolean chatTabsCoop = false;
+    public boolean ircChat = false;
+    public boolean ircNameColorCustom = false;
+    public int ircNameColor = 0xFF8BE9FD;
+    public boolean ircSwearFilter = true;
+    public boolean ircCommands = true;
     public boolean hideBossDialogue  = false;
     public boolean chatFilters = false;
     public boolean chatFiltersHideBlank = false;

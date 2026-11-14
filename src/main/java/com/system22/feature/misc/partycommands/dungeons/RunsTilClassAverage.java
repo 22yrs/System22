@@ -21,7 +21,7 @@ public class RunsTilClassAverage {
         if (targetCa > 1000) return true;
 
         int floorIdx = a.floorIdx() < 0 ? PartyUtil.M7_IDX : a.floorIdx();
-        if (!PartyUtil.hasTrackedXp(floorIdx, "Active")) return true;
+        if (!PartyUtil.hasTrackedXp(floorIdx, "Active", replyTarget)) return true;
 
         handleRtca(a.ign(), targetCa, floorIdx, replyTarget);
         return true;
