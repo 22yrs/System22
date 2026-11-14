@@ -1,7 +1,6 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ChatUtil;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -21,7 +20,7 @@ public class RunsTilCata {
         if (a.level() == null || a.level() >= 1001) return true;
 
         int floorIdx = a.floorIdx() < 0 ? PartyUtil.M7_IDX : a.floorIdx();
-        if (!PartyUtil.hasTrackedXp(floorIdx, "Catacombs")) return true;
+        if (!PartyUtil.hasTrackedXp(floorIdx, "Catacombs", replyTarget)) return true;
 
         handleRtc(a.ign(), a.level(), floorIdx, replyTarget);
         return true;
@@ -41,7 +40,7 @@ public class RunsTilCata {
                 PartyUtil.sendDelayed("pc " + ign + " has " + String.format(Locale.US, "%,d", runs)
                     + " " + PartyUtil.floorLabel(floorIdx) + " runs until Cata " + targetLevel, replyTarget);
             } catch (Exception ignored) {
-                PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no catacombs data"));
+                PartyUtil.fail(replyTarget, "§c" + ign + " has no catacombs data", false);
             }
         });
     }

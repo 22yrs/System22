@@ -1,11 +1,15 @@
 package com.system22.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.general.ChatTabs;
+import com.system22.feature.misc.IrcChat;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -56,5 +60,24 @@ public class ChatTabsScreenMixin {
         } catch (Throwable t) {
             ErrorReport.send("E1910", "Chat Tabs Click", t);
         }
+    }
+
+    @WrapOperation(method = "handleChatInput",
+                   at = @At(value = "INVOKE",
+                            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendChat(Ljava/lang/String;)V"))
+    private void system22$ircTabSend(ClientPacketListener connection, String msg, Operation<Void> original) {
+        boolean channel = false;
+        boolean irc = false;
+        try {
+            if (CoreLoader.isLoaded()) {
+                channel = IrcChat.channelOn();
+                irc = channel || ChatTabs.ircTyping();
+            }
+            if (irc) IrcChat.send(msg);
+        } catch (Throwable t) {
+            if (channel) ErrorReport.send("E1923", "IRC Channel Send", t);
+            else ErrorReport.send("E1920", "IRC Tab Send", t);
+        }
+        if (!irc) original.call(connection, msg);
     }
 }

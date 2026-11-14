@@ -73,6 +73,7 @@ import com.system22.feature.general.tablist.CompactTabList;
 import com.system22.feature.misc.ChatFilters;
 import com.system22.feature.misc.TreeChat;
 import com.system22.feature.misc.AdminInbox;
+import com.system22.feature.misc.IrcChat;
 import com.system22.feature.misc.Updater;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FirstInstallMessage;
@@ -92,6 +93,7 @@ import com.system22.util.Location;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -185,6 +187,7 @@ public final class CoreBootstrap {
             EasierWarps.register(dispatcher);
             MouseLock.registerCommand(dispatcher);
             LegitToggle.register(dispatcher);
+            IrcChat.registerCommand(dispatcher);
         });
 
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
@@ -208,6 +211,7 @@ public final class CoreBootstrap {
         });
         ClientReceiveMessageEvents.GAME.register(CoreBootstrap::onGameMessage);
         ClientReceiveMessageEvents.GAME_CANCELED.register(CoreBootstrap::onGameMessage);
+        ClientSendMessageEvents.ALLOW_COMMAND.register(IrcChat::allowCommand);
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             ErrorReport.run("E801", "Puzzle Overlay World Load", PuzzleOverlay::onWorldLoad);

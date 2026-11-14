@@ -1,7 +1,6 @@
 package com.system22.feature.misc.partycommands.dungeons;
 
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ChatUtil;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -29,7 +28,7 @@ public class CatacombsLevel {
                 if (level >= 1000) return;
                 PartyUtil.sendDelayed("pc " + ign + " is " + String.format(Locale.US, "C%.2f", level) + " " + PartyUtil.formatXp(xp) + " XP", replyTarget);
             } catch (Exception ignored) {
-                PartyUtil.mc(() -> ChatUtil.msg("§c" + ign + " has no catacombs data"));
+                PartyUtil.fail(replyTarget, "§c" + ign + " has no catacombs data", false);
             }
         });
     }

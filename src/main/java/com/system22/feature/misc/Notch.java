@@ -313,7 +313,7 @@ public final class Notch {
         float mW = s.notchClock ? f.width("12:59") * k : 0;
         float rW = 0;
         int stats = 0;
-        if (s.notchFps) { rW += f.width("999") + 3 + f.width("FPS"); stats++; }
+        if (s.notchFps) { rW += Math.max(f.width("999"), f.width(sFps)) + 3 + f.width("FPS"); stats++; }
         if (s.notchTps) { rW += (stats > 0 ? 7 : 0) + f.width(sTps.equals("-") ? "-" : "20.0") + 3 + f.width("TPS"); stats++; }
         if (s.notchPing) { rW += (stats > 0 ? 7 : 0) + f.width(sPing.endsWith("ms") ? "999ms" : "-"); stats++; }
 
