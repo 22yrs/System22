@@ -23,13 +23,14 @@ public final class FeedbackSender {
 
     public static void send(String type, String title, String details, Consumer<String> onDone) {
         String context = where();
+        String supersedes = "bug".equals(type) ? ErrorReport.autoId(title + "\n" + details) : null;
         Background.SCHEDULER.execute(() -> {
             if (Whitelist.getTokenB64() == null) Whitelist.refreshNow();
-            post(type, title, details, context, onDone);
+            post(type, title, details, context, supersedes, onDone);
         });
     }
 
-    private static void post(String type, String title, String details, String context, Consumer<String> onDone) {
+    private static void post(String type, String title, String details, String context, String supersedes, Consumer<String> onDone) {
         JsonObject o = new JsonObject();
         o.addProperty("type", type);
         o.addProperty("title", title);
@@ -37,6 +38,7 @@ public final class FeedbackSender {
         o.addProperty("version", InstallReporter.version());
         o.addProperty("context", context);
         o.addProperty("ign", InstallReporter.currentIgn());
+        if (supersedes != null) o.addProperty("supersedes", supersedes);
 
         Http.sendWithToken(token -> HttpRequest.newBuilder(URI.create(FEEDBACK_URL))
                 .timeout(Duration.ofSeconds(10))

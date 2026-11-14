@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
 import com.system22.System22;
+import com.system22.feature.misc.ErrorUploader;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -20,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -31,6 +33,7 @@ public final class ErrorReport {
     private static final List<Component> PENDING = new ArrayList<>();
     private static final List<String> REPORTS = new ArrayList<>();
     private static final List<Object[]> RECENT = new ArrayList<>();
+    private static final Map<String, String> AUTO = new ConcurrentHashMap<>();
     private static final Field COMMAND = commandField();
 
     public static final int GRAY = 0x8E8E93;
@@ -53,6 +56,7 @@ public final class ErrorReport {
         String report = report(code, feature, t);
         LOG.error("[{}] {} failed\n{}", code, feature, report, t);
         show(code, feature, where(t), report);
+        upload(code, feature, report);
     }
 
     public static void alert(String code, String feature, String detail) {
@@ -60,6 +64,20 @@ public final class ErrorReport {
         String report = header(code, feature).append('\n').append(detail.length() > 400 ? detail.substring(0, 400) + "..." : detail).toString();
         LOG.error("[{}] {} failed\n{}", code, feature, report);
         show(code, feature, detail.length() > 60 ? detail.substring(0, 60) + "..." : detail, report);
+        upload(code, feature, report);
+    }
+
+    private static void upload(String code, String feature, String report) {
+        String head = report.lines().findFirst().orElse("");
+        ErrorUploader.send(code, feature, report, id -> AUTO.put(head, id));
+    }
+
+    public static String autoId(String text) {
+        if (text == null || AUTO.isEmpty()) return null;
+        for (Map.Entry<String, String> e : AUTO.entrySet()) {
+            if (!e.getKey().isEmpty() && text.contains(e.getKey())) return e.getValue();
+        }
+        return null;
     }
 
     public static String recent(long withinMs) {

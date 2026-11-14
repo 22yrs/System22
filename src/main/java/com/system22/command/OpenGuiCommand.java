@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 
 public class OpenGuiCommand {
 
+    private static int testErrors;
     private static boolean pending         = false;
     private static boolean pendingHud      = false;
     private static boolean pendingTracker  = false;
@@ -37,6 +38,8 @@ public class OpenGuiCommand {
                 .then(ClientCommands.literal("hud").executes(ctx -> { pendingHud = true; return 1; }))
                 .then(ClientCommands.literal("update").executes(ctx -> { pendingPage = "update"; return 1; }))
                 .then(ClientCommands.literal("changelog").executes(ctx -> { pendingPage = "changelog"; return 1; }))
+                .then(ClientCommands.literal("testerror").requires(src -> Minecraft.getInstance().hasSingleplayerServer())
+                    .executes(ctx -> { ErrorReport.send("E999", "Test Error " + (++testErrors), new RuntimeException("test error")); return 1; }))
                 .then(ClientCommands.literal("copyreport").then(ClientCommands.argument("id", IntegerArgumentType.integer())
                     .executes(ctx -> ErrorReport.copy(IntegerArgumentType.getInteger(ctx, "id")))))
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
