@@ -2025,7 +2025,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 for (Feature f : gr.features()) if (groupHit || matches(f, q)) keep.add(f);
                 if (keep.isEmpty()) continue;
                 n += keep.size();
-                text(g, c.name() + "  Ã¢â‚¬Âº  " + gr.title(), bodyLeft + 4, y + 13, a(T.accent(c.accent())), Font.SB10);
+                text(g, c.name() + "  ›  " + gr.title(), bodyLeft + 4, y + 13, a(T.accent(c.accent())), Font.SB10);
                 y += 22;
                 String[] subs = new String[keep.size()];
                 float total = 0;
@@ -2046,7 +2046,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         for (Feature f : FILE_ROWS) if (matches(f, q)) files.add(f);
         if (!files.isEmpty()) {
             n += files.size();
-            text(g, "System22  Ã¢â‚¬Âº  Settings File", bodyLeft + 4, y + 13, a(T.accent(cats.get(currentCat()).accent())), Font.SB10);
+            text(g, "System22  ›  Settings File", bodyLeft + 4, y + 13, a(T.accent(cats.get(currentCat()).accent())), Font.SB10);
             y += 22;
             groupBox(g, y, y + files.size() * ROW);
             for (int i = 0; i < files.size(); i++) {
