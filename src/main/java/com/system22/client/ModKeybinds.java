@@ -31,11 +31,8 @@ public final class ModKeybinds {
     public static KeyMapping CHAT_PEEK;
     public static KeyMapping NOTCH_PLAY;
     public static KeyMapping NOTCH_NEXT;
-    public static KeyMapping NOTCH_PREV;
     public static KeyMapping NOTCH_VOL_UP;
     public static KeyMapping NOTCH_VOL_DOWN;
-    public static KeyMapping NOTCH_MUTE;
-    public static KeyMapping NOTCH_HIDE;
 
     private ModKeybinds() {
     }
@@ -59,11 +56,8 @@ public final class ModKeybinds {
 
         NOTCH_PLAY = unbound("key.system22.notch_play");
         NOTCH_NEXT = unbound("key.system22.notch_next");
-        NOTCH_PREV = unbound("key.system22.notch_prev");
         NOTCH_VOL_UP = unbound("key.system22.notch_volume_up");
         NOTCH_VOL_DOWN = unbound("key.system22.notch_volume_down");
-        NOTCH_MUTE = unbound("key.system22.notch_mute");
-        NOTCH_HIDE = unbound("key.system22.notch_hide");
 
         ErrorReport.run("E110", "Keybind Backup", ModKeybinds::syncBackup);
 
@@ -96,7 +90,7 @@ public final class ModKeybinds {
             }
         }
         if (found.isEmpty()) {
-            for (KeyMapping k : List.of(PRACTICE_SS, OPEN_GUI, MAP_INSIGHT, CHAT_PEEK, NOTCH_PLAY, NOTCH_NEXT, NOTCH_PREV, NOTCH_VOL_UP, NOTCH_VOL_DOWN, NOTCH_MUTE, NOTCH_HIDE)) {
+            for (KeyMapping k : List.of(PRACTICE_SS, OPEN_GUI, MAP_INSIGHT, CHAT_PEEK, NOTCH_PLAY, NOTCH_NEXT, NOTCH_VOL_UP, NOTCH_VOL_DOWN)) {
                 String saved = DataStore.keybinds.get(k.getName());
                 if (saved != null) k.setKey(InputConstants.getKey(saved));
             }

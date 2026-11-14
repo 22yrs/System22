@@ -14,4 +14,7 @@ public interface ChatComponentAccessor {
 
     @Accessor("trimmedMessages")
     List<GuiMessage.Line> getTrimmedMessages();
+
+    @Accessor("chatScrollbarPos")
+    int getChatScrollbarPos();
 }

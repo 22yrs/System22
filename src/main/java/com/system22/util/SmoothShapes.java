@@ -177,6 +177,52 @@ public final class SmoothShapes {
         g.guiRenderState.addGuiElement(new Shoulder(pose, x, y, w, h, dir, color, px, scissor, bounds));
     }
 
+    public static void poly(GuiGraphicsExtractor g, float[] xs, float[] ys, int n, float cx, float cy, int color) {
+        if (n < 3 || color >>> 24 == 0) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        float px = pixel(pose);
+        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, g.scissorStack.peek());
+        if (bounds == null) return;
+        float[] x = java.util.Arrays.copyOf(xs, n), y = java.util.Arrays.copyOf(ys, n);
+        g.guiRenderState.addGuiElement(new Poly(pose, x, y, normals(x, y), cx, cy, color, px, g.scissorStack.peek(), bounds));
+    }
+
+    public static void polyStroke(GuiGraphicsExtractor g, float[] xs, float[] ys, int[] colors, int n, boolean closed, float w) {
+        if (n < 3 || w <= 0f) return;
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        float px = pixel(pose);
+        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, g.scissorStack.peek());
+        if (bounds == null) return;
+        float[] x = java.util.Arrays.copyOf(xs, n), y = java.util.Arrays.copyOf(ys, n);
+        g.guiRenderState.addGuiElement(new PolyStroke(pose, x, y, normals(x, y), java.util.Arrays.copyOf(colors, n), closed, w, px, g.scissorStack.peek(), bounds));
+    }
+
+    private static ScreenRectangle polyBounds(float[] xs, float[] ys, int n, float px, Matrix3x2f pose, ScreenRectangle scissor) {
+        float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]);
+            y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]);
+        }
+        return bounds(x0 - px, y0 - px, x1 + px, y1 + px, pose, scissor);
+    }
+
+    private static float[] normals(float[] x, float[] y) {
+        int n = x.length;
+        float[] out = new float[n * 2];
+        for (int i = 0; i < n; i++) {
+            int p = (i + n - 1) % n, q = (i + 1) % n;
+            float ax = y[i] - y[p], ay = x[p] - x[i], al = (float) Math.sqrt(ax * ax + ay * ay);
+            float bx = y[q] - y[i], by = x[i] - x[q], bl = (float) Math.sqrt(bx * bx + by * by);
+            if (al > 0f) { ax /= al; ay /= al; }
+            if (bl > 0f) { bx /= bl; by /= bl; }
+            float mx = ax + bx, my = ay + by, d = 1f + ax * bx + ay * by;
+            float k = d > 0.25f ? 1f / d : 4f;
+            out[i * 2] = mx * k;
+            out[i * 2 + 1] = my * k;
+        }
+        return out;
+    }
+
     private static void annulus(GuiGraphicsExtractor g, float cx, float cy, float r0, float r1,
                                 float[] from, float[] to, int[] colors, int color) {
         if (r1 <= r0) return;
@@ -476,6 +522,60 @@ public final class SmoothShapes {
                 }
                 ax = bx;
                 ay = by;
+            }
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record Poly(Matrix3x2f pose, float[] x, float[] y, float[] nm, float cx, float cy, int color, float px,
+                        ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            int n = x.length, clear = fade(color, 0f);
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                boolean flip = (x[i] - cx) * (y[j] - cy) - (y[i] - cy) * (x[j] - cx) > 0f;
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                vc.addVertexWith2DPose(pose, flip ? x[j] : x[i], flip ? y[j] : y[i]).setColor(color);
+                vc.addVertexWith2DPose(pose, flip ? x[i] : x[j], flip ? y[i] : y[j]).setColor(color);
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                SmoothShapes.quad(vc, pose,
+                        new float[]{x[i], x[j], x[j] + nm[j * 2] * px, x[i] + nm[i * 2] * px},
+                        new float[]{y[i], y[j], y[j] + nm[j * 2 + 1] * px, y[i] + nm[i * 2 + 1] * px},
+                        new int[]{color, color, clear, clear});
+            }
+        }
+
+        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+    }
+
+    private record PolyStroke(Matrix3x2f pose, float[] x, float[] y, float[] nm, int[] c, boolean closed, float w, float px,
+                              ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+
+        @Override
+        public void buildVertices(VertexConsumer vc) {
+            int n = x.length;
+            for (int i = 0; i < (closed ? n : n - 1); i++) {
+                int j = (i + 1) % n;
+                float ix = nm[i * 2], iy = nm[i * 2 + 1], jx = nm[j * 2], jy = nm[j * 2 + 1];
+                int ci = c[i], cj = c[j], ki = fade(ci, 0f), kj = fade(cj, 0f);
+                float[] o = {0f, w, w + px};
+                SmoothShapes.quad(vc, pose,
+                        new float[]{x[i] + ix * px, x[j] + jx * px, x[j], x[i]},
+                        new float[]{y[i] + iy * px, y[j] + jy * px, y[j], y[i]},
+                        new int[]{ki, kj, cj, ci});
+                SmoothShapes.quad(vc, pose,
+                        new float[]{x[i], x[j], x[j] - jx * o[1], x[i] - ix * o[1]},
+                        new float[]{y[i], y[j], y[j] - jy * o[1], y[i] - iy * o[1]},
+                        new int[]{ci, cj, cj, ci});
+                SmoothShapes.quad(vc, pose,
+                        new float[]{x[i] - ix * o[1], x[j] - jx * o[1], x[j] - jx * o[2], x[i] - ix * o[2]},
+                        new float[]{y[i] - iy * o[1], y[j] - jy * o[1], y[j] - jy * o[2], y[i] - iy * o[2]},
+                        new int[]{ci, cj, kj, ki});
             }
         }
 

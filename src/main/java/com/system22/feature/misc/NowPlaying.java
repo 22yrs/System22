@@ -316,7 +316,12 @@ public final class NowPlaying {
                 round(img, px * slot.round);
                 texture(slot.id, img);
             }
-            g.blit(RenderPipelines.GUI_TEXTURED, slot.id, (int) x, (int) y, 0, 0, (int) size, (int) size, px, px, px, px, al << 24 | 0xFFFFFF);
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate(x, y);
+            pose.scale(size / px, size / px);
+            g.blit(RenderPipelines.GUI_TEXTURED, slot.id, 0, 0, 0, 0, px, px, px, px, px, px, al << 24 | 0xFFFFFF);
+            pose.popMatrix();
             return;
         }
         SmoothShapes.rect(g, x, y, x + size, y + size, size * slot.round, Math.round((bg >>> 24) * a) << 24 | bg & 0xFFFFFF);

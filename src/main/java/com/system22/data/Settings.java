@@ -436,7 +436,7 @@ public class Settings {
     public boolean notchPopups            = true;
     public int     notchVolStep           = 0;
     public boolean notchHidden            = false;
-    public int     notchSize              = 0;
+    public boolean notchTheme             = false;
     public float   notchLyricOffset       = 0f;
     public boolean notchCensor            = false;
     public boolean lavaColor               = false;
@@ -458,6 +458,8 @@ public class Settings {
 
     public boolean chatPeek = false;
     public boolean chatStacking = false;
+    public boolean chatTabs = false;
+    public boolean chatTabsCoop = false;
     public boolean hideBossDialogue  = false;
     public boolean chatFilters = false;
     public boolean chatFiltersHideBlank = false;

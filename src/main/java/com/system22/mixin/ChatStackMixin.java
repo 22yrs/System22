@@ -3,6 +3,7 @@ package com.system22.mixin;
 import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
+import com.system22.feature.general.ChatTabs;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -55,6 +56,7 @@ public class ChatStackMixin {
             if (n == 0) continue;
             allMessages.remove(i);
             trimmedMessages.removeIf(l -> l.parent() == old);
+            ChatTabs.forget(old);
             return Component.empty().append(msg)
                 .append(Component.literal(" (" + (n + 1) + ")").withStyle(ChatFormatting.GRAY));
         }

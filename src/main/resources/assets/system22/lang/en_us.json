@@ -6,9 +6,6 @@
   "key.system22.chat_peek": "Chat Peek",
   "key.system22.notch_play": "Notch: Play or Pause",
   "key.system22.notch_next": "Notch: Skip",
-  "key.system22.notch_prev": "Notch: Back",
   "key.system22.notch_volume_up": "Notch: Spotify Volume Up",
-  "key.system22.notch_volume_down": "Notch: Spotify Volume Down",
-  "key.system22.notch_mute": "Notch: Mute Spotify",
-  "key.system22.notch_hide": "Notch: Show or Hide"
+  "key.system22.notch_volume_down": "Notch: Spotify Volume Down"
 }
