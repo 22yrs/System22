@@ -29,10 +29,14 @@ public final class AdminInbox {
     private static final String INBOX_URL = "https://system22-auth.22yrs.workers.dev/inbox";
     private static final long FIRST_POLL_MS = 5_000L;
     private static final long POLL_MS = 10_000L;
+    private static final long DRAIN_MS = 3_000L;
+    private static final int LIVE_POLL_EVERY = 6;
     private static final int MAX_SEEN = 256;
 
     private static final Set<String> seen = ConcurrentHashMap.newKeySet();
     private static ScheduledFuture<?> task;
+    private static volatile boolean hubPushes;
+    private static int skipped;
 
     private AdminInbox() {}
 
@@ -43,6 +47,7 @@ public final class AdminInbox {
 
     private static synchronized void start() {
         if (task != null) return;
+        skipped = LIVE_POLL_EVERY;
         task = Background.SCHEDULER.scheduleWithFixedDelay(AdminInbox::poll, FIRST_POLL_MS, POLL_MS, TimeUnit.MILLISECONDS);
     }
 
@@ -52,7 +57,28 @@ public final class AdminInbox {
         task = null;
     }
 
+    static void pushed(String msg) {
+        if (!msg.contains("\"push\"") && !msg.contains("\"inbox\"")) return;
+        JsonObject root = JsonParser.parseString(msg).getAsJsonObject();
+        if (root.has("push")) hubPushes = true;
+        JsonElement inbox = root.get("inbox");
+        if (inbox == null || !inbox.isJsonObject()) return;
+        hubPushes = true;
+        handle(inbox.getAsJsonObject());
+        Background.SCHEDULER.schedule(AdminInbox::drain, DRAIN_MS, TimeUnit.MILLISECONDS);
+    }
+
+    static void liveClosed() {
+        hubPushes = false;
+    }
+
     private static void poll() {
+        if (hubPushes && LiveSocket.isOpen() && ++skipped < LIVE_POLL_EVERY) return;
+        skipped = 0;
+        drain();
+    }
+
+    private static void drain() {
         if (!CoreLoader.isLoaded()) return;
         Http.sendWithToken(token -> HttpRequest.newBuilder(URI.create(INBOX_URL))
                 .timeout(Duration.ofSeconds(8))
@@ -61,7 +87,7 @@ public final class AdminInbox {
                 .GET()
                 .build())
             .thenAccept(resp -> {
-                if (resp != null && resp.statusCode() == 200) handle(resp.body());
+                if (resp != null && resp.statusCode() == 200) parse(resp.body());
             })
             .exceptionally(e -> {
                 Warn.once("AdminInbox.poll", e);
@@ -69,7 +95,7 @@ public final class AdminInbox {
             });
     }
 
-    private static void handle(String body) {
+    private static void parse(String body) {
         JsonObject root;
         try {
             root = JsonParser.parseString(body).getAsJsonObject();
@@ -77,6 +103,10 @@ public final class AdminInbox {
             ErrorReport.send("E1603", "Admin Inbox Reply", t);
             return;
         }
+        handle(root);
+    }
+
+    private static void handle(JsonObject root) {
         if (seen.size() > MAX_SEEN) seen.clear();
 
         JsonElement reset = root.get("resetName");

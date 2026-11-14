@@ -133,7 +133,7 @@ public class TrackerScreen extends Screen {
             A_PF_KIND = 41, A_PF_FRESH_ON = 42, A_TPL = 43, A_TPL_RESET = 44, A_PH = 45, A_PF_CLASS = 46,
             A_PF_STAT = 47, A_PF_TIME = 48, A_PF_RESET_CLASS = 49, A_PF_NOTE = 50, A_KB_TOGGLE = 51,
             A_KICK_ROW = 52, A_KICK_SEARCH = 53, A_KICK_SUBMIT = 54, A_KICK_PROFILE = 55, A_KICK_REMOVE = 56,
-            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60, A_S_MERGE = 61;
+            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60, A_S_MERGE = 61, A_S_UNDO = 62;
 
     private static final int ST_IDLE = 0, ST_JVOL = 1, ST_JPITCH = 2, ST_JDELAY = 3, ST_FVOL = 4, ST_FPITCH = 5,
             ST_FREPS = 6, ST_FGAP = 7, ST_KVOL = 8, ST_KPITCH = 9;
@@ -203,6 +203,9 @@ public class TrackerScreen extends Screen {
     private List<TrackerSession> pastSessions;
     private boolean sessionsLoading;
     private boolean mergeArmed;
+    private record MergeUndo(long start, int runs, TrackerSession cur, TrackerSession prev) {}
+    private static final List<MergeUndo> MERGE_UNDO = new ArrayList<>();
+    private static final int MERGE_UNDO_MAX = 20;
     private List<Map.Entry<String, Integer>> teamSorted = List.of();
     private TrackerSession.Floor teamFor;
     private int teamRuns = -1;
@@ -1183,6 +1186,15 @@ public class TrackerScreen extends Screen {
         return pastSessions != null && sessionSel < pastSessions.size() ? pastSessions.get(sessionSel) : null;
     }
 
+    private MergeUndo mergeUndo(TrackerSession s) {
+        if (s == null || pastSessions == null) return null;
+        for (int i = MERGE_UNDO.size() - 1; i >= 0; i--) {
+            MergeUndo u = MERGE_UNDO.get(i);
+            if (u.start == s.startedAt && u.runs == s.runs) return u;
+        }
+        return null;
+    }
+
     private void loadSessions() {
         if (pastSessions != null || sessionsLoading) return;
         sessionsLoading = true;
@@ -1309,6 +1321,12 @@ public class TrackerScreen extends Screen {
             int mw = btnW(m, false);
             btn(g, ax - mw, y, BTN_H, m, mergeArmed ? B_DANGER_ON : B_QUIET, false, A_S_MERGE, 0, null);
             ax -= mw + 6;
+        }
+        if (mergeUndo(s) != null) {
+            String u = "Undo merge";
+            int uw = btnW(u, false);
+            btn(g, ax - uw, y, BTN_H, u, B_QUIET, false, A_S_UNDO, 0, null);
+            ax -= uw + 6;
         }
         if (fl.size() > 1) {
             String[] keys = fl.toArray(new String[0]);
@@ -2607,9 +2625,31 @@ public class TrackerScreen extends Screen {
                 mergeArmed = false;
                 TrackerSession cur = shownSession(), prev = pastSessions.remove(sessionSel + 1);
                 String old = cur.startedAt + ".json";
+                TrackerSession before = TrackerStore.copy(cur, TrackerSession.class);
                 cur.absorb(prev);
                 TrackerStore.replaceSessionFileAsync(cur, cur.startedAt + ".json", old);
+                MERGE_UNDO.add(new MergeUndo(cur.startedAt, cur.runs, before, prev));
+                if (MERGE_UNDO.size() > MERGE_UNDO_MAX) MERGE_UNDO.remove(0);
                 toast("Sessions merged");
+            }
+            case A_S_UNDO -> {
+                MergeUndo u = mergeUndo(shownSession());
+                if (u == null) return;
+                MERGE_UNDO.remove(u);
+                TrackerSession cur = u.cur, prev = u.prev;
+                boolean keep = cur.runs > 0;
+                if (sessionSel < 0) {
+                    TrackerHooks.session = cur;
+                    pastSessions.add(0, prev);
+                } else if (keep) {
+                    pastSessions.set(sessionSel, cur);
+                    pastSessions.add(sessionSel + 1, prev);
+                } else {
+                    pastSessions.set(sessionSel, prev);
+                }
+                TrackerStore.splitSessionFileAsync(prev, prev.startedAt + ".json", keep ? cur : null, cur.startedAt + ".json");
+                sessionFloor = null;
+                toast("Merge undone");
             }
             case A_MATE -> openPlayer((String) o, v >= 0 ? TrackerSplits.FLOORS[v] : sessionFloor);
             case A_SET_TRACK -> {

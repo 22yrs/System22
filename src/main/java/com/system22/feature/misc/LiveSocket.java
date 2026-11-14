@@ -99,6 +99,7 @@ public final class LiveSocket {
 
     private static void dropped() {
         socket = null;
+        AdminInbox.liveClosed();
         if (pinger != null) pinger.cancel(false);
         pinger = null;
     }
@@ -119,7 +120,10 @@ public final class LiveSocket {
             if (last) {
                 String msg = text.toString();
                 text.setLength(0);
-                if (msg.startsWith("{")) ErrorReport.run("E849", "Live Connection Message", () -> CosmeticNameRegistry.accept(msg));
+                if (msg.startsWith("{")) {
+                    ErrorReport.run("E849", "Live Connection Message", () -> CosmeticNameRegistry.accept(msg));
+                    ErrorReport.run("E850", "Live Connection Inbox", () -> AdminInbox.pushed(msg));
+                }
             }
             ws.request(1);
             return null;
