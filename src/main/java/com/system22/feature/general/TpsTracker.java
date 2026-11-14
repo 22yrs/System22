@@ -30,12 +30,19 @@ public class TpsTracker {
         int h = head, n = count;
         if (n == 0) return 20.0;
 
-        long cutoff = System.currentTimeMillis() - windowMs;
+        long now = System.currentTimeMillis();
+        long cutoff = now - windowMs;
         int inWindow = 0;
+        long oldest = 0;
         for (int i = 0; i < n; i++) {
-            if (TIMESTAMPS[(h - 1 - i + CAP * 2) % CAP] >= cutoff) inWindow++;
+            long t = TIMESTAMPS[(h - 1 - i + CAP * 2) % CAP];
+            if (t >= cutoff) { inWindow++; oldest = t; }
             else break;
         }
-        return Math.min(20.0, inWindow * 1000.0 / windowMs);
+        if (inWindow < 2) return Math.min(20.0, inWindow * 1000.0 / windowMs);
+        long newest = TIMESTAMPS[(h - 1 + CAP * 2) % CAP];
+        long span = Math.max(newest, now - 50) - oldest;
+        if (span <= 0) return 20.0;
+        return Math.min(20.0, (inWindow - 1) * 1000.0 / span);
     }
 }
