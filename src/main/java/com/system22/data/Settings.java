@@ -185,6 +185,8 @@ public class Settings {
     public boolean ticTacToeEnabled             = true;
     public boolean ticTacToeSendComplete        = false;
     public String  ticTacToeCompleteMessage     = "Tic Tac Toe Done!";
+    public boolean ticTacToeBlockWrongClicks    = true;
+    public boolean ticTacToeShowGuesses         = false;
     public int     ticTacToeCorrectColor        = 0xFF00FF00;
     public int     ticTacToeCorrectBgColor      = 0x7F00FF00;
     public int     ticTacToeGambleColor         = 0xFFFFC800;

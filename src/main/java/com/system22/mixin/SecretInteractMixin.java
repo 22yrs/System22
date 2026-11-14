@@ -20,10 +20,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(MultiPlayerGameMode.class)
 public class SecretInteractMixin {
 
-    @Inject(method = "useItemOn", at = @At("HEAD"), require = 0)
+    @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true, require = 0)
     private void system22$onUseItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult hit,
                                       CallbackInfoReturnable<InteractionResult> cir) {
         if (!CoreLoader.isLoaded() || hit == null) return;
+        try {
+            if (TicTacToe.blocksClick(hit.getBlockPos())) {
+                cir.setReturnValue(InteractionResult.FAIL);
+                return;
+            }
+        } catch (Throwable t) {
+            ErrorReport.send("E924", "Tic Tac Toe Block Wrong Clicks", t);
+        }
         try {
             SecretAttribution.onBlockUse(hit.getBlockPos(), player.getItemInHand(hand));
             TicTacToe.onBlockUse(hit.getBlockPos());

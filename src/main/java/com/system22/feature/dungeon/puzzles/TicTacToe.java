@@ -35,8 +35,10 @@ import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public final class TicTacToe {
 
@@ -73,6 +75,13 @@ public final class TicTacToe {
     private static final double ALPHA_SEARCH_RANGE_SQ = 48 * 48;
     private static final long   ALPHA_NO_BOARD_MS    = 30_000L;
     private static final long   ALPHA_UNREAD_MS      = 5_000L;
+    private static final int    ALPHA_SHORT_TICKS    = 20;
+
+    private static final Map<Integer, Double> SCORES = new HashMap<>();
+    private static final Map<Integer, int[]>  PLANS  = new HashMap<>();
+    private static int alphaShortTicks;
+    private static final long BLOCK_GIVE_UP_MS = 8_000L;
+    private static long boardAt;
 
     private static BlockPos  gridTop;
     private static Direction gridFacing;
@@ -99,6 +108,7 @@ public final class TicTacToe {
         gridTop = null;
         alphaWaitTile = null;
         alphaUnreadSince = 0L;
+        alphaShortTicks = 0;
         resetBoard();
     }
 
@@ -178,21 +188,42 @@ public final class TicTacToe {
 
     public static void onBlockUse(BlockPos pos) {
         if (enteredAt == 0L) return;
+        int index = cellIndex(pos);
+        if (index >= 0 && board[index] == Move.None) clickedIndex = index;
+    }
+
+    public static boolean blocksClick(BlockPos pos) {
+        var s = DataStore.settings;
+        if (!s.ticTacToeBlockWrongClicks || !s.puzzleSolver || !s.ticTacToeEnabled || enteredAt == 0L) return false;
+        int index = cellIndex(pos);
+        if (index < 0 || board[index] != Move.None) return false;
+        if (certainCount > 0) {
+            for (int i = 0; i < certainCount; i++) if (solutionButtons.get(i).equals(pos)) return false;
+            return true;
+        }
+        int movesMade = 0;
+        for (Move m : board) if (m != Move.None) movesMade++;
+        if (movesMade == 0 || movesMade % 2 != 0 || winnerOf(board) != Move.None || drawLocked(movesMade)) return false;
+        if (System.currentTimeMillis() - boardAt > BLOCK_GIVE_UP_MS) {
+            ErrorReport.logOnce("E1039", "Tic Tac Toe Block Wrong Clicks", "waited " + BLOCK_GIVE_UP_MS / 1000
+                    + "s for the AI's move with no green button, let the click through, board " + Arrays.toString(board));
+            return false;
+        }
+        return true;
+    }
+
+    private static int cellIndex(BlockPos pos) {
         if (gridTop != null) {
-            for (int i = 0; i < 9; i++) {
-                if (!cell(i).equals(pos)) continue;
-                if (board[i] == Move.None) clickedIndex = i;
-                return;
-            }
-            return;
+            for (int i = 0; i < 9; i++) if (cell(i).equals(pos)) return i;
+            return -1;
         }
         Room room = roomAt(pos);
         BlockPos local = room == null ? null : room.getOffset(pos);
-        if (local == null || local.getX() != 8) return;
+        if (local == null || local.getX() != 8) return -1;
         int row = 72 - local.getY();
         int col = 17 - local.getZ();
-        if (row < 0 || row > 2 || col < 0 || col > 2) return;
-        if (board[row * 3 + col] == Move.None) clickedIndex = row * 3 + col;
+        if (row < 0 || row > 2 || col < 0 || col > 2) return -1;
+        return row * 3 + col;
     }
 
     private static Room roomAt(BlockPos bp) {
@@ -233,23 +264,28 @@ public final class TicTacToe {
         int framesSeen = 0, marksRead = 0, buttons = 0;
         for (int i = 0; i < 9; i++) {
             BlockPos cell = cell(i);
-            if (mc.level.getBlockState(cell).getBlock() instanceof ButtonBlock) { buttons++; continue; }
             ItemFrame frame = mapFrameAt(mc.level, cell);
-            if (frame == null) continue;
+            Move move = frame == null ? Move.None : readMark(mc.level, frame.getItem());
+            if (move == Move.None) {
+                if (mc.level.getBlockState(cell).getBlock() instanceof ButtonBlock) { buttons++; continue; }
+                if (frame == null) continue;
+                framesSeen++;
+                continue;
+            }
             framesSeen++;
-            Move move = readMark(mc.level, frame.getItem());
-            if (move == Move.None) continue;
             next[i] = move;
             marksRead++;
         }
 
         if (framesSeen + buttons < 9) {
+            if (enteredAt != 0L && ++alphaShortTicks < ALPHA_SHORT_TICKS) return;
             if (enteredAt != 0L && !solvedAnnounced)
                 ErrorReport.alpha("E1019", "Tic Tac Toe Solver", "board at " + gridTop.toShortString() + " lost mid-puzzle: "
-                        + framesSeen + " frames + " + buttons + " buttons of 9, board was " + Arrays.toString(board));
+                        + framesSeen + " frames + " + buttons + " buttons of 9 for " + ALPHA_SHORT_TICKS + " ticks, board was " + Arrays.toString(board));
             reset();
             return;
         }
+        alphaShortTicks = 0;
         if (enteredAt == 0L) enteredAt = System.currentTimeMillis();
 
         if (marksRead != framesSeen) {
@@ -354,6 +390,7 @@ public final class TicTacToe {
 
     private static void solve(Room room) {
         clearHighlights();
+        boardAt = System.currentTimeMillis();
 
         boolean mine = clickedIndex >= 0 && board[clickedIndex] == Move.O;
         if (clickedIndex >= 0 && board[clickedIndex] != Move.None) clickedIndex = -1;
@@ -374,12 +411,8 @@ public final class TicTacToe {
             return;
         }
 
-        if (movesMade == 1) {
-            if (board[4] == Move.None) addButton(room, 4);
-            else for (int i : new int[] {0, 2, 6, 8}) addButton(room, i);
-        } else {
-            for (int i : bestMoves(board, Move.O)) addButton(room, i);
-        }
+        int pick = plan(board)[1];
+        if (pick >= 0) addButton(room, pick);
         certainCount = solutionButtons.size();
         if (certainCount == 0)
             ErrorReport.alert("E1326", "Tic Tac Toe Solver", "your turn but no safe button lit, board " + Arrays.toString(board));
@@ -388,11 +421,10 @@ public final class TicTacToe {
     private static void prefire(Room room) {
         int[] hits = new int[9];
         int predicted = 0;
-        for (int ai : bestMoves(board, Move.X)) {
-            Move[] afterAi = withMove(board, ai, Move.X);
-            if (winnerOf(afterAi) != Move.None) continue;
+        for (int ai : aiMoves(board)) {
             predicted++;
-            for (int i : bestMoves(afterAi, Move.O)) hits[i]++;
+            int reply = plan(withMove(board, ai, Move.X))[1];
+            if (reply >= 0) hits[reply]++;
         }
 
         int top = 0;
@@ -400,6 +432,7 @@ public final class TicTacToe {
         if (top == 0) return;
         for (int i = 0; i < 9; i++) if (hits[i] == top) addButton(room, i);
         if (top == predicted) certainCount = solutionButtons.size();
+        else if (!DataStore.settings.ticTacToeShowGuesses) clearHighlights();
     }
 
     private static boolean drawLocked(int movesMade) {
@@ -456,6 +489,9 @@ public final class TicTacToe {
 
     private static double minimax(Move[] p, Move toMove, boolean maximizing, int depth) {
         if (winnerOf(p) != Move.None) return maximizing ? -1.0 / depth : 1.0 / depth;
+        int key = boardKey(p) * 20 + depth * 2 + (maximizing ? 1 : 0);
+        Double cached = SCORES.get(key);
+        if (cached != null) return cached;
         double res = maximizing ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
         boolean any = false;
         for (int i = 0; i < 9; i++) {
@@ -464,7 +500,57 @@ public final class TicTacToe {
             double s = minimax(withMove(p, i, toMove), opposite(toMove), !maximizing, depth + 1);
             res = maximizing ? Math.max(res, s) : Math.min(res, s);
         }
-        return any ? res : 0.0;
+        double out = any ? res : 0.0;
+        SCORES.put(key, out);
+        return out;
+    }
+
+    private static int boardKey(Move[] p) {
+        int k = 0;
+        for (Move m : p) k = k * 3 + m.ordinal();
+        return k;
+    }
+
+    private static boolean open(Move[] p) {
+        if (winnerOf(p) != Move.None) return false;
+        for (Move m : p) if (m == Move.None) return true;
+        return false;
+    }
+
+    private static List<Integer> aiMoves(Move[] p) {
+        List<Integer> out = new ArrayList<>();
+        for (int ai : bestMoves(p, Move.X)) if (winnerOf(withMove(p, ai, Move.X)) == Move.None) out.add(ai);
+        return out;
+    }
+
+    private static int[] plan(Move[] p) {
+        int key = boardKey(p);
+        int[] cached = PLANS.get(key);
+        if (cached != null) return cached;
+        int[] res = {0, -1};
+        if (open(p)) {
+            res[0] = Integer.MAX_VALUE;
+            for (int m : bestMoves(p, Move.O)) {
+                Move[] afterMe = withMove(p, m, Move.O);
+                int cost = 0;
+                if (open(afterMe)) {
+                    int first = -1, deeper = 0;
+                    boolean split = false;
+                    for (int ai : aiMoves(afterMe)) {
+                        int[] next = plan(withMove(afterMe, ai, Move.X));
+                        if (next[1] >= 0) {
+                            if (first < 0) first = next[1];
+                            else if (next[1] != first) split = true;
+                        }
+                        deeper = Math.max(deeper, next[0]);
+                    }
+                    cost = (split ? 1 : 0) + deeper;
+                }
+                if (cost < res[0]) { res[0] = cost; res[1] = m; }
+            }
+        }
+        PLANS.put(key, res);
+        return res;
     }
 
     private static Move opposite(Move m) {

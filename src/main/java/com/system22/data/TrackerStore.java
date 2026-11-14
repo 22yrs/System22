@@ -358,6 +358,22 @@ public final class TrackerStore {
         });
     }
 
+    public static <T> T copy(T data, Class<T> type) {
+        return GSON.fromJson(GSON.toJson(data), type);
+    }
+
+    public static void splitSessionFileAsync(Object older, String olderFilename, Object newer, String newerFilename) {
+        String olderJson = GSON.toJson(older), newerJson = newer == null ? null : GSON.toJson(newer);
+        Background.IO.execute(() -> {
+            try {
+                if (newerJson != null) DataStore.writeAtomic(SESSIONS_DIR.resolve(newerFilename), newerJson);
+                DataStore.writeAtomic(SESSIONS_DIR.resolve(olderFilename), olderJson);
+            } catch (Exception e) {
+                ErrorReport.send("E1816", "Tracker Session Merge Undo", e);
+            }
+        });
+    }
+
     public static List<Path> listSessionFiles() {
         try (var s = Files.list(SESSIONS_DIR)) {
             return s.filter(p -> p.getFileName().toString().endsWith(".json"))
