@@ -37,18 +37,20 @@ public class PartyCommands {
         if (!DataStore.settings.chatCommands) return;
         String text = ChatUtil.stripColor(raw);
 
-        if (!ChatUtil.isPlayerChat(text) && (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find())) {
+        if (text.contains("entered ") && !ChatUtil.isPlayerChat(text) && (DUNGEON_ENTRY.matcher(text).find() || KUUDRA_ENTRY.matcher(text).find())) {
             PartyUtil.startCooldown();
             return;
         }
 
-        Matcher wm = WHISPER_FROM.matcher(text);
-        if (wm.matches()) {
-            String ign = wm.group(1);
-            String msg = wm.group(2);
-            String normalized = "Party > " + ign + ": " + msg;
-            dispatch(normalized, ign, true, false);
-            return;
+        if (text.startsWith("From ")) {
+            Matcher wm = WHISPER_FROM.matcher(text);
+            if (wm.matches()) {
+                String ign = wm.group(1);
+                String msg = wm.group(2);
+                String normalized = "Party > " + ign + ": " + msg;
+                dispatch(normalized, ign, true, false);
+                return;
+            }
         }
 
         if (!text.contains("Party > ")) return;

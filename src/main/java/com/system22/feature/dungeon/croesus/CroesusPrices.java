@@ -41,8 +41,6 @@ public final class CroesusPrices {
 
     private static final Logger LOG = LoggerFactory.getLogger("System22/Croesus");
 
-    public static final String[] MODES = {"Instasell", "Sell Offer", "NPC Sell"};
-
     private static final String ITEMS_URL  = "https://api.hypixel.net/v2/resources/skyblock/items";
     private static final String BAZAAR_URL = "https://api.hypixel.net/v2/skyblock/bazaar";
     private static final String LBIN_URL   = "https://sky.coflnet.com/api/prices/neu";
@@ -245,14 +243,6 @@ public final class CroesusPrices {
         if (id != null) return id;
         if (!names.isEmpty()) ErrorReport.logOnce("E1419", "Croesus Item List | " + name, "not on the drop list, so no icon or price");
         return "";
-    }
-
-    public static String fmt(double v) {
-        double a = Math.abs(v);
-        if (a >= 1e9) return String.format(Locale.US, "%.2fb", v / 1e9);
-        if (a >= 1e6) return String.format(Locale.US, "%.2fm", v / 1e6);
-        if (a >= 1e3) return String.format(Locale.US, "%.1fk", v / 1e3);
-        return String.format(Locale.US, "%.0f", v);
     }
 
     private static HttpRequest get(String url) {

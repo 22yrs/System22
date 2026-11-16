@@ -108,6 +108,10 @@ public final class PartyFinderJoinMessage {
     public static String floorFor(TrackerPlayer p) {
         if (p == null || p.runs <= 0) return null;
         if (p.runsOn("M7") > 0) return "M7";
+        return mostRunsFloor(p);
+    }
+
+    private static String mostRunsFloor(TrackerPlayer p) {
         String best = null;
         int most = 0;
         for (Map.Entry<String, Integer> e : p.runsByFloor.entrySet()) {
@@ -208,11 +212,7 @@ public final class PartyFinderJoinMessage {
     }
 
     public static String tooltip(TrackerPlayer p) {
-        String f = null;
-        int most = 0;
-        for (Map.Entry<String, Integer> e : p.runsByFloor.entrySet()) {
-            if (e.getValue() > most) { most = e.getValue(); f = e.getKey(); }
-        }
+        String f = mostRunsFloor(p);
         StringBuilder sb = new StringBuilder();
         sb.append("§b").append(p.shown());
         if (p.clazz != null) sb.append("  ").append(classCode(p.clazz)).append(p.clazz);

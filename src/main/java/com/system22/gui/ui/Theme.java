@@ -106,10 +106,6 @@ public final class Theme {
         return al << 24 | (color & 0xFFFFFF);
     }
 
-    public static int withAlpha(int color, int a) {
-        return (a & 0xFF) << 24 | (color & 0xFFFFFF);
-    }
-
     public static int mix(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
         int aa = a >>> 24, ar = a >> 16 & 0xFF, ag = a >> 8 & 0xFF, ab = a & 0xFF;
@@ -119,6 +115,4 @@ public final class Theme {
     }
 
     public static int lighten(int c, float t) { return mix(c, 0xFF000000 | 0xFFFFFF, t) & 0xFFFFFF | (c & 0xFF000000); }
-
-    public static int darken(int c, float t) { return mix(c, 0xFF000000, t) & 0xFFFFFF | (c & 0xFF000000); }
 }

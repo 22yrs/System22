@@ -54,6 +54,7 @@ public class PetSwapTitle {
         if (!DataStore.settings.petSwapTitle) return;
         String plain = ChatFormatting.stripFormatting(message.getString());
         if (plain == null) return;
+        if (!plain.startsWith("Autopet") && !plain.startsWith("You summoned")) return;
 
         String petName;
         Matcher autopet = AUTOPET_PATTERN.matcher(plain);

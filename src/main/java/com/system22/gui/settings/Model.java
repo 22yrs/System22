@@ -60,8 +60,6 @@ public final class Model {
         public Feature(String name, String desc) { this.name = title(name); this.desc = desc; }
 
         public boolean hasPage() { return !sections.isEmpty(); }
-
-        public boolean on(Settings s) { return master != null && master.get.apply(s); }
     }
 
     public record Section(String title, List<Opt> opts) {
@@ -155,7 +153,6 @@ public final class Model {
 
         public Text hint(String h) { hint = h; return this; }
         public Text area() { area = true; return this; }
-        public Text newlines() { area = true; newlines = true; return this; }
         public Text sound() { sound = true; return this; }
         public Text valid(Predicate<String> p) { valid = p; return this; }
 

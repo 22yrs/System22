@@ -42,7 +42,7 @@ public final class PositionalAlerts {
         boolean mine, owned;
         String holder, owner;
         Spot parent;
-        Line line;
+        Component line;
 
         Spot(String name, int firstSec, int lastSec, double x1, double y1, double z1, double x2, double y2, double z2) {
             this.name = name;
@@ -54,8 +54,6 @@ public final class PositionalAlerts {
 
         void clear() { present.clear(); mine = false; holder = null; owner = null; line = null; }
     }
-
-    private record Line(String who, String cls, String spot) {}
 
     private record Seen(String name, Vec3 pos) {}
 
@@ -72,7 +70,7 @@ public final class PositionalAlerts {
         new Spot("Inside Core",                4, 4, 50, 115, 55, 59, 116, 59)
     );
 
-    private static final List<Line> PREVIEW = List.of(new Line("22yrs", "Archer", "At Early Enter 2 Safe Spot"));
+    private static final List<Component> PREVIEW = List.of(text("22yrs", "Archer", "At Early Enter 2 Safe Spot"));
 
     private static final Pattern SIM_START   = Pattern.compile("^Starting S([1-4]) on next tick");
     private static final String  ENRAGE_KEY  = "Storm is enraged!";
@@ -88,7 +86,7 @@ public final class PositionalAlerts {
             if (s.name.equals(p.name + " " + SAFE_SPOT)) { s.parent = p; p.owned = true; }
     }
 
-    private static final List<Line> lines = new ArrayList<>();
+    private static final List<Component> lines = new ArrayList<>();
     private static final List<Seen> seen = new ArrayList<>();
     private static Map<String, String> party = Map.of();
     private static boolean armed;
@@ -175,7 +173,7 @@ public final class PositionalAlerts {
             if (!first.equals(spot.holder)) {
                 String cls = party.get(first);
                 spot.holder = first;
-                spot.line = new Line(DataStore.settings.positionalAlertsClass && cls != null ? cls : first, cls, spot.name);
+                spot.line = text(DataStore.settings.positionalAlertsClass && cls != null ? cls : first, cls, spot.name);
                 playSound(spot.safe);
             }
             lines.add(spot.line);
@@ -209,18 +207,17 @@ public final class PositionalAlerts {
         SoundUtil.playRepeated(id, vol, pitch, reps, (long) (gap * 1000f), SoundEvents.NOTE_BLOCK_PLING.value());
     }
 
-    private static void renderLines(GuiGraphicsExtractor g, Minecraft mc, List<Line> list) {
+    private static void renderLines(GuiGraphicsExtractor g, Minecraft mc, List<Component> list) {
         float scale = GuiUtil.clampScale(DataStore.positionalAlertsHud.scale);
         float x = resolvedX(mc), y = resolvedY(mc);
-        for (Line line : list) {
-            GuiUtil.drawScaledComponent(g, mc, text(line), x, y, scale, true);
+        for (Component line : list) {
+            GuiUtil.drawScaledComponent(g, mc, line, x, y, scale, true);
             y += mc.font.lineHeight * scale;
         }
     }
 
-    private static Component text(Line line) {
-        MutableComponent c = Component.literal(line.who()).withColor(classColor(line.cls()));
-        String spot = line.spot();
+    private static Component text(String who, String cls, String spot) {
+        MutableComponent c = Component.literal(who).withColor(classColor(cls));
         if (spot.endsWith(SAFE_SPOT)) {
             c.append(Component.literal(" is " + spot.substring(0, spot.length() - SAFE_SPOT.length())).withColor(TEXT_COLOR))
              .append(Component.literal(SAFE_SPOT).withColor(SAFE_COLOR));
@@ -242,7 +239,7 @@ public final class PositionalAlerts {
         };
     }
 
-    private static List<Line> shown() {
+    private static List<Component> shown() {
         return lines.isEmpty() ? PREVIEW : lines;
     }
 
@@ -252,7 +249,7 @@ public final class PositionalAlerts {
 
     public static int previewWidth(Minecraft mc) {
         int w = 0;
-        for (Line line : shown()) w = Math.max(w, mc.font.width(text(line)));
+        for (Component line : shown()) w = Math.max(w, mc.font.width(line));
         return w;
     }
 

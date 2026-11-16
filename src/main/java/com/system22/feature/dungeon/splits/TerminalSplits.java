@@ -69,11 +69,6 @@ public class TerminalSplits {
 
     public static int lastMessageSection() { return lastMessageSection; }
 
-    public static long getCompletedSectionMs(int idx) {
-        if (idx < 0 || idx >= 4 || !secDone[idx]) return -1;
-        return secEndMs[idx] - secStartMs[idx];
-    }
-
     public static long getSectionElapsedMs(int idx) {
         if (idx < 0 || idx >= 4 || !secStarted[idx] || secStartMs[idx] < 0) return -1;
         if (secDone[idx]) return secEndMs[idx] - secStartMs[idx];
@@ -113,10 +108,14 @@ public class TerminalSplits {
         };
     }
 
-    public static void onChatMessage(String raw) {
-        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
+    private static boolean allOff() {
+        return !DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
                 && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
-                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
+                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker;
+    }
+
+    public static void onChatMessage(String raw) {
+        if (allOff()) return;
         if (!bossActive && raw.indexOf("Catacombs") < 0 && raw.indexOf("[BOSS]") < 0) return;
         String msg = ColorUtil.stripColors(raw);
 
@@ -174,9 +173,7 @@ public class TerminalSplits {
     }
 
     public static void onSubtitle(String raw) {
-        if (!DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
-                && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
-                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker) return;
+        if (allOff()) return;
         if (!terminalPhaseStarted || terminalsEnded) return;
         String text = ColorUtil.stripColors(raw);
         if (text.contains(GATE_LINE)) onGate(false);
@@ -194,6 +191,7 @@ public class TerminalSplits {
     }
 
     private static void onProgress(String msg, boolean chat) {
+        if (msg.indexOf('/') < 0) return;
         int c = -1, t = -1;
         Matcher m = TerminalPatterns.TERMINAL_PAT.matcher(msg);
         if (m.find()) { c = Integer.parseInt(m.group(1)); t = Integer.parseInt(m.group(2)); }
@@ -223,7 +221,7 @@ public class TerminalSplits {
         } else if (!secDone[currentSection] && c >= t && currentSection < 3) {
             if (gateFiredEarly) {
                 advanceSection();
-            } else if (!awaitingGate) {
+            } else {
                 awaitingGate = true;
             }
         }
@@ -240,17 +238,21 @@ public class TerminalSplits {
         simRun               = false;
         cachedEstValid       = false;
         resetCopies();
+        clearSections();
+    }
+
+    private static void resetCopies() {
+        lastGateMs = lastDoneMs = Long.MIN_VALUE / 2;
+        chatDone = subDone = chatGates = subGates = 0;
+    }
+
+    private static void clearSections() {
         for (int i = 0; i < 4; i++) {
             secStartMs[i] = secEndMs[i] = -1;
             secStartTick[i] = secEndTick[i] = -1;
             secDone[i]    = false;
             secStarted[i] = false;
         }
-    }
-
-    private static void resetCopies() {
-        lastGateMs = lastDoneMs = Long.MIN_VALUE / 2;
-        chatDone = subDone = chatGates = subGates = 0;
     }
 
     private static void startSection(int idx) {
@@ -353,12 +355,7 @@ public class TerminalSplits {
         simRun               = false;
         cachedEstValid       = false;
         resetCopies();
-        for (int i = 0; i < 4; i++) {
-            secStartMs[i] = secEndMs[i] = -1;
-            secStartTick[i] = secEndTick[i] = -1;
-            secDone[i]    = false;
-            secStarted[i] = false;
-        }
+        clearSections();
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
@@ -379,9 +376,6 @@ public class TerminalSplits {
         pose.translate(x, y);
         pose.scale(s, s);
 
-        long[] fakeRealMs = FAKE_REAL_MS;
-        long[] fakeTickMs = FAKE_TICK_MS;
-
         int row = 0;
 
         for (int i = 0; i < 4; i++) {
@@ -393,8 +387,8 @@ public class TerminalSplits {
 
             long realMs = 0, tickMs = 0;
             if (editMode) {
-                realMs = fakeRealMs[i];
-                tickMs = fakeTickMs[i];
+                realMs = FAKE_REAL_MS[i];
+                tickMs = FAKE_TICK_MS[i];
             } else if (started) {
                 if (done) {
                     realMs = secEndMs[i] - secStartMs[i];
@@ -479,9 +473,11 @@ public class TerminalSplits {
         int secW = 0;
 
         if (idx >= 0 && idx < ROW_CACHE) {
-            if (rcRealStr[idx] == null || rcReal[idx] != realMs || rcTick[idx] != tickMs || rcFlags[idx] != flags) {
-                rcReal[idx]  = realMs;
-                rcTick[idx]  = tickMs;
+            long realKey = (realMs + 5) / 10;
+            long secKey  = s.splitsTickType == 1 ? realMs - tickMs : (tickMs + 5) / 10;
+            if (rcRealStr[idx] == null || rcReal[idx] != realKey || rcTick[idx] != secKey || rcFlags[idx] != flags) {
+                rcReal[idx]  = realKey;
+                rcTick[idx]  = secKey;
                 rcFlags[idx] = flags;
                 rcRealStr[idx] = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
                 rcRealW[idx]   = mc.font.width(rcRealStr[idx]);

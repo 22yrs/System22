@@ -308,6 +308,7 @@ public final class CoreBootstrap {
             ErrorReport.chat("E624", "Mouse Lock", MouseLock::onChatMessage, msg);
             ErrorReport.chat("E625", "Trapper ESP", TrapperEsp::onChatMessage, msg);
             if (game) ErrorReport.chat("E628", "Blood Rush Splits", BloodRushSplits::onChatMessage, msg);
+            if (game) ErrorReport.chat("E630", "Blaze Solver", Blaze::onChatMessage, msg);
         }
     }
 }

@@ -46,18 +46,13 @@ public class GuiUtil {
         fillRoundedCorners(g, x1, y1, x2, y2, r, r, 0, 0, color);
     }
 
-    public static void fillRoundedBottom(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int r, int color) {
-        fillRoundedCorners(g, x1, y1, x2, y2, 0, 0, r, r, color);
-    }
-
     public static void fillRoundedCorners(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2,
                                           int rTL, int rTR, int rBR, int rBL, int color) {
-        int w = x2 - x1, h = y2 - y1;
-        int maxH = h / 2, maxW = w / 2;
-        rTL = Math.min(rTL, Math.min(maxW, maxH));
-        rTR = Math.min(rTR, Math.min(maxW, maxH));
-        rBR = Math.min(rBR, Math.min(maxW, maxH));
-        rBL = Math.min(rBL, Math.min(maxW, maxH));
+        int max = Math.min((x2 - x1) / 2, (y2 - y1) / 2);
+        rTL = Math.min(rTL, max);
+        rTR = Math.min(rTR, max);
+        rBR = Math.min(rBR, max);
+        rBL = Math.min(rBL, max);
 
         int topInset = Math.max(rTL, rTR);
         int botInset = Math.max(rBL, rBR);
@@ -127,20 +122,12 @@ public class GuiUtil {
         }
     }
 
-    public static double clamp(double v, double lo, double hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
-    }
-
     public static float clamp(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }
 
     public static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);
-    }
-
-    public static double clamp01(double v) {
-        return clamp(v, 0, 1);
     }
 
     public static float clampScale(float scale) {
@@ -178,8 +165,7 @@ public class GuiUtil {
 
     private static void drawCornerAA(GuiGraphicsExtractor g, int bx, int by, int ex, int ey,
                                      int cx, int cy, int r, int color) {
-        if (r <= 0) return;
-        int baseA = (color >>> 24) & 0xFF;
+        int baseA = color >>> 24;
         int rgb = color & 0x00FFFFFF;
         int[] mask = cornerMask(r);
         boolean xFromLeft = cx <= bx;
@@ -187,14 +173,10 @@ public class GuiUtil {
 
         for (int py = by; py < ey; py++) {
             int j = yFromTop ? (py - by) : (ey - py - 1);
-            if (j < 0) j = 0;
-            if (j >= r) j = r - 1;
             int runStart = bx;
             int runColor = 0;
             for (int px = bx; px < ex; px++) {
                 int i = xFromLeft ? (px - bx) : (ex - px - 1);
-                if (i < 0) i = 0;
-                if (i >= r) i = r - 1;
                 int cov = mask[i * r + j];
                 int col;
                 if (cov <= 0) col = 0;

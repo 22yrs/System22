@@ -44,12 +44,7 @@ public class DungeonBreaker {
     }
 
     private static void tick(Minecraft mc) {
-        if (!DevMode.isActive() || !DataStore.settings.dungeonBreakerBlacklist) {
-            holdsDungeonBreaker = false;
-            cachedStack = null;
-            return;
-        }
-        if (mc.player == null) {
+        if (!DevMode.isActive() || !DataStore.settings.dungeonBreakerBlacklist || mc.player == null) {
             holdsDungeonBreaker = false;
             cachedStack = null;
             return;

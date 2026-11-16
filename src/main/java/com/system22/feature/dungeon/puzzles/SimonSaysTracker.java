@@ -204,7 +204,7 @@ public class SimonSaysTracker {
                 solutionTotal          = newRound;
                 resetDisplayActive     = false;
                 completedDisplayActive = false;
-                announceRound(mc, newRound);
+                announceRound(newRound);
             }
         }
         lastHadButtons = hasButtons;
@@ -226,7 +226,7 @@ public class SimonSaysTracker {
         boolean suppressed   = suppressNextBreak;
         boolean wasMidPuzzle = solutionTotal > 0;
         boolean atFull       = solutionTotal >= rounds();
-        if (!suppressed) fireBreak(mc);
+        if (!suppressed) fireBreak();
         resetState();
         if (wasMidPuzzle && !suppressed) {
             resetDisplayActive = true;
@@ -254,7 +254,7 @@ public class SimonSaysTracker {
         while (list.size() > kept) list.remove(0);
     }
 
-    private static void announceRound(Minecraft mc, int round) {
+    private static void announceRound(int round) {
         if (!DataStore.settings.simonSaysChatAnnounce) return;
         if (!isPlayerInSSRange()) return;
 
@@ -277,7 +277,7 @@ public class SimonSaysTracker {
         return text == null ? null : OUT_OF_FIVE.matcher(text).replaceAll("$1/" + rounds());
     }
 
-    private static void fireBreak(Minecraft mc) {
+    private static void fireBreak() {
         if (!DataStore.settings.simonSaysChatAnnounce) return;
         if (!isPlayerInSSRange())                       return;
         if (!DataStore.settings.simonBreakEnabled)      return;
@@ -296,7 +296,6 @@ public class SimonSaysTracker {
     }
 
     private static String findPlayerInBox(Minecraft mc) {
-        if (mc.level == null) return null;
         for (var p : mc.level.players()) {
             double x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < RANGE_MIN_X || x > RANGE_MAX_X

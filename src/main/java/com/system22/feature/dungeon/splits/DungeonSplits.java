@@ -19,10 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class DungeonSplits {
 
@@ -129,10 +126,12 @@ public class DungeonSplits {
         rows.add(BOSS);
     }
 
+    private static final Map<String, List<String>> PB_PARTS = new HashMap<>();
+
     public static long[] splitPb(String floor, String name) {
         boolean clear = CLEAR.equals(name);
         if (!clear && !BOSS.equals(name)) return DataStore.getSplitPB(floor, name);
-        List<String> parts = splitNames(floor);
+        List<String> parts = PB_PARTS.computeIfAbsent(floor, DungeonSplits::splitNames);
         int p = parts.indexOf("Portal") + 1;
         long real = 0, tick = 0;
         for (String n : clear ? parts.subList(0, p) : parts.subList(p, parts.size())) {
@@ -323,9 +322,9 @@ public class DungeonSplits {
 
         if (!runActive) return;
 
-        Matcher rem = DungeonState.RUN_END.matcher(msg);
-        if (rem.find()) {
-            LOG.info("[DungeonSplits] Run end: {}", msg.trim());
+        Matcher rem = msg.contains("Defeated ") ? DungeonState.RUN_END.matcher(msg) : null;
+        if (rem != null && rem.find()) {
+            LOG.info("[DungeonSplits] Run end: {}", msg);
             closeSubSplits();
             endSplit();
             long[] bows = ThornSplits.onRunEnd(PacketClock.ms(), PacketClock.ticks());
@@ -512,7 +511,6 @@ public class DungeonSplits {
                     }
                 }
             }
-            default -> { }
         }
     }
 
@@ -803,7 +801,7 @@ public class DungeonSplits {
 
             if (i == 2) renderBossEntryLive(g, mc, row);
 
-            if ("Terminals".equals(name)) renderTerminalSubsLive(g, mc, row, state);
+            if ("Terminals".equals(name)) renderTerminalSubsLive(g, mc, row);
 
             if (ThornSplits.TOP.equals(name)) renderThornBowsLive(g, mc, row);
         }
@@ -833,7 +831,7 @@ public class DungeonSplits {
         drawRow(g, mc, row, "Boss Entry", beReal, beTick, done ? 0 : 1, pb, pbTick);
     }
 
-    private static void renderTerminalSubsLive(GuiGraphicsExtractor g, Minecraft mc, int[] row, int termState) {
+    private static void renderTerminalSubsLive(GuiGraphicsExtractor g, Minecraft mc, int[] row) {
         var s = DataStore.settings;
         if (!s.splitsShowTermSections) return;
         int cur = TerminalSplits.getCurrentSection();
@@ -928,9 +926,11 @@ public class DungeonSplits {
         int secW = 0;
 
         if (idx < ROW_CACHE) {
-            if (rcRealStr[idx] == null || rcReal[idx] != realMs || rcTick[idx] != tickMs || rcFlags[idx] != flags) {
-                rcReal[idx]  = realMs;
-                rcTick[idx]  = tickMs;
+            long realKey = (realMs + 5) / 10;
+            long secKey  = s.splitsTickType == 1 ? realMs - tickMs : (tickMs + 5) / 10;
+            if (rcRealStr[idx] == null || rcReal[idx] != realKey || rcTick[idx] != secKey || rcFlags[idx] != flags) {
+                rcReal[idx]  = realKey;
+                rcTick[idx]  = secKey;
                 rcFlags[idx] = flags;
                 rcRealStr[idx] = inactive ? "0.00" : TrackerSplits.fmtTime(realMs);
                 rcRealW[idx]   = mc.font.width(rcRealStr[idx]);
@@ -995,7 +995,13 @@ public class DungeonSplits {
         return defaultNameColor(name);
     }
 
+    private static final Map<String, Integer> DEFAULT_NAME_COLORS = new HashMap<>();
+
     public static int defaultNameColor(String name) {
+        return DEFAULT_NAME_COLORS.computeIfAbsent(name, DungeonSplits::legacyNameColor);
+    }
+
+    private static int legacyNameColor(String name) {
         if (name.endsWith("Time")) return 0xFF55FFFF;
         TextColor rgb = TextColor.fromLegacyFormat(ChatFormatting.getByCode(chatColorFor(name).charAt(1)));
         return 0xFF000000 | (rgb == null ? 0 : rgb.getValue());

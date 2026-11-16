@@ -32,6 +32,8 @@ public final class ClassMessage {
             "archer",  "Archer",
             "tank",    "Tank");
 
+    private static final Map<String, String> WORST = worstNames();
+
     private static boolean held;
 
     private ClassMessage() {}
@@ -54,7 +56,6 @@ public final class ClassMessage {
     }
 
     private static void send(Minecraft mc) {
-        if (!DataStore.settings.classMessage) return;
         String text = DataStore.settings.classMessageText;
         if (text == null || text.isBlank()) return;
         if (!DungeonState.isInDungeon()) return;
@@ -70,10 +71,14 @@ public final class ClassMessage {
     }
 
     public static boolean fits(String text) {
+        String out = expand(text, WORST);
+        return out != null && out.length() <= LIMIT;
+    }
+
+    private static Map<String, String> worstNames() {
         Map<String, String> worst = new HashMap<>(6);
         for (String cls : TAGS.values()) worst.put(cls, "x".repeat(MAX_IGN));
-        String out = expand(text, worst);
-        return out != null && out.length() <= LIMIT;
+        return worst;
     }
 
     private static String expand(String text, Map<String, String> byClass) {

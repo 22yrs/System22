@@ -45,6 +45,7 @@ public final class NowPlaying {
         final Identifier id;
         final float round;
         int px = -1;
+        int gen;
 
         public ArtSlot(String path, float round) {
             this.id = Identifier.fromNamespaceAndPath("system22", path);
@@ -69,6 +70,7 @@ public final class NowPlaying {
     private static int remoteVol = -1, sentVol = -1;
     private static long sentAt;
     private static boolean volReported;
+    private static final boolean WINDOWS = Util.getPlatform() == Util.OS.WINDOWS;
 
     private NowPlaying() {}
 
@@ -76,7 +78,7 @@ public final class NowPlaying {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E739", "Notch Media Bridge", client -> tick()));
     }
 
-    public static boolean supported() { return Util.getPlatform() == Util.OS.WINDOWS; }
+    public static boolean supported() { return WINDOWS; }
 
     public static Track track() { return track; }
 
@@ -301,17 +303,14 @@ public final class NowPlaying {
         }
     }
 
-    private static final java.util.Map<ArtSlot, Integer> SLOT_GEN = new java.util.IdentityHashMap<>();
-
     public static void art(GuiGraphicsExtractor g, ArtSlot slot, float x, float y, float size, float ppu, float a, int bg) {
         int al = Math.round(a * 255);
         if (al <= 3) return;
         if (hasArt && source != null) {
             int px = Math.max(1, Math.round(size * ppu));
-            Integer gen = SLOT_GEN.get(slot);
-            if (slot.px != px || gen == null || gen != artGen) {
+            if (slot.px != px || slot.gen != artGen) {
                 slot.px = px;
-                SLOT_GEN.put(slot, artGen);
+                slot.gen = artGen;
                 NativeImage img = resample(source, px);
                 round(img, px * slot.round);
                 texture(slot.id, img);

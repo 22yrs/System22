@@ -16,7 +16,7 @@ public class DeathMessage {
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.deathMessage) return;
-        if (raw == null || raw.isEmpty()) return;
+        if (raw == null || !raw.startsWith(" ☠ ")) return;
 
         Matcher m = DEATH_PAT.matcher(raw);
         if (!m.find()) return;

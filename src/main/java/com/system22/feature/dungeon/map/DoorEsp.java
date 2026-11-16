@@ -101,9 +101,9 @@ public final class DoorEsp {
 
     public static void onChatMessage(String msg) {
         if (msg == null) return;
-        if (msg.indexOf("Key") < 0 && msg.indexOf("door") < 0 && msg.indexOf("DOOR") < 0) return;
         if (!DataStore.settings.doorEsp && !DataStore.settings.mapDoorEspNormal
                 && !DataStore.settings.mapEnabled) return;
+        if (msg.indexOf("Key") < 0 && msg.indexOf("door") < 0 && msg.indexOf("DOOR") < 0) return;
         if (!DungeonState.isInDungeon()) return;
         String s = ColorUtil.stripColors(msg);
         if (WITHER_KEY_CLAIM.matcher(s).matches() || s.equals("A Wither Key was picked up!")) {
@@ -149,7 +149,7 @@ public final class DoorEsp {
             float width = DataStore.settings.mapDoorEspWidth;
 
             List<Door> doors = Scan.doors;
-            List<Door> fairyWither = new ArrayList<>(2);
+            List<Door> fairyWither = mode == 2 ? new ArrayList<>(2) : List.of();
             if (mode == 2) {
                 for (Door d : doors) if (d.getType() == Door.Type.WITHER && touchesFairy(d)) fairyWither.add(d);
             }
@@ -178,7 +178,7 @@ public final class DoorEsp {
         if (normalOn) {
             float normalWidth = DataStore.settings.mapDoorEspNormalWidth;
             if (playerRoom != null && playerRoom.getType() != Room.Type.ENTRANCE) {
-                for (Door door : new ArrayList<>(playerRoom.getDoors())) {
+                for (Door door : playerRoom.getDoors()) {
                     if (door.getType() != Door.Type.NORMAL && door.getLocked()) continue;
                     drawDoor(fill, matrix, cam, door,
                             DataStore.settings.mapDoorEspNormalColor, DataStore.settings.mapDoorEspNormalColorFilled, normalWidth);
@@ -241,9 +241,8 @@ public final class DoorEsp {
     private static void edgeBox(VertexConsumer vc, Matrix4f m,
                                 double x0, double y0, double z0, double x1, double y1, double z1,
                                 double half, int color) {
-        AABB edge = new AABB(
+        RenderUtil.fillBox(vc, m,
                 Math.min(x0, x1) - half, Math.min(y0, y1) - half, Math.min(z0, z1) - half,
-                Math.max(x0, x1) + half, Math.max(y0, y1) + half, Math.max(z0, z1) + half);
-        RenderUtil.fillBox(vc, m, edge, color);
+                Math.max(x0, x1) + half, Math.max(y0, y1) + half, Math.max(z0, z1) + half, color);
     }
 }

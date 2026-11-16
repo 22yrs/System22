@@ -408,9 +408,8 @@ public class ComposterTracker {
     }
 
     private static int fromRoman(String input) {
-        if (input == null || input.isEmpty()) return 0;
         int result;
-        try { result = Integer.parseInt(input.trim()); } catch (NumberFormatException ignored) { result = Roman.toInt(input.trim()); }
+        try { result = Integer.parseInt(input); } catch (NumberFormatException ignored) { result = Roman.toInt(input); }
         if (result >= 1 && result <= 25) return result;
         ErrorReport.alert("E1706", "Composter Tracker", "upgrade level not understood: " + input);
         return 0;

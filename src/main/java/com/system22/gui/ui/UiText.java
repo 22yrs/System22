@@ -14,7 +14,6 @@ public final class UiText {
 
         final float target;
         final boolean bold;
-        public int size = 9;
         public float scale = 1f;
 
         Font(float target, boolean bold) { this.target = target; this.bold = bold; }
@@ -34,7 +33,6 @@ public final class UiText {
             int px = Math.max(body, Math.round(f.target * u));
             if (f == Font.SB16) px = Math.max(px, body + 1);
             f.scale = px / u;
-            f.size = Math.round(9 * f.scale);
         }
     }
 

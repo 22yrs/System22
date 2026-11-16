@@ -378,11 +378,11 @@ public final class BloodRushSplits {
         pose.translate(DataStore.bloodRushHud.x, DataStore.bloodRushHud.y);
         pose.scale(s, s);
         BestiaryHud.glass(g, T, liquid, w, h);
-        for (int i = 0; i < c.rows.size(); i++) row(g, font, T, c.rows.get(i), i, w, TOP + i * ROW, phase, max, shadow);
+        for (int i = 0; i < c.rows.size(); i++) row(g, font, T, c.rows.get(i), w, TOP + i * ROW, phase, max, shadow);
         pose.popMatrix();
     }
 
-    private static void row(GuiGraphicsExtractor g, Font font, Theme T, Row r, int i, float w, float y, int[] phase, long max, boolean shadow) {
+    private static void row(GuiGraphicsExtractor g, Font font, Theme T, Row r, float w, float y, int[] phase, long max, boolean shadow) {
         float right = w - X;
         float a =r.ahead ? 0.45f : 1f;
         int track = Theme.alpha(T.light ? 0x1F000000 : 0x24FFFFFF, a), text = Theme.alpha(T.text, a), muted = Theme.alpha(T.muted, a);

@@ -198,7 +198,7 @@ public class DataStore {
 
     public static final Map<String, String> keybinds = new LinkedHashMap<>();
 
-    private static void readJson(Path file, String label, Consumer<JsonObject> body) {
+    private static void readJson(Path file, Consumer<JsonObject> body) {
         if (!Files.exists(file)) return;
         try (Reader r = Files.newBufferedReader(file)) {
             body.accept(JsonParser.parseReader(r).getAsJsonObject());
@@ -270,28 +270,28 @@ public class DataStore {
             if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
         }
 
-        readJson(SPLITS_FILE, "splits.json", DataStore::loadSplitAverages);
+        readJson(SPLITS_FILE, DataStore::loadSplitAverages);
 
-        readJson(SPLIT_LAG_FILE, "split_lag.json", DataStore::loadSplitLagAverages);
+        readJson(SPLIT_LAG_FILE, DataStore::loadSplitLagAverages);
 
-        readJson(FLOOR_XP_FILE, "floor_xp.json", DataStore::loadFloorXp);
+        readJson(FLOOR_XP_FILE, DataStore::loadFloorXp);
 
-        readJson(SPLITS_PB_FILE, "splits_pb.json", DataStore::loadSplitPBs);
+        readJson(SPLITS_PB_FILE, DataStore::loadSplitPBs);
 
-        readJson(ROOM_SECRETS_PB_FILE, "room_secrets_pb.json", DataStore::loadRoomSecretPBs);
+        readJson(ROOM_SECRETS_PB_FILE, DataStore::loadRoomSecretPBs);
 
-        readJson(SCORE_BEST_FILE, "score_best.json", DataStore::loadScoreBestTimes);
+        readJson(SCORE_BEST_FILE, DataStore::loadScoreBestTimes);
 
-        readJson(CROESUS_FILE, "croesus.json", json -> {
+        readJson(CROESUS_FILE, json -> {
             if (json.has("runs")) croesusRuns = json.get("runs").getAsInt();
             if (json.has("loot")) {
                 for (var e : json.getAsJsonObject("loot").entrySet()) croesusLoot.merge(com.system22.feature.dungeon.croesus.CroesusTracker.clean(e.getKey()), e.getValue().getAsInt(), Integer::sum);
             }
         });
 
-        readJson(SUB_SPLITS_FILE, "sub_splits.json", DataStore::loadSubSplitAverages);
+        readJson(SUB_SPLITS_FILE, DataStore::loadSubSplitAverages);
 
-        readJson(PBS_FILE, "pbs.json", DataStore::loadPbs);
+        readJson(PBS_FILE, DataStore::loadPbs);
 
         if (Files.exists(DATA_FILE)) {
             try (Reader r = Files.newBufferedReader(DATA_FILE)) {

@@ -54,8 +54,7 @@ public final class TreeChat {
             return true;
         }
         if (sweep != null) flush(false);
-        m = SWEEP.matcher(plain);
-        if (m.matches()) {
+        if (plain.startsWith("Sweep Details: ") && (m = SWEEP.matcher(plain)).matches()) {
             sweep = m.group(1);
             return true;
         }

@@ -71,6 +71,7 @@ public final class PartyTracker {
         String msg = ChatUtil.stripColor(raw);
         Matcher m;
 
+        if (msg.startsWith("Party > ") && (m = PARTY_CHAT.matcher(msg)).matches()) { addMember(m.group(1)); return; }
         if ((m = JOINED_OTHER.matcher(msg)).matches())   { addMember(m.group(1)); return; }
         if ((m = JOINED_SELF.matcher(msg)).matches()) {
             addMember(m.group(1));
@@ -104,7 +105,6 @@ public final class PartyTracker {
         if ((m = LEADER_DC.matcher(msg)).matches())      { partyLeader = m.group(1); return; }
         if ((m = LEADER_REJOIN.matcher(msg)).matches())  { partyLeader = m.group(1); return; }
 
-        if ((m = PARTY_CHAT.matcher(msg)).matches())     { addMember(m.group(1)); return; }
         if ((m = PARTY_INVITE.matcher(msg)).matches()) {
             addMember(m.group(1));
             if (partyLeader == null) partyLeader = m.group(1);

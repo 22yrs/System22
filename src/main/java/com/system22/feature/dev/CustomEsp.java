@@ -60,7 +60,6 @@ import org.joml.Vector3fc;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -327,7 +326,7 @@ public final class CustomEsp {
         if (ticks++ % SCAN_TICKS != 0) return;
 
         shown.clear();
-        for (String n : s.customEspMobs) if (!NAMES.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
+        for (String n : s.customEspMobs) if (n == null || !ROWS.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
         if (s.customEspRenderType != 0 && s.customEspRenderType != 1) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline) or 1 (Box), drawing outlines");
         if (s.customEspMobs.isEmpty()) return;
 
@@ -594,8 +593,10 @@ public final class CustomEsp {
         Settings s = DataStore.settings;
         Map<LivingEntity, Double> key = new HashMap<>();
         for (LivingEntity e : shown) if (!e.isRemoved()) key.put(e, box(e, partial).getCenter().distanceTo(cam) - HOLD * tiers.getOrDefault(e, 0));
-        List<LivingEntity> order = new ArrayList<>(key.keySet());
-        order.sort(Comparator.comparingDouble(key::get));
+        List<Map.Entry<LivingEntity, Double>> byKey = new ArrayList<>(key.entrySet());
+        byKey.sort(Map.Entry.comparingByValue());
+        List<LivingEntity> order = new ArrayList<>(byKey.size());
+        for (Map.Entry<LivingEntity, Double> k : byKey) order.add(k.getKey());
         hold(mc, order);
         int n =Math.min(order.size(), s.customEspMaxMobs);
         int lines = s.customEspShowLine ? Math.min(n, s.customEspMaxLines) : 0;

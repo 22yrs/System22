@@ -152,7 +152,9 @@ public final class DungeonPlayers {
         for (PlayerInfo info : infos) {
             Component disp = CosmeticName.rawTabName(info);
             if (disp == null) continue;
-            String line = ColorUtil.stripColors(disp.getString());
+            String raw = disp.getString();
+            if (raw.indexOf('[') < 0) continue;
+            String line = ColorUtil.stripColors(raw);
             Matcher m = DungeonState.TABLIST.matcher(line);
             if (!m.find()) continue;
             String name = m.group(2);

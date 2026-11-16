@@ -16,10 +16,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
+import java.util.regex.Pattern;
+
 public class MouseLock {
 
     private static final String SPAWN_SET = "Your spawn location has been set!";
     private static final String LABEL     = "Mouse Locked";
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private static boolean locked = false;
 
@@ -42,7 +45,7 @@ public class MouseLock {
     }
 
     private static boolean isWarpGarden(String command) {
-        String[] parts = command.trim().split("\\s+");
+        String[] parts = WHITESPACE.split(command.trim());
         return parts.length == 2 && parts[0].equalsIgnoreCase("warp") && parts[1].equalsIgnoreCase("garden");
     }
 

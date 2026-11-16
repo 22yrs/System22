@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class RoomData {
 
@@ -35,6 +36,8 @@ public final class RoomData {
     public boolean getPrince()      { return prince; }
     public Map<String, List<BlockPos>> getSecretDetails() { return secretDetails; }
 
+    private static final Pattern POS_SPLIT = Pattern.compile(",\\s*");
+
     private static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(Room.Shape.class,
                     (JsonDeserializer<Room.Shape>) (json, t, ctx) -> {
@@ -49,7 +52,7 @@ public final class RoomData {
                                 var o = json.getAsJsonObject();
                                 return new BlockPos(o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt());
                             }
-                            String[] p = json.getAsString().split(",\\s*");
+                            String[] p = POS_SPLIT.split(json.getAsString());
                             return new BlockPos(
                                     p.length > 0 ? Integer.parseInt(p[0].trim()) : 0,
                                     p.length > 1 ? Integer.parseInt(p[1].trim()) : 0,
@@ -75,13 +78,6 @@ public final class RoomData {
     public static RoomData byName(String name) {
         for (RoomData rd : roomMap.values()) if (name.equals(rd.name)) return rd;
         return null;
-    }
-
-    public static boolean isPuzzle(String name) {
-        for (RoomData rd : roomMap.values()) {
-            if (rd.type == Room.Type.PUZZLE && rd.name != null && rd.name.equals(name)) return true;
-        }
-        return false;
     }
 
     public static void loadRoomData() {

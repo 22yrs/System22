@@ -150,10 +150,6 @@ public final class ErrorReport {
         return level -> { try { body.onEndTick(level); } catch (Throwable t) { send(code, feature, t); } };
     }
 
-    public static LevelRenderEvents.EndMain endMain(String code, String feature, LevelRenderEvents.EndMain body) {
-        return ctx -> { try { body.endMain(ctx); } catch (Throwable t) { send(code, feature, t); } };
-    }
-
     public static LevelRenderEvents.BeforeGizmos beforeGizmos(String code, String feature, LevelRenderEvents.BeforeGizmos body) {
         return ctx -> { try { body.beforeGizmos(ctx); } catch (Throwable t) { send(code, feature, t); } };
     }

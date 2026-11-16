@@ -54,11 +54,12 @@ public final class SoundUtil {
     public static void play(String id, float volume, float pitch, SoundEvent fallback) {
         float v = Math.max(0f, Math.min(1f, volume));
         float p = Math.max(0.5f, Math.min(2.0f, pitch));
-        if (isFile(id) && playFile(id, v, p, fallback)) return;
+        boolean file = isFile(id);
+        if (file && playFile(id, v, p, fallback)) return;
         Identifier loc = id == null ? null : Identifier.tryParse(id);
         SoundEvent sound = loc == null ? null : BuiltInRegistries.SOUND_EVENT.getOptional(loc).orElse(null);
         if (sound == null) {
-            if (id != null && !id.isBlank() && !isFile(id)) ErrorReport.alert("E1806", "Sound", "id=" + id + " is not a sound, played the default");
+            if (id != null && !id.isBlank() && !file) ErrorReport.alert("E1806", "Sound", "id=" + id + " is not a sound, played the default");
             sound = fallback;
         }
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, p, v));

@@ -78,6 +78,7 @@ public final class CroesusTracker {
 
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.croesusTracker) return;
+        if (rewardsUntil == 0 && !msg.contains("CHEST REWARDS")) return;
         if (DungeonState.noSave()) {
             if (msg.contains("CHEST REWARDS")) ErrorReport.alpha("E1017", "Croesus Loot", "chest rewards not counted: " + ChatUtil.stripColor(msg).trim());
             return;

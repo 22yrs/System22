@@ -208,8 +208,8 @@ public final class TrackerHooks {
             return;
         }
 
-        Matcher tsm = TEAM_SCORE.matcher(msg);
-        if (tsm.find()) {
+        Matcher tsm = found(TEAM_SCORE, "Team Score: ", msg);
+        if (tsm != null) {
             int sc;
             try { sc = Integer.parseInt(tsm.group(1)); } catch (NumberFormatException e) {
                 ErrorReport.alert("E1405", "Dungeon Tracker", "team score not read from line=" + msg);
@@ -220,8 +220,8 @@ public final class TrackerHooks {
             return;
         }
 
-        Matcher xm = XP_GAIN.matcher(msg);
-        if (xm.find()) {
+        Matcher xm = found(XP_GAIN, " Experience", msg);
+        if (xm != null) {
             long amount;
             try { amount = Math.round(Double.parseDouble(xm.group(1).replace(",", ""))); }
             catch (NumberFormatException e) {
@@ -243,21 +243,27 @@ public final class TrackerHooks {
 
         if (!runActive) return;
 
-        Matcher rm = DungeonState.RUN_END.matcher(msg);
-        if (rm.find()) {
+        Matcher rm = found(DungeonState.RUN_END, "Defeated ", msg);
+        if (rm != null) {
             endRun(DataStore.timeToSeconds(rm.group(1).trim()));
             return;
         }
 
         if (handleBoundary(msg)) return;
 
-        Matcher dm = DEVICE_DONE.matcher(msg);
-        if (dm.find()) { handleDevice(dm.group(1).toLowerCase(Locale.ROOT)); return; }
+        Matcher dm = found(DEVICE_DONE, " completed a device!", msg);
+        if (dm != null) { handleDevice(dm.group(1).toLowerCase(Locale.ROOT)); return; }
 
         if (msg.indexOf(SKULL) >= 0 && !msg.contains("Defeated")
                 && !msg.contains("reconnected") && !msg.contains("disconnected")) {
             handleDeath(msg);
         }
+    }
+
+    private static Matcher found(Pattern p, String literal, String msg) {
+        if (!msg.contains(literal)) return null;
+        Matcher m = p.matcher(msg);
+        return m.find() ? m : null;
     }
 
     private static boolean handleBoundary(String msg) {
@@ -583,7 +589,7 @@ public final class TrackerHooks {
         for (PlayerInfo info : mc.getConnection().getListedOnlinePlayers()) {
             var display = CosmeticName.rawTabName(info);
             if (display == null) continue;
-            String line = ColorUtil.stripColors(display.getString()).trim();
+            String line = ColorUtil.stripColors(display.getString());
             Matcher m = DungeonState.TABLIST.matcher(line);
             if (!m.matches()) continue;
             String name = m.group(2).toLowerCase(Locale.ROOT);

@@ -87,7 +87,7 @@ public class Timer {
     }
 
     private static String currentText() {
-        long remaining = endAtMs > 0 ? remainingMs() : 0;
+        long remaining = remainingMs();
         long totalSec = remaining / 1000;
         if (totalSec == cachedSecondBucket) return cachedText;
 

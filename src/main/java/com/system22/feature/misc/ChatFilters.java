@@ -78,6 +78,7 @@ public final class ChatFilters {
         if (ps.length == 0 && bs.isEmpty() && !hideBlank) return false;
         String plain = ChatUtil.stripColor(raw);
         if (bs.contains(plain) || (hideBlank && plain.isBlank())) return hide();
+        if (ps.length == 0) return false;
         String msg = spaces(plain);
         for (Pattern p : ps) if (p.matcher(msg).matches()) return hide();
         return false;

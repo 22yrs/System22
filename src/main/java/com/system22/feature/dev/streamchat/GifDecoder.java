@@ -77,7 +77,6 @@ public final class GifDecoder {
                 }
             }
             g.dispose();
-            if (frames.isEmpty()) return null;
             NativeImage first = frames.get(0);
             return new Result(first.getWidth(), first.getHeight(), frames, delays);
         } finally {

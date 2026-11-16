@@ -158,6 +158,7 @@ public class TerminalTracker {
     private static final Pattern[] PROGRESS_PATS = { TerminalPatterns.TERMINAL_PAT, TerminalPatterns.DEVICE_PAT, TerminalPatterns.LEVER_PAT };
 
     private static void handleProgressLine(String text) {
+        if (text.indexOf('/') < 0) return;
         for (int i = 0; i < PROGRESS_PATS.length; i++) {
             Matcher m = PROGRESS_PATS[i].matcher(text);
             if (!m.find()) continue;

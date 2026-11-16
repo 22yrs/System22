@@ -64,23 +64,20 @@ public class ExplosiveShot {
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, String text, float x, float y, float scale) {
-        if (text.isEmpty()) return;
         GuiUtil.drawScaled(g, mc, text, x, y, scale, DataStore.settings.explosiveShotColor, true);
     }
 
     public static void onChatMessage(String raw) {
         String msg = ChatUtil.stripColor(raw).trim();
-        if (ChatUtil.isPlayerChat(msg)) return;
         if (msg.startsWith("[BOSS] Maxor:")) {
             inPhase = DungeonState.isInDungeon();
             return;
         }
+        if (!inPhase || ChatUtil.isPlayerChat(msg)) return;
         if (msg.contains("[BOSS] Storm: I should have known that I stood no chance")) {
             inPhase = false;
             return;
         }
-
-        if (!inPhase) return;
         if (!DataStore.settings.explosiveShot) return;
 
         Matcher m = PAT.matcher(msg);

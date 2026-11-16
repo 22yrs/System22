@@ -19,16 +19,14 @@ public class PotionTracker {
 
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.potionTracker || raw == null) return;
-        String plain = ChatFormatting.stripFormatting(raw);
-        if (plain == null) return;
-        plain = plain.trim();
+        String plain = ChatFormatting.stripFormatting(raw).trim();
         Matcher m = SOLD.matcher(plain);
         if (!m.matches()) {
             if (plain.startsWith("You sold Healing VIII Splash Potion")) ErrorReport.alert("E1504", "Potion Tracker", "sale line not understood: " + plain);
             return;
         }
         if (DungeonState.noSave()) {
-            ErrorReport.alpha("E1021", "Potion Tracker", "sale not counted: " + plain.trim());
+            ErrorReport.alpha("E1021", "Potion Tracker", "sale not counted: " + plain);
             return;
         }
 

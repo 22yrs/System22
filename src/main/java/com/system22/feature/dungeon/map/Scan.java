@@ -386,7 +386,6 @@ public final class Scan {
     }
 
     private static boolean updateRotation(Level level, Room room) {
-        if (room.getData() == null) return false;
         if (updateRotationOffShape(room)) return true;
         if (room.getHeight() == null) return false;
 
@@ -424,7 +423,6 @@ public final class Scan {
                 return true;
             }
         }
-        room.setRotation(Room.Rotation.NONE);
         return false;
     }
 }

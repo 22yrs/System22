@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,10 +41,18 @@ public final class Lyrics {
     private static String wanted = "", asking = "";
     private static List<Line> lines = NONE;
     private static long retryAt;
+    private static String wantTitle, wantArtist, wantAlbum;
+    private static long wantDur;
 
     private Lyrics() {}
 
     public static void want(String title, String artist, String album, long durMs) {
+        if (wantTitle != null && wantTitle.equals(title) && Objects.equals(wantArtist, artist)
+                && Objects.equals(wantAlbum, album) && wantDur == durMs) return;
+        wantTitle = title;
+        wantArtist = artist;
+        wantAlbum = album;
+        wantDur = durMs;
         String key = title + '\n' + artist + '\n' + album + '\n' + Math.round(durMs / 1000.0);
         if (key.equals(wanted)) return;
         wanted = key;
@@ -55,6 +64,7 @@ public final class Lyrics {
     public static void clear() {
         wanted = "";
         lines = NONE;
+        wantTitle = null;
     }
 
     public static boolean has() { return !lines.isEmpty(); }
@@ -74,9 +84,12 @@ public final class Lyrics {
         return new View(ln.text, ln.at, end, ln.words);
     }
 
-    public static int widest(java.util.function.ToIntFunction<String> width) {
+    public static int widest(java.util.function.ToIntFunction<String> width, int cap) {
         int w = 0;
-        for (Line ln : lines) w = Math.max(w, width.applyAsInt(ln.text));
+        for (Line ln : lines) {
+            w = Math.max(w, width.applyAsInt(ln.text));
+            if (w >= cap) break;
+        }
         return w;
     }
 
@@ -160,14 +173,11 @@ public final class Lyrics {
             int end = 0;
             List<Long> stamps = new ArrayList<>();
             while (m.find() && m.start() == end) {
-                String frac = m.group(3) == null ? "0" : m.group(3);
-                long ms = (long) (Double.parseDouble("0." + frac) * 1000);
-                stamps.add(Long.parseLong(m.group(1)) * 60_000 + Long.parseLong(m.group(2)) * 1000 + ms);
+                stamps.add(stamp(m));
                 end = m.end();
             }
             if (stamps.isEmpty()) continue;
             String body = raw.substring(end);
-            long[] words = null;
             Matcher w = WORD.matcher(body);
             if (w.find()) {
                 List<Long> times = new ArrayList<>();
@@ -188,7 +198,7 @@ public final class Lyrics {
                     cur = stamp(w);
                     from = w.end();
                 }
-                words = times.stream().mapToLong(Long::longValue).toArray();
+                long[] words = times.stream().mapToLong(Long::longValue).toArray();
                 for (long at : stamps) out.add(new Line(at, text.toString(), words));
                 continue;
             }

@@ -377,7 +377,7 @@ public final class DungeonMap {
     private static void updateRoomState(byte[] colors) {
         MapVec2i sc = startCoords.add(roomSize / 2, roomSize / 2);
         int tile = roomSize + 4;
-        for (Room room : new ArrayList<>(Scan.rooms)) {
+        for (Room room : Scan.rooms) {
             if (room.getPlaces().isEmpty()) continue;
             MapVec2i topLeft = room.getPlaces().get(0);
             int bestKey = key(topLeft);
@@ -404,7 +404,6 @@ public final class DungeonMap {
     }
 
     private static void scanDoors(byte[] colors) {
-        if (roomSize == null) return;
         int rs = roomSize;
         int hrs = rs / 2;
         MapVec2i sc = startCoords.add(hrs, hrs);
@@ -442,15 +441,14 @@ public final class DungeonMap {
         };
         if (type == null) return;
 
-        int i1 = place.roomListIndex();
-        int i2 = place.add(offset).roomListIndex();
-        List<Room.Tile> rooms = new ArrayList<>();
-        if (i1 >= 0 && i1 < Scan.roomsList.length && Scan.roomsList[i1].getOwner() != null) rooms.add(Scan.roomsList[i1]);
-        if (i2 >= 0 && i2 < Scan.roomsList.length && Scan.roomsList[i2].getOwner() != null) rooms.add(Scan.roomsList[i2]);
-
         Door door = null;
         for (Door d : Scan.doors) if (pos.equals(d.getPos())) { door = d; break; }
         if (door == null) {
+            int i1 = place.roomListIndex();
+            int i2 = place.add(offset).roomListIndex();
+            List<Room.Tile> rooms = new ArrayList<>();
+            if (i1 >= 0 && i1 < Scan.roomsList.length && Scan.roomsList[i1].getOwner() != null) rooms.add(Scan.roomsList[i1]);
+            if (i2 >= 0 && i2 < Scan.roomsList.length && Scan.roomsList[i2].getOwner() != null) rooms.add(Scan.roomsList[i2]);
             door = new Door(pos, type, rooms);
             Scan.addDoor(door);
         }

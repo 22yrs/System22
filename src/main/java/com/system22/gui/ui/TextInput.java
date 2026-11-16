@@ -13,14 +13,12 @@ public final class TextInput {
     public String value;
     public int cursor, anchor;
     public final int maxLen;
-    public final boolean multiline;
     public final boolean newlines;
     public float scroll;
     public long blink = System.currentTimeMillis();
 
     public TextInput(String value, int maxLen, boolean multiline, boolean newlines) {
         this.maxLen = maxLen;
-        this.multiline = multiline;
         this.newlines = newlines;
         set(value);
     }

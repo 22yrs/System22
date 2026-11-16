@@ -14,14 +14,13 @@ public class ChatUtil {
     private static final int SPACE_W = 4;
     private static final int BOLD_SPACE_W = 5;
 
-    /** Longest /pc body: the vanilla chat box caps at 256 including "/pc ". */
     public static final int MAX_PC = 252;
 
     private static final Pattern LINE_SPLIT = Pattern.compile("\\R");
     private static final Pattern COLOR_STRIP = Pattern.compile("§[0-9a-fk-orA-FK-OR]");
 
     public static String stripColor(String s) {
-        if (s == null) return null;
+        if (s == null || s.indexOf('§') < 0) return s;
         return COLOR_STRIP.matcher(s).replaceAll("");
     }
 

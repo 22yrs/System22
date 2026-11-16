@@ -185,6 +185,8 @@ public class Settings {
     public boolean ticTacToeEnabled             = true;
     public boolean ticTacToeSendComplete        = false;
     public String  ticTacToeCompleteMessage     = "Tic Tac Toe Done!";
+    public boolean ticTacToeBlockWrongClicks    = true;
+    public boolean ticTacToeShowGuesses         = false;
     public int     ticTacToeCorrectColor        = 0xFF00FF00;
     public int     ticTacToeCorrectBgColor      = 0x7F00FF00;
     public int     ticTacToeGambleColor         = 0xFFFFC800;
@@ -444,6 +446,7 @@ public class Settings {
     public boolean waterColor              = false;
     public int     waterColorValue         = 0xFF2234A8;
     public boolean clearSwampWater         = false;
+    public boolean classicPauseMenu        = true;
 
     public boolean screenImage          = false;
     public String  screenImageSelection = "";

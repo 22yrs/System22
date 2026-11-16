@@ -59,6 +59,10 @@ java {
     }
 }
 
+tasks.withType(JavaCompile).configureEach {
+    options.debugOptions.debugLevel = "source,lines"
+}
+
 ext.devFlagEntry = "system22/dev.flag"
 
 ext.jarFor = findProperty("for")?.toString()?.trim() ?: null
@@ -112,8 +116,10 @@ ext.encryptCoreInJar = { File jarFile ->
 
     def innerBuf = new ByteArrayOutputStream()
     def innerZip = new java.util.zip.ZipOutputStream(innerBuf)
+    innerZip.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
     def fileOut = new FileOutputStream(tmp)
     def outStream = new java.util.zip.ZipOutputStream(fileOut)
+    outStream.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
     boolean swapped = false
 
     int movedCount = 0
@@ -258,6 +264,7 @@ tasks.named("jar").configure {
 
     from({ configurations.bundle.collect { zipTree(it) } }) {
         exclude "META-INF/**", "net/sourceforge/jaad/spi/**"
+        exclude file("bundle-exclude.txt").readLines()*.trim().findAll()
     }
 
     doLast {

@@ -49,8 +49,6 @@ public class TrackerPlayer {
         public int    thead;
         public long[] tring = new long[RING];
 
-        public void add(long ms) { add(ms, 0); }
-
         public void add(long ms, long tickMs) {
             if (ms > 0) {
                 n++;

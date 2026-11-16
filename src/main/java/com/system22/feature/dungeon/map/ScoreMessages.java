@@ -66,7 +66,7 @@ public final class ScoreMessages {
         }
     }
 
-    public static void update(Minecraft mc, int score) {
+    public static void update(int score) {
         if (!DataStore.settings.mapScoreMessages) return;
         if (!runActive) return;
         if (score >= 270 && !sent270) {

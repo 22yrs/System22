@@ -51,8 +51,9 @@ public class PestTimer {
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.pestTimer) return;
         String plain = ChatFormatting.stripFormatting(msg);
+        if (!plain.contains("Pest")) return;
         if (!SPAWN_PATTERN.matcher(plain).matches()) {
-            if (plain.indexOf("Pest") >= 0 && SPAWN_HEAD.matcher(plain).lookingAt())
+            if (SPAWN_HEAD.matcher(plain).lookingAt())
                 ErrorReport.alert("E1505", "Pest Timer", "spawn line not understood: " + plain);
             return;
         }

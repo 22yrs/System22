@@ -55,17 +55,4 @@ public class TimeParseUtil {
         if (mi >= 1) return mi + "m " + se + "s";
         return se + "s";
     }
-
-    public static String formatLong(long ms) {
-        if (ms <= 0) return "0 seconds";
-        long s = ms / 1000;
-        long h = s / 3600;
-        long mi = (s % 3600) / 60;
-        long se = s % 60;
-        StringBuilder sb = new StringBuilder();
-        if (h  > 0) sb.append(h).append(h  == 1 ? " hour"   : " hours");
-        if (mi > 0) { if (sb.length() > 0) sb.append(' '); sb.append(mi).append(mi == 1 ? " minute" : " minutes"); }
-        if (se > 0) { if (sb.length() > 0) sb.append(' '); sb.append(se).append(se == 1 ? " second" : " seconds"); }
-        return sb.toString();
-    }
 }

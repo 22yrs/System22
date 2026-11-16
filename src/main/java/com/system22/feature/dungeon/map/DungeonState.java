@@ -122,7 +122,6 @@ public final class DungeonState {
     }
 
     private static int parseRomanFloor(String s) {
-        if (s == null) return -1;
         s = s.trim();
         if (s.equalsIgnoreCase("Entrance")) return 0;
         int roman = Roman.toInt(s);

@@ -53,7 +53,8 @@ public final class Notch {
 
     private static float aw = 200, ah = HDR, ay = -40, aFloat, aOpen, aPop, aHdr = 1, aLyr, aL = 1, aWave, aPush, mx = -1, rx = -1;
     private static boolean placed;
-    private static float sc = 1, unit = 2;
+    private static float sc = 1;
+    private static final float unit = 2;
     private static long lastFrame;
     private static boolean hovered, scrubbing, volDrag;
     private static long leaveAt;
@@ -67,7 +68,6 @@ public final class Notch {
     private static long statsAt, pingAt;
     private static String sFps = "", sTps = "-", sPing = "-";
     private static int cFps = W, cTps = W, cPing = W;
-    private static boolean online;
     private static String clock = "", date = "";
 
     private Notch() {}
@@ -114,12 +114,12 @@ public final class Notch {
         popup = new Popup(kind, label, sub, value, System.currentTimeMillis() + 1600);
     }
 
-    private static boolean media(int what) {
-        if (!st().nowPlaying) return false;
+    private static void media(int what) {
+        if (!st().nowPlaying) return;
         NowPlaying.Track t = NowPlaying.track();
         if (t == null) {
             say(0, NowPlaying.supported() ? "Spotify isn't open" : "Song controls are Windows only", "", 0);
-            return false;
+            return;
         }
         switch (what) {
             case 0 -> {
@@ -131,7 +131,6 @@ public final class Notch {
             case 1 -> { NowPlaying.next(); say(3, "Skipped", t.title(), 0); }
             default -> { NowPlaying.prev(); say(4, "Back", t.title(), 0); }
         }
-        return true;
     }
 
     private static void volume(int delta) {
@@ -160,8 +159,6 @@ public final class Notch {
     private static float gsnap(float v) { int gs = guiScale(); return Math.round(v * gs) / (float) gs; }
 
     private static float snap(float v) { return Math.round(v * unit) / unit; }
-
-    private static float big() { return 1f; }
 
     private static float clamp01(float v) { return v < 0 ? 0 : Math.min(v, 1); }
 
@@ -196,7 +193,7 @@ public final class Notch {
         int fps = mc.getFps();
         sFps = String.valueOf(fps);
         cFps = quiet(fps >= 90 ? GR : fps >= 60 ? OR : RD);
-        online = mc.getCurrentServer() != null && !mc.isLocalServer();
+        boolean online = mc.getCurrentServer() != null && !mc.isLocalServer();
         if (online) {
             if (!TpsTracker.none()) {
                 double tps = TpsTracker.getCurrentTps();
@@ -286,10 +283,8 @@ public final class Notch {
         }
         refresh(mc, now);
         int gs = guiScale();
-        unit = 2;
         sc = unit / gs;
         Font f = mc.font;
-        float k = big();
         NowPlaying.Track t = NowPlaying.track();
         long pos = t == null ? 0 : (scrubbing ? (long) (scrub * t.dur()) : t.position(now));
         boolean playing = t != null && t.playing();
@@ -312,7 +307,7 @@ public final class Notch {
         }
         boolean showDate = !songSide && s.notchDate;
         if (showDate) lW = f.width(date);
-        float mW = s.notchClock ? f.width("12:59") * k : 0;
+        float mW = s.notchClock ? f.width("12:59") : 0;
         float rW = 0;
         int stats = 0;
         if (s.notchFps) { rW += Math.max(f.width("999"), f.width(sFps)) + 3 + f.width("FPS"); stats++; }
@@ -329,7 +324,7 @@ public final class Notch {
         Lyrics.View lv = lyricsOn && Lyrics.has() ? Lyrics.at(lyricPos) : null;
         String lyric = lv == null ? "" : clean(lv.text());
         boolean lyrRow = lyricsOn && Lyrics.has();
-        float lyrW = lyrRow ? Math.min(LYRIC_MAX, Lyrics.widest(f::width)) + PAD * 2 : 0;
+        float lyrW = lyrRow ? Math.min(LYRIC_MAX, Lyrics.widest(f::width, (int) LYRIC_MAX)) + PAD * 2 : 0;
 
         boolean liveSong = pp != null && (pp.kind == 3 || pp.kind == 4) && t != null;
         String pLabel = pp == null ? "" : liveSong ? fit(f, clean(t.title()), 140) : pp.label;
@@ -413,10 +408,10 @@ public final class Notch {
                 else {
                     if (s.notchArt) { NowPlaying.art(g, SMALL, snap(x), snap(cy - ART / 2f - 0.5f), ART, ppu, la, 0xFF3A3A3F); x += ART + 4; }
                     if (s.notchTitle) { marquee(g, f, title, x, cy - 3.5f, titleW, playing ? W : MU, la, now); x += titleW + 4; }
-                    if (s.notchWave) bars(g, snap(x), cy, 8, 1, 1, la, now, t);
+                    if (s.notchWave) bars(g, snap(x), cy, 8, 1, 1, la, now);
                 }
             }
-            if (mW > 0) text(g, f, clock, mx, cy - 3.5f * k, k, W, aHdr);
+            if (mW > 0) text(g, f, clock, mx, cy - 3.5f, 1, W, aHdr);
             if (rW > 0) {
                 float x = rx + rW;
                 if (s.notchPing) { x -= f.width(sPing); text(g, f, sPing, x, cy - 3.5f, 1, cPing, aHdr); x -= 7; }
@@ -427,7 +422,7 @@ public final class Notch {
 
         if (aLyr > 0.02f) {
             float ly = hdrOn ? HDR : cy - 3.5f;
-            if (lyric.codePoints().anyMatch(Character::isLetterOrDigit)) lyricLine(g, f, lyric, lv, lyricPos, ly, playing, aLyr, dt);
+            if (hasLetterOrDigit(lyric)) lyricLine(g, f, lyric, lv, lyricPos, ly, playing, aLyr, dt);
             else {
                 long from = lv == null ? 0 : lv.start(), to = lv == null ? Lyrics.firstAt() : lv.end();
                 dots(g, aw / 2f, ly + 3.5f, to > from ? clamp01((lyricPos - from) / (float) (to - from)) : 0, playing, aLyr, now);
@@ -461,7 +456,7 @@ public final class Notch {
             float textW = aw - P_TEXT - PAD - WAVE_W - 6;
             text(g, f, fit(f, clean(t.title()), textW), P_TEXT, top + 5, 1, W, a);
             text(g, f, fit(f, clean(t.artist()), textW), P_TEXT, top + 15, 1, MU, a);
-            bars(g, snap(aw - PAD - WAVE_W), top + 14, 8, 1, 1, a, now, t);
+            bars(g, snap(aw - PAD - WAVE_W), top + 14, 8, 1, 1, a, now);
             String el = t.dur() > 0 ? time(pos) : "-", rem = t.dur() > 0 ? "-" + time(t.dur() - pos) : "-";
             text(g, f, el, PAD, top + SEEK_Y - 3.5f, 1, MU, a);
             text(g, f, rem, aw - PAD - f.width(rem), top + SEEK_Y - 3.5f, 1, MU, a);
@@ -530,10 +525,20 @@ public final class Notch {
         }
     }
 
-    private static void corner(float cx, float cy, float sx, float sy, float e, float pw, boolean down) {
+    private static final float[] COS = new float[17], SIN = new float[17];
+
+    static {
         for (int i = 0; i <= 16; i++) {
-            double t = (down ? 16 - i : i) / 16.0 * Math.PI / 2;
-            pt(cx + sx * e * (float) Math.pow(Math.cos(t), pw), cy + sy * e * (float) Math.pow(Math.sin(t), pw));
+            double t = i / 16.0 * Math.PI / 2;
+            COS[i] = (float) Math.cos(t);
+            SIN[i] = (float) Math.sin(t);
+        }
+    }
+
+    private static void corner(float cx, float cy, float sx, float sy, float e, boolean down) {
+        for (int i = 0; i <= 16; i++) {
+            int j = down ? 16 - i : i;
+            pt(cx + sx * e * COS[j], cy + sy * e * SIN[j]);
         }
     }
 
@@ -544,10 +549,10 @@ public final class Notch {
         float a = SH * (1 - aFloat) + (-top) + rr * aFloat;
         float e = Math.min(rr, Math.min(aw / 2, h / 2));
         a = Math.min(a, Math.max(0, h - e));
-        float k = 0.62f + (0.552f - 0.62f) * aFloat, pw = 1f;
+        float k = 0.62f + (0.552f - 0.62f) * aFloat;
         cubic(aw - b, top, aw - b * (1 - k), top, aw, top + a * (1 - k), aw, top + a);
-        corner(aw - e, ah - e, 1, 1, e, pw, false);
-        corner(e, ah - e, -1, 1, e, pw, true);
+        corner(aw - e, ah - e, 1, 1, e, false);
+        corner(e, ah - e, -1, 1, e, true);
         cubic(0, top + a, 0, top + a * (1 - k), b * (1 - k), top, b, top);
         return pn;
     }
@@ -586,6 +591,19 @@ public final class Notch {
 
     private static String lyricText = "";
     private static float lyricOff;
+    private static String splitLine;
+    private static String[] splitWords;
+    private static int[] splitSyl;
+    private static int splitSylTotal;
+
+    private static boolean hasLetterOrDigit(String s) {
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            if (Character.isLetterOrDigit(cp)) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
+    }
 
     private static int syllables(String word) {
         String w = word.toLowerCase(Locale.ROOT);
@@ -606,7 +624,17 @@ public final class Notch {
     }
 
     private static void lyricLine(GuiGraphicsExtractor g, Font f, String line, Lyrics.View v, long pos, float y, boolean playing, float a, float dt) {
-        String[] words = line.split(" ");
+        if (!line.equals(splitLine)) {
+            String[] split = line.split(" ");
+            int[] count = new int[split.length];
+            int sum = 0;
+            for (int i = 0; i < split.length; i++) { count[i] = syllables(split[i]); sum += count[i]; }
+            splitWords = split;
+            splitSyl = count;
+            splitSylTotal = sum;
+            splitLine = line;
+        }
+        String[] words = splitWords;
         float total = f.width(line), avail = aw - PAD * 2, space = f.width(" ");
         long span = Math.max(400, v.end() - v.start());
         int cur = words.length - 1;
@@ -614,9 +642,8 @@ public final class Notch {
             cur = 0;
             for (int i = 0; i < words.length; i++) if (v.words()[i] <= pos) cur = i;
         } else {
-            int sylTotal = 0;
-            int[] syl = new int[words.length];
-            for (int i = 0; i < words.length; i++) { syl[i] = syllables(words[i]); sylTotal += syl[i]; }
+            int sylTotal = splitSylTotal;
+            int[] syl = splitSyl;
             float per = Math.min(0.9f * span / Math.max(1, sylTotal), 420f), elapsed = pos - v.start(), acc = 0;
             for (int i = 0; i < words.length; i++) {
                 acc += syl[i] * per;
@@ -676,7 +703,7 @@ public final class Notch {
         return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec % 60) : String.format(Locale.ROOT, "%d:%02d", m, sec % 60);
     }
 
-    private static void bars(GuiGraphicsExtractor g, float x, float cy, float max, float bw, float gap, float a, long now, NowPlaying.Track t) {
+    private static void bars(GuiGraphicsExtractor g, float x, float cy, float max, float bw, float gap, float a, long now) {
         float tt = (now % 100_000) / 1000f;
         int c = alpha(mix(MU, NowPlaying.tint(), aWave), a);
         for (int i = 0; i < PHASE.length; i++) {
@@ -752,13 +779,13 @@ public final class Notch {
     private static void speaker(GuiGraphicsExtractor g, float cx, float cy, int waves, int c) {
         SmoothShapes.rect(g, cx - 4.5f, cy - 2, cx - 1.5f, cy + 2, 0.6f, c);
         tri(g, cx + 0.5f, cy - 4.5f, cx + 0.5f, cy + 4.5f, cx - 4, cy, 0.5f, c);
-        float[] from = {-0.8f}, to = {0.8f};
-        int[] col = {c};
         if (waves == 0) {
             SmoothShapes.line(g, cx + 2.2f, cy - 2, cx + 5.4f, cy + 2, 0.9f, c);
             SmoothShapes.line(g, cx + 5.4f, cy - 2, cx + 2.2f, cy + 2, 0.9f, c);
             return;
         }
+        float[] from = {-0.8f}, to = {0.8f};
+        int[] col = {c};
         SmoothShapes.ring(g, cx - 1, cy, 3.2f, 4f, from, to, col);
         if (waves > 1) SmoothShapes.ring(g, cx - 1, cy, 5.4f, 6.2f, from, to, col);
     }

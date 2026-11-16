@@ -24,9 +24,7 @@ public class PartyFinderJoinSound {
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.partyFinderJoinSound) return;
         if (raw == null) return;
-        String plain = ChatFormatting.stripFormatting(raw);
-        if (plain == null) return;
-        plain = plain.trim();
+        String plain = ChatFormatting.stripFormatting(raw).trim();
 
         String joiner = PartyTracker.partyFinderJoiner(plain);
         if (joiner == null || joiner.equalsIgnoreCase(PartyTracker.selfName())) return;

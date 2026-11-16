@@ -104,9 +104,7 @@ public final class M7BlockOverlay {
 
     private static void markDirty() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.levelRenderer == null) return;
+        if (mc.level == null) return;
         for (int[] sec : DIRTY_SECTIONS) mc.levelExtractor.setSectionDirty(sec[0], sec[1], sec[2]);
     }
-
-    public static void onToggle() { refresh(); }
 }

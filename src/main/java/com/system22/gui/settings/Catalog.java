@@ -469,10 +469,12 @@ public final class Catalog {
                         tog("Tic tac toe solver", s -> s.ticTacToeEnabled, (s, v) -> s.ticTacToeEnabled = v),
                         tog("Send complete to party", s -> s.ticTacToeSendComplete, (s, v) -> s.ticTacToeSendComplete = v).when(s -> s.ticTacToeEnabled),
                         text("Complete message", s -> s.ticTacToeCompleteMessage, (s, v) -> s.ticTacToeCompleteMessage = v, 120).when(s -> s.ticTacToeEnabled && s.ticTacToeSendComplete),
+                        tog("Block wrong clicks", s -> s.ticTacToeBlockWrongClicks, (s, v) -> s.ticTacToeBlockWrongClicks = v).when(s -> s.ticTacToeEnabled),
+                        tog("Show guesses", s -> s.ticTacToeShowGuesses, (s, v) -> s.ticTacToeShowGuesses = v).when(s -> s.ticTacToeEnabled),
                         col("Correct", s -> s.ticTacToeCorrectColor, (s, v) -> s.ticTacToeCorrectColor = v, true).when(s -> s.ticTacToeEnabled),
                         col("Correct background", s -> s.ticTacToeCorrectBgColor, (s, v) -> s.ticTacToeCorrectBgColor = v, true).when(s -> s.ticTacToeEnabled),
-                        col("Gamble", s -> s.ticTacToeGambleColor, (s, v) -> s.ticTacToeGambleColor = v, true).when(s -> s.ticTacToeEnabled),
-                        col("Gamble background", s -> s.ticTacToeGambleBgColor, (s, v) -> s.ticTacToeGambleBgColor = v, true).when(s -> s.ticTacToeEnabled))))),
+                        col("Gamble", s -> s.ticTacToeGambleColor, (s, v) -> s.ticTacToeGambleColor = v, true).when(s -> s.ticTacToeEnabled && s.ticTacToeShowGuesses),
+                        col("Gamble background", s -> s.ticTacToeGambleBgColor, (s, v) -> s.ticTacToeGambleBgColor = v, true).when(s -> s.ticTacToeEnabled && s.ticTacToeShowGuesses))))),
             new Group("Runs", List.of(
                 feat("Dungeon splits", "Split timer for every phase of the run",
                     m(s -> s.dungeonSplits, (s, v) -> s.dungeonSplits = v),
@@ -602,7 +604,9 @@ public final class Catalog {
                         col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))),
                 feat("Clear swamp water", "Removes the underwater fog in swamp biomes (Galatea, Bayou) | Client side",
                     m(s -> s.clearSwampWater, (s, v) -> s.clearSwampWater = v),
-                    sec(null)))),
+                    sec(null)),
+                feat("Classic pause menu", "Puts the pause menu back to the 26.1.2 layout, without the icon row",
+                    m(s -> s.classicPauseMenu, (s, v) -> s.classicPauseMenu = v)))),
             new Group("Tracking", List.of(
                 action("Dungeon tracker", "Run history, loot and Party Finder tools", "Open",
                     () -> Minecraft.getInstance().gui.setScreen(new TrackerScreen(nav.self(), null, -1))),
@@ -1061,9 +1065,5 @@ public final class Catalog {
                 new Button("Chat", () -> StreamChat.isRunning() ? "Disconnect" : "Connect",
                     () -> { StreamChatConfig.save(); if (StreamChat.isRunning()) StreamChat.stop(); else StreamChat.start(); }),
                 new Info(() -> net.minecraft.ChatFormatting.stripFormatting(StreamChat.statusLine()), s -> false)));
-    }
-
-    public static boolean isOn(Feature f) {
-        return f.master != null && f.master.get.apply(DataStore.settings);
     }
 }

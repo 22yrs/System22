@@ -16,7 +16,9 @@ public class OldGemstones {
     private static final String PREFIX = "Gemstones:";
 
     public static void register() {
-        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> ErrorReport.run("E913", "Old Gemstones", () -> modifyTooltip(lines)));
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (DataStore.settings.oldGemstones) ErrorReport.run("E913", "Old Gemstones", () -> modifyTooltip(lines));
+        });
     }
 
     private static boolean startsWithPrefix(Component line) {
@@ -31,8 +33,6 @@ public class OldGemstones {
     }
 
     public static void modifyTooltip(List<Component> lines) {
-        if (!DataStore.settings.oldGemstones) return;
-
         for (int i = 0; i < lines.size(); i++) {
             Component line = lines.get(i);
             if (!startsWithPrefix(line)) continue;

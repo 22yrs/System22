@@ -1,7 +1,6 @@
 package com.system22.feature.dungeon.map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.feature.dev.TrapperEsp;
 import com.system22.feature.dev.WaypointTest;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 
 public final class MimicEsp {

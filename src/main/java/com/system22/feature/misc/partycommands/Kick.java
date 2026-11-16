@@ -35,7 +35,6 @@ public class Kick {
             target = sender;
         }
 
-        if (target == null || target.isBlank()) return true;
         if (self != null && target.equalsIgnoreCase(self)) return true;
 
         PartyUtil.sendDelayed("p kick " + target, replyTarget);

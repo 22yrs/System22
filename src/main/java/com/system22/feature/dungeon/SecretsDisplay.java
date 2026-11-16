@@ -52,6 +52,7 @@ public final class SecretsDisplay {
         if (!DataStore.settings.secretDisplay || msg == null) return msg;
         if (DataStore.settings.actionbarParser) return msg;
         if (!DataStore.settings.abHideSecrets)  return msg;
+        if (text.indexOf("Secrets") < 0) return msg;
         String stripped = STRIP_RE.matcher(text).replaceFirst("");
         return stripped.equals(text) ? msg : Component.literal(stripped);
     }

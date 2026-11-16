@@ -97,8 +97,6 @@ public final class TrackerSplits {
         return ms > 0 && ms >= minMs(split);
     }
 
-    public static final int MAX_SPLITS = Math.max(SEVENS.length, SIXES.length);
-
     private static final long[] RUSH_SEVENS = { 25_000, 32_000, 20_000, 25_000 };
     private static final long[] CAMP_SEVENS = { 51_000, 53_000, 48_000, 51_000 };
 

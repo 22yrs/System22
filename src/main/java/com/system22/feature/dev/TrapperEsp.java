@@ -86,7 +86,7 @@ public final class TrapperEsp {
 
     private static void tick(Minecraft mc) {
         mobs.clear();
-        if (!active(mc) || mc.level == null) return;
+        if (!active() || mc.level == null) return;
 
         for (Entity e : mc.level.entitiesForRendering()) {
             Component name = e.getCustomName();
@@ -96,7 +96,7 @@ public final class TrapperEsp {
         if (!mobs.isEmpty()) lastSeen = mobs.get(0).getBoundingBox();
     }
 
-    private static boolean active(Minecraft mc) {
+    private static boolean active() {
         return target != null && DevMode.isActive() && DataStore.settings.trapperEsp && "The Farming Islands".equals(Location.island());
     }
 
@@ -111,7 +111,7 @@ public final class TrapperEsp {
 
     private static void render(LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
-        if (!active(mc)) return;
+        if (!active()) return;
         SubmitNodeCollector out = ctx.submitNodeCollector();
         if (out == null) {
             ErrorReport.alert("E1707", "Trapper ESP", "render collector is missing");

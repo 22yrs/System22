@@ -32,11 +32,6 @@ public final class SmoothShapes {
         rect(g, x0, y0, x1, y1, r, r, r, r, from, to, horizontal, 0f, reach);
     }
 
-    public static void glow(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, float r, int color, float spread) {
-        float s = spread / 2f;
-        rect(g, x0 - s, y0 - s, x1 + s, y1 + s, r + s, r + s, r + s, r + s, color, color, false, spread);
-    }
-
     public static void rect(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1,
                             float rTL, float rTR, float rBR, float rBL,
                             int from, int to, boolean horizontal, float feather) {
@@ -166,35 +161,26 @@ public final class SmoothShapes {
         g.guiRenderState.addGuiElement(new Crescent(pose, cx, cy, r0, ix, iy, r1, color, px, scissor, bounds));
     }
 
-    public static void shoulder(GuiGraphicsExtractor g, float x, float y, float w, float h, int dir, int color) {
-        if (w <= 0f || h <= 0f || color >>> 24 == 0) return;
-        Matrix3x2f pose = new Matrix3x2f(g.pose());
-        float px = pixel(pose);
-        ScreenRectangle scissor = g.scissorStack.peek();
-        float x0 = Math.min(x, x + dir * w) - px, x1 = Math.max(x, x + dir * w) + px;
-        ScreenRectangle bounds = bounds(x0, y - px, x1, y + h + px, pose, scissor);
-        if (bounds == null) return;
-        g.guiRenderState.addGuiElement(new Shoulder(pose, x, y, w, h, dir, color, px, scissor, bounds));
-    }
-
     public static void poly(GuiGraphicsExtractor g, float[] xs, float[] ys, int n, float cx, float cy, int color) {
         if (n < 3 || color >>> 24 == 0) return;
         Matrix3x2f pose = new Matrix3x2f(g.pose());
         float px = pixel(pose);
-        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, g.scissorStack.peek());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, scissor);
         if (bounds == null) return;
         float[] x = java.util.Arrays.copyOf(xs, n), y = java.util.Arrays.copyOf(ys, n);
-        g.guiRenderState.addGuiElement(new Poly(pose, x, y, normals(x, y), cx, cy, color, px, g.scissorStack.peek(), bounds));
+        g.guiRenderState.addGuiElement(new Poly(pose, x, y, normals(x, y), cx, cy, color, px, scissor, bounds));
     }
 
     public static void polyStroke(GuiGraphicsExtractor g, float[] xs, float[] ys, int[] colors, int n, boolean closed, float w) {
         if (n < 3 || w <= 0f) return;
         Matrix3x2f pose = new Matrix3x2f(g.pose());
         float px = pixel(pose);
-        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, g.scissorStack.peek());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = polyBounds(xs, ys, n, px, pose, scissor);
         if (bounds == null) return;
         float[] x = java.util.Arrays.copyOf(xs, n), y = java.util.Arrays.copyOf(ys, n);
-        g.guiRenderState.addGuiElement(new PolyStroke(pose, x, y, normals(x, y), java.util.Arrays.copyOf(colors, n), closed, w, px, g.scissorStack.peek(), bounds));
+        g.guiRenderState.addGuiElement(new PolyStroke(pose, x, y, normals(x, y), java.util.Arrays.copyOf(colors, n), closed, w, px, scissor, bounds));
     }
 
     private static ScreenRectangle polyBounds(float[] xs, float[] ys, int n, float px, Matrix3x2f pose, ScreenRectangle scissor) {
@@ -434,11 +420,11 @@ public final class SmoothShapes {
                 float t0 = (float) i / n, t1 = (float) (i + 1) / n;
                 double a0 = t0 * TAU - Math.PI / 2, a1 = t1 * TAU - Math.PI / 2;
                 float x0 = (float) Math.cos(a0), y0 = (float) Math.sin(a0), x1 = (float) Math.cos(a1), y1 = (float) Math.sin(a1);
-                int c0 = at(t0), c1 = at(t1);
-                vc.addVertexWith2DPose(pose, cx, cy).setColor(at((t0 + t1) / 2f));
+                int c0 = at(t0), c1 = at(t1), cm = at((t0 + t1) / 2f);
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(cm);
                 vc.addVertexWith2DPose(pose, cx + x1 * rIn, cy + y1 * rIn).setColor(c1);
                 vc.addVertexWith2DPose(pose, cx + x0 * rIn, cy + y0 * rIn).setColor(c0);
-                vc.addVertexWith2DPose(pose, cx, cy).setColor(at((t0 + t1) / 2f));
+                vc.addVertexWith2DPose(pose, cx, cy).setColor(cm);
                 vc.addVertexWith2DPose(pose, cx + x0 * rOut, cy + y0 * rOut).setColor(fade(c0, 0f));
                 vc.addVertexWith2DPose(pose, cx + x0 * rIn, cy + y0 * rIn).setColor(c0);
                 vc.addVertexWith2DPose(pose, cx + x1 * rIn, cy + y1 * rIn).setColor(c1);
@@ -482,47 +468,10 @@ public final class SmoothShapes {
         private void quad(VertexConsumer vc, float ax, float ay, double a0, float ra0, int c0, double a1, float ra1, int c1,
                           float bx, float by, double a2, float ra2, int c2, double a3, float ra3, int c3) {
             SmoothShapes.quad(vc, pose,
-                    new float[]{ax + ra0 * (float) Math.cos(a0), ax + ra1 * (float) Math.cos(a1), bx + ra2 * (float) Math.cos(a2), bx + ra3 * (float) Math.cos(a3)},
-                    new float[]{ay + ra0 * (float) Math.sin(a0), ay + ra1 * (float) Math.sin(a1), by + ra2 * (float) Math.sin(a2), by + ra3 * (float) Math.sin(a3)},
-                    new int[]{c0, c1, c2, c3});
-        }
-
-        @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
-        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
-    }
-
-    private record Shoulder(Matrix3x2f pose, float x, float y, float w, float h, int dir, int color, float px,
-                            ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
-
-        private static final float HANDLE = 0.62f;
-
-        @Override
-        public void buildVertices(VertexConsumer vc) {
-            int clear = fade(color, 0f);
-            float ix = x - dir * px;
-            SmoothShapes.quad(vc, pose, new float[]{ix, x, x, ix}, new float[]{y, y, y + h, y + h}, new int[]{color, color, color, color});
-            float p0x = x + dir * w, p0y = y, p1x = x + dir * w * (1 - HANDLE), p1y = y;
-            float p2x = x, p2y = y + h * (1 - HANDLE), p3x = x, p3y = y + h;
-            int n = Math.min(48, Math.max(10, (int) Math.ceil((w + h) / px * 0.5f)));
-            float ax = p0x, ay = p0y;
-            for (int i = 1; i <= n; i++) {
-                float t = (float) i / n, u = 1 - t;
-                float bx = u * u * u * p0x + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * p3x;
-                float by = u * u * u * p0y + 3 * u * u * t * p1y + 3 * u * t * t * p2y + t * t * t * p3y;
-                boolean flip = (ax - x) * (by - y) - (ay - y) * (bx - x) > 0f;
-                vc.addVertexWith2DPose(pose, x, y).setColor(color);
-                vc.addVertexWith2DPose(pose, flip ? bx : ax, flip ? by : ay).setColor(color);
-                vc.addVertexWith2DPose(pose, flip ? ax : bx, flip ? ay : by).setColor(color);
-                vc.addVertexWith2DPose(pose, x, y).setColor(color);
-                float sx = bx - ax, sy = by - ay, len = (float) Math.sqrt(sx * sx + sy * sy);
-                if (len > 0f) {
-                    float nx = sy / len * px, ny = -sx / len * px;
-                    if (nx * ((ax + bx) / 2f - x) + ny * ((ay + by) / 2f - y) < 0f) { nx = -nx; ny = -ny; }
-                    SmoothShapes.quad(vc, pose, new float[]{ax, bx, bx + nx, ax + nx}, new float[]{ay, by, by + ny, ay + ny}, new int[]{color, color, clear, clear});
-                }
-                ax = bx;
-                ay = by;
-            }
+                    ax + ra0 * (float) Math.cos(a0), ay + ra0 * (float) Math.sin(a0), c0,
+                    ax + ra1 * (float) Math.cos(a1), ay + ra1 * (float) Math.sin(a1), c1,
+                    bx + ra2 * (float) Math.cos(a2), by + ra2 * (float) Math.sin(a2), c2,
+                    bx + ra3 * (float) Math.cos(a3), by + ra3 * (float) Math.sin(a3), c3);
         }
 
         @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }
@@ -543,9 +492,10 @@ public final class SmoothShapes {
                 vc.addVertexWith2DPose(pose, flip ? x[i] : x[j], flip ? y[i] : y[j]).setColor(color);
                 vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
                 SmoothShapes.quad(vc, pose,
-                        new float[]{x[i], x[j], x[j] + nm[j * 2] * px, x[i] + nm[i * 2] * px},
-                        new float[]{y[i], y[j], y[j] + nm[j * 2 + 1] * px, y[i] + nm[i * 2 + 1] * px},
-                        new int[]{color, color, clear, clear});
+                        x[i], y[i], color,
+                        x[j], y[j], color,
+                        x[j] + nm[j * 2] * px, y[j] + nm[j * 2 + 1] * px, clear,
+                        x[i] + nm[i * 2] * px, y[i] + nm[i * 2 + 1] * px, clear);
             }
         }
 
@@ -559,23 +509,26 @@ public final class SmoothShapes {
         @Override
         public void buildVertices(VertexConsumer vc) {
             int n = x.length;
+            float wp = w + px;
             for (int i = 0; i < (closed ? n : n - 1); i++) {
                 int j = (i + 1) % n;
                 float ix = nm[i * 2], iy = nm[i * 2 + 1], jx = nm[j * 2], jy = nm[j * 2 + 1];
                 int ci = c[i], cj = c[j], ki = fade(ci, 0f), kj = fade(cj, 0f);
-                float[] o = {0f, w, w + px};
                 SmoothShapes.quad(vc, pose,
-                        new float[]{x[i] + ix * px, x[j] + jx * px, x[j], x[i]},
-                        new float[]{y[i] + iy * px, y[j] + jy * px, y[j], y[i]},
-                        new int[]{ki, kj, cj, ci});
+                        x[i] + ix * px, y[i] + iy * px, ki,
+                        x[j] + jx * px, y[j] + jy * px, kj,
+                        x[j], y[j], cj,
+                        x[i], y[i], ci);
                 SmoothShapes.quad(vc, pose,
-                        new float[]{x[i], x[j], x[j] - jx * o[1], x[i] - ix * o[1]},
-                        new float[]{y[i], y[j], y[j] - jy * o[1], y[i] - iy * o[1]},
-                        new int[]{ci, cj, cj, ci});
+                        x[i], y[i], ci,
+                        x[j], y[j], cj,
+                        x[j] - jx * w, y[j] - jy * w, cj,
+                        x[i] - ix * w, y[i] - iy * w, ci);
                 SmoothShapes.quad(vc, pose,
-                        new float[]{x[i] - ix * o[1], x[j] - jx * o[1], x[j] - jx * o[2], x[i] - ix * o[2]},
-                        new float[]{y[i] - iy * o[1], y[j] - jy * o[1], y[j] - jy * o[2], y[i] - iy * o[2]},
-                        new int[]{ci, cj, kj, ki});
+                        x[i] - ix * w, y[i] - iy * w, ci,
+                        x[j] - jx * w, y[j] - jy * w, cj,
+                        x[j] - jx * wp, y[j] - jy * wp, kj,
+                        x[i] - ix * wp, y[i] - iy * wp, ki);
             }
         }
 
@@ -583,14 +536,32 @@ public final class SmoothShapes {
         @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
     }
 
-    private static void quad(VertexConsumer vc, Matrix3x2f pose, float[] x, float[] y, int[] c) {
-        float a = (x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0]);
-        float b = (x[2] - x[0]) * (y[3] - y[0]) - (y[2] - y[0]) * (x[3] - x[0]);
-        int s = (a > 0f) != (b > 0f) ? 1 : 0;
-        boolean flip = (s == 0 ? a : (x[2] - x[1]) * (y[3] - y[1]) - (y[2] - y[1]) * (x[3] - x[1])) > 0f;
-        for (int k = 0; k < 4; k++) {
-            int j = ((flip ? 3 - k : k) + s) & 3;
-            vc.addVertexWith2DPose(pose, x[j], y[j]).setColor(c[j]);
+    private static void quad(VertexConsumer vc, Matrix3x2f pose, float x0, float y0, int c0, float x1, float y1, int c1,
+                             float x2, float y2, int c2, float x3, float y3, int c3) {
+        float a = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+        float b = (x2 - x0) * (y3 - y0) - (y2 - y0) * (x3 - x0);
+        if ((a > 0f) == (b > 0f)) {
+            if (a > 0f) {
+                vc.addVertexWith2DPose(pose, x3, y3).setColor(c3);
+                vc.addVertexWith2DPose(pose, x2, y2).setColor(c2);
+                vc.addVertexWith2DPose(pose, x1, y1).setColor(c1);
+                vc.addVertexWith2DPose(pose, x0, y0).setColor(c0);
+            } else {
+                vc.addVertexWith2DPose(pose, x0, y0).setColor(c0);
+                vc.addVertexWith2DPose(pose, x1, y1).setColor(c1);
+                vc.addVertexWith2DPose(pose, x2, y2).setColor(c2);
+                vc.addVertexWith2DPose(pose, x3, y3).setColor(c3);
+            }
+        } else if ((x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1) > 0f) {
+            vc.addVertexWith2DPose(pose, x0, y0).setColor(c0);
+            vc.addVertexWith2DPose(pose, x3, y3).setColor(c3);
+            vc.addVertexWith2DPose(pose, x2, y2).setColor(c2);
+            vc.addVertexWith2DPose(pose, x1, y1).setColor(c1);
+        } else {
+            vc.addVertexWith2DPose(pose, x1, y1).setColor(c1);
+            vc.addVertexWith2DPose(pose, x2, y2).setColor(c2);
+            vc.addVertexWith2DPose(pose, x3, y3).setColor(c3);
+            vc.addVertexWith2DPose(pose, x0, y0).setColor(c0);
         }
     }
 
@@ -614,7 +585,7 @@ public final class SmoothShapes {
             float nx = dy / len * px, ny = -dx / len * px;
             if (nx * (ox - x0) + ny * (oy - y0) > 0f) { nx = -nx; ny = -ny; }
             int clear = fade(color, 0f);
-            quad(vc, pose, new float[]{x0, x1, x1 + nx, x0 + nx}, new float[]{y0, y1, y1 + ny, y0 + ny}, new int[]{color, color, clear, clear});
+            quad(vc, pose, x0, y0, color, x1, y1, color, x1 + nx, y1 + ny, clear, x0 + nx, y0 + ny, clear);
         }
 
         @Override public RenderPipeline pipeline()   { return RenderPipelines.GUI; }

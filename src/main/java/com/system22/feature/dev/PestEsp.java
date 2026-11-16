@@ -2,7 +2,6 @@ package com.system22.feature.dev;
 
 import com.mojang.authlib.properties.Property;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.util.DevMode;
 import com.system22.util.ErrorReport;

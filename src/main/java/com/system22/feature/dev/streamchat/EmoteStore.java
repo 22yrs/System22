@@ -31,6 +31,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
+import java.util.regex.Pattern;
 
 public final class EmoteStore {
 
@@ -50,6 +51,9 @@ public final class EmoteStore {
             .resolve("System22").resolve("emote_cache");
 
     private static final long CACHE_MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000;
+
+    private static final Pattern FILE_UNSAFE = Pattern.compile("[^A-Za-z0-9._-]");
+    private static final Pattern ID_UNSAFE = Pattern.compile("[^a-z0-9._/-]");
 
     private static final ExecutorService POOL = new ThreadPoolExecutor(
             0, 3, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
@@ -269,7 +273,7 @@ public final class EmoteStore {
                 return null;
             }
         }
-        String safe = e.key().replaceAll("[^A-Za-z0-9._-]", "_");
+        String safe = FILE_UNSAFE.matcher(e.key()).replaceAll("_");
         Path file = CACHE_DIR.resolve(safe);
         try {
             if (Files.exists(file)) {
@@ -331,7 +335,7 @@ public final class EmoteStore {
     }
 
     private static Identifier upload(String key, int frame, NativeImage img, Loaded owner) {
-        String safe = key.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._/-]", "_");
+        String safe = ID_UNSAFE.matcher(key.toLowerCase(Locale.ROOT)).replaceAll("_");
         Identifier id = Identifier.fromNamespaceAndPath("system22", "emote/" + safe + "_" + frame);
         Minecraft.getInstance().execute(() -> {
             if (LOADED.get(key) != owner) {

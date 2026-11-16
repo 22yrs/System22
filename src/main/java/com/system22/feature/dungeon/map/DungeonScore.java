@@ -108,7 +108,7 @@ public final class DungeonScore {
                 && !DungeonState.onAlpha() && !P3Sim.onSimServer())
             ErrorReport.alert("E1219", "Dungeon Score", "no Time Elapsed line in the tab list 30s into the run, score, 300 Score and score messages can't work");
 
-        ScoreMessages.update(mc, score);
+        ScoreMessages.update(score);
         ErrorReport.run("E747", "Dungeon Splits 300 Score", () -> DungeonSplits.onScore(score));
 
         long now = System.currentTimeMillis();

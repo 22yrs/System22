@@ -146,12 +146,7 @@ public final class Location {
                 Matcher m = SIDEBAR_FLOOR.matcher(raw);
                 if (!m.find()) continue;
                 String f = m.group(2);
-                int n;
-                if ("E".equals(f)) {
-                    n = 0;
-                } else {
-                    try { n = Integer.parseInt(f); } catch (NumberFormatException e) { n = 1; }
-                }
+                int n = "E".equals(f) ? 0 : Integer.parseInt(f);
                 master = "M".equals(m.group(1));
                 floor = n;
                 return;
