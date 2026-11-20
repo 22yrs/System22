@@ -361,11 +361,17 @@ public final class EmoteStore {
                 img.close();
                 return;
             }
+            DynamicTexture tex = null;
             try {
-                DynamicTexture tex = new DynamicTexture(id::toString, img);
+                tex = new DynamicTexture(id::toString, img);
                 Minecraft.getInstance().getTextureManager().register(id, tex);
                 owner.registered.add(id);
             } catch (Exception t) {
+                try {
+                    if (tex != null) tex.close();
+                    else img.close();
+                } catch (Throwable ignored) {
+                }
                 ErrorReport.send("E504", "Emote Loading", t);
             }
         });

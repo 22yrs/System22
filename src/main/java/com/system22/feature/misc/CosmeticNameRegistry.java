@@ -64,6 +64,7 @@ public final class CosmeticNameRegistry {
     static void accept(String body) {
         Map<String, String> names = parse(body);
         if (names == null) return;
+        if (names.equals(published)) return;
         published = names;
         invalidate();
     }
@@ -90,7 +91,7 @@ public final class CosmeticNameRegistry {
                 || s.cosmeticNameGlobal != lastGlobalOn
                 || !Objects.equals(s.cosmeticNameText, lastLocalText)
                 || !Objects.equals(selfName, lastSelfName)
-                || published != lastPublished;
+                || !Objects.equals(published, lastPublished);
 
         lastLocalOn     = s.cosmeticName;
         lastGlobalOn    = s.cosmeticNameGlobal;
