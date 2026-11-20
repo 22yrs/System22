@@ -24,6 +24,7 @@ import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
 import com.system22.feature.general.Timer;
 import com.system22.feature.general.actionbar.ActionbarParser;
+import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -75,6 +76,7 @@ public class HudEditScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        if (Elem.POS.length != Elem.COUNT) ErrorReport.check("E1113", "HUD Editor Slots", "POS has " + Elem.POS.length + " slots, COUNT is " + Elem.COUNT);
         Minecraft mc = Minecraft.getInstance();
         for (int id = 0; id < Elem.COUNT; id++) {
             if (!Elem.isEnabled(id) || Elem.POS[id].x < 0 || Elem.POS[id].y < 0) continue;
@@ -249,10 +251,10 @@ public class HudEditScreen extends Screen {
             case 16 -> PestTimer.renderForEdit(g, mc);
             case 17 -> MouseLock.renderForEdit(g, mc);
             case 18 -> PositionalAlerts.renderForEdit(g, mc);
-            case 21 -> ScreenOverlay.renderImageForEdit(g, mc);
-            case 22 -> ScreenOverlay.renderTextForEdit(g, mc);
-            case 23 -> BestiaryHud.renderForEdit(g, mc);
-            case 24 -> BloodRushSplits.renderForEdit(g, mc);
+            case 19 -> ScreenOverlay.renderImageForEdit(g, mc);
+            case 20 -> ScreenOverlay.renderTextForEdit(g, mc);
+            case 21 -> BestiaryHud.renderForEdit(g, mc);
+            case 22 -> BloodRushSplits.renderForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -431,14 +433,14 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 25;
+        static final int COUNT = 23;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
             DataStore.terminalSplitsHud, DataStore.simonSaysProgressHud, DataStore.petSwapTitleHud, DataStore.tacticalInsertionHud,
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
-            DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud, DataStore.nowPlayingCardHud, DataStore.nowPlayingIslandHud,
+            DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud,
             DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud
         };
 
@@ -462,11 +464,10 @@ public class HudEditScreen extends Screen {
                 case 16 -> DataStore.settings.pestTimer;
                 case 17 -> DataStore.settings.mouseLock && DataStore.settings.mouseLockIndicator;
                 case 18 -> DataStore.settings.positionalAlerts;
-                case 19, 20 -> false;
-                case 21 -> ScreenOverlay.imageEnabled();
-                case 22 -> ScreenOverlay.textEnabled();
-                case 23 -> DataStore.settings.bestiaryHud;
-                case 24 -> DataStore.settings.bloodRushSplits;
+                case 19 -> ScreenOverlay.imageEnabled();
+                case 20 -> ScreenOverlay.textEnabled();
+                case 21 -> DataStore.settings.bestiaryHud;
+                case 22 -> DataStore.settings.bloodRushSplits;
                 default -> false;
             };
         }
@@ -618,28 +619,27 @@ public class HudEditScreen extends Screen {
                             (int)(PositionalAlerts.resolvedX(mc) - previewW / 2f), (int) PositionalAlerts.resolvedY(mc),
                             previewW, (int)(mc.font.lineHeight * s * PositionalAlerts.previewLines()));
                 }
-                case 19, 20 -> new Elem(id, "Notch", 1f, 0, 0, 0, 0);
-                case 21 -> {
+                case 19 -> {
                     float s = GuiUtil.clampScale(DataStore.screenImageHud.scale);
-                    yield new Elem(21, "Screen Image", s,
+                    yield new Elem(19, "Screen Image", s,
                             (int) DataStore.screenImageHud.x, (int) DataStore.screenImageHud.y,
                             ScreenOverlay.imageWidth(s), ScreenOverlay.imageHeight(s));
                 }
-                case 22 -> {
+                case 20 -> {
                     float s = GuiUtil.clampScale(DataStore.screenTextHud.scale);
-                    yield new Elem(22, "Screen Text", s,
+                    yield new Elem(20, "Screen Text", s,
                             (int) DataStore.screenTextHud.x, (int) DataStore.screenTextHud.y,
                             (int)(ScreenOverlay.textWidth(mc) * s), (int)(mc.font.lineHeight * s));
                 }
-                case 23 -> {
+                case 21 -> {
                     float s = GuiUtil.clampScale(DataStore.bestiaryHud.scale);
-                    yield new Elem(23, "Bestiary HUD", s,
+                    yield new Elem(21, "Bestiary HUD", s,
                             (int) DataStore.bestiaryHud.x, (int) DataStore.bestiaryHud.y,
                             (int)(BestiaryHud.previewWidth(mc) * s), (int)(BestiaryHud.previewHeight() * s));
                 }
-                case 24 -> {
+                case 22 -> {
                     float s = GuiUtil.clampScale(DataStore.bloodRushHud.scale);
-                    yield new Elem(24, "Blood Rush Splits", s,
+                    yield new Elem(22, "Blood Rush Splits", s,
                             (int) DataStore.bloodRushHud.x, (int) DataStore.bloodRushHud.y,
                             (int)(BloodRushSplits.previewWidth(mc) * s), (int)(BloodRushSplits.previewHeight() * s));
                 }

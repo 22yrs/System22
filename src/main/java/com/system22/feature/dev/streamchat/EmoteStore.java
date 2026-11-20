@@ -40,11 +40,12 @@ public final class EmoteStore {
     public record Emote(String key, String name, String url) {}
 
     private static final class Loaded {
-        Identifier[] frames;
+        volatile Identifier[] frames;
         int[] endMs;
         int totalMs;
         int width, height;
         volatile boolean failed;
+        final List<Identifier> registered = new ArrayList<>();
     }
 
     private static final Path CACHE_DIR = FabricLoader.getInstance().getConfigDir()
@@ -88,7 +89,14 @@ public final class EmoteStore {
         Minecraft.getInstance().execute(() -> {
             var textures = Minecraft.getInstance().getTextureManager();
             for (Loaded l : dropped) {
-                if (l.frames != null) for (Identifier id : l.frames) textures.release(id);
+                for (Identifier id : l.registered) {
+                    try {
+                        textures.release(id);
+                    } catch (Exception t) {
+                        ErrorReport.send("E515", "Emote Cleanup", t);
+                    }
+                }
+                l.registered.clear();
             }
         });
         POOL.execute(EmoteStore::pruneCache);
@@ -227,13 +235,14 @@ public final class EmoteStore {
             request(e);
             return null;
         }
-        if (l.failed || l.frames == null || l.frames.length == 0) return null;
-        if (l.frames.length == 1 || !StreamChatConfig.get().animateEmotes || l.totalMs <= 0) return l.frames[0];
+        Identifier[] frames = l.frames;
+        if (l.failed || frames == null || frames.length == 0) return null;
+        if (frames.length == 1 || !StreamChatConfig.get().animateEmotes || l.totalMs <= 0) return frames[0];
         int t = (int) (System.currentTimeMillis() % l.totalMs);
         for (int i = 0; i < l.endMs.length; i++) {
-            if (t < l.endMs[i]) return l.frames[i];
+            if (t < l.endMs[i]) return frames[i];
         }
-        return l.frames[l.frames.length - 1];
+        return frames[frames.length - 1];
     }
 
     public static boolean isFailed(Emote e) {
@@ -243,7 +252,7 @@ public final class EmoteStore {
 
     public static int widthAt(Emote e, int height) {
         Loaded l = LOADED.get(e.key());
-        if (l == null || l.failed || l.height <= 0) return -1;
+        if (l == null || l.failed || l.frames == null || l.height <= 0) return -1;
         return Math.max(1, Math.round(height * (l.width / (float) l.height)));
     }
 
@@ -310,9 +319,9 @@ public final class EmoteStore {
         l.width  = img.getWidth();
         l.height = img.getHeight();
         Identifier id = upload(e.key(), 0, img, l);
-        l.frames  = new Identifier[]{ id };
         l.endMs   = new int[]{ 1 };
         l.totalMs = 1;
+        publish(e.key(), l, new Identifier[]{ id });
     }
 
     private static void decodeGif(Emote e, Loaded l, byte[] bytes) throws Exception {
@@ -329,9 +338,19 @@ public final class EmoteStore {
             acc += Math.max(20, r.delaysMs().get(i));
             ends[i] = acc;
         }
-        l.frames  = ids;
         l.endMs   = ends;
         l.totalMs = acc;
+        publish(e.key(), l, ids);
+    }
+
+    private static void publish(String key, Loaded l, Identifier[] ids) {
+        Minecraft.getInstance().execute(() -> {
+            try {
+                if (LOADED.get(key) == l) l.frames = ids;
+            } catch (Exception t) {
+                ErrorReport.send("E514", "Emote Ready", t);
+            }
+        });
     }
 
     private static Identifier upload(String key, int frame, NativeImage img, Loaded owner) {
@@ -345,6 +364,7 @@ public final class EmoteStore {
             try {
                 DynamicTexture tex = new DynamicTexture(id::toString, img);
                 Minecraft.getInstance().getTextureManager().register(id, tex);
+                owner.registered.add(id);
             } catch (Exception t) {
                 ErrorReport.send("E504", "Emote Loading", t);
             }

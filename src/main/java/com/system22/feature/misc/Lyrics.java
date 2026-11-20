@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.system22.System22;
+import com.system22.util.Background;
 import com.system22.util.ErrorReport;
 import com.system22.util.Http;
 import net.minecraft.client.Minecraft;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,11 @@ public final class Lyrics {
     private static final List<Line> NONE = List.of();
     private static final Map<String, List<Line>> CACHE = new LinkedHashMap<>(32, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, List<Line>> e) { return size() > 40; }
+    };
+
+    private static final long RETRY_MS = 15_000;
+    private static final Map<String, Boolean> RETRIED = new LinkedHashMap<>(16, 0.75f, false) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> e) { return size() > 40; }
     };
 
     private static String wanted = "", asking = "";
@@ -94,7 +101,11 @@ public final class Lyrics {
     }
 
     private static void fetch(String key, String title, String artist, String album, long durMs) {
-        if (key.equals(asking) || System.currentTimeMillis() < retryAt) return;
+        if (key.equals(asking)) return;
+        if (System.currentTimeMillis() < retryAt) {
+            retry(key, title, artist, album, durMs);
+            return;
+        }
         asking = key;
         StringBuilder q = new StringBuilder("get?track_name=").append(enc(title)).append("&artist_name=").append(enc(artist));
         if (!album.isEmpty()) q.append("&album_name=").append(enc(album));
@@ -108,12 +119,28 @@ public final class Lyrics {
             if (key.equals(asking)) asking = "";
             if (err != null) {
                 ErrorReport.logOnce("E1610", "Notch Lyrics", "Lyrics request failed | " + err);
+                retry(key, title, artist, album, durMs);
                 return;
             }
-            if (found == null) return;
+            if (found == null) {
+                retry(key, title, artist, album, durMs);
+                return;
+            }
             CACHE.put(key, found);
             if (key.equals(wanted)) lines = found;
         }));
+    }
+
+    private static void retry(String key, String title, String artist, String album, long durMs) {
+        if (RETRIED.containsKey(key)) {
+            ErrorReport.logOnce("E1613", "Notch Lyrics Retry", "Lyrics lookup failed after its one retry, no lyrics for this song");
+            return;
+        }
+        RETRIED.put(key, Boolean.TRUE);
+        long wait = Math.max(RETRY_MS, retryAt - System.currentTimeMillis());
+        Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> ErrorReport.run("E1614", "Notch Lyrics Retry", () -> {
+            if (key.equals(wanted) && !CACHE.containsKey(key)) fetch(key, title, artist, album, durMs);
+        })), wait, TimeUnit.MILLISECONDS);
     }
 
     private static java.util.concurrent.CompletableFuture<HttpResponse<String>> request(String path) {

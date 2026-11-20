@@ -101,8 +101,6 @@ public class DataStore {
     public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", 100, 100, 1.0f);
     public static final HudPos pestTimerHud         = hud("pestTimer",          -1,  -1, 2.0f);
     public static final HudPos mouseLockHud         = hud("mouseLock",         100, 100, 1.0f);
-    public static final HudPos nowPlayingCardHud    = hud("nowPlayingCard",     -1,  -1, 1.0f);
-    public static final HudPos nowPlayingIslandHud  = hud("nowPlayingIsland",   -1,  -1, 1.0f);
     public static final HudPos screenImageHud       = hud("screenImage",       100, 100, 1.0f);
     public static final HudPos screenTextHud        = hud("screenText",        100, 100, 1.0f);
 

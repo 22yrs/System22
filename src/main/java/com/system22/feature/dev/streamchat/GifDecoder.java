@@ -31,6 +31,7 @@ public final class GifDecoder {
         Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
         if (!readers.hasNext()) return null;
         ImageReader reader = readers.next();
+        List<NativeImage> frames = new ArrayList<>();
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             reader.setInput(in, false, false);
             int count = reader.getNumImages(true);
@@ -48,7 +49,6 @@ public final class GifDecoder {
             BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = canvas.createGraphics();
 
-            List<NativeImage> frames = new ArrayList<>();
             List<Integer> delays = new ArrayList<>();
             BufferedImage previous = null;
 
@@ -79,6 +79,12 @@ public final class GifDecoder {
             g.dispose();
             NativeImage first = frames.get(0);
             return new Result(first.getWidth(), first.getHeight(), frames, delays);
+        } catch (Throwable t) {
+            int made = frames.size();
+            for (NativeImage f : frames) f.close();
+            frames.clear();
+            if (made > 0) ErrorReport.logOnce("E1731", "Animated Emote Decode", "GIF broke after " + made + " frames, " + made + " freed | " + t);
+            throw t;
         } finally {
             reader.dispose();
         }

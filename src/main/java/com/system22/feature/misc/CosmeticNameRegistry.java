@@ -160,7 +160,10 @@ public final class CosmeticNameRegistry {
         try {
             JsonObject root = JsonParser.parseString(body).getAsJsonObject();
             if (!root.has("names")) return null;
-            if (!root.get("names").isJsonObject()) return Map.of();
+            if (!root.get("names").isJsonObject()) {
+                ErrorReport.alert("E1612", "Cosmetic Name Sync List", "names is not an object, kept " + published.size() + " names | " + root.get("names"));
+                return null;
+            }
             for (var e : root.getAsJsonObject("names").entrySet()) {
                 JsonElement v = e.getValue();
                 if (v == null || !v.isJsonPrimitive()) continue;
@@ -170,7 +173,7 @@ public final class CosmeticNameRegistry {
             }
         } catch (Throwable t) {
             ErrorReport.send("E1602", "Cosmetic Name Sync Reply", t);
-            return Map.of();
+            return null;
         }
         return Map.copyOf(out);
     }

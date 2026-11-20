@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class StreamChat {
 
@@ -43,7 +44,7 @@ public final class StreamChat {
     private static TwitchChatClient  twitch;
     private static YouTubeChatClient youtube;
 
-    private static long tokenCounter = 0;
+    private static final AtomicLong tokenCounter = new AtomicLong();
     private static long windowStart  = 0;
     private static int  windowCount  = 0;
     private static int  dropped      = 0;
@@ -185,8 +186,11 @@ public final class StreamChat {
         if (w <= 0) w = height;
         int spaces = Math.max(2, Math.round((w + EMOTE_PADDING * 2) / 4.0f));
 
-        String token = TOKEN_PREFIX + Long.toString(tokenCounter++, 36);
-        TOKENS.put(token, emote);
+        String token = TOKEN_PREFIX + Long.toString(tokenCounter.getAndIncrement(), 36);
+        EmoteStore.Emote prev = TOKENS.put(token, emote);
+        if (prev != null && prev != emote) {
+            ErrorReport.alert("E1730", "Stream Chat Emote Token", "token=" + token + " old=" + prev.key() + " new=" + emote.key());
+        }
 
         return Component.literal(" ".repeat(spaces))
                 .withStyle(body.withInsertion(token));

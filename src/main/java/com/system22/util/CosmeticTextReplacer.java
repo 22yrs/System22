@@ -14,6 +14,7 @@ import net.minecraft.util.FormattedCharSink;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -199,23 +200,42 @@ public class CosmeticTextReplacer {
             Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile NeedleSet cacheSet = null;
 
+    private static final int MISS_CAP = 2048;
+    private static final Map<FormattedCharSequence, Boolean> MISSES =
+            Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<FormattedCharSequence, Boolean> e) {
+                    return size() > MISS_CAP;
+                }
+            });
+    private static int missChecks = 0;
+
     public static FormattedCharSequence handleCharSequence(FormattedCharSequence seq) {
         NeedleSet set = activeNeedles();
         if (set == null || seq == null) return seq;
 
+        boolean recheck = false;
         if (set != cacheSet) {
             CACHE.clear();
+            MISSES.clear();
             cacheSet = set;
         } else {
             FormattedCharSequence hit = CACHE.get(seq);
             if (hit != null) return hit;
+            if (MISSES.get(seq) != null) {
+                if ((++missChecks & 255) != 0) return seq;
+                recheck = true;
+            }
         }
 
         CandidateScan scan = SCAN.get();
         scan.set = set;
         scan.hit = false;
         seq.accept(scan);
-        if (!scan.hit) return seq;
+        if (!scan.hit) {
+            if (cacheSet == set) MISSES.put(seq, Boolean.TRUE);
+            return seq;
+        }
 
         StringBuilder sb = new StringBuilder();
         seq.accept((charPos, style, cp) -> {
@@ -225,7 +245,14 @@ public class CosmeticTextReplacer {
 
         String plain = sb.toString();
         NeedleSet.Match first = set.find(plain, 0);
-        if (first == null) return seq;
+        if (first == null) {
+            if (cacheSet == set) MISSES.put(seq, Boolean.TRUE);
+            return seq;
+        }
+        if (recheck) {
+            MISSES.remove(seq);
+            ErrorReport.logOnce("E1817", "Cosmetic Name Cache", "a text cached as having no names now has " + first.name() + ", entry dropped");
+        }
 
         List<Glyph> glyphs = new ArrayList<>();
         seq.accept((charPos, style, cp) -> {
