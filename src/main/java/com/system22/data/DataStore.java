@@ -194,7 +194,6 @@ public class DataStore {
     public static String  lastVersion              = null;
 
     private static boolean bossPiecesSplit         = false;
-    private static boolean keysScancodes           = false;
 
     public static final Map<String, String> keybinds = new LinkedHashMap<>();
 
@@ -315,7 +314,6 @@ public class DataStore {
                 if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
                 if (json.has("keybinds")) json.getAsJsonObject("keybinds").entrySet().forEach(e -> keybinds.put(e.getKey(), e.getValue().getAsString()));
                 if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean();
-                if (json.has("keysScancodes")) keysScancodes = json.get("keysScancodes").getAsBoolean();
             } catch (Exception e) {
                 quarantine(DATA_FILE, e);
             }
@@ -341,12 +339,10 @@ public class DataStore {
     private static void convertKeys() {
         if (settings.keysScancodes) return;
         settings.keysScancodes = true;
-        if (!keysScancodes) {
-            int cls = settings.classMessageKey, comp = settings.composterRefillKey;
-            settings.classMessageKey = scancodeOf(cls);
-            settings.composterRefillKey = scancodeOf(comp);
-            LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
-        }
+        int cls = settings.classMessageKey, comp = settings.composterRefillKey;
+        settings.classMessageKey = scancodeOf(cls);
+        settings.composterRefillKey = scancodeOf(comp);
+        LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
         String json = GSON.toJson(settings);
         writeAsync(SETTINGS_FILE, json, "Settings");
         writeAsync(SETTINGS_BACKUP, json, "Settings Backup");

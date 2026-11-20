@@ -79,12 +79,10 @@ public final class MapHud {
                 if (legit && !door.getSeen() && !door.getPrevisited()) continue;
                 door.render(g);
             }
-            pose.pushMatrix();
             for (Room room : rooms) {
                 if (room.getType() == Room.Type.ENTRANCE || room.getType() == Room.Type.BLOOD) continue;
                 room.renderName(g, textFactor);
             }
-            pose.popMatrix();
 
             if (!DungeonState.isInBoss()) {
                 DungeonPlayers.render(g, DungeonPlayers.shouldRenderNames(mc));

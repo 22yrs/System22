@@ -422,7 +422,7 @@ public class DungeonSplits {
     }
 
     private static void announceSplit(String name, int idx) {
-        if (!DataStore.settings.dungeonSplits || completedTimes == null || idx < 0 || idx >= completedTimes.length) return;
+        if (!DataStore.settings.dungeonSplits) return;
         announce(currentFloor, name, completedTimes[idx], completedTickMs != null ? completedTickMs[idx] : 0,
                 DataStore.settings.splitsAnnounceChat, DataStore.settings.splitsAnnouncePb);
     }
@@ -658,76 +658,74 @@ public class DungeonSplits {
     }
 
     private static void endRun(long hypixelSecs) {
-        if (currentFloor != null && activeSplits != null) {
-            long totalReal = 0, totalTick = 0;
-            for (int i = 0; i < activeSplits.size(); i++) {
-                totalReal += completedTimes[i]  > 0 ? completedTimes[i]  : 0;
-                totalTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
-            }
-            long lagMs = Math.max(0, totalReal - totalTick);
-            if (hypixelSecs > 0 && DataStore.settings.dungeonSplits) queueTotalAnnounce(totalReal, totalTick);
+        long totalReal = 0, totalTick = 0;
+        for (int i = 0; i < activeSplits.size(); i++) {
+            totalReal += completedTimes[i]  > 0 ? completedTimes[i]  : 0;
+            totalTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+        }
+        long lagMs = Math.max(0, totalReal - totalTick);
+        if (hypixelSecs > 0 && DataStore.settings.dungeonSplits) queueTotalAnnounce(totalReal, totalTick);
 
-            boolean noSave = DungeonState.noSave();
-            if (noSave) {
-                StringBuilder beat = new StringBuilder();
-                var pbs = DataStore.splitPBs.get(currentFloor);
-                for (int i = 0; i < activeSplits.size(); i++) {
-                    long[] pb = pbs == null ? null : pbs.get(activeSplits.get(i).name());
-                    if (completedTimes[i] > 0 && (pb == null || pb[0] <= 0 || completedTimes[i] < pb[0]))
-                        beat.append(beat.length() > 0 ? ", " : "").append(activeSplits.get(i).name()).append(' ').append(completedTimes[i]).append("ms");
+        boolean noSave = DungeonState.noSave();
+        if (noSave) {
+            StringBuilder beat = new StringBuilder();
+            var pbs = DataStore.splitPBs.get(currentFloor);
+            for (int i = 0; i < activeSplits.size(); i++) {
+                long[] pb = pbs == null ? null : pbs.get(activeSplits.get(i).name());
+                if (completedTimes[i] > 0 && (pb == null || pb[0] <= 0 || completedTimes[i] < pb[0]))
+                    beat.append(beat.length() > 0 ? ", " : "").append(activeSplits.get(i).name()).append(' ').append(completedTimes[i]).append("ms");
+            }
+            ErrorReport.alpha("E1008", "Dungeon Splits", "run not saved (splits, averages, lag, tracker, floor XP): floor="
+                    + currentFloor + " total=" + totalReal + "ms tick=" + totalTick + "ms hypixel=" + hypixelSecs + "s");
+            if (beat.length() > 0) ErrorReport.alpha("E1009", "Dungeon Splits", "personal bests shown but not saved: " + beat);
+        }
+        boolean sane = !noSave && runIsSane(totalReal, hypixelSecs);
+        if (sane && totalReal > 0) {
+            String[] names = new String[activeSplits.size()];
+            for (int i = 0; i < names.length; i++) names[i] = activeSplits.get(i).name();
+            lastRun = new LastRun(totalReal, totalTick, names, completedTimes.clone(), completedTickMs.clone(), score300Real, score300Tick);
+        }
+        boolean keep = sane && DataStore.settings.dungeonSplits;
+        if (keep) {
+            for (int i = 0; i < activeSplits.size(); i++) {
+                String name = activeSplits.get(i).name();
+                long real = completedTimes[i]  > 0 ? completedTimes[i]  : 0;
+                long tick = completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+                if (real > 0) {
+                    DataStore.addSplitAverage(currentFloor, name, real);
+                    if (!"Terminals".equals(name))
+                        DataStore.addSplitLagAverage(currentFloor, name, Math.max(0, real - tick), real);
                 }
-                ErrorReport.alpha("E1008", "Dungeon Splits", "run not saved (splits, averages, lag, tracker, floor XP): floor="
-                        + currentFloor + " total=" + totalReal + "ms tick=" + totalTick + "ms hypixel=" + hypixelSecs + "s");
-                if (beat.length() > 0) ErrorReport.alpha("E1009", "Dungeon Splits", "personal bests shown but not saved: " + beat);
+                if (real > 0 || tick > 0)
+                    DataStore.updateSplitPB(currentFloor, name, real, tick);
             }
-            boolean sane = !noSave && runIsSane(totalReal, hypixelSecs);
-            if (sane && totalReal > 0) {
-                String[] names = new String[activeSplits.size()];
-                for (int i = 0; i < names.length; i++) names[i] = activeSplits.get(i).name();
-                lastRun = new LastRun(totalReal, totalTick, names, completedTimes.clone(), completedTickMs.clone(), score300Real, score300Tick);
-            }
-            boolean keep = sane && DataStore.settings.dungeonSplits;
-            if (keep) {
-                for (int i = 0; i < activeSplits.size(); i++) {
-                    String name = activeSplits.get(i).name();
-                    long real = completedTimes[i]  > 0 ? completedTimes[i]  : 0;
-                    long tick = completedTickMs[i] > 0 ? completedTickMs[i] : 0;
-                    if (real > 0) {
-                        DataStore.addSplitAverage(currentFloor, name, real);
-                        if (!"Terminals".equals(name))
-                            DataStore.addSplitLagAverage(currentFloor, name, Math.max(0, real - tick), real);
-                    }
-                    if (real > 0 || tick > 0)
-                        DataStore.updateSplitPB(currentFloor, name, real, tick);
-                }
-                for (SubRun r : pendingSubs)
-                    for (int i = 0; i < r.names().length; i++)
-                        DataStore.addSubSplitAverage(currentFloor, r.top(), r.names()[i], r.times()[i]);
-                DataStore.addLagAverage(currentFloor, lagMs, totalReal);
-                LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
-            }
-            long beReal = 0, beTick = 0;
-            boolean beComplete = keep && activeSplits.size() >= 3;
-            for (int i = 0; i < 3 && i < activeSplits.size(); i++) {
-                if (completedTimes[i] <= 0) { beComplete = false; break; }
-                beReal += completedTimes[i];
-                beTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
-            }
-            if (beComplete && beReal > 0) {
-                DataStore.addSplitAverage(currentFloor, "Boss Entry", beReal);
-                DataStore.updateSplitPB(currentFloor, "Boss Entry", beReal, beTick);
-            }
-            if (keep) {
-                DataStore.saveSplits();
-                DataStore.saveSplitPBs();
-                DataStore.saveSplitLag();
-                if (!pendingSubs.isEmpty()) DataStore.saveSubSplits();
-            }
-            pendingSubs.clear();
-            if (!noSave) {
-                DataStore.lastRunFloor = currentFloor;
-                DataStore.saveData();
-            }
+            for (SubRun r : pendingSubs)
+                for (int i = 0; i < r.names().length; i++)
+                    DataStore.addSubSplitAverage(currentFloor, r.top(), r.names()[i], r.times()[i]);
+            DataStore.addLagAverage(currentFloor, lagMs, totalReal);
+            LOG.info("[DungeonSplits] Lag computed: {}ms floor={}", lagMs, currentFloor);
+        }
+        long beReal = 0, beTick = 0;
+        boolean beComplete = keep && activeSplits.size() >= 3;
+        for (int i = 0; i < 3 && i < activeSplits.size(); i++) {
+            if (completedTimes[i] <= 0) { beComplete = false; break; }
+            beReal += completedTimes[i];
+            beTick += completedTickMs[i] > 0 ? completedTickMs[i] : 0;
+        }
+        if (beComplete && beReal > 0) {
+            DataStore.addSplitAverage(currentFloor, "Boss Entry", beReal);
+            DataStore.updateSplitPB(currentFloor, "Boss Entry", beReal, beTick);
+        }
+        if (keep) {
+            DataStore.saveSplits();
+            DataStore.saveSplitPBs();
+            DataStore.saveSplitLag();
+            if (!pendingSubs.isEmpty()) DataStore.saveSubSplits();
+        }
+        pendingSubs.clear();
+        if (!noSave) {
+            DataStore.lastRunFloor = currentFloor;
+            DataStore.saveData();
         }
         LOG.info("[DungeonSplits] Run ended: floor={}", currentFloor);
         runActive   = false;
@@ -825,7 +823,7 @@ public class DungeonSplits {
                 beTick += (long) Math.max(0, PacketClock.ticks() - splitStartTick) * TICK_MS;
             }
         }
-        boolean done = completedTimes.length > 2 && completedTimes[2] >= 0;
+        boolean done = completedTimes[2] >= 0;
         boolean pb     = done && beatsPb(currentFloor, "Boss Entry", beReal);
         boolean pbTick = done && beatsPbTick(currentFloor, "Boss Entry", beReal, beTick);
         drawRow(g, mc, row, "Boss Entry", beReal, beTick, done ? 0 : 1, pb, pbTick);

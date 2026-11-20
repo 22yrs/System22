@@ -256,7 +256,6 @@ public class TerminalSplits {
     }
 
     private static void startSection(int idx) {
-        if (idx < 0 || idx >= 4) return;
         currentSection    = idx;
         secStartMs[idx]   = PacketClock.ms();
         secStartTick[idx] = PacketClock.ticks();
@@ -266,7 +265,7 @@ public class TerminalSplits {
     }
 
     private static void endSection(int idx) {
-        if (idx < 0 || idx >= 4 || !secStarted[idx]) return;
+        if (!secStarted[idx]) return;
         secEndMs[idx]   = PacketClock.ms();
         secEndTick[idx] = PacketClock.ticks();
         secDone[idx]    = true;
@@ -280,7 +279,6 @@ public class TerminalSplits {
     }
 
     private static void advanceSection() {
-        if (currentSection < 0 || currentSection >= 3) return;
         int from = currentSection;
         if (!secDone[from]) endSection(from);
         awaitingGate   = false;

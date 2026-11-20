@@ -17,7 +17,7 @@ public final class TextInput {
     public float scroll;
     public long blink = System.currentTimeMillis();
 
-    public TextInput(String value, int maxLen, boolean multiline, boolean newlines) {
+    public TextInput(String value, int maxLen, boolean newlines) {
         this.maxLen = maxLen;
         this.newlines = newlines;
         set(value);

@@ -197,7 +197,7 @@ public final class SoundUtil {
             @Override
             public int skipBytes(int n) throws IOException {
                 int skipped = super.skipBytes(n);
-                if (n > 0 && skipped <= 0) throw new EOFException("file ends early or is not an MP4");
+                if (n != 0 && skipped <= 0) throw new EOFException("file ends early or is not an MP4");
                 return skipped;
             }
         }) {

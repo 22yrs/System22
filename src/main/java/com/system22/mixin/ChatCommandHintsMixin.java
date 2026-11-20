@@ -6,6 +6,7 @@ import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.feature.dev.LegitToggle;
 import com.system22.feature.misc.partycommands.ChatCommandHints;
+import com.system22.util.DevMode;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.CommandSuggestions;
@@ -33,7 +34,7 @@ public abstract class ChatCommandHintsMixin {
 
     @Inject(method = "showSuggestions", at = @At("HEAD"))
     private void system22$hideLegitToggle(boolean immediateNarration, CallbackInfo ci) {
-        if (pendingSuggestions == null || !pendingSuggestions.isDone() || !CoreLoader.isLoaded() || !LegitToggle.on()) return;
+        if (pendingSuggestions == null || !pendingSuggestions.isDone() || !CoreLoader.isLoaded() || !LegitToggle.on() || !DevMode.isActive()) return;
         try {
             Suggestions s = pendingSuggestions.join();
             List<Suggestion> kept = s.getList().stream().filter(x -> !x.getText().equalsIgnoreCase("togglelegit")).toList();

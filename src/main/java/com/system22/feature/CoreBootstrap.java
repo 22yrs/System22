@@ -280,7 +280,7 @@ public final class CoreBootstrap {
     }
 
     private static void dispatch(String msg, boolean overlay) {
-        ErrorReport.chat("E601", "Explosive Shot", ExplosiveShot::onChatMessage, msg);
+        if (!overlay) ErrorReport.chat("E601", "Explosive Shot", ExplosiveShot::onChatMessage, msg);
         ErrorReport.chat("E602", "Gyro Wand Overlay", GyroWandOverlay::onChatMessage, msg);
         if (!overlay) {
             boolean game = !ChatUtil.isPlayerChat(msg);

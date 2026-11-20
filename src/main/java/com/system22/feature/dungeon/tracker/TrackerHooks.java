@@ -63,7 +63,6 @@ public final class TrackerHooks {
     private static boolean score300Done = false;
 
     private static volatile int ticks   = 0;
-    private static int     runStartTick = 0;
 
     private static long lastRosterTry = 0;
     private static final long ROSTER_RETRY_MS = 1000L;
@@ -166,7 +165,7 @@ public final class TrackerHooks {
         if (DungeonScore.score < SCORE_300) return;
         score300Done = true;
         long ms   = PacketClock.ms() - runClockMs;
-        long tkMs = (long) (ticks - runStartTick) * TICK_MS;
+        long tkMs = (long) ticks * TICK_MS;
         splitDone.put(TrackerSplits.SCORE_300, ms);
         attribute(TrackerSplits.SCORE_300, ms, tkMs);
     }
@@ -341,7 +340,6 @@ public final class TrackerHooks {
         runClockMs    = PacketClock.ms();
         lastRosterTry = 0;
         ticks         = 0;
-        runStartTick  = 0;
         runActive     = true;
         scanRoster();
 

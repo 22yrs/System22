@@ -25,7 +25,7 @@ public final class CompactTabList {
         if (mc.getConnection() == null || !onHypixel(mc)) return false;
 
         long now = System.currentTimeMillis();
-        if (columns == null || now - lastParseMs >= REPARSE_INTERVAL_MS) {
+        if (now - lastParseMs >= REPARSE_INTERVAL_MS) {
             columns = TabListParser.parse(mc, footer);
             lastParseMs = now;
         }

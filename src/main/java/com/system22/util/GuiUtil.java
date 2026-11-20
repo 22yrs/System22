@@ -111,17 +111,6 @@ public class GuiUtil {
         g.text(font, txt, x + (w - tw) / 2, y + (h - 8) / 2, hov ? accentColor : textColor, false);
     }
 
-    public static void drawCheckerboard(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        int s = 2;
-        g.fill(x, y, x + w, y + h, 0xFF303030);
-        for (int yy = 0; yy < h; yy += s) {
-            for (int xx = 0; xx < w; xx += s) {
-                if (((xx / s + yy / s) & 1) != 0) continue;
-                g.fill(x + xx, y + yy, Math.min(x + xx + s, x + w), Math.min(y + yy + s, y + h), 0xFF505050);
-            }
-        }
-    }
-
     public static float clamp(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }

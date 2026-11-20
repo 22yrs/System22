@@ -151,13 +151,11 @@ public final class PartyTracker {
     }
 
     private static void addMember(String name) {
-        if (name == null) return;
         for (String existing : MEMBERS) if (existing.equalsIgnoreCase(name)) return;
         MEMBERS.add(name);
     }
 
     private static void removeMember(String name) {
-        if (name == null) return;
         MEMBERS.removeIf(n -> n.equalsIgnoreCase(name));
         if (MEMBERS.isEmpty()) partyLeader = null;
     }

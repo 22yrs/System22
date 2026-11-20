@@ -115,7 +115,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private float scroll, scrollTarget, contentH, bodyTop, bodyBottom, bodyLeft, bodyRight;
 
-    private final TextInput search = new TextInput("", 64, false, false);
+    private final TextInput search = new TextInput("", 64, false);
     private final Map<Object, TextInput> inputs = new IdentityHashMap<>();
     private Object focusKey;
     private final Map<Object, float[]> boxes = new IdentityHashMap<>();
@@ -142,7 +142,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private int colorStart;
     private float cH, cS, cV, cA;
     private int colorDrag;
-    private final TextInput colorHex = new TextInput("", 9, false, false);
+    private final TextInput colorHex = new TextInput("", 9, false);
 
     private boolean helpOpen;
     private float[] helpAnchor;
@@ -162,8 +162,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private int sugType = -1, sugState;
     private boolean sugMoreOpen;
     private String sugError;
-    private final TextInput sugBody = new TextInput("", 600, true, true);
-    private final TextInput sugMore = new TextInput("", 1400, true, true);
+    private final TextInput sugBody = new TextInput("", 600, true);
+    private final TextInput sugMore = new TextInput("", 1400, true);
 
     private List<TextInput> filters;
     private boolean filtersDirty;
@@ -1187,7 +1187,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     }
 
     private static final Object ESP_KEY = new Object();
-    private final TextInput espIn = new TextInput("", 64, false, false);
+    private final TextInput espIn = new TextInput("", 64, false);
 
     private static final Set<String> ESP_OPEN = new HashSet<>();
     private static final float ESP_HEAD = 28, ESP_TOOLS = 24, ESP_SUB = 22, ESP_CHIP = 17;
@@ -1442,7 +1442,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         TextInput in = inputs.get(t);
         String cur = t.get.apply(DataStore.settings);
         if (in == null) {
-            in = new TextInput(cur, t.max, t.area, t.newlines);
+            in = new TextInput(cur, t.max, t.newlines);
             inputs.put(t, in);
         } else if (focusKey != t && !in.value.equals(cur)) {
             in.set(cur);
@@ -1634,7 +1634,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private List<TextInput> filterList() {
         if (filters == null) {
             filters = new ArrayList<>();
-            for (String f : ChatFilters.get()) filters.add(new TextInput(f, 1024, false, false));
+            for (String f : ChatFilters.get()) filters.add(new TextInput(f, 1024, false));
         }
         return filters;
     }
@@ -1644,7 +1644,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private FilterKey fkey(int i) { return filterKeys.computeIfAbsent(i, FilterKey::new); }
 
     private static final Object FLT_KEY = new Object();
-    private final TextInput fltIn = new TextInput("", 64, false, false);
+    private final TextInput fltIn = new TextInput("", 64, false);
     private final Set<TextInput> fltKeep = new java.util.HashSet<>();
     private final Map<String, Boolean> fltValid = new HashMap<>();
 
@@ -1673,7 +1673,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         float addW = pill(g, "addfilter", "Add Filter", x1, cy0, () -> {
             commitFocus();
             fltIn.set("");
-            list.add(0, new TextInput("", 1024, false, false));
+            list.add(0, new TextInput("", 1024, false));
             filtersDirty = true;
             focusKey = fkey(0);
         }, false, accent);
@@ -1693,7 +1693,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             Icons.plus(g, px, bcy, 8, a(phov ? accent : T.muted), 1.4f);
             bodyHit(px - 8, bcy - 8, 16, 16, () -> {
                 commitFocus();
-                list.add(idx + 1, new TextInput("", 1024, false, false));
+                list.add(idx + 1, new TextInput("", 1024, false));
                 filtersDirty = true;
                 focusKey = fkey(idx + 1);
             }, null, CursorTypes.POINTING_HAND, "addf" + i);
@@ -1716,7 +1716,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private static final Object BLK_KEY = new Object();
     private static final int BLK_CELL = 34, BLK_ROWS = 8, BLK_ROW = 18;
-    private final TextInput blkIn = new TextInput("", 64, false, false);
+    private final TextInput blkIn = new TextInput("", 64, false);
     private int blkSel = -1;
     private float blkScroll;
     private float[] blkListRect;
@@ -1883,7 +1883,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private TextInput cosIn;
 
     private TextInput cosInput() {
-        if (cosIn == null) cosIn = new TextInput(DataStore.settings.cosmeticNameText, 256, false, false);
+        if (cosIn == null) cosIn = new TextInput(DataStore.settings.cosmeticNameText, 256, false);
         else if (focusKey != COS_KEY && !cosIn.value.equals(DataStore.settings.cosmeticNameText)) cosIn.set(DataStore.settings.cosmeticNameText);
         return cosIn;
     }
