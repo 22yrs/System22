@@ -36,6 +36,7 @@ import com.system22.feature.dungeon.M7BlockOverlay;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.gui.ui.BlockTiles;
 import com.system22.gui.ui.Icons;
+import com.system22.gui.ui.Slider;
 import com.system22.gui.ui.TextInput;
 import com.system22.gui.ui.SunTimes;
 import com.system22.gui.ui.Theme;
@@ -457,6 +458,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         CosmeticTextReplacer.setSuppressed(true);
 
         frame.clear();
+        sliderSeen = false;
+        slideSeen = false;
         blkListRect = null;
         var pose = g.pose();
         pose.pushMatrix();
@@ -481,6 +484,8 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         pose.popMatrix();
         CosmeticTextReplacer.setSuppressed(wasSuppressed);
 
+        if (sliderFocus != null && !sliderSeen) sliderFocus = null;
+        if (slideOpt != null && !slideSeen) slideOpt = null;
         hits.clear();
         hits.addAll(frame);
         CursorType cur = null;
@@ -1155,7 +1160,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         } else if (o instanceof Choice ch) {
             drawChoice(g, ch, right, cy, accent);
         } else if (o instanceof Num n) {
-            drawStepper(g, n, right, cy, accent);
+            drawSlider(g, n, right, cy);
         } else if (o instanceof Model.Color col) {
             swatch(g, col, right, cy, accent, reset);
         } else if (o instanceof Text t) {
@@ -1417,25 +1422,47 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         }
     }
 
-    private void drawStepper(GuiGraphicsExtractor g, Num n, float right, float cy, int accent) {
-        double v = n.get.applyAsDouble(DataStore.settings);
-        String val = n.fmt.apply(n.snap(v));
-        float vw2 = Math.max(46, UiText.width(val, Font.R10) + 16);
-        float w = vw2 + 40, x = right - w;
-        rect(g, x, cy - 9, right, cy + 9, 8, a(T.field));
-        boolean hl = overBody(x, cy - 9, 20, 18), hr = overBody(right - 20, cy - 9, 20, 18);
-        if (hl) rect(g, x + 1, cy - 8, x + 20, cy + 8, 7, a(T.hover));
-        if (hr) rect(g, right - 20, cy - 8, right - 1, cy + 8, 7, a(T.hover));
-        Icons.minus(g, x + 10, cy, 9, a(hl ? accent : T.text2), 1.4f);
-        Icons.plus(g, right - 10, cy, 9, a(hr ? accent : T.text2), 1.4f);
-        textC(g, val, x + w / 2f, cy, a(T.text), Font.R10);
-        Runnable reset = () -> resetOpt(n, null);
-        bodyHit(x, cy - 9, 20, 18, () -> { n.set.accept(DataStore.settings, n.snap(v - n.step)); markDirty(); }, reset, CursorTypes.POINTING_HAND, n);
-        bodyHit(right - 20, cy - 9, 20, 18, () -> { n.set.accept(DataStore.settings, n.snap(v + n.step)); markDirty(); }, reset, CursorTypes.POINTING_HAND, n);
-        bodyHit(x + 20, cy - 9, w - 40, 18, null, reset, CursorTypes.RESIZE_EW, new NumScroll(n));
+    private Slider slider(Num n) {
+        return new Slider(n.min, n.max, n.step, n.fmt, v -> { n.set.accept(DataStore.settings, v); markDirty(); });
     }
 
-    private record NumScroll(Num n) {}
+    private void drawSlider(GuiGraphicsExtractor g, Num n, float right, float cy) {
+        Slider sl = slider(n);
+        double v = n.snap(n.get.applyAsDouble(DataStore.settings));
+        float vw = Math.max(34f, Math.max(UiText.width(sl.text(n.min), Font.R10), UiText.width(sl.text(n.max), Font.R10)));
+        float sw = Math.max(64f, Math.min(140f, (bodyRight - bodyLeft) * 0.28f));
+        float sx = right - vw - 8 - sw;
+        float held = a("slide:" + System.identityHashCode(n), slideOpt == n ? 1f : 0f, 26f);
+        if (sliderFocus == n) sliderSeen = true;
+        if (slideOpt == n) slideSeen = true;
+        sl.draw(g, T, sx, cy, sw, v, held);
+        textR(g, sl.text(v), right, cy, a(T.text2), Font.R10);
+        bodyHit(sx, cy - Slider.HEIGHT / 2f, sw, Slider.HEIGHT, () -> beginSlide(n, sx, sw), () -> resetOpt(n, null), CursorTypes.RESIZE_EW, new SliderKey(n));
+    }
+
+    private void beginSlide(Num n, float sx, float sw) {
+        slideOpt = n;
+        slideX = sx;
+        slideW = sw;
+        slidePage = page;
+        sliderFocus = n;
+        applySlide(mx);
+    }
+
+    private void applySlide(float px) {
+        if (slidePage != page) { slideOpt = null; return; }
+        Slider sl = slider(slideOpt);
+        double nv = sl.valueAt(px, slideX, slideW);
+        if (nv != slideOpt.snap(slideOpt.get.applyAsDouble(DataStore.settings))) sl.set(nv);
+    }
+
+    private record SliderKey(Num n) {}
+
+    private Num slideOpt;
+    private Num sliderFocus;
+    private boolean sliderSeen, slideSeen;
+    private Page slidePage;
+    private float slideX, slideW;
 
     private TextInput input(Text t) {
         TextInput in = inputs.get(t);
@@ -2962,6 +2989,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             }
         }
         Hit h = topHit(px, py);
+        if (!(h != null && h.key() instanceof SliderKey)) sliderFocus = null;
         Object prevFocus = focusKey;
         if (btn == 0) {
             if (h != null && h.click() != null) {
@@ -3018,6 +3046,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         float px = (float) event.x() / k, py = (float) event.y() / k;
         mx = px; my = py;
+        if (slideOpt != null) { applySlide(px); if (slideOpt != null) return true; }
         if (colorDrag != 0) { colorDrag(px, py); return true; }
         if (barDrag != 0) { ErrorReport.run("E1108", "Menu Scrollbar", () -> dragBar(py, true)); return true; }
         if (selKey != null && selKey == focusKey) {
@@ -3069,6 +3098,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         selKey = null;
+        if (slideOpt != null) { slideOpt = null; return true; }
         if (colorDrag != 0) { colorDrag = 0; return true; }
         if (barDrag != 0) { barDrag = 0; return true; }
         if (dragMode != 0) {
@@ -3106,11 +3136,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             return true;
         }
         Hit h = topHit(px, py);
-        if (h != null && h.key() instanceof NumScroll ns) {
-            Num n = ns.n();
-            double v = n.get.applyAsDouble(DataStore.settings);
-            n.set.accept(DataStore.settings, n.snap(v + Math.signum(sy) * n.step));
-            markDirty();
+        if (h != null && h.key() instanceof SliderKey sk) {
+            Num n = sk.n();
+            slider(n).step(n.snap(n.get.applyAsDouble(DataStore.settings)), sy > 0 ? 1 : -1);
+            sliderFocus = n;
             return true;
         }
         if (px >= wx + SIDE && px < wx + ww && py >= bodyTop && py < bodyBottom) {
@@ -3181,6 +3210,14 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             if (key == GLFW.GLFW_KEY_ESCAPE) { colorCancel(); return true; }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { colorDone(); return true; }
             return true;
+        }
+        if (sliderFocus != null && !e.hasAltDown()) {
+            Slider sl = slider(sliderFocus);
+            double cur = sliderFocus.snap(sliderFocus.get.applyAsDouble(DataStore.settings));
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) { sl.step(cur, -1); return true; }
+            if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) { sl.step(cur, 1); return true; }
+            if (key == GLFW.GLFW_KEY_HOME) { sl.set(sliderFocus.min); return true; }
+            if (key == GLFW.GLFW_KEY_END) { sl.set(sliderFocus.max); return true; }
         }
         if (helpOpen && key == GLFW.GLFW_KEY_ESCAPE) { helpOpen = false; return true; }
         if (key == GLFW.GLFW_KEY_SLASH || (e.hasControlDown() && key == GLFW.GLFW_KEY_F)) {
