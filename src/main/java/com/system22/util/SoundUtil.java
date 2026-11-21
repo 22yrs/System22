@@ -10,11 +10,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.sourceforge.jaad.mp4.MP4Container;
-import net.sourceforge.jaad.mp4.MP4InputStream;
-import net.sourceforge.jaad.mp4.api.AudioTrack;
-import net.sourceforge.jaad.mp4.api.Movie;
-import net.sourceforge.jaad.mp4.api.Track;
 import org.lwjgl.openal.AL10;
 
 import java.io.ByteArrayOutputStream;
@@ -26,6 +21,7 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -193,26 +189,242 @@ public final class SoundUtil {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         net.sourceforge.jaad.SampleBuffer buf = new net.sourceforge.jaad.SampleBuffer();
         buf.setBigEndian(false);
-        try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r") {
-            @Override
-            public int skipBytes(int n) throws IOException {
-                int skipped = super.skipBytes(n);
-                if (n != 0 && skipped <= 0) throw new EOFException("file ends early or is not an MP4");
-                return skipped;
-            }
-        }) {
-            Movie movie = new MP4Container(MP4InputStream.open(raf)).getMovie();
-            List<Track> tracks = movie == null ? List.of() : movie.getTracks(AudioTrack.AudioCodec.AAC);
-            if (tracks.isEmpty()) throw new IOException("no AAC audio track in the file");
-            Track track = tracks.get(0);
-            net.sourceforge.jaad.aac.Decoder decoder = net.sourceforge.jaad.aac.Decoder.create(track.getDecoderSpecificInfo().getData());
-            while (track.hasMoreFrames()) {
-                decoder.decodeFrame(track.readNextFrame().getData(), buf);
+        try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
+            Mp4 mp4 = new Mp4(raf);
+            net.sourceforge.jaad.aac.Decoder decoder = net.sourceforge.jaad.aac.Decoder.create(mp4.config);
+            for (int i = 0; i < mp4.count; i++) {
+                byte[] frame = new byte[mp4.sizes[i]];
+                raf.seek(mp4.offsets[i]);
+                raf.readFully(frame);
+                decoder.decodeFrame(frame, buf);
                 out.writeBytes(buf.getData());
                 if (out.size() > MAX_PCM) throw new IOException("more than 64 MB of audio, use a shorter sound");
             }
         }
         return pcm(out, buf.getChannels(), buf.getSampleRate());
+    }
+
+    private static final class Mp4 {
+        private static final int MAX_FRAMES = 1 << 20;
+        private static final int MAX_FRAME = 1 << 20;
+        private static final int MAX_TABLE = 16 << 20;
+        private static final int FTYP = cc("ftyp"), MOOV = cc("moov"), MDAT = cc("mdat"), FREE = cc("free"),
+            SKIP = cc("skip"), WIDE = cc("wide"), PNOT = cc("pnot"), MOOF = cc("moof"), MVEX = cc("mvex"),
+            TRAK = cc("trak"), MDIA = cc("mdia"), HDLR = cc("hdlr"), MINF = cc("minf"), STBL = cc("stbl"),
+            STSD = cc("stsd"), STSZ = cc("stsz"), STZ2 = cc("stz2"), STSC = cc("stsc"), STCO = cc("stco"),
+            CO64 = cc("co64"), MP4A = cc("mp4a"), ESDS = cc("esds"), WAVE = cc("wave"), SOUN = cc("soun");
+
+        private final RandomAccessFile f;
+        private final long len;
+        private byte[] config;
+        private long[] offsets;
+        private int[] sizes;
+        private int count;
+        private boolean fragmented, aac;
+
+        private Mp4(RandomAccessFile f) throws IOException {
+            this.f = f;
+            len = f.length();
+            boolean moov = false;
+            try {
+                for (long pos = 0; len - pos >= 8; ) {
+                    long[] b = box(pos, len);
+                    int type = b == null ? 0 : (int) b[0];
+                    if (pos == 0 && b != null && type != FTYP && type != MOOV && type != MDAT && type != FREE
+                        && type != SKIP && type != WIDE && type != PNOT) throw new IOException("not an MP4 file");
+                    if (b == null || !text(type)) {
+                        if (moov) break;
+                        throw new EOFException("file ends early or is not an MP4");
+                    }
+                    if (type == MOOV && !moov) {
+                        moov = true;
+                        moov(b);
+                    } else if (type == MOOF) fragmented = true;
+                    pos = b[2];
+                }
+            } catch (IndexOutOfBoundsException e) {
+                throw new IOException("broken MP4 file", e);
+            }
+            if (!moov) throw new EOFException("file ends early or is not an MP4");
+            if (!aac) throw new IOException("no AAC audio track in the file");
+            if (config == null) throw new IOException(fragmented ? "fragmented MP4 files are not supported" : "no audio in the file");
+        }
+
+        private void moov(long[] m) throws IOException {
+            for (long pos = m[1]; m[2] - pos >= 8; ) {
+                long[] b = box(pos, m[2]);
+                if (b == null) break;
+                if ((int) b[0] == MVEX) fragmented = true;
+                else if ((int) b[0] == TRAK && config == null) trak(b);
+                pos = b[2];
+            }
+        }
+
+        private void trak(long[] t) throws IOException {
+            long[] mdia = find(t, MDIA), hdlr = find(mdia, HDLR);
+            if (hdlr == null || hdlr[2] - hdlr[1] < 12) return;
+            f.seek(hdlr[1] + 8);
+            if (f.readInt() != SOUN) return;
+            long[] stbl = find(find(mdia, MINF), STBL), stsd = find(stbl, STSD);
+            byte[] cfg = stsd == null ? null : entry(read(stsd[1], stsd[2] - stsd[1], stsd[2]));
+            if (cfg == null) return;
+            aac = true;
+            samples(stbl);
+            if (count > 0) config = cfg;
+        }
+
+        private void samples(long[] stbl) throws IOException {
+            long[] z = find(stbl, STSZ), stsc = find(stbl, STSC), co = find(stbl, STCO);
+            boolean compact = z == null, wide = co == null;
+            if (compact) z = find(stbl, STZ2);
+            if (wide) co = find(stbl, CO64);
+            if (z == null || stsc == null || co == null) return;
+            byte[] zh = read(z[1], 12, z[2]);
+            long fixed = compact ? 0 : u32(zh, 4);
+            int bits = compact ? zh[7] & 255 : 32;
+            long n = u32(zh, 8);
+            if (bits != 4 && bits != 8 && bits != 16 && bits != 32) throw new IOException("broken MP4 sample table");
+            if (n > MAX_FRAMES) throw new IOException("more than 64 MB of audio, use a shorter sound");
+            byte[] zs = fixed == 0 ? read(z[1] + 12, (n * bits + 7) / 8, z[2]) : null;
+            byte[] sc = read(stsc[1], stsc[2] - stsc[1], stsc[2]);
+            byte[] cs = read(co[1], co[2] - co[1], co[2]);
+            long entries = u32(sc, 4), chunks = u32(cs, 4);
+            int step = wide ? 8 : 4;
+            if (entries > (sc.length - 8) / 12 || chunks > (cs.length - 8) / step) throw new IOException("broken MP4 sample table");
+            offsets = new long[(int) n];
+            sizes = new int[(int) n];
+            int s = 0;
+            long c = 1;
+            for (int i = 0; i < entries && s < n; i++) {
+                long first = u32(sc, 8 + 12 * i), per = u32(sc, 12 + 12 * i);
+                long next = i + 1 < entries ? u32(sc, 20 + 12 * i) : chunks + 1;
+                for (c = Math.max(c, first); c < next && c <= chunks && s < n; c++) {
+                    int at = (int) (8 + step * (c - 1));
+                    long off = wide ? u32(cs, at) << 32 | u32(cs, at + 4) : u32(cs, at);
+                    for (long k = 0; k < per && s < n; k++, s++) {
+                        long size = fixed != 0 ? fixed : bits == 32 ? u32(zs, 4 * s) : bits == 16 ? u16(zs, 2 * s)
+                            : bits == 8 ? zs[s] & 255 : (zs[s >> 1] & 255) >> ((s & 1) == 0 ? 4 : 0) & 15;
+                        if (size > MAX_FRAME) throw new IOException("broken MP4 sample size");
+                        if (off < 0 || size > len - off) throw new EOFException("file ends early or is not an MP4");
+                        offsets[s] = off;
+                        sizes[s] = (int) size;
+                        off += size;
+                    }
+                }
+            }
+            count = s;
+        }
+
+        private static byte[] entry(byte[] d) {
+            if (d.length < 16 || u32(d, 4) == 0 || u32(d, 12) != MP4A) return null;
+            long size = u32(d, 8);
+            if (size < 36 || size > d.length - 8) return null;
+            int end = (int) (8 + size), version = u16(d, 24);
+            int kids = 8 + (version == 1 ? 52 : version == 2 ? 72 : 36);
+            byte[] dsi = kids < end ? esds(d, kids, end, true) : null;
+            return dsi == null && kids != 44 ? esds(d, 44, end, true) : dsi;
+        }
+
+        private static byte[] esds(byte[] d, int p, int end, boolean wave) {
+            while (end - p >= 8) {
+                long size = u32(d, p);
+                int type = (int) u32(d, p + 4);
+                if (size < 8 || size > end - p) return null;
+                if (type == ESDS) return dsi(d, p + 12, (int) (p + size));
+                if (type == WAVE && wave) {
+                    byte[] r = esds(d, p + 8, (int) (p + size), false);
+                    if (r != null) return r;
+                }
+                p += (int) size;
+            }
+            return null;
+        }
+
+        private static byte[] dsi(byte[] d, int p, int end) {
+            int want = 3;
+            while (end - p >= 2) {
+                int tag = d[p++] & 255, n = 0;
+                for (int i = 0, b = 128; i < 4 && b > 127 && p < end; i++) {
+                    b = d[p++] & 255;
+                    n = n << 7 | b & 127;
+                }
+                if (n > end - p) return null;
+                if (tag != want) {
+                    p += n;
+                    continue;
+                }
+                end = p + n;
+                if (tag == 5) return Arrays.copyOfRange(d, p, end);
+                if (tag == 4) {
+                    int oti = n < 13 ? 0 : d[p] & 255;
+                    if (oti != 0x40 && (oti < 0x66 || oti > 0x68)) return null;
+                    p += 13;
+                } else {
+                    if (n < 3) return null;
+                    int flags = d[p + 2] & 255;
+                    p += (flags & 128) != 0 ? 5 : 3;
+                    if ((flags & 64) != 0 && p < end) p += 1 + (d[p] & 255);
+                    if ((flags & 32) != 0) p += 2;
+                }
+                want++;
+            }
+            return null;
+        }
+
+        private long[] box(long pos, long end) throws IOException {
+            if (end - pos < 8) return null;
+            f.seek(pos);
+            long size = f.readInt() & 0xFFFFFFFFL;
+            int type = f.readInt();
+            int head = 8;
+            if (size == 1) {
+                if (end - pos < 16) return null;
+                size = f.readLong();
+                head = 16;
+            } else if (size == 0) size = end - pos;
+            if (size < head || size > end - pos) return null;
+            return new long[] {type, pos + head, pos + size};
+        }
+
+        private long[] find(long[] parent, int type) throws IOException {
+            if (parent == null) return null;
+            for (long pos = parent[1]; parent[2] - pos >= 8; ) {
+                long[] b = box(pos, parent[2]);
+                if (b == null) return null;
+                if ((int) b[0] == type) return b;
+                pos = b[2];
+            }
+            return null;
+        }
+
+        private byte[] read(long pos, long n, long end) throws IOException {
+            if (n < 0 || n > end - pos) throw new IOException("broken MP4 sample table");
+            if (n > MAX_TABLE) throw new IOException("MP4 table too large");
+            byte[] d = new byte[(int) n];
+            f.seek(pos);
+            f.readFully(d);
+            return d;
+        }
+
+        private static boolean text(int type) {
+            for (int i = 0; i < 32; i += 8) {
+                int c = type >>> i & 255;
+                if (c < 0x20 || c > 0x7E) return false;
+            }
+            return true;
+        }
+
+        private static long u32(byte[] d, int at) {
+            return (d[at] & 255L) << 24 | (d[at + 1] & 255) << 16 | (d[at + 2] & 255) << 8 | d[at + 3] & 255;
+        }
+
+        private static int u16(byte[] d, int at) {
+            return (d[at] & 255) << 8 | d[at + 1] & 255;
+        }
+
+        private static int cc(String s) {
+            return s.charAt(0) << 24 | s.charAt(1) << 16 | s.charAt(2) << 8 | s.charAt(3);
+        }
     }
 
     private static Pcm pcm(ByteArrayOutputStream out, int channels, int rate) throws IOException {

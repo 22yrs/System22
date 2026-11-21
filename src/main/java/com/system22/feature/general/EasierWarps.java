@@ -57,6 +57,7 @@ public class EasierWarps {
         new Warp("murk",        "",                          "warp murk"),
         new Warp("safari",      "",                          "warp safari"),
         new Warp("atoll",       "lotus",                     "warp atoll"),
+        new Warp("stonks",      "",                          "warp stonks"),
         new Warp("dh",          "deeznutz,d",                "warp dungeon_hub"),
         new Warp("jerry",       "",                          "savethejerrys"),
         new Warp("stash",       "",                          "pickupstash"),

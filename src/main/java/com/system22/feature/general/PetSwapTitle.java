@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 public class PetSwapTitle {
 
     private static final Pattern AUTOPET_PATTERN = Pattern.compile("^Autopet equipped your \\[Lvl (.+)] (.+)!");
-    private static final Pattern SWAP_PATTERN    = Pattern.compile("^You summoned your (.+)!");
+    private static final Pattern SWAP_PATTERN    = Pattern.compile("^You summoned your (?:\\[Lvl \\d+] )?(.+)!");
 
     private static final long FADE_MS = 200L;
 
