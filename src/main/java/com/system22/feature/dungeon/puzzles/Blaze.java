@@ -71,6 +71,7 @@ public final class Blaze {
     private static final List<ArmorStand> lastOrder = new ArrayList<>();
     private static final Set<Integer> aliveIds = new HashSet<>();
     private static boolean failed;
+    private static boolean chatFailed;
     private static int lastAlive;
     private static int liveTags;
     private static int mismatch;
@@ -89,6 +90,7 @@ public final class Blaze {
         lastOrder.clear();
         aliveIds.clear();
         failed = false;
+        chatFailed = false;
         lastAlive = 0;
         liveTags = 0;
         mismatch = 0;
@@ -96,6 +98,11 @@ public final class Blaze {
         firstKill = 0L;
         isLowerBlaze = false;
         inBlazeRoom = false;
+    }
+
+    public static void onChatMessage(String msg) {
+        if (msg.contains("PUZZLE FAIL!") && msg.contains("killed a Blaze in the wrong order")) chatFailed = true;
+        else if (msg.contains("to reset Higher Or Lower")) { chatFailed = false; failed = false; firstKill = 0L; }
     }
 
     private static Room room() {
@@ -204,7 +211,7 @@ public final class Blaze {
         mismatch = liveTags > 0 && alive == 0 ? mismatch + 1 : 0;
         if (mismatch == 40) ErrorReport.alert("E1327", "Blaze Solver", liveTags + " blaze nametags show health but no living blaze is in the room");
 
-        if (alive > 0 || before == 0 || failed) return;
+        if (alive > 0 || before == 0 || failed || chatFailed) return;
         if (!died) {
             ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent");
             return;
