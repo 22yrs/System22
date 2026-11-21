@@ -4,6 +4,7 @@ import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.feature.general.ChatTabs;
+import com.system22.feature.misc.IrcMedia;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -44,7 +45,7 @@ public class ChatStackMixin {
     @Unique
     private Component system22$stackInner(Component msg) {
         String key = msg.getString();
-        if (system22$separator(key)) return msg;
+        if (system22$separator(key) || IrcMedia.hasMedia(msg)) return msg;
         int now = minecraft.gui.hud.getGuiTicks();
         IdentityHashMap<GuiMessage, String> cache = system22$textCache;
         if (cache == null) cache = system22$textCache = new IdentityHashMap<>();

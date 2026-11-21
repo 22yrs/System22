@@ -298,11 +298,12 @@ public final class Notch {
 
         boolean songSide = t != null && (s.notchArt || s.notchTitle || s.notchWave);
         String title = t != null && s.notchTitle ? clean(t.title()) : "";
-        float titleW = Math.min(f.width(title), TITLE_MAX);
+        boolean hasTitle = s.notchTitle && !title.isBlank();
+        float titleW = hasTitle ? Math.min(f.width(title), TITLE_MAX) : 0;
         float lW = 0;
         if (songSide) {
             if (s.notchArt) lW += ART;
-            if (s.notchTitle) lW += (lW > 0 ? 4 : 0) + titleW;
+            if (hasTitle) lW += (lW > 0 ? 4 : 0) + titleW;
             if (s.notchWave) lW += (lW > 0 ? 4 : 0) + WAVE_W;
         }
         boolean showDate = !songSide && s.notchDate;
@@ -310,9 +311,11 @@ public final class Notch {
         float mW = s.notchClock ? f.width("12:59") : 0;
         float rW = 0;
         int stats = 0;
-        if (s.notchFps) { rW += Math.max(f.width("999"), f.width(sFps)) + 3 + f.width("FPS"); stats++; }
+        fpsHold = hold(f.width(sFps), fpsHold, now, false);
+        pingHold = hold(f.width(sPing.endsWith("ms") ? sPing : "-"), pingHold, now, true);
+        if (s.notchFps) { rW += fpsHold + 3 + f.width("FPS"); stats++; }
         if (s.notchTps) { rW += (stats > 0 ? 7 : 0) + f.width(sTps.equals("-") ? "-" : "20.0") + 3 + f.width("TPS"); stats++; }
-        if (s.notchPing) { rW += (stats > 0 ? 7 : 0) + f.width(sPing.endsWith("ms") ? "999ms" : "-"); stats++; }
+        if (s.notchPing) { rW += (stats > 0 ? 7 : 0) + pingHold; stats++; }
 
         float closedW = packed(lW, mW, rW);
         float openW = packed(0, mW, rW);
@@ -333,6 +336,13 @@ public final class Notch {
         if (pp != null) popW = PAD * 2 + 12 + 6 + (pp.kind == 5 ? 90 + 6 + f.width("Muted") : f.width(pLabel) + (pSub.isEmpty() ? 0 : f.width(" | ") + f.width(pSub)));
 
         boolean volRow = s.notchVolSlider && NowPlaying.volumeWorks();
+        curL = BAR_L;
+        curR = BAR_R;
+        if (t != null && t.dur() > 0) {
+            curL = Math.max(BAR_L, PAD + f.width(time(t.dur())) + 6);
+            curR = Math.max(BAR_R, PAD + f.width("-" + time(t.dur())) + 5);
+        }
+        if (volRow) curR = Math.max(curR, PAD + f.width("Muted") + 5);
         float playerH = volRow ? PLAYER_VOL : PLAYER;
         float base = Math.max(Math.max(MIN_W, closedW), lyrW);
         float tw = open ? Math.max(closedW, OPEN_MIN) : popOn ? Math.max(120, popW) : base;
@@ -407,7 +417,7 @@ public final class Notch {
                 if (showDate) text(g, f, date, x, cy - 3.5f, 1, MU, la);
                 else {
                     if (s.notchArt) { NowPlaying.art(g, SMALL, snap(x), snap(cy - ART / 2f - 0.5f), ART, ppu, la, 0xFF3A3A3F); x += ART + 4; }
-                    if (s.notchTitle) { marquee(g, f, title, x, cy - 3.5f, titleW, playing ? W : MU, la, now); x += titleW + 4; }
+                    if (hasTitle) { marquee(g, f, title, x, cy - 3.5f, titleW, playing ? W : MU, la, now); x += titleW + 4; }
                     if (s.notchWave) bars(g, snap(x), cy, 8, 1, 1, la, now);
                 }
             }
@@ -430,20 +440,20 @@ public final class Notch {
         }
 
         if (aPop > 0.02f && pp != null) {
-            float x = aw / 2f - popW / 2f + PAD;
-            int ic = alpha(pp.kind == 5 || pp.kind == 0 ? MU : W, aPop);
+            float x = aw / 2f - popW / 2f + PAD, pa = aPop * clamp01((aw - popW + 4) / 6f);
+            int ic = alpha(pp.kind == 5 || pp.kind == 0 ? MU : W, pa);
             icon(g, pp.kind, x + 6, cy, ic, pp.value);
             x += 18;
             if (pp.kind == 5) {
-                slider(g, x, x + 90, cy, pp.value / 100f, 0, aPop);
+                slider(g, x, x + 90, cy, pp.value / 100f, 0, pa);
                 String pc = pp.value == 0 ? "Muted" : pp.value + "%";
-                text(g, f, pc, x + 96 + f.width("Muted") - f.width(pc), cy - 3.5f, 1, MU, aPop);
+                text(g, f, pc, x + 96 + f.width("Muted") - f.width(pc), cy - 3.5f, 1, MU, pa);
             } else {
-                text(g, f, pLabel, x, cy - 3.5f, 1, W, aPop);
+                text(g, f, pLabel, x, cy - 3.5f, 1, W, pa);
                 if (!pSub.isEmpty()) {
                     x += f.width(pLabel);
-                    text(g, f, " | ", x, cy - 3.5f, 1, FA, aPop);
-                    text(g, f, pSub, x + f.width(" | "), cy - 3.5f, 1, MU, aPop);
+                    text(g, f, " | ", x, cy - 3.5f, 1, FA, pa);
+                    text(g, f, pSub, x + f.width(" | "), cy - 3.5f, 1, MU, pa);
                 }
             }
         }
@@ -462,7 +472,7 @@ public final class Notch {
             text(g, f, rem, aw - PAD - f.width(rem), top + SEEK_Y - 3.5f, 1, MU, a);
             boolean onSeek = onBar(m, top + SEEK_Y);
             aSeekG = approach(aSeekG, scrubbing ? 1 : onSeek ? 0.5f : 0, dt, 18);
-            slider(g, BAR_L, aw - BAR_R, top + SEEK_Y, t.dur() > 0 ? clamp01((float) pos / t.dur()) : 0, aSeekG, a);
+            slider(g, curL, aw - curR, top + SEEK_Y, t.dur() > 0 ? clamp01((float) pos / t.dur()) : 0, aSeekG, a);
             int hover = control(m, top);
             for (int i = 0; i < 3; i++) {
                 float cx = aw / 2f + (i - 1) * CTRL_GAP;
@@ -476,10 +486,10 @@ public final class Notch {
                 int v = NowPlaying.volume();
                 onSpk = Math.hypot(m[0] - SPK_X, m[1] - (top + VOL_Y)) <= 7;
                 if (onSpk) SmoothShapes.disc(g, SPK_X, top + VOL_Y, 7, alpha(HOVER, a));
-                speaker(g, SPK_X + 0.5f, top + VOL_Y, v == 0 ? 0 : v < 50 ? 1 : 2, alpha(onSpk ? W : MU, a));
+                speaker(g, SPK_X - 0.35f, top + VOL_Y, v == 0 ? 0 : v < 50 ? 1 : 2, alpha(onSpk ? W : MU, a));
                 onVol = onBar(m, top + VOL_Y);
                 aVolG = approach(aVolG, volDrag ? 1 : onVol ? 0.5f : 0, dt, 18);
-                slider(g, BAR_L, aw - BAR_R, top + VOL_Y, v / 100f, aVolG, a);
+                slider(g, curL, aw - curR, top + VOL_Y, v / 100f, aVolG, a);
                 String pc = v == 0 ? "Muted" : v + "%";
                 text(g, f, pc, aw - PAD - f.width(pc), top + VOL_Y - 3.5f, 1, MU, a);
             }
@@ -684,7 +694,7 @@ public final class Notch {
     }
 
     private static boolean onBar(double[] m, float y) {
-        return m[0] >= BAR_L - 2 && m[0] <= aw - BAR_R + 2 && Math.abs(m[1] - y) <= 5;
+        return m[0] >= curL - 2 && m[0] <= aw - curR + 2 && Math.abs(m[1] - y) <= 5;
     }
 
     private static boolean onArt(double[] m, float top) {
@@ -721,6 +731,17 @@ public final class Notch {
     }
 
     private static float aSeekG, aVolG;
+    private static float curL = 33, curR = 37, fpsHold, pingHold;
+    private static long fpsShrinkAt, pingShrinkAt;
+
+    private static float hold(float want, float cur, long now, boolean ping) {
+        long at = ping ? pingShrinkAt : fpsShrinkAt;
+        if (want >= cur) { if (ping) pingShrinkAt = 0; else fpsShrinkAt = 0; return want; }
+        if (at == 0) { if (ping) pingShrinkAt = now + 2000; else fpsShrinkAt = now + 2000; return cur; }
+        if (now < at) return cur;
+        if (ping) pingShrinkAt = 0; else fpsShrinkAt = 0;
+        return want;
+    }
 
     private static void slider(GuiGraphicsExtractor g, float x0, float x1, float y, float frac, float grow, float a) {
         float bh = 1.5f + 0.5f * grow;
@@ -734,7 +755,7 @@ public final class Notch {
     }
 
     private static float barFrac(double mx) {
-        return clamp01((float) (mx - BAR_L - KNOB_I) / (aw - BAR_R - BAR_L - 2 * KNOB_I));
+        return clamp01((float) (mx - curL - KNOB_I) / (aw - curR - curL - 2 * KNOB_I));
     }
 
     private static void icon(GuiGraphicsExtractor g, int kind, float cx, float cy, int c, int value) {

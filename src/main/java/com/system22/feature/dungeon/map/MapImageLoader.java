@@ -65,7 +65,7 @@ public final class MapImageLoader {
         }
     }
 
-    private record Frames(int w, int h, List<NativeImage> images, int[] delays) {}
+    public record Frames(int w, int h, List<NativeImage> images, int[] delays) {}
 
     private static final Map<String, ImageData> LOADED = new ConcurrentHashMap<>();
     private static final Map<String, Path> AVAILABLE = new ConcurrentHashMap<>();
@@ -186,15 +186,19 @@ public final class MapImageLoader {
     }
 
     private static Frames decode(byte[] b) throws IOException {
-        if (b.length > 12 && new String(b, 0, 12, StandardCharsets.ISO_8859_1).matches("RIFF....WEBP")) return webp(b);
-        Frames f = stb(b);
+        return decode(b, FRAME_BUDGET);
+    }
+
+    public static Frames decode(byte[] b, long budget) throws IOException {
+        if (b.length > 12 && new String(b, 0, 12, StandardCharsets.ISO_8859_1).matches("RIFF....WEBP")) return webp(b, budget);
+        Frames f = stb(b, budget);
         if (f != null) return f;
         BufferedImage img = ImageIO.read(new MemoryCacheImageInputStream(new ByteArrayInputStream(b)));
         if (img == null) throw new IOException("not a supported image: " + STBImage.stbi_failure_reason());
         return still(img);
     }
 
-    private static Frames stb(byte[] b) {
+    private static Frames stb(byte[] b, long budget) {
         ByteBuffer buf = MemoryUtil.memAlloc(b.length).put(b).flip();
         try (MemoryStack st = MemoryStack.stackPush()) {
             IntBuffer w = st.mallocInt(1), h = st.mallocInt(1), n = st.ints(1), c = st.mallocInt(1);
@@ -204,7 +208,7 @@ public final class MapImageLoader {
                     : STBImage.stbi_load_from_memory(buf, w, h, c, 4);
             if (px == null) return null;
             try {
-                int fw = w.get(0), fh = h.get(0), count = n.get(0), k = step(fw, fh, count);
+                int fw = w.get(0), fh = h.get(0), count = n.get(0), k = step(fw, fh, count, budget);
                 long size = 4L * fw * fh;
                 List<NativeImage> images = new ArrayList<>();
                 int[] ms = new int[(count + k - 1) / k];
@@ -225,7 +229,7 @@ public final class MapImageLoader {
         }
     }
 
-    private static Frames webp(byte[] b) throws IOException {
+    private static Frames webp(byte[] b, long budget) throws IOException {
         ImageReader r = new WebPImageReaderSpi().createReaderInstance(null);
         try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(b))) {
             r.setInput(in);
@@ -248,7 +252,7 @@ public final class MapImageLoader {
                 ErrorReport.alert("E1607", "Animated WebP", n + " frames read but " + anmf.size() + " frame headers, showing the first frame");
                 return still(r.read(0));
             }
-            int k = step(cw, ch, n);
+            int k = step(cw, ch, n, budget);
             int[] canvas = new int[cw * ch], ms = new int[(n + k - 1) / k];
             List<NativeImage> images = new ArrayList<>();
             for (int i = 0; i < n; i++) {
@@ -288,8 +292,8 @@ public final class MapImageLoader {
         return img;
     }
 
-    private static int step(int w, int h, int frames) {
-        return (int) Math.max(1, Math.ceil(4.0 * w * h * frames / FRAME_BUDGET));
+    private static int step(int w, int h, int frames, long budget) {
+        return (int) Math.max(1, Math.ceil(4.0 * w * h * frames / budget));
     }
 
     private static int delay(int ms) {

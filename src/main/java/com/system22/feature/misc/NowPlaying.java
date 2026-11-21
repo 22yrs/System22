@@ -67,6 +67,8 @@ public final class NowPlaying {
     private static long remotePos = -1, remoteAt = -1;
     private static volatile int tint = 0xFFFFFFFF;
     private static volatile int volume = -1;
+    private static volatile boolean wantPlaying;
+    private static volatile long wantAt;
     private static int remoteVol = -1, sentVol = -1;
     private static long sentAt;
     private static boolean volReported;
@@ -199,7 +201,7 @@ public final class NowPlaying {
             return;
         }
         long pos = o.get("pos").getAsLong(), at = o.get("at").getAsLong(), now = System.currentTimeMillis();
-        boolean playing = o.get("playing").getAsBoolean();
+        boolean playing = now - wantAt < 2500 ? wantPlaying : o.get("playing").getAsBoolean();
         int v = o.has("vol") ? o.get("vol").getAsInt() : -1;
         if (v == -2 && !volReported) {
             volReported = true;
@@ -342,7 +344,9 @@ public final class NowPlaying {
         if (t == null) return;
         long now = System.currentTimeMillis();
         track = t.with(!t.playing, t.position(now), now);
-        send("toggle");
+        wantPlaying = !t.playing;
+        wantAt = now;
+        send(t.playing ? "pause" : "play");
     }
 
     public static void next() {

@@ -63,7 +63,7 @@ public final class IrcChat {
         }
     });
 
-    private record Msg(String id, String ign, String text, boolean sys, boolean cmd, boolean discord, boolean join, boolean leave, String color, String to, String toColor) {}
+    private record Msg(String id, String ign, String text, boolean sys, boolean cmd, boolean discord, boolean join, boolean leave, String color, String to, String toColor, List<IrcMedia.Media> media) {}
 
     private IrcChat() {}
 
@@ -257,7 +257,7 @@ public final class IrcChat {
             boolean isSys = sys != null && sys.isJsonPrimitive() && sys.getAsJsonPrimitive().isBoolean() && sys.getAsBoolean();
             String ign = string(o.get("ign"));
             if (ign == null || ign.isEmpty()) ign = isSys ? "System22" : "?";
-            out.add(new Msg(string(o.get("id")), ign, text, isSys, flag(o.get("cmd")), "discord".equals(string(o.get("src"))), flag(o.get("join")), flag(o.get("leave")), string(o.get("color")), string(o.get("to")), string(o.get("toColor"))));
+            out.add(new Msg(string(o.get("id")), ign, text, isSys, flag(o.get("cmd")), "discord".equals(string(o.get("src"))), flag(o.get("join")), flag(o.get("leave")), string(o.get("color")), string(o.get("to")), string(o.get("toColor")), IrcMedia.parse(o.get("media"))));
         }
         return out;
     }
@@ -294,8 +294,23 @@ public final class IrcChat {
             line.append(Component.literal(clean(m.to)).withColor(nameColor(m.to, m.toColor)));
         }
         line.append(Component.literal(": ").withColor(SEP_COLOR));
-        line.append(Component.literal(m.sys ? clean(m.text) : filtered(clean(m.text))).withColor(m.sys ? NAME_COLOR : TEXT_COLOR));
+        if (m.sys || m.media.isEmpty()) line.append(Component.literal(m.sys ? clean(m.text) : filtered(clean(m.text))).withColor(m.sys ? NAME_COLOR : TEXT_COLOR));
+        else line.append(withMedia(m.text, m.media));
         mc.gui.hud.getChat().addClientSystemMessage(line);
+    }
+
+    private static MutableComponent withMedia(String text, List<IrcMedia.Media> media) {
+        MutableComponent out = Component.empty();
+        int at = 0;
+        for (IrcMedia.Media x : media) {
+            int i = text.indexOf(x.tag(), at);
+            if (i < 0) continue;
+            if (i > at) out.append(Component.literal(filtered(clean(text.substring(at, i)))).withColor(TEXT_COLOR));
+            out.append(IrcMedia.tag(x, filtered(clean(x.tag()))));
+            at = i + x.tag().length();
+        }
+        if (at < text.length()) out.append(Component.literal(filtered(clean(text.substring(at)))).withColor(TEXT_COLOR));
+        return out;
     }
 
     private static String filtered(String text) {
