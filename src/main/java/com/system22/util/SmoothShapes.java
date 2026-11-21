@@ -206,6 +206,59 @@ public final class SmoothShapes {
         return bounds(x0 - px, y0 - px, x1 + px, y1 + px, pose, scissor);
     }
 
+    private static int[] earClip(float[] x, float[] y) {
+        int n = x.length;
+        if (n < 3) return null;
+        double area = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            area += (double) x[i] * y[j] - (double) x[j] * y[i];
+        }
+        if (Math.abs(area) < 1e-6) return null;
+        float s = area > 0 ? 1f : -1f;
+        int[] idx = new int[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+        int m = n, out = 0, guard = 0;
+        int[] tris = new int[(n - 2) * 3];
+        while (m > 3) {
+            boolean clipped = false;
+            for (int k = 0; k < m; k++) {
+                int a = idx[(k + m - 1) % m], b = idx[k], c = idx[(k + 1) % m];
+                float cross = (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a]);
+                if (cross * s <= 1e-7f) continue;
+                boolean inside = false;
+                for (int q = 0; q < m && !inside; q++) {
+                    int p = idx[q];
+                    if (p == a || p == b || p == c) continue;
+                    inside = inTri(x[p], y[p], x[a], y[a], x[b], y[b], x[c], y[c], s);
+                }
+                if (inside) continue;
+                tris[out++] = a; tris[out++] = b; tris[out++] = c;
+                System.arraycopy(idx, k + 1, idx, k, m - k - 1);
+                m--;
+                clipped = true;
+                break;
+            }
+            if (!clipped) {
+                if (++guard > 2) return null;
+                int k = 0;
+                int a = idx[(k + m - 1) % m], b = idx[k], c = idx[(k + 1) % m];
+                tris[out++] = a; tris[out++] = b; tris[out++] = c;
+                System.arraycopy(idx, k + 1, idx, k, m - k - 1);
+                m--;
+            }
+        }
+        tris[out++] = idx[0]; tris[out++] = idx[1]; tris[out++] = idx[2];
+        return out == tris.length ? tris : java.util.Arrays.copyOf(tris, out);
+    }
+
+    private static boolean inTri(float px, float py, float ax, float ay, float bx, float by, float cx, float cy, float s) {
+        float d1 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * s;
+        float d2 = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * s;
+        float d3 = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * s;
+        return d1 > 1e-6f && d2 > 1e-6f && d3 > 1e-6f;
+    }
+
     private static float[] normals(float[] x, float[] y) {
         int n = x.length;
         float[] out = new float[n * 2];
@@ -535,13 +588,28 @@ public final class SmoothShapes {
         @Override
         public void buildVertices(VertexConsumer vc) {
             int n = x.length, clear = fade(color, 0f);
+            int[] tris = earClip(x, y);
+            if (tris == null) {
+                for (int i = 0; i < n; i++) {
+                    int j = (i + 1) % n;
+                    boolean flip = (x[i] - cx) * (y[j] - cy) - (y[i] - cy) * (x[j] - cx) > 0f;
+                    vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                    vc.addVertexWith2DPose(pose, flip ? x[j] : x[i], flip ? y[j] : y[i]).setColor(color);
+                    vc.addVertexWith2DPose(pose, flip ? x[i] : x[j], flip ? y[i] : y[j]).setColor(color);
+                    vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
+                }
+            } else {
+                for (int t = 0; t < tris.length; t += 3) {
+                    int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                    boolean flip = (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a]) > 0f;
+                    vc.addVertexWith2DPose(pose, x[a], y[a]).setColor(color);
+                    vc.addVertexWith2DPose(pose, flip ? x[c] : x[b], flip ? y[c] : y[b]).setColor(color);
+                    vc.addVertexWith2DPose(pose, flip ? x[b] : x[c], flip ? y[b] : y[c]).setColor(color);
+                    vc.addVertexWith2DPose(pose, x[a], y[a]).setColor(color);
+                }
+            }
             for (int i = 0; i < n; i++) {
                 int j = (i + 1) % n;
-                boolean flip = (x[i] - cx) * (y[j] - cy) - (y[i] - cy) * (x[j] - cx) > 0f;
-                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
-                vc.addVertexWith2DPose(pose, flip ? x[j] : x[i], flip ? y[j] : y[i]).setColor(color);
-                vc.addVertexWith2DPose(pose, flip ? x[i] : x[j], flip ? y[i] : y[j]).setColor(color);
-                vc.addVertexWith2DPose(pose, cx, cy).setColor(color);
                 SmoothShapes.quad(vc, pose,
                         new float[]{x[i], x[j], x[j] + nm[j * 2] * px, x[i] + nm[i * 2] * px},
                         new float[]{y[i], y[j], y[j] + nm[j * 2 + 1] * px, y[i] + nm[i * 2 + 1] * px},

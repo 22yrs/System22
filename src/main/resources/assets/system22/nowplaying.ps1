@@ -65,7 +65,7 @@ public static class AppVol {
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $art = $args[0]
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$lastKey = ''; $lastOut = ''; $cover = ''; $tries = 0; $next = 0; $look = $null; $artists = ''; $vol = -1; $volNext = 0; $hold = 0
+$desired = $null; $pSent = 0; $pLast = -100000; $pTries = 0; $lastKey = ''; $lastOut = ''; $cover = ''; $tries = 0; $next = 0; $look = $null; $artists = ''; $vol = -1; $volNext = 0; $hold = 0
 $in = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $read = $in.ReadLineAsync()
 function Norm($s) { ($s -replace '\s*[\(\[-].*$', '').Trim().ToLowerInvariant() }
@@ -80,6 +80,8 @@ while ($true) {
         if ($s) {
             switch -Regex ($cmd) {
                 '^toggle$' { [void]$s.TryTogglePlayPauseAsync() }
+                '^play$' { $desired = 'Playing'; $pSent = -100000; $pTries = 0 }
+                '^pause$' { $desired = 'Paused'; $pSent = -100000; $pTries = 0 }
                 '^next$' { [void]$s.TrySkipNextAsync() }
                 '^prev$' { [void]$s.TrySkipPreviousAsync() }
                 '^seek (\d+)$' { [void]$s.TryChangePlaybackPositionAsync([long]$matches[1] * 10000) }
@@ -87,6 +89,18 @@ while ($true) {
             }
         }
         $read = $in.ReadLineAsync()
+    }
+    if ($s -and $desired) {
+        $since = $clock.ElapsedMilliseconds - $pLast
+        if ($s.GetPlaybackInfo().PlaybackStatus.ToString() -eq $desired) { if ($since -ge 1200) { $desired = $null } }
+        elseif ($clock.ElapsedMilliseconds - $pSent -ge 600) {
+            if ($pTries -ge 5) { $desired = $null }
+            else {
+                $op = if ($desired -eq 'Playing') { $s.TryPlayAsync() } else { $s.TryPauseAsync() }
+                [void](Await $op ([bool]))
+                $pSent = $clock.ElapsedMilliseconds; $pLast = $pSent; $pTries++
+            }
+        }
     }
     if ($s) {
         $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
