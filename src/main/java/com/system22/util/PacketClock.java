@@ -9,7 +9,12 @@ public final class PacketClock {
     private static volatile int serverTicks = 0;
     private static int arrivalTicks = -1;
 
-    public static long nanos() { return System.nanoTime() - BASE; }
+    private static volatile java.util.function.LongSupplier source;
+
+    public static long nanos() {
+        java.util.function.LongSupplier s = source;
+        return (s == null ? System.nanoTime() : s.getAsLong()) - BASE;
+    }
 
     public static long nowMs() { return nanos() / 1_000_000L; }
 

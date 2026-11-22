@@ -198,12 +198,35 @@ public final class MapImageLoader {
         return still(img);
     }
 
-    private static Frames stb(byte[] b, long budget) {
+    private static byte[] gifWithoutRestore(byte[] in) {
+        byte[] b = in.clone();
+        if (b.length < 13) return b;
+        int p = 13;
+        if ((b[10] & 0x80) != 0) p += 3 << ((b[10] & 7) + 1);
+        while (p < b.length) {
+            int t = b[p] & 0xFF;
+            if (t == 0x21 && p + 1 < b.length) {
+                if ((b[p + 1] & 0xFF) == 0xF9 && p + 3 < b.length && (b[p + 3] & 0x1C) == 0x0C) b[p + 3] = (byte) ((b[p + 3] & ~0x1C) | 0x04);
+                p += 2;
+            } else if (t == 0x2C && p + 9 < b.length) {
+                int f = b[p + 9] & 0xFF;
+                p += 10;
+                if ((f & 0x80) != 0) p += 3 << ((f & 7) + 1);
+                p++;
+            } else break;
+            while (p < b.length && b[p] != 0) p += (b[p] & 0xFF) + 1;
+            p++;
+        }
+        return b;
+    }
+
+    private static Frames stb(byte[] in, long budget) {
+        boolean gif = in.length > 3 && in[0] == 'G' && in[1] == 'I' && in[2] == 'F';
+        byte[] b = gif ? gifWithoutRestore(in) : in;
         ByteBuffer buf = MemoryUtil.memAlloc(b.length).put(b).flip();
         try (MemoryStack st = MemoryStack.stackPush()) {
             IntBuffer w = st.mallocInt(1), h = st.mallocInt(1), n = st.ints(1), c = st.mallocInt(1);
             PointerBuffer delays = st.callocPointer(1);
-            boolean gif = b.length > 3 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F';
             ByteBuffer px = gif ? STBImage.stbi_load_gif_from_memory(buf, delays, w, h, n, c, 4)
                     : STBImage.stbi_load_from_memory(buf, w, h, c, 4);
             if (px == null) return null;
