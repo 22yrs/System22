@@ -267,6 +267,7 @@ public final class DungeonScore {
     }
 
     public static boolean isBloodDone() {
+        if (DoorEsp.bloodOpened) return true;
         Room b = Scan.blood;
         return b != null && b.getState() == Room.State.GREEN;
     }

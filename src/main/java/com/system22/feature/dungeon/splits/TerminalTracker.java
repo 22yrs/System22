@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.splits;
 
+import com.system22.util.WallClock;
 import com.system22.data.DataStore;
 import com.system22.feature.dev.P3Sim;
 import com.system22.feature.dungeon.CoreTimes;
@@ -38,7 +39,7 @@ public class TerminalTracker {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "terminal_tracker"), ErrorReport.hud("E762", "Terminal Tracker HUD", (g, delta) -> {
             if (!DataStore.settings.terminalTracker) return;
             if (!active) return;
-            if (phaseDoneAt > 0 && System.currentTimeMillis() - phaseDoneAt > 3000) {
+            if (phaseDoneAt > 0 && WallClock.ms() - phaseDoneAt > 3000) {
                 active = false;
                 phaseDoneAt = -1L;
                 return;
@@ -181,7 +182,7 @@ public class TerminalTracker {
 
     private static void phaseDone() {
         display     = label(PHASE_DONE);
-        phaseDoneAt = System.currentTimeMillis();
+        phaseDoneAt = WallClock.ms();
         if (DataStore.settings.terminalTrackerPhaseDoneSound) playPhaseDoneSound();
     }
 

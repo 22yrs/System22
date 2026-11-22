@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.tracker;
 
+import com.system22.util.WallClock;
 import com.google.gson.annotations.SerializedName;
 import com.system22.data.TrackerStore;
 import com.system22.util.ErrorReport;
@@ -13,7 +14,7 @@ import java.util.Map;
 
 public class TrackerSession {
 
-    public long startedAt = System.currentTimeMillis();
+    public long startedAt = WallClock.ms();
     @SerializedName("endedAt")
     public long lastRunAt = startedAt;
 
@@ -51,7 +52,7 @@ public class TrackerSession {
         f.runs++;
         totalRunSecs += secs;
         f.totalRunSecs += secs;
-        lastRunAt = System.currentTimeMillis();
+        lastRunAt = WallClock.ms();
         credit(f, score);
         Long runMs = splitTimes == null ? null : splitTimes.get(TrackerSplits.RUN);
         if (party != null) {
@@ -126,7 +127,7 @@ public class TrackerSession {
         return r;
     }
 
-    public long elapsedSecs() { return (System.currentTimeMillis() - startedAt) / 1000L; }
+    public long elapsedSecs() { return (WallClock.ms() - startedAt) / 1000L; }
 
     public List<String> sortedFloors() {
         if (sorted == null || sortedRuns != runs) {

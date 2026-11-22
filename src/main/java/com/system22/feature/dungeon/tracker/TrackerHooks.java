@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.tracker;
 
+import com.system22.util.WallClock;
 import com.system22.data.DataStore;
 import com.system22.data.TrackerPlayer;
 import com.system22.data.TrackerStore;
@@ -107,7 +108,7 @@ public final class TrackerHooks {
         if (awaitingXp) {
             if (!DungeonState.onAlpha())
                 ErrorReport.check("E1416", "Dungeon Tracker", "run on " + floor + " ended but no +Catacombs Experience line came before you left, run saved without XP");
-            savedNoXpAt = System.currentTimeMillis();
+            savedNoXpAt = WallClock.ms();
             commitRun();
             return;
         }
@@ -137,7 +138,7 @@ public final class TrackerHooks {
 
     private static void checkIdle() {
         if (session == null) return;
-        long now = System.currentTimeMillis();
+        long now = WallClock.ms();
         if (now - lastIdleCheck < IDLE_CHECK_MS) return;
         lastIdleCheck = now;
         int mins = DataStore.settings.trackerSessionIdleMins;
@@ -149,12 +150,12 @@ public final class TrackerHooks {
         if (!DataStore.settings.tracker) return;
         checkIdle();
         if (!runActive) {
-            if (xpFloor != null && System.currentTimeMillis() > xpUntil) flushFloorXp();
+            if (xpFloor != null && WallClock.ms() > xpUntil) flushFloorXp();
             return;
         }
 
         if (party.isEmpty()) {
-            long now = System.currentTimeMillis();
+            long now = WallClock.ms();
             if (now - lastRosterTry >= ROSTER_RETRY_MS) {
                 lastRosterTry = now;
                 scanRoster();
@@ -231,7 +232,7 @@ public final class TrackerHooks {
             if (xpFloor == null) return;
             if (savedNoXpAt > 0 && "Catacombs".equals(xm.group(2))) {
                 ErrorReport.check("E1416", "Dungeon Tracker", "the +" + amount + " Catacombs Experience line came "
-                        + (System.currentTimeMillis() - savedNoXpAt) + "ms after the run on " + xpFloor + " was saved without it, XP added");
+                        + (WallClock.ms() - savedNoXpAt) + "ms after the run on " + xpFloor + " was saved without it, XP added");
                 savedNoXpAt = 0;
             }
             if (session != null) session.addXp(xpFloor, xm.group(2), amount);
@@ -336,7 +337,7 @@ public final class TrackerHooks {
             floor = "F1";
         }
 
-        runStartMs    = System.currentTimeMillis();
+        runStartMs    = WallClock.ms();
         runClockMs    = PacketClock.ms();
         lastRosterTry = 0;
         ticks         = 0;
@@ -428,20 +429,20 @@ public final class TrackerHooks {
         if (teamScore <= 0) {
             lateParty = new LinkedHashMap<>(party);
             lateFloor = floor;
-            lateUntil = System.currentTimeMillis() + 15_000L;
+            lateUntil = WallClock.ms() + 15_000L;
             lateBest  = best;
         } else {
             lateParty = null;
         }
 
         xpFloor = floor;
-        xpUntil = System.currentTimeMillis() + XP_WINDOW_MS;
+        xpUntil = WallClock.ms() + XP_WINDOW_MS;
         TrackerStore.markPlayersDirty();
         resetRun();
     }
 
     private static void applyLateScore(int score) {
-        if (lateParty == null || score <= 0 || System.currentTimeMillis() > lateUntil) return;
+        if (lateParty == null || score <= 0 || WallClock.ms() > lateUntil) return;
         TrackerStore.recordFloorScore(lateFloor, lateParty.size(), score);
         if (session != null) session.applyScore(lateFloor, score);
         if (lateBest) TrackerStore.setBestRunScore(lateFloor, lateParty.size(), score);

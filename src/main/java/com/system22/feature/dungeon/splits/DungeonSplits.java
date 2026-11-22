@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.splits;
 
+import com.system22.util.WallClock;
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
@@ -295,7 +296,7 @@ public class DungeonSplits {
         }));
 
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E730", "Dungeon Splits", client -> {
-            if (pendingTotalAt == 0 || System.currentTimeMillis() < pendingTotalAt) return;
+            if (pendingTotalAt == 0 || WallClock.ms() < pendingTotalAt) return;
             pendingTotalAt = 0;
             for (String line : pendingEndLines) ChatUtil.msg(line);
             pendingEndLines.clear();
@@ -405,7 +406,7 @@ public class DungeonSplits {
         score300Real = PacketClock.ms() - runStartMs;
         score300Tick = (long) Math.max(0, PacketClock.ticks() - runStartTick) * TICK_MS;
         LOG.info("[DungeonSplits] Split: {} in {}ms", SCORE_300, score300Real);
-        if (score300Real < DataStore.splitMinMs(SCORE_300) && !DungeonState.onAlpha())
+        if (score300Real < DataStore.splitMinMs(SCORE_300) && !DungeonState.onAlpha() && !com.system22.feature.dungeon.map.DungeonState.onDungeonSim())
             ErrorReport.alert("E1320", "Dungeon Splits", "300 Score reached " + score300Real + "ms after the run started floor="
                     + currentFloor + ", under the minimum, personal best not saved");
         holdPb(SCORE_300, score300Real, score300Tick, false);
@@ -614,7 +615,7 @@ public class DungeonSplits {
             pendingEndLines.add("§bRun Time §a" + TrackerSplits.fmtTime(totalReal) + " §7" + TrackerSplits.fmtTime(totalTick));
             pendingEndLines.add("§bLag §c" + TrackerSplits.fmtTime(Math.max(0, totalReal - totalTick)));
         }
-        pendingTotalAt = System.currentTimeMillis() + TOTAL_ANNOUNCE_DELAY_MS;
+        pendingTotalAt = WallClock.ms() + TOTAL_ANNOUNCE_DELAY_MS;
     }
 
     private static String endLine(String name, long real, long tick, boolean isPb, boolean isPbTick) {

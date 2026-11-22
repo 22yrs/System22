@@ -85,6 +85,13 @@ public final class DungeonState {
         return host.equals("hypixel.net") || host.endsWith(".hypixel.net") || host.equals("hypixel.io") || host.endsWith(".hypixel.io");
     }
 
+    public static boolean onDungeonSim() {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+        if (server == null || server.ip == null) return false;
+        String host = server.ip.strip().toLowerCase(Locale.ROOT);
+        return host.startsWith("mc.a18jc.com") || host.startsWith("hypixelp3sim.zapto.org");
+    }
+
     public static boolean noSave() {
         return onAlpha() || !onHypixel();
     }

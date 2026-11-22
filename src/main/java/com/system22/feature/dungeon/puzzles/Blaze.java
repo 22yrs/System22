@@ -1,5 +1,6 @@
 package com.system22.feature.dungeon.puzzles;
 
+import com.system22.util.WallClock;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
@@ -126,7 +127,7 @@ public final class Blaze {
             isLowerBlaze = "Lower Blaze".equals(name);
             lastAlive = 0;
             mismatch = 0;
-            if (blazeEntered == 0L) blazeEntered = System.currentTimeMillis();
+            if (blazeEntered == 0L) blazeEntered = WallClock.ms();
         }
         inBlazeRoom = in;
 
@@ -202,18 +203,18 @@ public final class Blaze {
         }
         int before = lastAlive;
         lastAlive = alive;
-        if (died && firstKill == 0L) firstKill = System.currentTimeMillis();
+        if (died && firstKill == 0L) firstKill = WallClock.ms();
 
         mismatch = liveTags > 0 && alive == 0 ? mismatch + 1 : 0;
         if (mismatch == 40) ErrorReport.alert("E1327", "Blaze Solver", liveTags + " blaze nametags show health but no living blaze is in the room");
 
         if (alive > 0 || before == 0 || failed || chatFailed) return;
         if (!died) {
-            ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent");
+            if (!com.system22.feature.dungeon.map.DungeonState.onDungeonSim()) ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent");
             return;
         }
 
-        long now = System.currentTimeMillis();
+        long now = WallClock.ms();
         long kill = firstKill == 0L ? now : firstKill;
         long took = now - blazeEntered;
         if (took <= 0) ErrorReport.alert("E1309", "Blaze Solver", "solve time=" + took + "ms entered=" + blazeEntered + " now=" + now);

@@ -109,6 +109,7 @@ public final class DungeonMap {
         if (!DataStore.settings.mapEnabled) return;
         if (DungeonState.isInDungeon() && DungeonPlayers.none())
             ErrorReport.alert("E1214", "Dungeon Players", "no players found in the tab list " + CHECK_AFTER_MS / 1000 + "s after the run started");
+        if (DungeonState.isInDungeon() && DungeonState.isInBoss() && com.system22.feature.dungeon.map.DungeonState.onDungeonSim()) return;
         String why = !DungeonState.isInDungeon() ? "Not detected as in a dungeon"
                 : DungeonState.isInBoss() ? "Boss flag set before boss"
                 : packets == 0 ? "No map packet received"
