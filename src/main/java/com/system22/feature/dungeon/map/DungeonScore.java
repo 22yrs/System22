@@ -67,6 +67,9 @@ public final class DungeonScore {
     private static final Pattern BAT_PARTY    = Pattern.compile("\\bbat (?:killed|dead|slain|down)!?");
     private static final Pattern PARTY_SENDER = Pattern.compile("^Party > (?:\\[[^]]+] )?(\\w+): ");
     private static final int MAX_BATS = 5;
+    private static final String WATCHER_DONE = "[BOSS] The Watcher: You have proven yourself. You may pass.";
+    private static final long BLOOD_DONE_DELAY_MS = 5_500L;
+    private static long watcherDoneAt = 0;
 
     private static final int TICK_INTERVAL = 4;
     private static int tickCounter = 0;
@@ -137,6 +140,7 @@ public final class DungeonScore {
         elapsedTime = "0s";
         timeLine = "";
         timeSeen = false;
+        watcherDoneAt = 0;
         score = 0;
         ScoreMessages.reset();
     }
@@ -159,6 +163,8 @@ public final class DungeonScore {
 
     public static void onChatMessage(String msg) {
         if (msg == null) return;
+        if (watcherDoneAt == 0 && msg.indexOf("proven yourself") >= 0
+                && WATCHER_DONE.equals(ColorUtil.stripColors(msg).trim())) watcherDoneAt = PacketClock.ms();
         var st = DataStore.settings;
         if (!scoreNeeded(st)) return;
         if (msg.indexOf("rince") < 0 && msg.indexOf("imic") < 0
@@ -267,7 +273,7 @@ public final class DungeonScore {
     }
 
     public static boolean isBloodDone() {
-        if (DoorEsp.bloodOpened) return true;
+        if (watcherDoneAt > 0 && PacketClock.ms() - watcherDoneAt >= BLOOD_DONE_DELAY_MS) return true;
         Room b = Scan.blood;
         return b != null && b.getState() == Room.State.GREEN;
     }

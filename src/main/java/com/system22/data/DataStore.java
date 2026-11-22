@@ -467,8 +467,26 @@ public class DataStore {
         Files.createDirectories(file.getParent());
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
         Files.writeString(tmp, text);
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                return;
+            } catch (java.nio.file.NoSuchFileException e) {
+                throw e;
+            } catch (java.nio.file.FileSystemException e) {
+                if (attempt >= MOVE_RETRIES) throw e;
+                try {
+                    Thread.sleep(MOVE_RETRY_BASE_MS << attempt);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
+
+    private static final int MOVE_RETRIES = 5;
+    private static final long MOVE_RETRY_BASE_MS = 25L;
 
     public static void quarantine(Path file, Exception cause) {
         Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
