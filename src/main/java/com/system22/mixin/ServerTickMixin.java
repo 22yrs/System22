@@ -2,7 +2,6 @@ package com.system22.mixin;
 
 import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
-import com.system22.feature.dungeon.StormDeathTime;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
 import com.system22.feature.dungeon.tracker.TrackerHooks;
@@ -42,7 +41,6 @@ public class ServerTickMixin {
         if (packet instanceof ClientboundPingPacket ping) {
             if (ping.getId() == 0) return;
             PacketClock.serverTick();
-            StormDeathTime.onServerTick();
             TrackerHooks.onServerTick();
             TpsTracker.onServerTick();
             SimonSaysTracker.onServerTick();

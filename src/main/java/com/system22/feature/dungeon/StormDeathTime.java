@@ -6,6 +6,7 @@ import com.system22.feature.dungeon.tracker.TrackerSplits;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.GuiUtil;
+import com.system22.util.PacketClock;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public final class StormDeathTime {
 
@@ -28,7 +28,7 @@ public final class StormDeathTime {
 
     private static volatile boolean counting = false;
     private static boolean announced = false;
-    private static final AtomicInteger ticks = new AtomicInteger();
+    private static int startTick;
     private static long    deathMs   = -1;
     private static long    shownAt   = 0;
     private static String  floor     = null;
@@ -50,10 +50,6 @@ public final class StormDeathTime {
         return deathMs >= 0 && System.currentTimeMillis() - shownAt < DISPLAY_MS;
     }
 
-    public static void onServerTick() {
-        if (counting) ticks.incrementAndGet();
-    }
-
     public static void onChatMessage(String raw) {
         if (!DataStore.settings.stormDeathTime) return;
         if (raw == null || raw.isEmpty()) return;
@@ -61,7 +57,7 @@ public final class StormDeathTime {
         String msg = ChatUtil.stripColor(raw);
 
         if (msg.contains(START_KEY)) {
-            ticks.set(0);
+            startTick = PacketClock.ticks();
             deathMs   = -1;
             shownAt   = 0;
             counting  = true;
@@ -80,7 +76,7 @@ public final class StormDeathTime {
 
         counting  = false;
         announced = true;
-        deathMs   = (long) ticks.get() * TICK_MS;
+        deathMs   = (long) Math.max(0, PacketClock.ticks() - startTick) * TICK_MS;
         if (deathMs <= 0) ErrorReport.alert("E1411", "Storm Death Time", "no server ticks counted before the enrage line, floor=" + floor);
         shownAt   = System.currentTimeMillis();
         announce(deathMs);
@@ -92,7 +88,7 @@ public final class StormDeathTime {
     private static void reset() {
         counting  = false;
         announced = false;
-        ticks.set(0);
+        startTick = 0;
         deathMs   = -1;
         shownAt   = 0;
         floor     = null;

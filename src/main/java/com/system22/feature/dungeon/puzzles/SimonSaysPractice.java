@@ -97,6 +97,7 @@ public class SimonSaysPractice {
     private static boolean   active          = false;
     private static boolean   waitingForStart = false;
     private static Vec3      activatedAt     = null;
+    private static ClientLevel activatedLevel = null;
     private static Direction facing          = null;
     private static Direction structureFront  = null;
 
@@ -152,6 +153,7 @@ public class SimonSaysPractice {
         facing         = mc.player.getDirection();
         structureFront = facing.getOpposite();
         activatedAt    = mc.player.position();
+        activatedLevel = mc.level;
 
         buildStructure(mc.player.getEyePosition());
 
@@ -311,6 +313,10 @@ public class SimonSaysPractice {
 
     private static void tick(Minecraft mc) {
         if (!active || mc.player == null) return;
+        if (!DataStore.settings.simonSaysPractice || mc.level != activatedLevel) {
+            deactivate();
+            return;
+        }
         ageTicks++;
 
         if (activatedAt != null && mc.player.position().distanceTo(activatedAt) > CLOSE_DIST) {

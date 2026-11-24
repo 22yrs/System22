@@ -108,6 +108,7 @@ public final class TicTacToe {
         alphaWaitTile = null;
         alphaUnreadSince = 0L;
         alphaShortTicks = 0;
+        solvedAnnounced = false;
         resetBoard();
     }
 
@@ -142,6 +143,7 @@ public final class TicTacToe {
         Room playerRoom = playerTile == null ? null : playerTile.getOwner();
         if (playerRoom == null || playerRoom.getData() == null
                 || !ROOM_NAME.equals(playerRoom.getData().getName())) {
+            if (!blockHighlights.isEmpty() || !solutionButtons.isEmpty()) resetBoard();
             return;
         }
 

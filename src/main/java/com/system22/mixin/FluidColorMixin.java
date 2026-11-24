@@ -3,6 +3,7 @@ package com.system22.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
+import com.system22.util.ErrorReport;
 import com.system22.data.Settings;
 import com.system22.feature.misc.FluidColors;
 import net.minecraft.client.renderer.block.FluidModel;
@@ -23,7 +24,12 @@ public class FluidColorMixin {
 
     @Inject(method = "bake", at = @At("RETURN"))
     private static void system22$bakeColors(MaterialBaker baker, CallbackInfoReturnable<Map<Fluid, FluidModel>> cir) {
-        if (CoreLoader.isLoaded()) FluidColors.bake(baker);
+        if (!CoreLoader.isLoaded()) return;
+        try {
+            FluidColors.bake(baker);
+        } catch (Throwable t) {
+            ErrorReport.send("E927", "Fluid Colors", t);
+        }
     }
 
     @ModifyReturnValue(method = "get", at = @At("RETURN"))

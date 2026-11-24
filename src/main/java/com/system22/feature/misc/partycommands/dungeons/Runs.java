@@ -2,7 +2,6 @@ package com.system22.feature.misc.partycommands.dungeons;
 
 import com.google.gson.JsonObject;
 import com.system22.feature.misc.partycommands.PartyUtil;
-import com.system22.util.ErrorReport;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +67,7 @@ public class Runs {
         }
 
         PartyUtil.FloorRef ref = PartyUtil.floorRef(floorArg);
-        if (ref == null) { ErrorReport.alert("E1616", "Party Command Runs", "unknown floor argument: " + floorArg); PartyUtil.fail(replyTarget, "§cInvalid floor, use e, f1-f7, m1-m7, or t1-t5", false); return; }
+        if (ref == null) { PartyUtil.fail(replyTarget, "§cInvalid floor, use e, f1-f7, m1-m7, or t1-t5", false); return; }
 
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long count = extractDungeonRuns(member, ref.dungeon(), ref.tier());

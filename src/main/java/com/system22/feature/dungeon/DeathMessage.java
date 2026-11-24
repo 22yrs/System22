@@ -20,15 +20,16 @@ public class DeathMessage {
 
         Matcher m = DEATH_PAT.matcher(raw);
         if (!m.find()) return;
-        if (raw.contains("reconnected") || raw.contains("Cata Level")) return;
+        if (raw.contains("reconnected") || raw.contains(" disconnected ") || raw.contains("Cata Level")) return;
         if (!DungeonState.isInDungeon()) return;
 
         String name = m.group(1);
         Minecraft mc = Minecraft.getInstance();
         String selfName = mc.player != null ? mc.player.getGameProfile().name() : "";
 
-        if (DataStore.settings.deathMessageExcludeOwn
-            && ("You".equals(name) || (!selfName.isEmpty() && selfName.equals(name)))) return;
+        boolean own = "You".equals(name) || (!selfName.isEmpty() && selfName.equals(name));
+        if (DataStore.settings.deathMessageExcludeOwn && own) return;
+        if ("You".equals(name) && !selfName.isEmpty()) name = selfName;
 
         String text = DataStore.settings.deathMessageText;
         if (text == null || text.isBlank()) return;

@@ -14,6 +14,11 @@ public class TpsTracker {
         if (count < CAP) count++;
     }
 
+    public static void reset() {
+        count = 0;
+        head = 0;
+    }
+
     public static boolean none() {
         return count == 0;
     }

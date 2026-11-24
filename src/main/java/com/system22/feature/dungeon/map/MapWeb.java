@@ -32,11 +32,11 @@ public final class MapWeb {
                     try {
                         if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                             ErrorReport.alert("E1204", "Mayor Check", "election lookup status=" + resp.statusCode() + ", Paul's +10 score not counted");
-                            return false;
+                            return null;
                         }
                         JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
                         JsonObject mayor = root.getAsJsonObject("mayor");
-                        if (mayor == null) return false;
+                        if (mayor == null) return null;
                         JsonArray perks = mayor.getAsJsonArray("perks");
                         if (perks != null) {
                             for (JsonElement p : perks) {
@@ -47,12 +47,12 @@ public final class MapWeb {
                         return minister != null && isEzpz(minister.getAsJsonObject("perk"));
                     } catch (Exception e) {
                         ErrorReport.send("E1205", "Mayor Check", e);
-                        return false;
+                        return null;
                     }
                 })
                 .exceptionally(t -> {
                     ErrorReport.send("E1206", "Mayor Check Connection", t);
-                    return false;
+                    return null;
                 })
                 .thenAccept(callback);
     }

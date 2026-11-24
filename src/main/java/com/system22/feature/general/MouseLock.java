@@ -24,7 +24,10 @@ public class MouseLock {
     private static final String LABEL     = "Mouse Locked";
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
+    private static final int OUT_GRACE_TICKS = 20;
+
     private static boolean locked = false;
+    private static int outTicks = 0;
 
     public static void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "mouse_lock"), ErrorReport.hud("E766", "Mouse Lock HUD", (g, delta) -> {
@@ -63,8 +66,19 @@ public class MouseLock {
     }
 
     private static void tick() {
-        if (!locked) return;
-        if (!DataStore.settings.mouseLock || !Location.inGarden()) setLocked(false);
+        if (!locked) {
+            outTicks = 0;
+            return;
+        }
+        if (!DataStore.settings.mouseLock) {
+            setLocked(false);
+            return;
+        }
+        if (Location.inGarden()) {
+            outTicks = 0;
+            return;
+        }
+        if (++outTicks >= OUT_GRACE_TICKS) setLocked(false);
     }
 
     private static void toggle() {

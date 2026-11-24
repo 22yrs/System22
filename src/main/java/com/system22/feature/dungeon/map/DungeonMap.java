@@ -93,6 +93,7 @@ public final class DungeonMap {
         Scan.reset();
         SpecialColumn.reset();
         Prince.reset();
+        InstaClear.reset();
         DungeonState.reset();
         DungeonPlayers.reset();
         DungeonScore.reset();
@@ -177,6 +178,7 @@ public final class DungeonMap {
         SpecialColumn.updateSpecialColumn();
         Prince.updatePrince();
         ErrorReport.run("E781", "Blood Rush Splits", BloodRushSplits::onMap);
+        ErrorReport.run("E1222", "Insta-Clear Notifier", () -> InstaClear.onMap(com.system22.util.PacketClock.ms()));
     }
 
     private static boolean initializeSizes(byte[] colors) {
@@ -220,6 +222,15 @@ public final class DungeonMap {
         return true;
     }
 
+    private static void merge(int[][] grid, int x, int z, int to) {
+        int from = grid[x][z];
+        if (from == -1 || to == -1) {
+            grid[x][z] = to;
+            return;
+        }
+        for (int[] row : grid) for (int k = 0; k < row.length; k++) if (row[k] == from) row[k] = to;
+    }
+
     private static void updateRoomTiles(byte[] colors) {
         int rs = roomSize;
         MapVec2i sc = startCoords;
@@ -238,6 +249,7 @@ public final class DungeonMap {
         }
 
         boolean changed;
+        int passes = 0;
         do {
             changed = false;
             for (int a = 0; a < 5; a++) {
@@ -248,16 +260,20 @@ public final class DungeonMap {
                     int doorIndex = MapVec2i.mapIndex(sc.getX() + door, sc.getZ() + midRoom);
                     if (colors.length > doorIndex && grid.length > next && grid[next].length > b
                             && grid[next][b] != grid[a][b] && colors[doorIndex] != 0) {
-                        grid[next][b] = grid[a][b];
+                        merge(grid, next, b, grid[a][b]);
                         changed = true;
                     }
                     int doorIndex2 = MapVec2i.mapIndex(sc.getX() + midRoom, sc.getZ() + door);
                     if (colors.length > doorIndex2 && grid.length > b && grid[b].length > next
                             && grid[b][next] != grid[b][a] && colors[doorIndex2] != 0) {
-                        grid[b][next] = grid[b][a];
+                        merge(grid, b, next, grid[b][a]);
                         changed = true;
                     }
                 }
+            }
+            if (changed && ++passes >= 64) {
+                ErrorReport.alert("E1221", "Dungeon Map Rooms", "room tiles still merging after 64 passes, map size " + ms.getX() + "x" + ms.getZ());
+                break;
             }
         } while (changed);
 

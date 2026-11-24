@@ -127,11 +127,15 @@ public final class SwearFilter {
 
     private static boolean hit(String text, int start, int end) {
         StringBuilder sb = new StringBuilder(end - start);
+        boolean letter = false;
         for (int k = start; k < end; k++) {
-            char c = leet(Character.toLowerCase(text.charAt(k)));
+            char raw = Character.toLowerCase(text.charAt(k));
+            if (raw >= 'a' && raw <= 'z') letter = true;
+            char c = leet(raw);
             if (c < 'a' || c > 'z') return false;
             sb.append(c);
         }
+        if (!letter) return false;
         int[] r = runs(sb.toString());
         for (int[] f : FORMS) if (covers(r, f)) return true;
         return false;

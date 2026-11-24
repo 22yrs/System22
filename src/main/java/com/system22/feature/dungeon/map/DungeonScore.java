@@ -117,7 +117,7 @@ public final class DungeonScore {
         long now = System.currentTimeMillis();
         if (DataStore.settings.mapScorePaul == 0 && now - lastPaulCheck > 5 * 60_000L) {
             lastPaulCheck = now;
-            MapWeb.hasBonusPaulScore(v -> Minecraft.getInstance().execute(() -> paul = v));
+            MapWeb.hasBonusPaulScore(v -> { if (v != null) Minecraft.getInstance().execute(() -> paul = v); });
         }
     }
 
@@ -319,7 +319,7 @@ public final class DungeonScore {
                 (int) GuiUtil.clamp((float) Math.floor(secretsPercent / secretFactor() / 100f * 40f), 0, 40)
               + (int) GuiUtil.clamp((float) Math.floor((float) completed / total * 60f), 0, 60);
         int skillRooms = (int) GuiUtil.clamp((float) Math.floor((float) completed / total * 80f), 0, 80);
-        int puzzlePenalty = (puzzleCount - puzzlesCompleted) * 10;
+        int puzzlePenalty = Math.max(0, puzzleCount - puzzlesCompleted) * 10;
 
         int skill = GuiUtil.clamp(20 + skillRooms - puzzlePenalty - Math.max(deaths * 2 - 1, 0), 20, 100);
         return exploration + skill + 100 + calculateBonusScore();

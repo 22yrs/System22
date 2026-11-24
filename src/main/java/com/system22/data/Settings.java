@@ -57,6 +57,21 @@ public class Settings {
     public float   timerPopupVolume  = 1.0f;
     public float   timerPopupPitch   = 1.0f;
 
+    public boolean dailyReminders         = false;
+    public boolean dailyRemindExperiments = true;
+    public boolean dailyRemindCommissions = true;
+    public boolean dailyRemindPearls      = true;
+    public boolean dailyRemindCakes       = true;
+    public boolean dailyRemindFetchur     = true;
+    public boolean dailyRemindTitle       = false;
+    public boolean dailyRemindDarkAuction = false;
+    public float   dailyDarkAuctionLead   = 5f;
+    public boolean dailyRemindHud         = false;
+    public boolean inventorySearch        = false;
+    public boolean inventorySearchLore    = true;
+    public boolean inventorySearchMath    = true;
+    public float   inventorySearchDim     = 65f;
+
     public boolean bestiaryHud             = false;
     public float   bestiaryHudTimeout      = 1.0f;
     public boolean bestiaryHudActiveOnly   = true;
@@ -83,6 +98,11 @@ public class Settings {
     public boolean mapPlayerHeadDrawOwnLast    = false;
     public boolean mapPlayerUglyPointer        = false;
     public float   mapPlayerNamesScaling       = 0.75f;
+    public float   mapPlayerHeadScale          = 1.0f;
+    public boolean mapPlayerClassColors        = false;
+    public boolean mapPlayerNameClassColors    = false;
+    public boolean mapCheckmarks               = true;
+    public boolean mapHideSpecialNames         = false;
     public int     mapPlayerNameColor          = 0xFF464646;
     public boolean mapRoomAdditionsPrince = false;
     public boolean mapRoomAdditionsMimic  = true;
@@ -222,6 +242,8 @@ public class Settings {
     public Map<String, Integer> splitsNameColors = new LinkedHashMap<>();
     public int     splitsPbColor       = 0xFFFFD700;
     public boolean bloodRushSplits     = false;
+    public boolean instaClearNotify    = false;
+    public boolean instaClearParty     = false;
     public int     bloodRushHideAt     = 0;
     public boolean bloodRushChat       = true;
     public boolean bloodRushLegit      = true;
@@ -439,6 +461,19 @@ public class Settings {
     public int     notchVolStep           = 0;
     public boolean notchHidden            = false;
     public boolean notchTheme             = false;
+    public boolean notchCustomColors      = false;
+    public int     notchBgColor           = 0xFF000000;
+    public int     notchTextColor         = 0xFFF4F4F6;
+    public boolean notchAlbumAccent       = true;
+    public int     notchAccentColor       = 0xFFBD93F9;
+    public float   notchScale             = 1f;
+    public float   notchOffsetX           = 0f;
+    public float   notchOffsetY           = 0f;
+    public float   notchRadius            = 6.5f;
+    public float   notchAnimSpeed         = 1f;
+    public boolean notchHideChat          = false;
+    public boolean notchHideInventory     = false;
+    public boolean notchHidePause         = false;
     public float   notchLyricOffset       = 0f;
     public boolean notchCensor            = false;
     public boolean lavaColor               = false;
@@ -504,6 +539,11 @@ public class Settings {
     public int trapperLastBoxColor  = 0x66FFFF00;
     public int trapperLastLineColor = 0xFFFFFF00;
 
+    public boolean shinySafariEsp = false;
+    public boolean shinySafariLine = true;
+    public int shinySafariBoxColor  = 0x66FFAA00;
+    public int shinySafariLineColor = 0xFFFFAA00;
+
     public boolean pestEsp = false;
     public boolean pestShowLine = true;
     public boolean pestShowBox  = true;
@@ -563,6 +603,7 @@ public class Settings {
         public int     mapDoorEsp;
         public boolean mimicEspThroughWalls;
         public boolean trapperEsp;
+        public boolean shinySafariEsp;
         public boolean pestEsp;
         public boolean customEsp;
         public boolean dungeonBreakerBlacklist;

@@ -245,13 +245,17 @@ public final class DungeonPlayers {
         if (renderNames) {
             matrices.pushMatrix();
             matrices.scale(DataStore.settings.mapPlayerNamesScaling);
-            g.centeredText(mc.font, player.getName(), 0, 8, DataStore.settings.mapPlayerNameColor);
+            int nameColor = DataStore.settings.mapPlayerNameClassColors ? classColor(player.clazz, DataStore.settings.mapPlayerNameColor) : DataStore.settings.mapPlayerNameColor;
+            g.centeredText(mc.font, player.getName(), 0, 8, nameColor);
             matrices.popMatrix();
         }
 
         matrices.rotate((float) Math.toRadians(180.0 + player.mapRenderYaw()));
+        float hs = Math.max(0.5f, Math.min(2f, DataStore.settings.mapPlayerHeadScale));
+        if (hs != 1f) matrices.scale(hs);
         boolean self = isSelf(mc, player);
         int bg = self ? DataStore.settings.mapPlayerHeadOwnBackground : DataStore.settings.mapPlayerHeadBackground;
+        if (DataStore.settings.mapPlayerClassColors) bg = classColor(player.clazz, bg);
         int bgAlpha = (bg >>> 24) & 0xFF;
         boolean uglyPointer = DataStore.settings.mapPlayerUglyPointer;
 
@@ -267,6 +271,18 @@ public final class DungeonPlayers {
             PlayerFaceExtractor.extractRenderState(g, player.getSkin(), -5, -5, 10);
         }
         matrices.popMatrix();
+    }
+
+    static int classColor(String clazz, int fallback) {
+        if (clazz == null) return fallback;
+        return switch (clazz) {
+            case "Archer" -> 0xFFFFAA00;
+            case "Berserk" -> 0xFFAA0000;
+            case "Healer" -> 0xFFFF55FF;
+            case "Mage" -> 0xFF55FFFF;
+            case "Tank" -> 0xFF00AA00;
+            default -> fallback;
+        };
     }
 
     private static DungeonPlayer find(String name) {

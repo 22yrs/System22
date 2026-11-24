@@ -42,6 +42,7 @@ import com.system22.gui.ui.SunTimes;
 import com.system22.gui.ui.Theme;
 import com.system22.gui.ui.UiText;
 import com.system22.gui.ui.UiText.Font;
+import com.system22.util.CosmeticStyle;
 import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
@@ -63,6 +64,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.block.Block;
 
 import java.lang.reflect.Field;
@@ -1267,9 +1270,10 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private void espArea(GuiGraphicsExtractor g, CustomEsp.Area ar, List<List<String>> shown, float y, float h, boolean open,
                          int total, int onN, int accent, String q, List<String> on) {
-        float x0 = bodyLeft, x1 = bodyRight, right = x1 - 10, cy = y + ESP_HEAD / 2f;
+        float x0 = bodyLeft, x1 = bodyRight, sx = x1 - 36, right = sx - 16, cy = y + ESP_HEAD / 2f;
+        List<String> all = ar.groups().stream().flatMap(gr -> gr.mobs().stream()).toList();
         groupBox(g, y, y + h);
-        boolean hov = overBody(x0, y, x1 - x0, ESP_HEAD) && colorOpt == null && menuOpt == null;
+        boolean hov = overBody(x0, y, sx - 4 - x0, ESP_HEAD) && colorOpt == null && menuOpt == null;
         float hv = a(ar, hov ? 1f : 0f, 20f);
         if (hv > 0.01f) rect(g, x0 + 2, y + 1, x1 - 2, y + ESP_HEAD - 1, 9, a(Theme.alpha(T.hover, hv)));
         Icons.chevron(g, x0 + 15, cy, 9, a(T.muted), open ? 2 : 1);
@@ -1283,14 +1287,19 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             rect(g, bx, cy - 7, bx + bw, cy + 7, 7, a(accent));
             text(g, b, bx + 6, cy, a(T.onAccent), Font.SB10);
         }
-        bodyHit(x0, y, x1 - x0, ESP_HEAD, espRun(() -> { if (!ESP_OPEN.remove(ar.name())) ESP_OPEN.add(ar.name()); }), null, CursorTypes.POINTING_HAND, ar);
+        bodyHit(x0, y, sx - 4 - x0, ESP_HEAD, espRun(() -> { if (!ESP_OPEN.remove(ar.name())) ESP_OPEN.add(ar.name()); }), null, CursorTypes.POINTING_HAND, ar);
+        boolean allOn = onN == total;
+        swtch(g, "espa:" + ar.name(), sx, cy, allOn, accent, nv -> espRun(() -> {
+            if (allOn) on.removeAll(all);
+            else for (String n : all) if (!on.contains(n)) on.add(n);
+            markDirty();
+        }).run());
         if (!open) return;
 
-        List<String> all = ar.groups().stream().flatMap(gr -> gr.mobs().stream()).toList();
         float ry = y + ESP_HEAD, tcy = ry + ESP_TOOLS / 2f - 1;
         if (espVis(ry, ESP_TOOLS)) {
             text(g, onN + " of " + total + " On", x0 + 26, tcy, a(T.muted), Font.R10);
-            float w = pill(g, ar, "All Off", right, tcy, espRun(() -> { on.removeAll(all); markDirty(); }), false, accent);
+            float w = pill(g, ar, "All Off", x1 - 10, tcy, espRun(() -> { on.removeAll(all); markDirty(); }), false, accent);
             pill(g, ar, "All On", right - w - 5, tcy, espRun(() -> {
                 for (String n : all) if (!on.contains(n)) on.add(n);
                 markDirty();
@@ -1945,7 +1954,131 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private float cosmeticHeight() {
         int presets = DataStore.settings.cosmeticNamePresets.size();
-        return 34 + 30 + 24 + 30 + (presets == 0 ? 22 : presets * 22) + 10;
+        return 34 + 30 + 24 + 30 + 74 + (presets == 0 ? 22 : presets * 22) + 10;
+    }
+
+    private final Model.Color[] cosStops = new Model.Color[CosmeticStyle.MAX_STOPS];
+    private static final int[] COS_NEW_STOPS = {0x90E0EF, 0x2234A8, 0xFF79C6, 0xFFC371};
+    private String cosPrevSrc;
+    private FormattedCharSequence cosPrevSeq;
+
+    private Model.Color cosStop(int k) {
+        if (cosStops[k] == null) cosStops[k] = new Model.Color("Color " + (k + 1), s -> {
+            CosmeticStyle.Simple p = CosmeticStyle.parse(s.cosmeticNameText);
+            return 0xFF000000 | (p == null || p.stops() == null || k >= p.stops().length ? COS_NEW_STOPS[k] : p.stops()[k]);
+        }, (s, v) -> {
+            CosmeticStyle.Simple p = CosmeticStyle.parse(s.cosmeticNameText);
+            if (p == null || p.stops() == null || k >= p.stops().length) return;
+            int[] st = p.stops().clone();
+            st[k] = v & 0xFFFFFF;
+            s.cosmeticNameText = CosmeticStyle.compose(new CosmeticStyle.Simple(p.anim(), p.formats(), st, p.text()));
+        }, false);
+        return cosStops[k];
+    }
+
+    private void cosSet(TextInput in, String v) {
+        DataStore.settings.cosmeticNameText = v;
+        in.set(v);
+        markDirty();
+    }
+
+    private String cosText(CosmeticStyle.Simple p) {
+        return p.text().isBlank() ? Minecraft.getInstance().getUser().getName() : p.text();
+    }
+
+    private void cosStopEdit(TextInput in, int remove) {
+        CosmeticStyle.Simple p = CosmeticStyle.parse(in.value);
+        if (p == null) return;
+        int n = p.stops() == null ? 0 : p.stops().length;
+        int[] st;
+        if (remove >= 0) {
+            if (remove >= n) return;
+            st = new int[n - 1];
+            for (int i = 0, j = 0; i < n; i++) if (i != remove) st[j++] = p.stops()[i];
+            if (st.length == 0) st = null;
+        } else if (n == 0) {
+            st = new int[]{COS_NEW_STOPS[0], COS_NEW_STOPS[1]};
+        } else {
+            if (n >= CosmeticStyle.MAX_STOPS) return;
+            st = java.util.Arrays.copyOf(p.stops(), n + 1);
+            st[n] = COS_NEW_STOPS[n];
+        }
+        cosSet(in, CosmeticStyle.compose(new CosmeticStyle.Simple(p.anim(), p.formats(), st, cosText(p))));
+    }
+
+    private void cosLook(TextInput in, int[] stops) {
+        CosmeticStyle.Simple p = CosmeticStyle.parse(in.value);
+        if (p == null) { showToast("Custom codes | clear the name to use a look"); return; }
+        cosSet(in, CosmeticStyle.compose(new CosmeticStyle.Simple(p.anim(), p.formats(), stops.clone(), cosText(p))));
+    }
+
+    private float drawCosmeticStyle(GuiGraphicsExtractor g, TextInput in, float x0, float x1, float ry, int accent) {
+        CosmeticStyle.Simple sp = CosmeticStyle.parse(in.value);
+        text(g, "Colors", x0 + 2, ry, a(T.text), Font.R10);
+        float sx = x0 + 60;
+        if (sp == null) {
+            text(g, "Custom codes | edit as text", sx, ry, a(T.faint), Font.R10);
+        } else {
+            int n = sp.stops() == null ? 0 : sp.stops().length;
+            for (int k = 0; k < n; k++) {
+                float scx = sx + 8 + k * 22;
+                Model.Color col = cosStop(k);
+                boolean hov = overBody(scx - 11, ry - 11, 22, 22);
+                SmoothShapes.disc(g, scx, ry, 8, a(0xFF000000 | sp.stops()[k]));
+                SmoothShapes.ring(g, scx, ry, 7.4f, 8.4f, a(hov ? Theme.alpha(accent, 0.9f) : T.line));
+                final int idx = k;
+                final float ay = ry;
+                bodyHit(scx - 11, ry - 11, 22, 22, () -> openColor(col, x1 + 18, ay), () -> cosStopEdit(in, idx), CursorTypes.POINTING_HAND, col);
+                if (hov && colorOpt == null) tip(col, hex(sp.stops()[k], false) + " | right-click removes", scx - 8, ry + 12);
+            }
+            if (n < CosmeticStyle.MAX_STOPS) {
+                float pcx = sx + 8 + n * 22;
+                boolean hov = overBody(pcx - 11, ry - 11, 22, 22);
+                SmoothShapes.ring(g, pcx, ry, 7.4f, 8.4f, a(hov ? Theme.alpha(accent, 0.9f) : T.line));
+                Icons.plus(g, pcx, ry, 7, a(hov ? T.text : T.muted), 1.4f);
+                bodyHit(pcx - 11, ry - 11, 22, 22, () -> cosStopEdit(in, -1), null, CursorTypes.POINTING_HAND, "cos-add");
+                if (hov && colorOpt == null) tip("cos-add", n == 0 ? "Add a gradient" : "Add a color", pcx - 8, ry + 12);
+            }
+        }
+
+        ry += 24;
+        text(g, "Style", x0 + 2, ry, a(T.text), Font.R10);
+        int cur = CosmeticStyle.anim(in.value);
+        float ax = sx;
+        for (int k = 0; k < CosmeticStyle.NAMES.length; k++) {
+            String lbl = CosmeticStyle.NAMES[k];
+            float w = UiText.width(lbl, Font.R10) + 20;
+            boolean sel = cur == k, hov = overBody(ax, ry - 9, w, 18);
+            float hv = a("cos-anim" + k, hov ? 1f : 0f, 18f);
+            rect(g, ax, ry - 9, ax + w, ry + 9, 9, a(sel ? Theme.alpha(accent, 0.55f) : Theme.mix(T.field, Theme.alpha(accent, 0.28f), hv)));
+            text(g, lbl, ax + 10, ry, a(T.text), Font.R10);
+            final int kk = k;
+            bodyHit(ax, ry - 9, w, 18, () -> cosSet(in, CosmeticStyle.withAnim(in.value, kk)), null, CursorTypes.POINTING_HAND, "cos-anim" + k);
+            ax += w + 6;
+        }
+        if (cur == CosmeticStyle.WAVE && (sp == null || sp.stops() == null || sp.stops().length < 2)) {
+            text(g, "Wave needs 2 or more colors", ax + 4, ry, a(T.faint), Font.R9);
+        }
+
+        ry += 24;
+        text(g, "Looks", x0 + 2, ry, a(T.text), Font.R10);
+        float lx = sx, lw = 30, lh = 14;
+        for (int k = 0; k < CosmeticStyle.LOOKS.length; k++) {
+            CosmeticStyle.Look lk = CosmeticStyle.LOOKS[k];
+            if (lx + lw > x1) break;
+            int[] st = lk.stops();
+            for (int j = 0; j < st.length - 1; j++) {
+                float a0 = lx + lw * j / (st.length - 1), a1 = lx + lw * (j + 1) / (st.length - 1) + (j < st.length - 2 ? 0.5f : 0);
+                float rl = j == 0 ? 5 : 0, rr = j == st.length - 2 ? 5 : 0;
+                SmoothShapes.rect(g, a0, ry - lh / 2, a1, ry + lh / 2, rl, rr, rr, rl, a(0xFF000000 | st[j]), a(0xFF000000 | st[j + 1]), true, 0f);
+            }
+            boolean hov = overBody(lx, ry - lh / 2, lw, lh);
+            if (hov) SmoothShapes.stroke(g, lx - 1, ry - lh / 2 - 1, lx + lw + 1, ry + lh / 2 + 1, 6, 1f, a(T.text));
+            bodyHit(lx, ry - lh / 2, lw, lh, () -> cosLook(in, lk.stops()), null, CursorTypes.POINTING_HAND, "cos-look" + k);
+            if (hov && colorOpt == null) tip("cos-look" + k, lk.name(), lx, ry + 12);
+            lx += lw + 6;
+        }
+        return ry;
     }
 
     private void drawCosmetic(GuiGraphicsExtractor g, float y, int accent) {
@@ -1962,13 +2095,18 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         } else if (in.value.isEmpty()) {
             text(g, "Preview", x0 + 10, py + 12, a(0xFF77777C), Font.R10);
         } else {
-            Component comp = CosmeticTextReplacer.buildComponent(in.value);
+            if (!in.value.equals(cosPrevSrc)) {
+                cosPrevSrc = in.value;
+                CosmeticStyle.Animated an = CosmeticStyle.animated(in.value);
+                cosPrevSeq = an == null ? null : an.sequence(Style.EMPTY);
+            }
             var pose = g.pose();
             g.enableScissor(Math.round(x0 + 4), Math.round(Math.max(py, bodyTop)), Math.round(x1 - 4), Math.round(Math.min(py + 24, bodyBottom)));
             pose.pushMatrix();
             pose.translate(x0 + 10, py + 4);
             pose.scale(2f, 2f);
-            g.text(Minecraft.getInstance().font, comp, 0, 0, 0xFFFFFFFF, true);
+            if (cosPrevSeq != null) g.text(Minecraft.getInstance().font, cosPrevSeq, 0, 0, 0xFFFFFFFF, true);
+            else g.text(Minecraft.getInstance().font, CosmeticTextReplacer.buildComponent(in.value), 0, 0, 0xFFFFFFFF, true);
             pose.popMatrix();
             g.disableScissor();
         }
@@ -1994,7 +2132,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             if (hov) tip("code" + i, code + " inserts " + (color ? "a color" : codes[i].equals("l") ? "bold" : codes[i].equals("o") ? "italic" : codes[i].equals("n") ? "underline" : codes[i].equals("m") ? "strikethrough" : "a reset"), cx, cy + 12);
             cx += chip + 3;
         }
-        float by = cy + 26;
+        float by = drawCosmeticStyle(g, in, x0, x1, cy + 26, accent) + 26;
         float bx = x0;
         bx += pill(g, "cos-save", "Save Current", bx + UiText.width("Save Current", Font.R10) + 20, by, () -> {
             String cur = in.value;

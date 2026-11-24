@@ -17,6 +17,8 @@ import com.system22.feature.dungeon.splits.TerminalSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.general.BestiaryHud;
+import com.system22.feature.general.DailyReminders;
+import com.system22.feature.general.InventorySearch;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
 import com.system22.feature.misc.ScreenOverlay;
@@ -255,6 +257,8 @@ public class HudEditScreen extends Screen {
             case 20 -> ScreenOverlay.renderTextForEdit(g, mc);
             case 21 -> BestiaryHud.renderForEdit(g, mc);
             case 22 -> BloodRushSplits.renderForEdit(g, mc);
+            case 23 -> DailyReminders.renderForEdit(g, mc);
+            case 24 -> InventorySearch.renderForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -433,7 +437,7 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 23;
+        static final int COUNT = 25;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
@@ -441,7 +445,8 @@ public class HudEditScreen extends Screen {
             DataStore.dungeonMapHud, DataStore.scoreTitleHud, DataStore.secretDisplayHud, DataStore.mapInfoHud,
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
             DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud,
-            DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud
+            DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud,
+            DataStore.dailyHud, DataStore.searchBarHud
         };
 
         static boolean isEnabled(int id) {
@@ -468,6 +473,8 @@ public class HudEditScreen extends Screen {
                 case 20 -> ScreenOverlay.textEnabled();
                 case 21 -> DataStore.settings.bestiaryHud;
                 case 22 -> DataStore.settings.bloodRushSplits;
+                case 23 -> DataStore.settings.dailyReminders && DataStore.settings.dailyRemindHud;
+                case 24 -> DataStore.settings.inventorySearch;
                 default -> false;
             };
         }
@@ -643,6 +650,19 @@ public class HudEditScreen extends Screen {
                             (int) DataStore.bloodRushHud.x, (int) DataStore.bloodRushHud.y,
                             (int)(BloodRushSplits.previewWidth(mc) * s), (int)(BloodRushSplits.previewHeight() * s));
                 }
+                case 23 -> {
+                    float s = GuiUtil.clampScale(DataStore.dailyHud.scale);
+                    yield new Elem(23, "Daily Tasks", s,
+                            (int) DataStore.dailyHud.x, (int) DataStore.dailyHud.y,
+                            (int)(DailyReminders.previewWidth(mc) * s), (int)(DailyReminders.previewHeight() * s));
+                }
+                case 24 -> {
+                    float s = GuiUtil.clampScale(DataStore.searchBarHud.scale);
+                    yield new Elem(24, "Inventory Search", s,
+                            InventorySearch.resolvedX(mc),
+                            InventorySearch.resolvedY(mc),
+                            InventorySearch.previewWidth(), InventorySearch.previewHeight());
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
@@ -656,6 +676,7 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupX(mc);
                 case 16 -> PestTimer.resolvedX(mc);
                 case 18 -> PositionalAlerts.resolvedX(mc);
+                case 24 -> InventorySearch.resolvedX(mc);
                 default -> POS[id].x;
             };
         }
@@ -668,6 +689,7 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupY(mc);
                 case 16 -> PestTimer.resolvedY(mc);
                 case 18 -> PositionalAlerts.resolvedY(mc);
+                case 24 -> InventorySearch.resolvedY(mc);
                 default -> POS[id].y;
             };
         }

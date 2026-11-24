@@ -21,6 +21,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.resources.Identifier;
@@ -43,7 +44,8 @@ public final class Notch {
     private static int BLACK = 0xFF000000, W = 0xFFF4F4F6, MU = 0xFFB0B0B8, FA = 0xFF8A8A92;
     private static final int GR = 0xFF4AF068, OR = 0xFFFFB86C, RD = 0xFFFF5F56;
     private static int TRACK = 0x24FFFFFF, HOVER = 0x1AFFFFFF, PRESS = 0x40FFFFFF;
-    private static boolean themed, liquid, lightSkin;
+    private static boolean themed, liquid, lightSkin, ownAccent;
+    private static int ACC;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US);
     private static final NowPlaying.ArtSlot SMALL = new NowPlaying.ArtSlot("notch/art_small", 0.25f);
     private static final NowPlaying.ArtSlot LARGE = new NowPlaying.ArtSlot("notch/art_large", 0.22f);
@@ -53,8 +55,8 @@ public final class Notch {
 
     private static float aw = 200, ah = HDR, ay = -40, aFloat, aOpen, aPop, aHdr = 1, aLyr, aL = 1, aWave, aPush, mx = -1, rx = -1;
     private static boolean placed;
-    private static float sc = 1;
-    private static final float unit = 2;
+    private static float sc = 1, radiusK = 1;
+    private static float unit = 2;
     private static long lastFrame;
     private static boolean hovered, scrubbing, volDrag;
     private static long leaveAt;
@@ -190,6 +192,7 @@ public final class Notch {
         statsAt = now;
         Settings s = st();
         skin(s);
+        custom(s);
         int fps = mc.getFps();
         sFps = String.valueOf(fps);
         cFps = quiet(fps >= 90 ? GR : fps >= 60 ? OR : RD);
@@ -256,6 +259,19 @@ public final class Notch {
         PRESS = T.light ? 0x29000000 : 0x40FFFFFF;
     }
 
+    private static void custom(Settings s) {
+        if (s.notchCustomColors) {
+            themed = liquid = lightSkin = false;
+            TRACK = 0x24FFFFFF; HOVER = 0x1AFFFFFF; PRESS = 0x40FFFFFF;
+            BLACK = s.notchBgColor;
+            W = s.notchTextColor | 0xFF000000;
+            MU = mix(BLACK, W, 0.72f);
+            FA = mix(BLACK, W, 0.57f);
+        }
+        ownAccent = s.notchCustomColors && !s.notchAlbumAccent;
+        ACC = s.notchAccentColor | 0xFF000000;
+    }
+
     private static int visibleBars(Minecraft mc, int n) {
         int h = mc.getWindow().getGuiScaledHeight(), y = 12, drawn = 0;
         for (int i = 0; i < n; i++) {
@@ -266,6 +282,11 @@ public final class Notch {
         return drawn;
     }
 
+    private static boolean screenHidden(Minecraft mc, Settings s) {
+        Screen scr = mc.gui.screen();
+        return s.notchHideChat && scr instanceof ChatScreen || s.notchHideInventory && scr instanceof AbstractContainerScreen<?> || s.notchHidePause && scr instanceof PauseScreen;
+    }
+
     private static boolean tabShown(Minecraft mc) {
         return mc.gui != null && ((PlayerTabOverlayAccessor) mc.gui.hud.getTabList()).system22$visible();
     }
@@ -273,7 +294,7 @@ public final class Notch {
     private static void draw(GuiGraphicsExtractor g, Minecraft mc, boolean live) {
         Settings s = st();
         long now = System.currentTimeMillis();
-        float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
+        float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f) * Math.max(0.5f, Math.min(2f, s.notchAnimSpeed));
         lastFrame = now;
         if (!s.nowPlaying || mc.gui.hud.isHidden()) {
             bossOffset = 0;
@@ -283,6 +304,7 @@ public final class Notch {
         }
         refresh(mc, now);
         int gs = guiScale();
+        unit = 2 * Math.round(Math.max(0.5f, Math.min(2f, s.notchScale)) * 2) / 2f;
         sc = unit / gs;
         Font f = mc.font;
         NowPlaying.Track t = NowPlaying.track();
@@ -351,35 +373,36 @@ public final class Notch {
         boolean empty = th <= 0;
 
         int n = visibleBars(mc, bossBars);
-        boolean drop = n > 0 && s.notchBossMode == 0;
-        boolean gone = empty || tabHidden || (s.notchHidden && !popOn && !open);
+        boolean drop = n > 0 && s.notchBossMode == 0, lifted = drop || s.notchOffsetY > 0;
+        boolean gone = empty || tabHidden || (s.notchHidden && !popOn && !open) || screenHidden(mc, s);
         float floatY = drop ? 22 + 19 * (n - 1) : 0;
-        float ty = gone ? -(Math.max(ah, th) * sc + 12) : floatY;
+        float ty = gone ? -(Math.max(ah, th) * sc + 12) : floatY + s.notchOffsetY;
         tw = (float) Math.ceil(tw);
 
-        if (!placed) { aw = tw; ah = Math.max(th, 1); ay = ty; aFloat = drop ? 1 : 0; placed = true; }
+        if (!placed) { aw = tw; ah = Math.max(th, 1); ay = ty; aFloat = lifted ? 1 : 0; placed = true; }
         float rate = 13;
         aw = approach(aw, tw, dt, rate);
         if (!empty) ah = approach(ah, th, dt, rate);
         ay = approach(ay, ty, dt, rate);
-        aFloat = approach(aFloat, drop ? 1 : 0, dt, rate);
+        aFloat = approach(aFloat, lifted ? 1 : 0, dt, rate);
         aOpen = approach(aOpen, open ? 1 : 0, dt, 16);
         aPop = approach(aPop, popOn ? 1 : 0, dt, 16);
         aHdr = approach(aHdr, hdrOn && !popOn ? 1 : 0, dt, 16);
         aLyr = approach(aLyr, lyrRow && !open && !popOn ? 1 : 0, dt, 16);
         aL = approach(aL, open ? 0 : 1, dt, 16);
-        aPush = approach(aPush, n > 0 && s.notchBossMode == 1 && !gone ? closedH * sc + 4 : 0, dt, rate);
+        aPush = approach(aPush, n > 0 && s.notchBossMode == 1 && !gone ? closedH * sc + 4 + s.notchOffsetY : 0, dt, rate);
         bossOffset = gsnap(aPush);
 
         float gw = mc.getWindow().getGuiScaledWidth();
-        float x0 = gsnap(gw / 2f - aw * sc / 2f), y0 = gsnap(ay);
+        float x0 = gsnap(Math.max(0, Math.min(gw - aw * sc, gw / 2f - aw * sc / 2f + s.notchOffsetX))), y0 = gsnap(ay);
         if (ay + ah * sc <= -2) return;
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x0, y0);
         pose.scale(sc, sc);
 
-        float rb = R + (R_OPEN - R) * aOpen, lift = (1 - aFloat) * 3, edgeY = -lift;
+        radiusK = Math.max(0, Math.min(12, s.notchRadius)) / R;
+        float rb = (R + (R_OPEN - R) * aOpen) * radiusK, lift = (1 - aFloat) * 3, edgeY = -lift;
         float rr = Math.min(rb, ah / 2), up = (1 - aFloat) * (rr + 1);
         if (aFloat > 0.02f) SmoothShapes.halo(g, 0, 0, aw, ah, rr, 0.75f, alpha(0x40000000, aFloat));
         int pts = outline(edgeY);
@@ -554,7 +577,7 @@ public final class Notch {
 
     private static int outline(float top) {
         pn = 0;
-        float h = ah - top, rr = Math.min(R + (R_OPEN - R) * aOpen, ah / 2);
+        float h = ah - top, rr = Math.min((R + (R_OPEN - R) * aOpen) * radiusK, ah / 2);
         float sw = SH * 1.7f * (1 - aFloat), b = -sw + rr * aFloat;
         float a = SH * (1 - aFloat) + (-top) + rr * aFloat;
         float e = Math.min(rr, Math.min(aw / 2, h / 2));
@@ -673,7 +696,7 @@ public final class Notch {
         }
         lyricText = line;
         float x = scroll ? PAD - off : aw / 2f - total / 2f;
-        int now = accent(NowPlaying.tint());
+        int now = ownAccent ? ACC : accent(NowPlaying.tint());
         for (int i = 0; i < words.length; i++) {
             int c = !playing ? MU : i < cur ? W : i == cur ? now : MU;
             float ww = f.width(words[i]), wa = a;
@@ -715,7 +738,7 @@ public final class Notch {
 
     private static void bars(GuiGraphicsExtractor g, float x, float cy, float max, float bw, float gap, float a, long now) {
         float tt = (now % 100_000) / 1000f;
-        int c = alpha(mix(MU, NowPlaying.tint(), aWave), a);
+        int c = alpha(mix(MU, ownAccent ? ACC : NowPlaying.tint(), aWave), a);
         for (int i = 0; i < PHASE.length; i++) {
             float lvl = 0.5f + 0.3f * (float) Math.sin(tt * (5.1f + i * 1.3f) + PHASE[i]) + 0.2f * (float) Math.sin(tt * (8.7f - i) + PHASE[i] * 2);
             float bh = Math.max(bw, max * lvl * aWave);

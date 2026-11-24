@@ -2,6 +2,7 @@ package com.system22.data;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.system22.util.Background;
 import com.system22.util.ErrorReport;
@@ -110,14 +111,11 @@ public final class TrackerStore {
         Map<String, TrackerPlayer> loadedPlayers = null;
         if (Files.exists(PLAYERS_FILE)) {
             try (Reader r = Files.newBufferedReader(PLAYERS_FILE)) {
-                Type t = new TypeToken<Map<String, TrackerPlayer>>(){}.getType();
-                loadedPlayers = GSON.fromJson(r, t);
-                if (loadedPlayers != null) {
-                    for (Map.Entry<String, TrackerPlayer> e : loadedPlayers.entrySet()) {
-                        TrackerPlayer p = e.getValue();
-                        if (p.name == null) p.name = e.getKey();
-                        p.normalize();
-                    }
+                loadedPlayers = readEach(PLAYERS_FILE, r, TrackerPlayer.class);
+                for (Map.Entry<String, TrackerPlayer> e : loadedPlayers.entrySet()) {
+                    TrackerPlayer p = e.getValue();
+                    if (p.name == null) p.name = e.getKey();
+                    p.normalize();
                 }
             } catch (Exception e) {
                 DataStore.quarantine(PLAYERS_FILE, e);
@@ -127,8 +125,7 @@ public final class TrackerStore {
         Map<String, Map<String, FloorAgg>> loadedFloors = null;
         if (Files.exists(FLOORS_FILE)) {
             try (Reader r = Files.newBufferedReader(FLOORS_FILE)) {
-                Type t = new TypeToken<Map<String, Map<String, FloorAgg>>>(){}.getType();
-                loadedFloors = GSON.fromJson(r, t);
+                loadedFloors = readEach(FLOORS_FILE, r, new TypeToken<Map<String, FloorAgg>>(){}.getType());
             } catch (Exception e) {
                 DataStore.quarantine(FLOORS_FILE, e);
             }
@@ -137,14 +134,30 @@ public final class TrackerStore {
         Map<String, BestRun> loadedBest = null;
         if (Files.exists(BEST_FILE)) {
             try (Reader r = Files.newBufferedReader(BEST_FILE)) {
-                Type t = new TypeToken<Map<String, BestRun>>(){}.getType();
-                loadedBest = GSON.fromJson(r, t);
+                loadedBest = readEach(BEST_FILE, r, BestRun.class);
             } catch (Exception e) {
                 DataStore.quarantine(BEST_FILE, e);
             }
         }
 
         return new Loaded(loadedPlayers, loadedFloors, loadedBest);
+    }
+
+    private static <V> Map<String, V> readEach(Path file, Reader r, Type valueType) {
+        Map<String, V> out = new LinkedHashMap<>();
+        int bad = 0;
+        RuntimeException first = null;
+        for (var e : JsonParser.parseReader(r).getAsJsonObject().entrySet()) {
+            try {
+                V v = GSON.fromJson(e.getValue(), valueType);
+                if (v != null) out.put(e.getKey(), v);
+            } catch (RuntimeException ex) {
+                bad++;
+                if (first == null) first = ex;
+            }
+        }
+        if (bad > 0) DataStore.keepBadCopy(file, bad, first);
+        return out;
     }
 
     private static void apply(Loaded loaded) {

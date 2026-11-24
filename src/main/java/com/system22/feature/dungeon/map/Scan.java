@@ -362,8 +362,15 @@ public final class Scan {
             Room.Tile other = null;
             for (Room.Tile t : room.getTiles()) if (t != topLeft && t != bottomRight) { other = t; break; }
             if (other == null) return false;
-            if (topLeft.getPos().getX() == bottomRight.getPos().getX()) {
-                room.setClayPos(new BlockPos(other.getPos().getX() - 15, 0, topLeft.getPos().getZ() + 15));
+            int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+            for (Room.Tile t : room.getTiles()) {
+                minX = Math.min(minX, t.getPos().getX());
+                minZ = Math.min(minZ, t.getPos().getZ());
+            }
+            boolean cornerTile = false;
+            for (Room.Tile t : room.getTiles()) if (t.getPos().getX() == minX && t.getPos().getZ() == minZ) cornerTile = true;
+            if (!cornerTile) {
+                room.setClayPos(new BlockPos(topLeft.getPos().getX() - 15, 0, topLeft.getPos().getZ() + 15));
                 room.setRotation(Room.Rotation.EAST);
             } else if (topLeft.getPos().getZ() == bottomRight.getPos().getZ()) {
                 room.setClayPos(new BlockPos(bottomRight.getPos().getX() + 15, 0, bottomRight.getPos().getZ() - 15));

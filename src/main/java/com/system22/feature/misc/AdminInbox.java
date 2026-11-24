@@ -28,9 +28,9 @@ public final class AdminInbox {
 
     private static final String INBOX_URL = "https://system22-auth.22yrs.workers.dev/inbox";
     private static final long FIRST_POLL_MS = 5_000L;
-    private static final long POLL_MS = 10_000L;
+    private static final long POLL_MS = 60_000L;
     private static final long DRAIN_MS = 3_000L;
-    private static final int LIVE_POLL_EVERY = 6;
+    private static final int LIVE_POLL_EVERY = 1;
     private static final int MAX_SEEN = 256;
 
     private static final Set<String> seen = ConcurrentHashMap.newKeySet();

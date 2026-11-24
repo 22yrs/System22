@@ -39,6 +39,7 @@ import java.util.Optional;
 public final class CoreLoader implements PreLaunchEntrypoint {
 
     private static final String KEY_URL = "https://system22-auth.22yrs.workers.dev/key";
+    private static final long[] KEY_RETRY_MS = {1_000L, 3_000L};
 
     private static final String PUBLIC_KEY_B64 = "+z5vrT+xI5WQYUMiivjPo5nb9MIIbd4p9YTQUEecBDI=";
 
@@ -240,8 +241,16 @@ public final class CoreLoader implements PreLaunchEntrypoint {
                     .header("content-type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
                     .build();
-            HttpResponse<String> resp =
-                    Http.CLIENT.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> resp = null;
+            for (int attempt = 0; ; attempt++) {
+                try {
+                    resp = Http.CLIENT.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                    if (attempt >= KEY_RETRY_MS.length || (resp.statusCode() != 429 && resp.statusCode() < 500)) break;
+                } catch (IOException e) {
+                    if (attempt >= KEY_RETRY_MS.length) throw e;
+                }
+                Thread.sleep(KEY_RETRY_MS[attempt]);
+            }
 
             if (resp.statusCode() == 403) {
                 failure = "This account is not whitelisted for System22.";

@@ -31,6 +31,8 @@ public final class LiveSocket {
     private static boolean connecting;
     private static boolean retryScheduled;
     private static long retryMs = MIN_RETRY_MS;
+    private static volatile long lastHeardMs;
+    private static final long DEAD_MS = 3 * PING_MS + 5_000L;
     private static ScheduledFuture<?> pinger;
     private static CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
 
@@ -57,6 +59,7 @@ public final class LiveSocket {
                     if (e != null) {
                         Warn.once("LiveSocket.send", e);
                         if (failed != null) failed.run();
+                        closed(w);
                     }
                     return null;
                 });
@@ -125,7 +128,7 @@ public final class LiveSocket {
         }
         socket = ws;
         sending = CompletableFuture.completedFuture(null);
-        retryMs = MIN_RETRY_MS;
+        lastHeardMs = System.currentTimeMillis();
         pinger = Background.SCHEDULER.scheduleWithFixedDelay(LiveSocket::ping, PING_MS, PING_MS, TimeUnit.MILLISECONDS);
         if (DataStore.settings.ircChat) ErrorReport.run("E1918", "IRC Hello", () -> send(IrcChat.hello(true), null));
     }
@@ -133,13 +136,17 @@ public final class LiveSocket {
     private static void ping() {
         WebSocket w = socket;
         if (w == null) return;
-        if (w.isInputClosed() || w.isOutputClosed()) closed(w);
+        if (w.isInputClosed() || w.isOutputClosed() || System.currentTimeMillis() - lastHeardMs > DEAD_MS) closed(w);
         else send("ping", null);
     }
 
     private static synchronized void closed(WebSocket ws) {
         if (socket != ws) return;
         dropped();
+        try {
+            ws.abort();
+        } catch (Throwable ignored) {
+        }
         retry();
     }
 
@@ -148,6 +155,11 @@ public final class LiveSocket {
         AdminInbox.liveClosed();
         if (pinger != null) pinger.cancel(false);
         pinger = null;
+    }
+
+    private static void heard() {
+        lastHeardMs = System.currentTimeMillis();
+        if (retryMs != MIN_RETRY_MS) synchronized (LiveSocket.class) { retryMs = MIN_RETRY_MS; }
     }
 
     private static synchronized void retry() {
@@ -167,6 +179,7 @@ public final class LiveSocket {
         @Override
         public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
             text.append(data);
+            heard();
             if (last) {
                 String msg = text.toString();
                 text.setLength(0);

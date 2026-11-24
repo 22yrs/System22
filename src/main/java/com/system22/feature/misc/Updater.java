@@ -87,7 +87,7 @@ public final class Updater {
                 JsonObject o = JsonParser.parseString(resp.body()).getAsJsonObject();
                 if (!o.has("version") || !o.has("sha256") || !o.has("size")) return;
                 String v = o.get("version").getAsString();
-                if (!newer(v, System22.MOD_VERSION)) return;
+                if (!v.matches("\\d+(\\.\\d+){0,3}") || !newer(v, System22.MOD_VERSION)) return;
                 String mc = o.has("mc") ? o.get("mc").getAsString() : null;
                 if (!System22.MC_VERSION.equals(mc)) {
                     if (mc != null) card("E439", "Minecraft Update Message", () -> true,

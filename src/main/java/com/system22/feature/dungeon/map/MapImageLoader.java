@@ -50,6 +50,7 @@ public final class MapImageLoader {
     private static final Set<String> EXTENSIONS = Set.of(
             "png", "jpg", "jpeg", "jpe", "jfif", "gif", "webp", "bmp", "tga", "psd", "tif", "tiff", "ppm", "pgm", "hdr");
     private static final long FRAME_BUDGET = 256L << 20;
+    private static final long DECODE_CAP = 768L << 20;
 
     private static final Path IMAGES_PATH =
             FabricLoader.getInstance().getConfigDir().resolve("System22").resolve("images");
@@ -146,6 +147,7 @@ public final class MapImageLoader {
             FAILED.put(fileName, fileStamp);
             Minecraft.getInstance().execute(() -> {
                 LOADING.remove(fileName);
+                STAMPS.put(fileName, fileStamp);
                 ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load image §f" + fileName + " §8| §7Not a supported image")
                         .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(IMAGES_PATH.toFile()))
                                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the images folder")))));
@@ -154,7 +156,10 @@ public final class MapImageLoader {
         } catch (Throwable e) {
             ErrorReport.send("E211", "Image Loading", e);
             FAILED.put(fileName, fileStamp);
-            Minecraft.getInstance().execute(() -> LOADING.remove(fileName));
+            Minecraft.getInstance().execute(() -> {
+                LOADING.remove(fileName);
+                STAMPS.put(fileName, fileStamp);
+            });
             return;
         }
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 5);
@@ -176,6 +181,7 @@ public final class MapImageLoader {
                 for (Identifier id : ids) if (id != null) textures.release(id);
                 for (NativeImage img : f.images()) img.close();
                 FAILED.put(fileName, fileStamp);
+                STAMPS.put(fileName, fileStamp);
                 LOADING.remove(fileName);
                 return;
             }
@@ -220,12 +226,41 @@ public final class MapImageLoader {
         return b;
     }
 
-    private static Frames stb(byte[] in, long budget) {
+    static long gifDecodeBytes(byte[] b) {
+        if (b.length < 13) return 0;
+        long w = (b[6] & 0xFF) | (b[7] & 0xFF) << 8, h = (b[8] & 0xFF) | (b[9] & 0xFF) << 8;
+        long frames = 0;
+        int p = 13;
+        if ((b[10] & 0x80) != 0) p += 3 << ((b[10] & 7) + 1);
+        while (p < b.length) {
+            int t = b[p] & 0xFF;
+            if (t == 0x21 && p + 1 < b.length) {
+                p += 2;
+            } else if (t == 0x2C && p + 9 < b.length) {
+                frames++;
+                int f = b[p + 9] & 0xFF;
+                p += 10;
+                if ((f & 0x80) != 0) p += 3 << ((f & 7) + 1);
+                p++;
+            } else break;
+            while (p < b.length && b[p] != 0) p += (b[p] & 0xFF) + 1;
+            p++;
+        }
+        return 4L * w * h * Math.max(1, frames);
+    }
+
+    private static Frames stb(byte[] in, long budget) throws IOException {
         boolean gif = in.length > 3 && in[0] == 'G' && in[1] == 'I' && in[2] == 'F';
+        long cap = Math.min(DECODE_CAP, budget * 8);
+        long need = gif ? gifDecodeBytes(in) : 0;
+        if (need > cap) throw new IOException("GIF too big to decode: " + (need >> 20) + " MB");
         byte[] b = gif ? gifWithoutRestore(in) : in;
         ByteBuffer buf = MemoryUtil.memAlloc(b.length).put(b).flip();
         try (MemoryStack st = MemoryStack.stackPush()) {
             IntBuffer w = st.mallocInt(1), h = st.mallocInt(1), n = st.ints(1), c = st.mallocInt(1);
+            if (!gif && STBImage.stbi_info_from_memory(buf, w, h, c) && 4L * w.get(0) * h.get(0) > cap) {
+                throw new IOException("image too big to decode: " + w.get(0) + "x" + h.get(0));
+            }
             PointerBuffer delays = st.callocPointer(1);
             ByteBuffer px = gif ? STBImage.stbi_load_gif_from_memory(buf, delays, w, h, n, c, 4)
                     : STBImage.stbi_load_from_memory(buf, w, h, c, 4);

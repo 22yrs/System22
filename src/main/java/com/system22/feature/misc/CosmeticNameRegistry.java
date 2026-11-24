@@ -8,6 +8,7 @@ import com.system22.data.DataStore;
 import com.system22.data.Settings;
 import com.system22.util.ErrorReport;
 import com.system22.util.Background;
+import com.system22.util.CosmeticStyle;
 import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.Http;
 import com.system22.util.NameFilter;
@@ -62,6 +63,7 @@ public final class CosmeticNameRegistry {
     }
 
     static void accept(String body) {
+        if (body == null || !body.contains("\"names\"")) return;
         Map<String, String> names = parse(body);
         if (names == null) return;
         if (names.equals(published)) return;
@@ -104,19 +106,27 @@ public final class CosmeticNameRegistry {
     private static void rebuild(Settings s) {
         Minecraft mc = Minecraft.getInstance();
         Map<String, Component> out = new HashMap<>();
+        Map<String, CosmeticStyle.Animated> anims = new HashMap<>();
 
         if (s.cosmeticName && mc.player != null) {
             String text = s.cosmeticNameText;
             if (text != null && !text.isEmpty() && NameFilter.isClean(text)) {
-                out.put(mc.player.getGameProfile().name(), CosmeticTextReplacer.buildComponent(text));
+                put(out, anims, mc.player.getGameProfile().name(), text);
             }
         }
 
         if (s.cosmeticNameGlobal) {
-            for (var e : published.entrySet()) out.putIfAbsent(e.getKey(), CosmeticTextReplacer.buildComponent(e.getValue()));
+            for (var e : published.entrySet()) if (!out.containsKey(e.getKey())) put(out, anims, e.getKey(), e.getValue());
         }
 
-        needles = out.isEmpty() ? null : new NeedleSet(out);
+        needles = out.isEmpty() ? null : new NeedleSet(out, anims);
+    }
+
+    private static void put(Map<String, Component> out, Map<String, CosmeticStyle.Animated> anims, String name, String text) {
+        if (!CosmeticStyle.visibleNow(text)) return;
+        out.put(name, CosmeticTextReplacer.buildComponent(text));
+        CosmeticStyle.Animated a = CosmeticStyle.animated(text);
+        if (a != null) anims.put(name, a);
     }
 
     private static synchronized void scheduleFetch(long delayMs) {
@@ -183,11 +193,13 @@ public final class CosmeticNameRegistry {
         private final boolean[] has = new boolean[128];
         private final String[][] byFirst = new String[128][];
         private final Map<String, Component> rendered;
+        private final Map<String, CosmeticStyle.Animated> animated;
 
-        public record Match(int index, String name, Component text) {}
+        public record Match(int index, String name, Component text, CosmeticStyle.Animated anim) {}
 
-        private NeedleSet(Map<String, Component> rendered) {
+        private NeedleSet(Map<String, Component> rendered, Map<String, CosmeticStyle.Animated> animated) {
             this.rendered = rendered;
+            this.animated = animated;
             Map<Character, List<String>> buckets = new HashMap<>();
             for (String name : rendered.keySet()) {
                 if (name.isEmpty()) continue;
@@ -216,7 +228,7 @@ public final class CosmeticNameRegistry {
                 for (String name : byFirst[c]) {
                     int end = i + name.length();
                     if (hay.startsWith(name, i) && (end == hay.length() || !isWordChar(hay.charAt(end)))) {
-                        return new Match(i, name, rendered.get(name));
+                        return new Match(i, name, rendered.get(name), animated.get(name));
                     }
                 }
             }

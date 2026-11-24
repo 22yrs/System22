@@ -8,6 +8,7 @@ package com.system22.feature.dev;
 
 import com.mojang.authlib.properties.Property;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
 import com.system22.util.ColorUtil;
@@ -327,7 +328,7 @@ public final class CustomEsp {
 
         shown.clear();
         for (String n : s.customEspMobs) if (n == null || !ROWS.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
-        if (s.customEspRenderType != 0 && s.customEspRenderType != 1) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline) or 1 (Box), drawing outlines");
+        if (s.customEspRenderType < 0 || s.customEspRenderType > 3) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline), 1 (Box), 2 (Box Outline) or 3 (Filled Outline), drawing outlines");
         if (s.customEspMobs.isEmpty()) return;
 
         String island = Location.island();
@@ -603,7 +604,10 @@ public final class CustomEsp {
         tiers.clear();
         for (int i = 0; i < n; i++) tiers.put(order.get(i), (i == 0 ? 1 : 0) + (lines > 1 && i < lines ? 1 : 0) + (n > Math.max(lines, 1) ? 1 : 0));
         if (n == 0) return;
-        boolean outline = s.customEspRenderType != 1;
+        int type = s.customEspRenderType >= 0 && s.customEspRenderType <= 3 ? s.customEspRenderType : 0;
+        boolean outline = type == 0;
+        boolean edges = type == 2 || type == 3;
+        boolean fillAll = type == 1 || type == 3;
         if (outline) {
             Map<Entity, Integer> next = new HashMap<>();
             for (int i = 0; i < n; i++) {
@@ -621,20 +625,21 @@ public final class CustomEsp {
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
 
-        boolean anyFill = false;
-        for (int i = 0; i < n && !anyFill; i++) anyFill = !outline || order.get(i) instanceof ArmorStand;
+        boolean anyFill = fillAll;
+        for (int i = 0; i < n && !anyFill; i++) anyFill = outline && order.get(i) instanceof ArmorStand;
         if (anyFill) {
             RenderUtil.submit(out, ps, FILL, "E750", "Custom ESP Render", (pose, fill) -> {
                 for (int i = 0; i < n; i++) {
                     LivingEntity e = order.get(i);
-                    if (outline && !(e instanceof ArmorStand)) continue;
+                    if (!fillAll && !(e instanceof ArmorStand)) continue;
                     RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
                 }
             });
         }
 
-        if (lines > 0) {
+        if (lines > 0 || edges) {
             RenderUtil.submit(out, ps, TrapperEsp.LINE, "E750", "Custom ESP Render", (pose, line) -> {
+                if (edges) for (int i = 0; i < n; i++) boxEdges(line, pose, box(order.get(i), partial), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
                 for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
             });
         }
@@ -651,6 +656,17 @@ public final class CustomEsp {
         }
         nearest = order.get(0);
         nearestSince = now;
+    }
+
+    private static void boxEdges(VertexConsumer vc, PoseStack.Pose pose, AABB b, int argb) {
+        Vec3[] c = {
+                new Vec3(b.minX, b.minY, b.minZ), new Vec3(b.maxX, b.minY, b.minZ), new Vec3(b.maxX, b.minY, b.maxZ), new Vec3(b.minX, b.minY, b.maxZ),
+                new Vec3(b.minX, b.maxY, b.minZ), new Vec3(b.maxX, b.maxY, b.minZ), new Vec3(b.maxX, b.maxY, b.maxZ), new Vec3(b.minX, b.maxY, b.maxZ)};
+        for (int k = 0; k < 4; k++) {
+            TrapperEsp.drawLine(vc, pose, c[k], c[(k + 1) % 4], argb);
+            TrapperEsp.drawLine(vc, pose, c[k + 4], c[(k + 1) % 4 + 4], argb);
+            TrapperEsp.drawLine(vc, pose, c[k], c[k + 4], argb);
+        }
     }
 
     private static AABB box(Entity e, float partial) {

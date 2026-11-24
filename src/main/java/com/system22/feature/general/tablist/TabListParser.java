@@ -228,10 +228,10 @@ public final class TabListParser {
                 int sectionSize = needsTitle ? section.size() + 1 : section.size();
                 boolean split = sectionSize >= maxLines / 2;
                 int count = current.size();
+                int gap = count > 0 ? 1 : 0;
 
-                if (split ? count >= maxLines : count + sectionSize > maxLines) {
-                    out.add(current = new RenderColumn());
-                    count = 1;
+                if (split ? count + gap + (needsTitle ? 2 : 1) > maxLines : count + gap + sectionSize > maxLines) {
+                    if (count > 0) out.add(current = new RenderColumn());
                 } else if (count > 0) {
                     current.addLine(BLANK);
                 }
@@ -239,16 +239,11 @@ public final class TabListParser {
                 if (needsTitle) {
                     lastTitle = column.getTitleKey();
                     current.addLine(new TabLine(column.getTitle(), TabLineType.TITLE));
-                    count++;
                 }
 
                 for (Component line : section.getLines()) {
-                    if (split && count >= maxLines) {
-                        out.add(current = new RenderColumn());
-                        count = 1;
-                    }
+                    if (split && current.size() >= maxLines) out.add(current = new RenderColumn());
                     current.addLine(new TabLine(line, TabLineType.TEXT, heads.get(line)));
-                    count++;
                 }
             }
         }

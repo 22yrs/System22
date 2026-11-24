@@ -20,7 +20,10 @@ public final class Background {
         }) {
             @Override
             protected void afterExecute(Runnable r, Throwable t) {
-                report("E950", "Background Task", r, t);
+                try {
+                    report("E950", "Background Task", r, t);
+                } catch (Throwable ignored) {
+                }
             }
         };
 
@@ -32,7 +35,10 @@ public final class Background {
         }) {
             @Override
             protected void afterExecute(Runnable r, Throwable t) {
-                report("E951", "Background Save", r, t);
+                try {
+                    report("E951", "Background Save", r, t);
+                } catch (Throwable ignored) {
+                }
             }
         };
 

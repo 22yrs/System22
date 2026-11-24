@@ -11,6 +11,7 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
+import net.minecraft.util.StringDecomposer;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,7 +38,13 @@ public class CosmeticTextReplacer {
         return set;
     }
 
+    record GlyphInfo(int[] stops, float t) {}
+
     public static Component buildComponent(String src) {
+        return buildComponent(src, null);
+    }
+
+    static Component buildComponent(String src, List<GlyphInfo> meta) {
         MutableComponent root = Component.empty();
         if (src == null || src.isEmpty()) return root;
         Style baseStyle = Style.EMPTY;
@@ -58,9 +65,10 @@ public class CosmeticTextReplacer {
                 int textEnd = nextAmp(src, probe);
                 String text = src.substring(probe, textEnd);
                 if (stops.size() >= 2) {
-                    appendGradient(root, text, stops.stream().mapToInt(Integer::intValue).toArray(), baseStyle);
+                    appendGradient(root, text, stops.stream().mapToInt(Integer::intValue).toArray(), baseStyle, meta);
                 } else {
                     root.append(Component.literal(text).withStyle(baseStyle.withColor(TextColor.fromRgb(stops.get(0)))));
+                    plainMeta(meta, text);
                 }
                 i = textEnd;
                 continue;
@@ -78,9 +86,25 @@ public class CosmeticTextReplacer {
             }
             int textEnd = nextAmp(src, i + 1);
             root.append(Component.literal(src.substring(i, textEnd)).withStyle(baseStyle));
+            plainMeta(meta, src.substring(i, textEnd));
             i = textEnd;
         }
         return root;
+    }
+
+    private static void plainMeta(List<GlyphInfo> meta, String text) {
+        if (meta == null) return;
+        int n = glyphCount(text);
+        for (int k = 0; k < n; k++) meta.add(null);
+    }
+
+    private static int glyphCount(String text) {
+        int[] n = {0};
+        StringDecomposer.iterateFormatted(text, Style.EMPTY, (pos, style, cp) -> {
+            n[0]++;
+            return true;
+        });
+        return n[0];
     }
 
     private static int nextAmp(String s, int from) {
@@ -88,12 +112,15 @@ public class CosmeticTextReplacer {
         return at < 0 ? s.length() : at;
     }
 
-    private static void appendGradient(MutableComponent root, String text, int[] stops, Style baseStyle) {
+    private static void appendGradient(MutableComponent root, String text, int[] stops, Style baseStyle, List<GlyphInfo> meta) {
         if (text.isEmpty()) return;
         int start = 0, end = text.length();
         while (start < end && Character.isWhitespace(text.charAt(start))) start++;
         while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
-        if (start > 0) root.append(Component.literal(text.substring(0, start)).withStyle(baseStyle));
+        if (start > 0) {
+            root.append(Component.literal(text.substring(0, start)).withStyle(baseStyle));
+            plainMeta(meta, text.substring(0, start));
+        }
         String visible = text.substring(start, end);
         int n = visible.codePointCount(0, visible.length());
         int idx = 0;
@@ -101,11 +128,16 @@ public class CosmeticTextReplacer {
             int cp = visible.codePointAt(ci);
             float t = n <= 1 ? 0f : (float) idx / (n - 1);
             Style s = baseStyle.withColor(TextColor.fromRgb(lerpStops(stops, t)));
-            root.append(Component.literal(new String(Character.toChars(cp))).withStyle(s));
+            String glyph = new String(Character.toChars(cp));
+            root.append(Component.literal(glyph).withStyle(s));
+            if (meta != null) for (int k = glyphCount(glyph); k > 0; k--) meta.add(new GlyphInfo(stops, t));
             ci += Character.charCount(cp);
             idx++;
         }
-        if (end < text.length()) root.append(Component.literal(text.substring(end)).withStyle(baseStyle));
+        if (end < text.length()) {
+            root.append(Component.literal(text.substring(end)).withStyle(baseStyle));
+            plainMeta(meta, text.substring(end));
+        }
     }
 
     static boolean isHex6(String s, int start) {
@@ -118,7 +150,7 @@ public class CosmeticTextReplacer {
         return true;
     }
 
-    private static int lerpStops(int[] stops, float t) {
+    static int lerpStops(int[] stops, float t) {
         if (stops.length == 1) return stops[0];
         float scaled = t * (stops.length - 1);
         int lo = (int) Math.floor(scaled);
@@ -272,7 +304,7 @@ public class CosmeticTextReplacer {
         for (NeedleSet.Match m = first; m != null; m = set.find(plain, from)) {
             if (m.index() > from) parts.add(glyphSlice(glyphs, charToGlyph, from, m.index()));
             Style base = glyphs.get(charToGlyph[m.index()]).style;
-            parts.add(Component.empty().withStyle(base).append(m.text()).getVisualOrderText());
+            parts.add(m.anim() != null ? m.anim().sequence(base) : Component.empty().withStyle(base).append(m.text()).getVisualOrderText());
             from = m.index() + m.name().length();
         }
         if (from < plain.length()) parts.add(glyphSlice(glyphs, charToGlyph, from, plain.length()));

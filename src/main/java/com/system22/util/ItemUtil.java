@@ -27,7 +27,7 @@ public final class ItemUtil {
                     .or(() -> tag.getCompound("ExtraAttributes").flatMap(e -> e.getString("id")))
                     .orElse("");
         }
-        ID_CACHE.put(stack, id);
+        if (!id.isEmpty()) ID_CACHE.put(stack, id);
         return id;
     }
 }

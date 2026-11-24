@@ -48,7 +48,7 @@ public class SimonSaysTracker {
 
     private static boolean resetDisplayActive     = false;
     private static boolean completedDisplayActive = false;
-    private static boolean lastInPhase1           = false;
+    private static volatile boolean lastInPhase1  = false;
     private static long    resetAtFullMs          = 0;
 
     public static int     getSolutionTotal()         { return solutionTotal; }

@@ -52,12 +52,14 @@ public final class BloodRushSplits {
             new Row("Pedestal", "3.06", new String[]{"3.06", "-", "-"}, new long[]{3060, -1, -1}, 3060, true, false, false)),
             "26.23");
 
+    private static final long CARD_REBUILD_MS = 33L;
     private static final List<Rush> rooms = new ArrayList<>();
     private static Rush current;
     private static long mortAt;
     private static boolean done;
     private static boolean chatQueued;
     private static Card card;
+    private static long cardAt;
     private static List<Room> path;
     private static boolean pathDone;
     private static int pathTick;
@@ -68,7 +70,7 @@ public final class BloodRushSplits {
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.hud.isHidden() || !DungeonState.isInDungeon() || DungeonState.isInBoss()) return;
             if ((done && DataStore.settings.bloodRushHideAt == 0) || !classOn(mc)) return;
-            if (card == null || !done) card = build(PacketClock.nowMs());
+            card = fresh();
             draw(g, mc, card);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E783", "Blood Rush Splits Chat", mc -> {
@@ -83,6 +85,15 @@ public final class BloodRushSplits {
             if (p != null) path = p;
             if (!pathDone) Scan.requestScan();
         }));
+    }
+
+    private static Card fresh() {
+        long now = PacketClock.nowMs();
+        if (card == null || (!done && now - cardAt >= CARD_REBUILD_MS)) {
+            card = build(now);
+            cardAt = now;
+        }
+        return card;
     }
 
     private static boolean showPath() {
@@ -419,8 +430,7 @@ public final class BloodRushSplits {
 
     private static Card preview() {
         if (rooms.isEmpty()) return EXAMPLE;
-        if (card == null || !done) card = build(PacketClock.nowMs());
-        return card;
+        return fresh();
     }
 
     public static int previewWidth(Minecraft mc) {

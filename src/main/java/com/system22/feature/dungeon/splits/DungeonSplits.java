@@ -1035,6 +1035,7 @@ public class DungeonSplits {
         if (activeSplits == null || currentFloor == null) return -1;
         long total = 0;
         for (int i = 0; i < activeSplits.size(); i++) {
+            if (i < splitIdx && completedTimes[i] < 0) continue;
             String name = activeSplits.get(i).name();
             long t;
             if (completedTimes[i] >= 0) {
@@ -1054,6 +1055,7 @@ public class DungeonSplits {
 
         long total = 0;
         for (int i = 0; i < activeSplits.size(); i++) {
+            if (i < splitIdx && completedTimes[i] < 0) continue;
             String name = activeSplits.get(i).name();
             if (completedTimes[i] >= 0) {
                 total += Math.max(0, completedTickMs[i]);

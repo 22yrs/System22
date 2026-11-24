@@ -124,7 +124,10 @@ public final class BestiaryHud {
             b.idle = 0;
             if (b.ticks == 0) b.start = progress;
         }
-        if (b.level > 0 && level > b.level) b.levelUp = LEVEL_UP_TICKS;
+        if (b.level > 0 && level > b.level) {
+            b.levelUp = LEVEL_UP_TICKS;
+            if (b.next > 0 && progress < b.last && b.ticks > 0) b.start -= b.next;
+        }
         b.level = level;
         b.progress = progress;
         b.next = next;

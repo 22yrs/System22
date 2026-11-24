@@ -260,6 +260,7 @@ public final class Room {
 
         boolean showName = !(legit && !previsited && (state == State.UNDISCOVERED || state == State.UNOPENED)
                 || type == Type.FAIRY
+                || (DataStore.settings.mapHideSpecialNames && (type == Type.ENTRANCE || type == Type.BLOOD))
                 || data == null
                 || data.getName() == null);
 
@@ -304,6 +305,7 @@ public final class Room {
         };
         if (resource == null) return;
         if (resource != MapTextures.QUESTION && type == Type.FAIRY) return;
+        if (resource != MapTextures.QUESTION && !DataStore.settings.mapCheckmarks) return;
 
         int px, pz;
         if (state == State.UNOPENED) {

@@ -18,7 +18,7 @@ public class CosmeticName {
         if (!CoreLoader.isLoaded()) return false;
         if (!DataStore.settings.cosmeticName) return false;
         String t = DataStore.settings.cosmeticNameText;
-        if (t == null || t.isEmpty() || !NameFilter.isClean(t)) return false;
+        if (!CosmeticStyle.visible(t) || !NameFilter.isClean(t)) return false;
         return Minecraft.getInstance().player != null;
     }
 
@@ -29,7 +29,9 @@ public class CosmeticName {
 
     public static Component tabName(String text) {
         if (!text.equals(tabText)) {
-            tabComponent = CosmeticTextReplacer.buildComponent(text);
+            tabComponent = CosmeticStyle.anim(text) != CosmeticStyle.STATIC && Minecraft.getInstance().player != null
+                    ? Component.literal(Minecraft.getInstance().player.getGameProfile().name())
+                    : CosmeticTextReplacer.buildComponent(text);
             tabText = text;
         }
         return tabComponent;

@@ -48,7 +48,7 @@ public final class TrapperEsp {
 
     private static final float LINE_WIDTH = 3f;
 
-    private static final RenderType FILL = RenderType.create("system22:trapper_fill",
+    static final RenderType FILL = RenderType.create("system22:trapper_fill",
             RenderSetup.builder(RenderUtil.ESP_FILL_PIPELINE).setOitPipelines(RenderUtil.ESP_FILL_OIT).createRenderSetup());
 
     public static final RenderType LINE = RenderType.create("system22:trapper_line",
@@ -67,7 +67,11 @@ public final class TrapperEsp {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E705", "Trapper ESP", TrapperEsp::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E706", "Trapper ESP Render", TrapperEsp::render));
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> lastSeen = null);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
+            lastSeen = null;
+            target = null;
+            mobs.clear();
+        });
     }
 
     public static void onChatMessage(String raw) {

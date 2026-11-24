@@ -13,6 +13,7 @@ import com.system22.feature.dev.LegitToggle;
 import com.system22.feature.dev.ComposterTracker;
 import com.system22.feature.dev.P3Sim;
 import com.system22.feature.dev.PestEsp;
+import com.system22.feature.dev.ShinySafariEsp;
 import com.system22.feature.dev.TrapperEsp;
 import com.system22.feature.dev.WaypointTest;
 import com.system22.feature.dev.streamchat.StreamChat;
@@ -41,6 +42,7 @@ import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.feature.dungeon.map.MapInfoHud;
 import com.system22.feature.dungeon.map.Mimic;
 import com.system22.feature.dungeon.map.MimicEsp;
+import com.system22.feature.dungeon.map.RoomScan;
 import com.system22.feature.dungeon.map.RoomSecretsTracker;
 import com.system22.feature.dungeon.map.Scan;
 import com.system22.feature.dungeon.map.ScoreMessages;
@@ -59,6 +61,9 @@ import com.system22.feature.dungeon.tracker.TrackerHooks;
 import com.system22.feature.general.BestiaryHud;
 import com.system22.feature.general.ClientStatsTracker;
 import com.system22.feature.general.ClockOverlay;
+import com.system22.feature.general.DailyReminders;
+import com.system22.feature.general.InventorySearch;
+import com.system22.feature.general.TpsTracker;
 import com.system22.feature.general.EasierWarps;
 import com.system22.feature.general.MouseLock;
 import com.system22.feature.general.OldGemstones;
@@ -118,6 +123,7 @@ public final class CoreBootstrap {
         ComposterTracker.register();
         TrapperEsp.register();
         PestEsp.register();
+        ShinySafariEsp.register();
         CustomEsp.register();
         M7BlockOverlay.register();
         StreamChatConfig.load();
@@ -157,6 +163,8 @@ public final class CoreBootstrap {
         PetSwapTitle.register();
         Timer.register();
         PestTimer.register();
+        DailyReminders.register();
+        InventorySearch.register();
         MouseLock.register();
         NowPlaying.register();
         Notch.register();
@@ -188,6 +196,7 @@ public final class CoreBootstrap {
             MouseLock.registerCommand(dispatcher);
             LegitToggle.register(dispatcher);
             IrcChat.registerCommand(dispatcher);
+            RoomScan.register(dispatcher);
         });
 
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
@@ -238,6 +247,9 @@ public final class CoreBootstrap {
             ErrorReport.run("E837", "Auto Appearance", Theme::refreshAuto);
         });
 
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(c ->
+            ErrorReport.run("E853", "Dungeon Tracker Save on Close", com.system22.data.TrackerStore::flushNow));
+
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             ErrorReport.run("E819", "Dungeon Map Reset", DungeonMap::reset);
             ErrorReport.run("E820", "Puzzle Overlay Disconnect", PuzzleOverlay::onDisconnect);
@@ -257,6 +269,8 @@ public final class CoreBootstrap {
             ErrorReport.run("E834", "Compact Tab List Reset", CompactTabList::reset);
             ErrorReport.run("E835", "Dungeon Tracker Disconnect", TrackerHooks::onDisconnect);
             ErrorReport.run("E836", "Chat Filters Save", ChatFilters::flushDeleted);
+            ErrorReport.run("E851", "TPS Reset", TpsTracker::reset);
+            ErrorReport.run("E852", "Compact Tree Messages Reset", TreeChat::reset);
             if (Minecraft.getInstance().gui.screen() instanceof SettingsScreen) {
                 Minecraft.getInstance().gui.setScreen(null);
             }
@@ -309,6 +323,7 @@ public final class CoreBootstrap {
             ErrorReport.chat("E625", "Trapper ESP", TrapperEsp::onChatMessage, msg);
             if (game) ErrorReport.chat("E628", "Blood Rush Splits", BloodRushSplits::onChatMessage, msg);
             if (game) ErrorReport.chat("E630", "Blaze Solver", Blaze::onChatMessage, msg);
+            if (game) ErrorReport.chat("E631", "Daily Reminders", DailyReminders::onChatMessage, msg);
         }
     }
 }

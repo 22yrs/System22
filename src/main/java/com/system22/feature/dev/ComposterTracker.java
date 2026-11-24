@@ -376,7 +376,10 @@ public class ComposterTracker {
             mult = last == 'k' ? 1_000f : 1_000_000f;
             s = s.substring(0, s.length() - 1);
         }
-        try { return Float.parseFloat(s) * mult; } catch (NumberFormatException e) { return -1f; }
+        try {
+            float v = Float.parseFloat(s) * mult;
+            return Float.isFinite(v) ? v : -1f;
+        } catch (NumberFormatException e) { return -1f; }
     }
 
     private static void scanUpgrades(AbstractContainerMenu menu) {
@@ -412,7 +415,7 @@ public class ComposterTracker {
         try { result = Integer.parseInt(input); } catch (NumberFormatException ignored) { result = Roman.toInt(input); }
         if (result >= 1 && result <= 25) return result;
         ErrorReport.alert("E1706", "Composter Tracker", "upgrade level not understood: " + input);
-        return 0;
+        return -1;
     }
 
     private static String lorePlainText(ItemStack stack) {

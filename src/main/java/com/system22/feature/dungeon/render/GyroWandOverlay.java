@@ -98,7 +98,7 @@ public final class GyroWandOverlay {
     }
 
     public static void onChatMessage(String msg) {
-        if (!DataStore.settings.gyroWandOverlay) return;
+        if (!DataStore.settings.gyroWandOverlay || ChatUtil.isPlayerChat(msg)) return;
         if (GRAVITY_STORM.matcher(ChatUtil.stripColor(msg)).find()) {
             cooldownStart = System.currentTimeMillis();
         }

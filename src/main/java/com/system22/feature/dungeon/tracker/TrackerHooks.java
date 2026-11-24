@@ -358,7 +358,10 @@ public final class TrackerHooks {
         if (xpCata > 0) DataStore.addFloorXp(xpFloor, "Catacombs", xpCata);
         if (max > 0)    DataStore.addFloorXp(xpFloor, "Active", max);
         if (xpClass.size() > 1) DataStore.addFloorXp(xpFloor, "Passive", (double) (sum - max) / (xpClass.size() - 1));
-        if (xpCata > 0 || max > 0) DataStore.saveFloorXp();
+        if (xpCata > 0 || max > 0) {
+            DataStore.saveFloorXp();
+            if (session != null) session.saveAsync();
+        }
         xpFloor = null;
         savedNoXpAt = 0;
         xpCata  = 0;
@@ -444,7 +447,10 @@ public final class TrackerHooks {
     private static void applyLateScore(int score) {
         if (lateParty == null || score <= 0 || WallClock.ms() > lateUntil) return;
         TrackerStore.recordFloorScore(lateFloor, lateParty.size(), score);
-        if (session != null) session.applyScore(lateFloor, score);
+        if (session != null) {
+            session.applyScore(lateFloor, score);
+            session.saveAsync();
+        }
         if (lateBest) TrackerStore.setBestRunScore(lateFloor, lateParty.size(), score);
         lateParty = null;
         lateBest  = false;

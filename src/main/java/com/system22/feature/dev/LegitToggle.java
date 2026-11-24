@@ -46,6 +46,7 @@ public final class LegitToggle {
         p.mapDoorEsp = s.mapDoorEsp;
         p.mimicEspThroughWalls = s.mimicEspThroughWalls;
         p.trapperEsp = s.trapperEsp;
+        p.shinySafariEsp = s.shinySafariEsp;
         p.pestEsp = s.pestEsp;
         p.customEsp = s.customEsp;
         p.dungeonBreakerBlacklist = s.dungeonBreakerBlacklist;
@@ -65,6 +66,7 @@ public final class LegitToggle {
         else ErrorReport.alert("E1710", "Toggle Legit", "Saved door ESP mode " + p.mapDoorEsp + " is not 1 to 3, kept " + s.mapDoorEsp);
         s.mimicEspThroughWalls = p.mimicEspThroughWalls;
         s.trapperEsp = p.trapperEsp;
+        s.shinySafariEsp = p.shinySafariEsp;
         s.pestEsp = p.pestEsp;
         s.customEsp = p.customEsp;
         s.dungeonBreakerBlacklist = p.dungeonBreakerBlacklist;
@@ -84,6 +86,7 @@ public final class LegitToggle {
         s.mapDoorEsp = 3;
         s.mimicEspThroughWalls = false;
         s.trapperEsp = false;
+        s.shinySafariEsp = false;
         s.pestEsp = false;
         s.customEsp = false;
         s.dungeonBreakerBlacklist = false;

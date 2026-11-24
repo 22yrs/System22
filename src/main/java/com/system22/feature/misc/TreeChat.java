@@ -31,6 +31,12 @@ public final class TreeChat {
     private static boolean inGift;
     private static long giftAt;
 
+    public static void reset() {
+        sweep = null;
+        logs = null;
+        inGift = false;
+    }
+
     public static boolean shouldHide(Component message, String raw) {
         if (!DataStore.settings.compactTreeMessages) return false;
         String plain = ChatUtil.stripColor(raw).strip();

@@ -39,6 +39,7 @@ public class DataStore {
     private static final Path SETTINGS_BACKUP      = CONFIG_DIR.resolve("settings").resolve("settings.json.bak");
     private static final Path DATA_FILE            = CONFIG_DIR.resolve("data").resolve("data.json");
     private static final Path COMPOSTER_FILE       = CONFIG_DIR.resolve("data").resolve("composter.json");
+    private static final Path DAILY_FILE           = CONFIG_DIR.resolve("data").resolve("daily.json");
     private static final Path DUNGEON_DIR          = CONFIG_DIR.resolve("dungeon");
     private static final Path SPLITS_DIR           = DUNGEON_DIR.resolve("splits");
     private static final Path SPLITS_FILE          = SPLITS_DIR.resolve("splits.json");
@@ -103,6 +104,8 @@ public class DataStore {
     public static final HudPos mouseLockHud         = hud("mouseLock",         100, 100, 1.0f);
     public static final HudPos screenImageHud       = hud("screenImage",       100, 100, 1.0f);
     public static final HudPos screenTextHud        = hud("screenText",        100, 100, 1.0f);
+    public static final HudPos dailyHud             = hud("daily",              10, 120, 1.0f);
+    public static final HudPos searchBarHud         = hud("searchBar",          -1,  -1, 1.0f);
 
     private static final String[] AB_IDS = {
         "health", "defense", "trueDefense", "mana", "vitality", "manaUse",
@@ -172,6 +175,8 @@ public class DataStore {
     public static float   composterOmMax         = -1f;
     public static float   composterFuelMax       = -1f;
 
+    public static final Map<String, long[]> daily = new HashMap<>();
+
     public static long    simonSaysPB              = -1;
     public static long    blazePB                  = -1;
     public static long    ticTacToePB              = -1;
@@ -195,12 +200,39 @@ public class DataStore {
 
     public static final Map<String, String> keybinds = new LinkedHashMap<>();
 
+    private static int badEntries;
+    private static RuntimeException firstBad;
+
+    private static void entry(Runnable body) {
+        try {
+            body.run();
+        } catch (RuntimeException e) {
+            badEntries++;
+            if (firstBad == null) firstBad = e;
+        }
+    }
+
     private static void readJson(Path file, Consumer<JsonObject> body) {
         if (!Files.exists(file)) return;
+        badEntries = 0;
+        firstBad = null;
         try (Reader r = Files.newBufferedReader(file)) {
             body.accept(JsonParser.parseReader(r).getAsJsonObject());
         } catch (Exception e) {
             quarantine(file, e);
+            return;
+        }
+        if (badEntries > 0) keepBadCopy(file, badEntries, firstBad);
+    }
+
+    public static void keepBadCopy(Path file, int bad, Throwable cause) {
+        Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
+        ErrorReport.send("E1818", file.getFileName() + " (" + bad + " bad entries skipped)", cause);
+        try {
+            Files.copy(file, bak);
+            LOG.error("Skipped {} bad entries in {}; copied it to {}", bad, file.getFileName(), bak.getFileName());
+        } catch (IOException e) {
+            LOG.error("Skipped {} bad entries in {} and could not copy it", bad, file.getFileName(), e);
         }
     }
 
@@ -280,9 +312,9 @@ public class DataStore {
         readJson(SCORE_BEST_FILE, DataStore::loadScoreBestTimes);
 
         readJson(CROESUS_FILE, json -> {
-            if (json.has("runs")) croesusRuns = json.get("runs").getAsInt();
+            entry(() -> { if (json.has("runs")) croesusRuns = json.get("runs").getAsInt(); });
             if (json.has("loot")) {
-                for (var e : json.getAsJsonObject("loot").entrySet()) croesusLoot.merge(com.system22.feature.dungeon.croesus.CroesusTracker.clean(e.getKey()), e.getValue().getAsInt(), Integer::sum);
+                for (var e : json.getAsJsonObject("loot").entrySet()) entry(() -> croesusLoot.merge(com.system22.feature.dungeon.croesus.CroesusTracker.clean(e.getKey()), e.getValue().getAsInt(), Integer::sum));
             }
         });
 
@@ -290,45 +322,46 @@ public class DataStore {
 
         readJson(PBS_FILE, DataStore::loadPbs);
 
-        if (Files.exists(DATA_FILE)) {
-            try (Reader r = Files.newBufferedReader(DATA_FILE)) {
-                JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
-                if (json.has("hud")) {
-                    JsonObject hud = json.getAsJsonObject("hud");
-                    for (HudPos p : HUDS) if (hud.has(p.key)) readPos(hud.getAsJsonObject(p.key), p);
-                    if (json.has("actionbar")) {
-                        JsonObject ab = json.getAsJsonObject("actionbar");
-                        for (String k : ab.keySet()) {
-                            HudPos p = actionbarPos.get(k);
-                            if (p != null) readPos(ab.getAsJsonObject(k), p);
-                        }
-                    }
+        readJson(DATA_FILE, json -> {
+            if (json.has("hud")) entry(() -> {
+                JsonObject hud = json.getAsJsonObject("hud");
+                for (HudPos p : HUDS) if (hud.has(p.key)) entry(() -> readPos(hud.getAsJsonObject(p.key), p));
+                if (json.has("actionbar")) {
+                    JsonObject ab = json.getAsJsonObject("actionbar");
+                    for (String k : ab.keySet()) entry(() -> {
+                        HudPos p = actionbarPos.get(k);
+                        if (p != null) readPos(ab.getAsJsonObject(k), p);
+                    });
                 }
-                if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong();
-                if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull())
-                    lastRunFloor = json.get("lastRunFloor").getAsString();
-                if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt();
-                if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong();
-                if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString();
-                if (json.has("keybinds")) json.getAsJsonObject("keybinds").entrySet().forEach(e -> keybinds.put(e.getKey(), e.getValue().getAsString()));
-                if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean();
-            } catch (Exception e) {
-                quarantine(DATA_FILE, e);
-            }
-        }
+            });
+            entry(() -> { if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong(); });
+            entry(() -> { if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull()) lastRunFloor = json.get("lastRunFloor").getAsString(); });
+            entry(() -> { if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt(); });
+            entry(() -> { if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong(); });
+            entry(() -> { if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString(); });
+            if (json.has("keybinds")) entry(() -> json.getAsJsonObject("keybinds").entrySet().forEach(e -> entry(() -> keybinds.put(e.getKey(), e.getValue().getAsString()))));
+            entry(() -> { if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean(); });
+        });
 
-        if (Files.exists(COMPOSTER_FILE)) {
-            try (Reader r = Files.newBufferedReader(COMPOSTER_FILE)) {
-                JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
-                if (json.has("composterFueledAt")) composterFueledAt = json.get("composterFueledAt").getAsLong();
-                if (json.has("composterFuelAt"))   composterFuelAt   = json.get("composterFuelAt").getAsLong();
-                if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt();
-                if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt();
-                if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean();
-                if (json.has("composterOmMax"))           composterOmMax           = json.get("composterOmMax").getAsFloat();
-                if (json.has("composterFuelMax"))         composterFuelMax         = json.get("composterFuelMax").getAsFloat();
-            } catch (Exception e) { quarantine(COMPOSTER_FILE, e); }
-        }
+        readJson(COMPOSTER_FILE, json -> {
+            entry(() -> { if (json.has("composterFueledAt"))        composterFueledAt        = json.get("composterFueledAt").getAsLong(); });
+            entry(() -> { if (json.has("composterFuelAt"))          composterFuelAt          = json.get("composterFuelAt").getAsLong(); });
+            entry(() -> { if (json.has("composterSpeedTier"))       composterSpeedTier       = json.get("composterSpeedTier").getAsInt(); });
+            entry(() -> { if (json.has("composterCostTier"))        composterCostTier        = json.get("composterCostTier").getAsInt(); });
+            entry(() -> { if (json.has("composterUpgradesScanned")) composterUpgradesScanned = json.get("composterUpgradesScanned").getAsBoolean(); });
+            entry(() -> { if (json.has("composterOmMax"))           composterOmMax           = json.get("composterOmMax").getAsFloat(); });
+            entry(() -> { if (json.has("composterFuelMax"))         composterFuelMax         = json.get("composterFuelMax").getAsFloat(); });
+        });
+
+        readJson(DAILY_FILE, json -> {
+            for (var e : json.entrySet()) entry(() -> {
+                if (!e.getValue().isJsonArray()) return;
+                JsonArray a = e.getValue().getAsJsonArray();
+                long[] v = new long[4];
+                for (int i = 0; i < v.length && i < a.size(); i++) v[i] = a.get(i).getAsLong();
+                daily.put(e.getKey(), v);
+            });
+        });
 
         ErrorReport.run("E111", "Boss Split Data Update", DataStore::dropOldBossSplits);
         ErrorReport.run("E114", "Key Setting Update", DataStore::convertKeys);
@@ -435,13 +468,15 @@ public class DataStore {
         target.clear();
         for (String floor : obj.keySet()) {
             if (skipUnderscore && floor.startsWith("_")) continue;
-            Map<String, double[]> floorMap = new HashMap<>();
-            JsonObject entries = obj.getAsJsonObject(floor);
-            for (String name : entries.keySet()) {
-                var arr = entries.getAsJsonArray(name);
-                floorMap.put(name, new double[]{arr.get(0).getAsDouble(), arr.get(1).getAsDouble()});
-            }
-            target.put(floor, floorMap);
+            entry(() -> {
+                Map<String, double[]> floorMap = new HashMap<>();
+                JsonObject entries = obj.getAsJsonObject(floor);
+                for (String name : entries.keySet()) entry(() -> {
+                    var arr = entries.getAsJsonArray(name);
+                    floorMap.put(name, new double[]{arr.get(0).getAsDouble(), arr.get(1).getAsDouble()});
+                });
+                target.put(floor, floorMap);
+            });
         }
     }
 
@@ -607,13 +642,13 @@ public class DataStore {
     }
 
     private static void loadPbs(JsonObject json) {
-        if (json.has("blazePB"))        blazePB        = json.get("blazePB").getAsLong();
-        if (json.has("ticTacToePB"))    ticTacToePB    = json.get("ticTacToePB").getAsLong();
-        if (json.has("exploShotPbF7"))  exploShotPbF7  = json.get("exploShotPbF7").getAsLong();
-        if (json.has("exploShotPbM7"))  exploShotPbM7  = json.get("exploShotPbM7").getAsLong();
-        if (json.has("stormDeathPbF7")) stormDeathPbF7 = json.get("stormDeathPbF7").getAsLong();
-        if (json.has("stormDeathPbM7")) stormDeathPbM7 = json.get("stormDeathPbM7").getAsLong();
-        if (json.has("simonSaysPB"))    simonSaysPB    = json.get("simonSaysPB").getAsLong();
+        entry(() -> { if (json.has("blazePB"))        blazePB        = json.get("blazePB").getAsLong(); });
+        entry(() -> { if (json.has("ticTacToePB"))    ticTacToePB    = json.get("ticTacToePB").getAsLong(); });
+        entry(() -> { if (json.has("exploShotPbF7"))  exploShotPbF7  = json.get("exploShotPbF7").getAsLong(); });
+        entry(() -> { if (json.has("exploShotPbM7"))  exploShotPbM7  = json.get("exploShotPbM7").getAsLong(); });
+        entry(() -> { if (json.has("stormDeathPbF7")) stormDeathPbF7 = json.get("stormDeathPbF7").getAsLong(); });
+        entry(() -> { if (json.has("stormDeathPbM7")) stormDeathPbM7 = json.get("stormDeathPbM7").getAsLong(); });
+        entry(() -> { if (json.has("simonSaysPB"))    simonSaysPB    = json.get("simonSaysPB").getAsLong(); });
     }
 
     public static void savePbs() {
@@ -638,6 +673,16 @@ public class DataStore {
         o.addProperty("composterOmMax", composterOmMax);
         o.addProperty("composterFuelMax", composterFuelMax);
         writeAsync(COMPOSTER_FILE, GSON.toJson(o), "Composter Data");
+    }
+
+    public static void saveDaily() {
+        JsonObject o = new JsonObject();
+        daily.forEach((k, v) -> {
+            JsonArray a = new JsonArray();
+            for (long x : v) a.add(x);
+            o.add(k, a);
+        });
+        writeAsync(DAILY_FILE, GSON.toJson(o), "Daily Reminders");
     }
 
     public static void addSplitAverage(String floor, String splitName, long ms) {
@@ -738,14 +783,14 @@ public class DataStore {
 
     private static void loadSubSplitAverages(JsonObject obj) {
         subSplitAverages.clear();
-        for (String floor : obj.keySet()) {
+        for (String floor : obj.keySet()) entry(() -> {
             var topMap = new HashMap<String, Map<String, double[]>>();
             JsonObject topObj = obj.getAsJsonObject(floor);
-            for (String topSplit : topObj.keySet()) {
+            for (String topSplit : topObj.keySet()) entry(() -> {
                 JsonObject subObj = topObj.getAsJsonObject(topSplit);
                 if ("Terminals".equals(topSplit)) {
                     var termMap = terminalAverages.computeIfAbsent(floor, k -> new HashMap<>());
-                    for (String subName : subObj.keySet()) {
+                    for (String subName : subObj.keySet()) entry(() -> {
                         var arr = subObj.getAsJsonArray(subName);
                         if (arr.size() >= 3) {
                             termMap.put(subName, new double[]{
@@ -754,16 +799,16 @@ public class DataStore {
                                 arr.get(2).getAsDouble()
                             });
                         }
-                    }
+                    });
                 } else {
                     var subMap = new HashMap<String, double[]>();
-                    for (String subName : subObj.keySet()) {
+                    for (String subName : subObj.keySet()) entry(() -> {
                         var arr = subObj.getAsJsonArray(subName);
                         subMap.put(subName, new double[]{arr.get(0).getAsDouble(), arr.get(1).getAsDouble()});
-                    }
+                    });
                     topMap.put(topSplit, subMap);
                 }
-            }
+            });
             var maxorSubs = topMap.get("Maxor");
             if (maxorSubs != null && maxorSubs.containsKey("p3") && !maxorSubs.containsKey("maxorEnd")) {
                 maxorSubs.put("maxorEnd", maxorSubs.remove("p3"));
@@ -772,7 +817,7 @@ public class DataStore {
             if (dragonsSubs != null) dragonsSubs.remove("dragon5");
             if (dragonsSubs != null && dragonsSubs.containsKey("firstTwoDragons")) topMap.remove("Dragons");
             if (!topMap.isEmpty()) subSplitAverages.put(floor, topMap);
-            }
+        });
     }
 
     private static double round2(double v) {
@@ -930,10 +975,10 @@ public class DataStore {
 
     private static void loadSplitPBs(JsonObject obj) {
         splitPBs.clear();
-        for (String floor : obj.keySet()) {
+        for (String floor : obj.keySet()) entry(() -> {
             Map<String, long[]> floorMap = new HashMap<>();
             JsonObject splits = obj.getAsJsonObject(floor);
-            for (String name : splits.keySet()) {
+            for (String name : splits.keySet()) entry(() -> {
                 var arr = splits.getAsJsonArray(name);
                 long real = arr.size() > 0 ? arr.get(0).getAsLong() : 0;
                 long tick = arr.size() > 1 ? arr.get(1).getAsLong() : 0;
@@ -945,9 +990,9 @@ public class DataStore {
                 }
                 if (tick > 0 && tick < min) tick = 0;
                 floorMap.put(name, new long[]{real, tick});
-            }
+            });
             splitPBs.put(floor, floorMap);
-        }
+        });
     }
 
     public static void saveSplitPBs() {
@@ -981,13 +1026,13 @@ public class DataStore {
 
     private static void loadRoomSecretPBs(JsonObject obj) {
         roomSecretPBs.clear();
-        for (String name : obj.keySet()) {
+        for (String name : obj.keySet()) entry(() -> {
             var arr = obj.getAsJsonArray(name);
             long real = arr.size() > 0 ? arr.get(0).getAsLong() : 0;
             long tick = arr.size() > 1 ? arr.get(1).getAsLong() : 0;
             if (real > 0 && tick > real + 1000) tick = 0;
             if (real > 0) roomSecretPBs.put(name, new long[]{real, tick});
-        }
+        });
     }
 
     public static void saveRoomSecretPBs() {
