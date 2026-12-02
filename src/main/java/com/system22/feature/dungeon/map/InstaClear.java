@@ -56,13 +56,13 @@ public final class InstaClear {
     private static void tell(Room room) {
         String name = room.getData() != null ? room.getData().getName() : "A room";
         boolean rush = room.getRushRoom();
-        ChatUtil.msg("§e" + name + " §7was insta-cleared" + (rush ? " §c(on the Blood Rush, its key may not spawn)" : ""));
+        ChatUtil.msg("§e" + name + " §7was instacleared" + (rush ? " §c(on the Blood Rush, its key may not spawn)" : ""));
         Minecraft mc = Minecraft.getInstance();
         mc.gui.hud.setTimes(5, 40, 10);
         mc.gui.hud.setTitle(Component.literal(""));
-        mc.gui.hud.setSubtitle(Component.literal("§e" + name + " §7insta-cleared" + (rush ? " §c- Blood Rush" : "")));
+        mc.gui.hud.setSubtitle(Component.literal("§e" + name + " §7instacleared" + (rush ? " §c- Blood Rush" : "")));
         if (DataStore.settings.instaClearParty) {
-            ChatUtil.partyChat(name + " was insta-cleared" + (rush ? " (Blood Rush room, its key may not spawn)" : ""));
+            ChatUtil.partyChat(name + " was instacleared" + (rush ? " (Blood Rush room, its key may not spawn)" : ""));
         }
     }
 }

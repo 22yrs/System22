@@ -561,7 +561,7 @@ public final class Catalog {
                             ? "This permanently deletes every split personal best, average, sub-split and terminal section on every floor | Click Confirm Reset to continue"
                             : "Clears every split personal best, average, sub-split and terminal section on every floor",
                             s -> splitsResetArmed))),
-                feat("Insta-clear notifier", "Tells you when a room shows cleared the moment it opens, because its mobs died before anyone went in | Warns when it's on the Blood Rush, since its key may not spawn",
+                feat("Instaclear Notifier", "Tells you when a room shows cleared the moment it opens, because its mobs died before anyone went in | Warns when it's on the Blood Rush, since its key may not spawn",
                     m(s -> s.instaClearNotify, (s, v) -> s.instaClearNotify = v),
                     sec(null,
                         tog("Tell party", s -> s.instaClearParty, (s, v) -> s.instaClearParty = v))),
