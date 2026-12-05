@@ -684,7 +684,7 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupX(mc);
                 case 16 -> PestTimer.resolvedX(mc);
                 case 18 -> PositionalAlerts.resolvedX(mc);
-                case 24 -> InventorySearch.resolvedX(mc);
+                case 24 -> DataStore.searchBarHud.x >= 0 ? DataStore.searchBarHud.x : InventorySearch.resolvedX(mc);
                 case 25 -> DataStore.settings.notchOffsetX;
                 default -> POS[id].x;
             };
@@ -698,7 +698,7 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupY(mc);
                 case 16 -> PestTimer.resolvedY(mc);
                 case 18 -> PositionalAlerts.resolvedY(mc);
-                case 24 -> InventorySearch.resolvedY(mc);
+                case 24 -> DataStore.searchBarHud.y >= 0 ? DataStore.searchBarHud.y : InventorySearch.resolvedY(mc);
                 case 25 -> DataStore.settings.notchOffsetY;
                 default -> POS[id].y;
             };

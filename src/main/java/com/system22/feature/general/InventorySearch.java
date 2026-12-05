@@ -8,7 +8,6 @@ import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.SmoothShapes;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -20,6 +19,7 @@ import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.network.chat.Component;
@@ -83,7 +83,7 @@ public final class InventorySearch {
 
     private static void attach(Screen screen) {
         if (!applies(screen)) return;
-        focused = false;
+        focus(false);
         dragging = false;
         anchor = cursor = text.length();
         scroll = 0;
@@ -94,8 +94,41 @@ public final class InventorySearch {
         ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !on() || guard("E1526", "Inventory Search Click", () -> click(s, e), true));
         ScreenMouseEvents.allowMouseDrag(screen).register((s, e, dx, dy) -> !on() || guard("E1530", "Inventory Search Drag", () -> drag(s, e), true));
         ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> !on() || guard("E1530", "Inventory Search Drag", () -> release(), true));
-        ScreenKeyboardEvents.allowKeyPress(screen).register((s, e) -> !on() || guard("E1527", "Inventory Search Key", () -> key(e), true));
-        ScreenKeyboardEvents.allowCharType(screen).register((s, e) -> !on() || guard("E1528", "Inventory Search Key", () -> character(e), true));
+        ScreenEvents.remove(screen).register(s -> ErrorReport.run("E1531", "Inventory Search Close", () -> focus(false)));
+    }
+
+    private static final Object TEXT_OWNER = new Object();
+
+    private static void focus(boolean f) {
+        focused = f;
+        var input = Minecraft.getInstance().textInputManager();
+        if (f) input.startTextInput(TEXT_OWNER);
+        else input.stopTextInput(TEXT_OWNER);
+    }
+
+    private static Screen current() {
+        Screen s = Minecraft.getInstance().gui.screen();
+        return on() && applies(s) ? s : null;
+    }
+
+    public static boolean takeKey(int action, KeyEvent e) {
+        if (action == InputConstants.RELEASE || !focused || current() == null) return false;
+        int k = e.key();
+        if (k >= InputConstants.KEY_F1 && k <= InputConstants.KEY_F12 || k >= InputConstants.KEY_F13 && k <= InputConstants.KEY_F24) return false;
+        return !guard("E1527", "Inventory Search Key", () -> key(e), true);
+    }
+
+    public static boolean takeChar(CharacterEvent e) {
+        if (!focused || current() == null) return false;
+        return !guard("E1528", "Inventory Search Key", () -> character(e), true);
+    }
+
+    public static void takeClick(MouseButtonInfo info, int action) {
+        Screen s = current();
+        if (s == null || action != InputConstants.PRESS) return;
+        Minecraft mc = Minecraft.getInstance();
+        MouseButtonEvent e = new MouseButtonEvent(mc.mouseHandler.getScaledXPos(mc.getWindow()), mc.mouseHandler.getScaledYPos(mc.getWindow()), info);
+        guard("E1526", "Inventory Search Click", () -> click(s, e), true);
     }
 
     public static int x(Screen screen) {
@@ -130,11 +163,11 @@ public final class InventorySearch {
 
     private static boolean click(Screen screen, MouseButtonEvent e) {
         if (!inside(screen, e.x(), e.y())) {
-            focused = false;
+            focus(false);
             anchor = cursor;
             return true;
         }
-        focused = true;
+        focus(true);
         if (!text.isEmpty() && e.x() >= x(screen) + (W - 15) * scale()) {
             set("");
             return false;
@@ -174,7 +207,7 @@ public final class InventorySearch {
         int k = e.key();
         boolean shift = e.hasShiftDown(), ctrl = e.hasControlDown();
         if (k == InputConstants.KEY_ESCAPE || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
-            focused = false;
+            focus(false);
             anchor = cursor;
         } else if (e.isSelectAll()) {
             anchor = 0;

@@ -1,5 +1,6 @@
 0.1.0
 Note: System22 is now on 26.3!
+Note: This is the first 26.3 version so there might be some bugs, please report them in /22 > Suggestion > Bug Report if you find any :)
 New Features:
 - IRC Chat (talk to other System22 users, /irc or the IRC chat tab)
 - Discord Images and GIFs in IRC Chat (hover to preview)
