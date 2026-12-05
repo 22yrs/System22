@@ -27,19 +27,6 @@ public final class CosmeticStyle {
     private static final long PERIOD_MS = 3000L;
     private static final float SHIMMER_SWEEP = 0.6f;
 
-    public record Look(String name, int[] stops) {}
-
-    public static final Look[] LOOKS = {
-            new Look("Sunset", new int[]{0xFF5F6D, 0xFFC371}),
-            new Look("Ocean", new int[]{0x00C6FF, 0x0072FF}),
-            new Look("Berry", new int[]{0xC0213A, 0x7B3FE4}),
-            new Look("Toxic", new int[]{0xB4EC51, 0x429321}),
-            new Look("Fire", new int[]{0xF12711, 0xF5AF19}),
-            new Look("Ice", new int[]{0xFFFFFF, 0xA5F3FC, 0x38BDF8}),
-            new Look("Royal", new int[]{0x8E2DE2, 0x4A00E0}),
-            new Look("Aurora", new int[]{0x43E97B, 0x38F9D7, 0x7B61FF}),
-    };
-
     public record Simple(int anim, String formats, int[] stops, String text) {}
 
     private static final Pattern SIMPLE = Pattern.compile("((?:&[lomnLOMN])*)((?:&#[0-9a-fA-F]{6},)*&#[0-9a-fA-F]{6})?([^&]*)");

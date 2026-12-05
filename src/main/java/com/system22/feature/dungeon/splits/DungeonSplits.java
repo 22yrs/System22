@@ -161,7 +161,7 @@ public class DungeonSplits {
             return s;
         }
         String n = floor.substring(1);
-        s.add(new Split("Blood Open",  BLOOD_OPEN_KEY.get(n), DungeonState.ALPHA_BLOOD_OPEN));
+        s.add(new Split("Blood Open",  "The BLOOD DOOR has been opened!", BLOOD_OPEN_KEY.get(n), DungeonState.ALPHA_BLOOD_OPEN));
         s.add(new Split("Blood Clear", WATCHER_CLEAR_KEY));
         s.add(new Split("Portal",      DungeonState.BOSS_ENTRY_SNIPPET.get(n)));
         switch (n) {

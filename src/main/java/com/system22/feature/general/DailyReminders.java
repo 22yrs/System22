@@ -192,7 +192,7 @@ public final class DailyReminders {
         else if (PEARL.matcher(plain).matches()) markDone(Task.PEARLS.id, now);
         else if (CAKE.matcher(plain).matches()) markDone(Task.CAKES.id, now);
         else if (COMMISSION.matcher(plain).matches()) markDone(Task.COMMISSIONS.id, now);
-        else if (plain.contains("Fetchur") && (plain.contains("thanks thats probably what i needed") || plain.contains("take some gifts!"))) markDone(Task.FETCHUR.id, now);
+        else if (plain.startsWith("[NPC] Fetchur: ") && (plain.contains("thanks thats probably what i needed") || plain.contains("take some gifts!"))) markDone(Task.FETCHUR.id, now);
     }
 
     private static void markDone(String id, long at) {

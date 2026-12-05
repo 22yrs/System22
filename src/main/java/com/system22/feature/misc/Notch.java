@@ -1,5 +1,6 @@
 package com.system22.feature.misc;
 
+import com.system22.gui.HudEditScreen;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
@@ -54,7 +55,7 @@ public final class Notch {
     private record Popup(int kind, String label, String sub, int value, long until) {}
 
     private static float aw = 200, ah = HDR, ay = -40, aFloat, aOpen, aPop, aHdr = 1, aLyr, aL = 1, aWave, aPush, mx = -1, rx = -1;
-    private static boolean placed;
+    private static boolean placed, preview;
     private static float sc = 1, radiusK = 1;
     private static float unit = 2;
     private static long lastFrame;
@@ -77,7 +78,7 @@ public final class Notch {
     public static void register() {
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "notch"), ErrorReport.hud("E771", "Notch HUD", (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
-            if (!interactive(mc.gui.screen())) draw(g, mc, false);
+            if (!interactive(mc.gui.screen()) && !(mc.gui.screen() instanceof HudEditScreen)) draw(g, mc, false);
         }));
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E791", "Notch Keybinds", client -> keys()));
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
@@ -92,6 +93,21 @@ public final class Notch {
     public static void bossBars(int n) { bossBars = n; }
 
     public static float bossOffset() { return bossOffset; }
+
+    public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
+        String c = clock, d = date, fp = sFps, tp = sTps, pi = sPing;
+        preview = true;
+        try { draw(g, mc, false); } finally { preview = false; clock = c; date = d; sFps = fp; sTps = tp; sPing = pi; }
+    }
+
+    public static int[] editBox(Minecraft mc) {
+        Settings s = st();
+        float k = 2 * Math.round(Math.max(0.5f, Math.min(2f, s.notchScale)) * 2) / 2f / guiScale();
+        float w = Math.max(aw, MIN_W) * k, h = Math.max(ah, HDR) * k;
+        float gw = mc.getWindow().getGuiScaledWidth();
+        float x = Math.max(0, Math.min(gw - w, gw / 2f - w / 2f + s.notchOffsetX));
+        return new int[]{ Math.round(x), Math.round(s.notchOffsetY), Math.round(w), Math.round(h) };
+    }
 
     private static boolean controls(BooleanSupplier handler) {
         try { return handler.getAsBoolean(); } catch (Throwable t) { ErrorReport.send("E773", "Notch Controls", t); return false; }
@@ -303,6 +319,9 @@ public final class Notch {
             return;
         }
         refresh(mc, now);
+        if (preview) { clock = "2:22"; date = "Sun Dec 22"; sFps = "222"; sTps = "22.2"; sPing = "22ms"; }
+        boolean pv = preview && !(s.notchClock || s.notchDate || s.notchFps || s.notchTps || s.notchPing);
+        boolean onClock = s.notchClock || pv, onFps = s.notchFps || pv, onTps = s.notchTps || pv;
         int gs = guiScale();
         unit = 2 * Math.round(Math.max(0.5f, Math.min(2f, s.notchScale)) * 2) / 2f;
         sc = unit / gs;
@@ -330,13 +349,13 @@ public final class Notch {
         }
         boolean showDate = !songSide && s.notchDate;
         if (showDate) lW = f.width(date);
-        float mW = s.notchClock ? f.width("12:59") : 0;
+        float mW = onClock ? f.width("12:59") : 0;
         float rW = 0;
         int stats = 0;
         fpsHold = hold(f.width(sFps), fpsHold, now, false);
         pingHold = hold(f.width(sPing.endsWith("ms") ? sPing : "-"), pingHold, now, true);
-        if (s.notchFps) { rW += fpsHold + 3 + f.width("FPS"); stats++; }
-        if (s.notchTps) { rW += (stats > 0 ? 7 : 0) + f.width(sTps.equals("-") ? "-" : "20.0") + 3 + f.width("TPS"); stats++; }
+        if (onFps) { rW += fpsHold + 3 + f.width("FPS"); stats++; }
+        if (onTps) { rW += (stats > 0 ? 7 : 0) + f.width(sTps.equals("-") ? "-" : "20.0") + 3 + f.width("TPS"); stats++; }
         if (s.notchPing) { rW += (stats > 0 ? 7 : 0) + pingHold; stats++; }
 
         float closedW = packed(lW, mW, rW);
@@ -374,7 +393,7 @@ public final class Notch {
 
         int n = visibleBars(mc, bossBars);
         boolean drop = n > 0 && s.notchBossMode == 0, lifted = drop || s.notchOffsetY > 0;
-        boolean gone = empty || tabHidden || (s.notchHidden && !popOn && !open) || screenHidden(mc, s);
+        boolean gone = empty || !preview && (tabHidden || (s.notchHidden && !popOn && !open) || screenHidden(mc, s));
         float floatY = drop ? 22 + 19 * (n - 1) : 0;
         float ty = gone ? -(Math.max(ah, th) * sc + 12) : floatY + s.notchOffsetY;
         tw = (float) Math.ceil(tw);
@@ -448,8 +467,8 @@ public final class Notch {
             if (rW > 0) {
                 float x = rx + rW;
                 if (s.notchPing) { x -= f.width(sPing); text(g, f, sPing, x, cy - 3.5f, 1, cPing, aHdr); x -= 7; }
-                if (s.notchTps) { x -= f.width("TPS"); text(g, f, "TPS", x, cy - 3.5f, 1, FA, aHdr); x -= 3 + f.width(sTps); text(g, f, sTps, x, cy - 3.5f, 1, cTps, aHdr); x -= 7; }
-                if (s.notchFps) { x -= f.width("FPS"); text(g, f, "FPS", x, cy - 3.5f, 1, FA, aHdr); x -= 3 + f.width(sFps); text(g, f, sFps, x, cy - 3.5f, 1, cFps, aHdr); }
+                if (onTps) { x -= f.width("TPS"); text(g, f, "TPS", x, cy - 3.5f, 1, FA, aHdr); x -= 3 + f.width(sTps); text(g, f, sTps, x, cy - 3.5f, 1, cTps, aHdr); x -= 7; }
+                if (onFps) { x -= f.width("FPS"); text(g, f, "FPS", x, cy - 3.5f, 1, FA, aHdr); x -= 3 + f.width(sFps); text(g, f, sFps, x, cy - 3.5f, 1, cFps, aHdr); }
             }
         }
 

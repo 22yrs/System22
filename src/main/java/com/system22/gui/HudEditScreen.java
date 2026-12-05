@@ -21,6 +21,7 @@ import com.system22.feature.general.DailyReminders;
 import com.system22.feature.general.InventorySearch;
 import com.system22.feature.general.ClockOverlay;
 import com.system22.feature.general.MouseLock;
+import com.system22.feature.misc.Notch;
 import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.general.PestTimer;
 import com.system22.feature.general.PetSwapTitle;
@@ -58,6 +59,7 @@ public class HudEditScreen extends Screen {
         if (!posDirty) return;
         posDirty = false;
         DataStore.saveData();
+        if (DataStore.settings.nowPlaying) DataStore.saveSettings();
     }
 
     @Override
@@ -81,7 +83,7 @@ public class HudEditScreen extends Screen {
         if (Elem.POS.length != Elem.COUNT) ErrorReport.check("E1113", "HUD Editor Slots", "POS has " + Elem.POS.length + " slots, COUNT is " + Elem.COUNT);
         Minecraft mc = Minecraft.getInstance();
         for (int id = 0; id < Elem.COUNT; id++) {
-            if (!Elem.isEnabled(id) || Elem.POS[id].x < 0 || Elem.POS[id].y < 0) continue;
+            if (!Elem.isEnabled(id) || Elem.POS[id] != null && (Elem.POS[id].x < 0 || Elem.POS[id].y < 0)) continue;
             Elem el = Elem.of(id, mc);
             float[] c = clampStore(el, el.storeX(), el.storeY());
             if (c[0] == el.storeX() && c[1] == el.storeY()) continue;
@@ -259,6 +261,7 @@ public class HudEditScreen extends Screen {
             case 22 -> BloodRushSplits.renderForEdit(g, mc);
             case 23 -> DailyReminders.renderForEdit(g, mc);
             case 24 -> InventorySearch.renderForEdit(g, mc);
+            case 25 -> Notch.renderForEdit(g, mc);
         }
 
         g.fill(el.x - 3,       el.y - 3,        el.x + el.w + 3, el.y - 1,         border);
@@ -422,7 +425,7 @@ public class HudEditScreen extends Screen {
         if (k < 0) return false;
         if (k < Elem.COUNT) {
             Elem el = Elem.of(k, mc);
-            el.setScale(stepScale(el.scale, sy));
+            el.setScale(k == 25 ? Math.max(0.5f, Math.min(2f, DataStore.settings.notchScale + (sy > 0 ? 0.5f : -0.5f))) : stepScale(el.scale, sy));
         } else {
             DataStore.HudPos p = DataStore.getActionbarPos(ActionbarParser.STATS.get(k - Elem.COUNT).id);
             p.scale = stepScale(p.scale, sy);
@@ -437,7 +440,7 @@ public class HudEditScreen extends Screen {
 
     private record Elem(int id, String label, float scale, int x, int y, int w, int h) {
 
-        static final int COUNT = 25;
+        static final int COUNT = 26;
 
         static final DataStore.HudPos[] POS = {
             DataStore.puzzleOverlayHud, DataStore.clockHud, DataStore.terminalTrackerHud, DataStore.explosiveShotHud,
@@ -446,7 +449,7 @@ public class HudEditScreen extends Screen {
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
             DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud,
             DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud,
-            DataStore.dailyHud, DataStore.searchBarHud
+            DataStore.dailyHud, DataStore.searchBarHud, null
         };
 
         static boolean isEnabled(int id) {
@@ -475,6 +478,7 @@ public class HudEditScreen extends Screen {
                 case 22 -> DataStore.settings.bloodRushSplits;
                 case 23 -> DataStore.settings.dailyReminders && DataStore.settings.dailyRemindHud;
                 case 24 -> DataStore.settings.inventorySearch;
+                case 25 -> DataStore.settings.nowPlaying;
                 default -> false;
             };
         }
@@ -663,6 +667,10 @@ public class HudEditScreen extends Screen {
                             InventorySearch.resolvedY(mc),
                             InventorySearch.previewWidth(), InventorySearch.previewHeight());
                 }
+                case 25 -> {
+                    int[] b = Notch.editBox(mc);
+                    yield new Elem(25, "Notch", DataStore.settings.notchScale, b[0], b[1], b[2], b[3]);
+                }
                 default -> throw new IllegalArgumentException("Unknown HUD element id: " + id);
             };
         }
@@ -677,6 +685,7 @@ public class HudEditScreen extends Screen {
                 case 16 -> PestTimer.resolvedX(mc);
                 case 18 -> PositionalAlerts.resolvedX(mc);
                 case 24 -> InventorySearch.resolvedX(mc);
+                case 25 -> DataStore.settings.notchOffsetX;
                 default -> POS[id].x;
             };
         }
@@ -690,6 +699,7 @@ public class HudEditScreen extends Screen {
                 case 16 -> PestTimer.resolvedY(mc);
                 case 18 -> PositionalAlerts.resolvedY(mc);
                 case 24 -> InventorySearch.resolvedY(mc);
+                case 25 -> DataStore.settings.notchOffsetY;
                 default -> POS[id].y;
             };
         }
@@ -697,11 +707,13 @@ public class HudEditScreen extends Screen {
         void setPos(float nx, float ny) {
             if (id == 11 && DataStore.settings.mapInfoMapTied) return;
             if (id == 0 && DataStore.settings.puzzleMapTied) return;
+            if (id == 25) { DataStore.settings.notchOffsetX = nx; DataStore.settings.notchOffsetY = ny < 0.5f ? 0 : ny; return; }
             POS[id].x = nx;
             POS[id].y = ny;
         }
 
         void setScale(float s) {
+            if (id == 25) { DataStore.settings.notchScale = s; return; }
             POS[id].scale = s;
         }
 

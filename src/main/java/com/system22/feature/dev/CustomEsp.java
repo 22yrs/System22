@@ -599,8 +599,8 @@ public final class CustomEsp {
         List<LivingEntity> order = new ArrayList<>(byKey.size());
         for (Map.Entry<LivingEntity, Double> k : byKey) order.add(k.getKey());
         hold(mc, order);
-        int n =Math.min(order.size(), s.customEspMaxMobs);
-        int lines = s.customEspShowLine ? Math.min(n, s.customEspMaxLines) : 0;
+        int n = s.customEspMaxMobs > 20 ? order.size() : Math.min(order.size(), s.customEspMaxMobs);
+        int lines = s.customEspShowLine ? (s.customEspMaxLines > 20 ? n : Math.min(n, s.customEspMaxLines)) : 0;
         tiers.clear();
         for (int i = 0; i < n; i++) tiers.put(order.get(i), (i == 0 ? 1 : 0) + (lines > 1 && i < lines ? 1 : 0) + (n > Math.max(lines, 1) ? 1 : 0));
         if (n == 0) return;

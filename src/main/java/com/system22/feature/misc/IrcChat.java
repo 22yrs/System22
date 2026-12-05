@@ -280,6 +280,7 @@ public final class IrcChat {
             return;
         }
         if (m.join || m.leave) {
+            if (!DataStore.settings.ircJoinLeave) return;
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal(LINE_PREFIX).withColor(PREFIX_COLOR)
                 .append(Component.literal(clean(m.ign)).withColor(name))
                 .append(Component.literal(m.join ? " joined." : " left.").withColor(JOIN_COLOR)));

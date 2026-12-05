@@ -226,10 +226,14 @@ public class DataStore {
     }
 
     public static void keepBadCopy(Path file, int bad, Throwable cause) {
-        Path bak = file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis());
+        Path bak = file.resolveSibling(file.getFileName() + ".bak-bad");
+        try {
+            if (Files.exists(bak) && Files.mismatch(file, bak) == -1) return;
+        } catch (IOException ignored) {
+        }
         ErrorReport.send("E1818", file.getFileName() + " (" + bad + " bad entries skipped)", cause);
         try {
-            Files.copy(file, bak);
+            Files.copy(file, bak, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             LOG.error("Skipped {} bad entries in {}; copied it to {}", bad, file.getFileName(), bak.getFileName());
         } catch (IOException e) {
             LOG.error("Skipped {} bad entries in {} and could not copy it", bad, file.getFileName(), e);

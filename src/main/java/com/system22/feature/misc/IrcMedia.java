@@ -3,6 +3,7 @@ package com.system22.feature.misc;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.system22.feature.dev.streamchat.GifDecoder;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.mixin.GuiGraphicsTooltipInvoker;
 import com.system22.util.ErrorReport;
@@ -50,6 +51,9 @@ public final class IrcMedia {
         boolean done;
         Identifier[] ids;
         int[] ends;
+        MapImageLoader.Frames pending;
+        Identifier[] loading;
+        int made, base;
         int w, h;
         long bytes;
     }
@@ -64,6 +68,7 @@ public final class IrcMedia {
     private static final long FRAME_BUDGET = 24L << 20;
     private static final int MAX_DOWNLOAD = 8 << 20;
     private static final int MAX_REDIRECTS = 2;
+    private static final int UPLOADS_PER_FRAME = 4;
     private static final int BOX_W = 224;
     private static final int BOX_H = 168;
     private static final Pattern HOST = Pattern.compile(
@@ -77,6 +82,7 @@ public final class IrcMedia {
     private static final ExecutorService POOL = new ThreadPoolExecutor(0, 2, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "System22-IrcMedia");
         t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
         return t;
     });
 
@@ -140,6 +146,7 @@ public final class IrcMedia {
         Media m = LINKS.get(open.uri().toString());
         if (m == null || m.prev().isEmpty()) return false;
         Preview p = preview(m);
+        if (p.pending != null) pump(p);
         List<ClientTooltipComponent> lines = new ArrayList<>();
         if (p.ids != null) lines.add(new Image(p));
         else lines.add(line(Component.literal(p.done ? "No preview" : "Loading...").withColor(0xD4D4DA)));
@@ -178,7 +185,7 @@ public final class IrcMedia {
             try {
                 byte[] b = download(url);
                 if (b == null) continue;
-                MapImageLoader.Frames f = MapImageLoader.decode(b, FRAME_BUDGET);
+                MapImageLoader.Frames f = frames(b);
                 if (f.images().isEmpty()) continue;
                 Minecraft.getInstance().execute(() -> upload(key, p, f));
                 return;
@@ -188,6 +195,21 @@ public final class IrcMedia {
             }
         }
         Minecraft.getInstance().execute(() -> p.done = true);
+    }
+
+    private static MapImageLoader.Frames frames(byte[] b) throws IOException {
+        if (b.length > 3 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') {
+            try {
+                GifDecoder.Result r = GifDecoder.decode(b, BOX_W * 2, BOX_H * 2, FRAME_BUDGET);
+                if (r != null && !r.frames().isEmpty()) {
+                    int[] ms = new int[r.delaysMs().size()];
+                    for (int i = 0; i < ms.length; i++) ms[i] = r.delaysMs().get(i);
+                    return new MapImageLoader.Frames(r.width(), r.height(), r.frames(), ms);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return MapImageLoader.decode(b, FRAME_BUDGET);
     }
 
     private static byte[] download(String url) throws IOException, InterruptedException {
@@ -223,34 +245,51 @@ public final class IrcMedia {
             for (NativeImage img : f.images()) img.close();
             return;
         }
-        var textures = Minecraft.getInstance().getTextureManager();
         int n = f.images().size();
-        Identifier[] ids = new Identifier[n];
-        int[] ends = new int[n];
-        int made = 0;
-        try {
-            int base = counter++;
-            for (int i = 0; i < n; i++) {
-                Identifier id = Identifier.fromNamespaceAndPath("system22", "irc_media/" + base + "_" + i);
-                textures.register(id, new DynamicTexture(id::toString, f.images().get(i)));
-                ids[i] = id;
-                made = i + 1;
-                ends[i] = (i == 0 ? 0 : ends[i - 1]) + Math.max(20, f.delays()[i]);
-            }
-        } catch (Throwable t) {
-            ErrorReport.send("E1930", "IRC Media Upload", t);
-            for (int i = 0; i < made; i++) textures.release(ids[i]);
-            for (int i = made; i < n; i++) f.images().get(i).close();
-            p.done = true;
-            return;
-        }
-        p.ids = ids;
-        p.ends = ends;
+        p.pending = f;
+        p.ids = null;
+        p.base = counter++;
+        p.made = 0;
+        p.ends = new int[n];
         p.w = f.w();
         p.h = f.h();
         p.bytes = 4L * f.w() * f.h() * n;
-        p.done = true;
         trim();
+    }
+
+    private static void pump(Preview p) {
+        MapImageLoader.Frames f = p.pending;
+        var textures = Minecraft.getInstance().getTextureManager();
+        int n = f.images().size();
+        Identifier[] ids = p.loading == null ? new Identifier[n] : p.loading;
+        try {
+            for (int done = 0; done < UPLOADS_PER_FRAME && p.made < n; done++) {
+                int i = p.made;
+                Identifier id = Identifier.fromNamespaceAndPath("system22", "irc_media/" + p.base + "_" + i);
+                textures.register(id, new DynamicTexture(id::toString, f.images().get(i)));
+                ids[i] = id;
+                p.made = i + 1;
+                p.ends[i] = (i == 0 ? 0 : p.ends[i - 1]) + Math.max(20, f.delays()[i]);
+            }
+        } catch (Throwable t) {
+            ErrorReport.send("E1930", "IRC Media Upload", t);
+            for (int i = 0; i < p.made; i++) textures.release(ids[i]);
+            for (int i = p.made; i < n; i++) f.images().get(i).close();
+            p.pending = null;
+            p.loading = null;
+            p.ids = null;
+            p.bytes = 0;
+            p.done = true;
+            return;
+        }
+        if (p.made < n) {
+            p.loading = ids;
+            return;
+        }
+        p.pending = null;
+        p.loading = null;
+        p.ids = ids;
+        p.done = true;
     }
 
     private static void trim() {
@@ -266,8 +305,12 @@ public final class IrcMedia {
     }
 
     private static void release(Preview p) {
-        if (p.ids == null) return;
         var textures = Minecraft.getInstance().getTextureManager();
+        if (p.loading != null) for (int i = 0; i < p.made; i++) textures.release(p.loading[i]);
+        if (p.pending != null) for (int i = p.made; i < p.pending.images().size(); i++) p.pending.images().get(i).close();
+        p.pending = null;
+        p.loading = null;
+        if (p.ids == null) return;
         for (Identifier id : p.ids) textures.release(id);
         p.ids = null;
     }

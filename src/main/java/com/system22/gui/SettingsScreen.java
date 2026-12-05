@@ -1218,12 +1218,18 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
                 if (anyOpen) ESP_OPEN.clear();
                 else CustomEsp.AREAS.forEach(ar -> ESP_OPEN.add(ar.name()));
             });
-            if (!on.isEmpty()) espLink(g, "Turn All Off", x1 - 14 - lw, y + 7, accent, () -> { on.clear(); markDirty(); });
+            List<String> every = CustomEsp.AREAS.stream().flatMap(ar -> ar.groups().stream()).flatMap(gr -> gr.mobs().stream()).distinct().toList();
+            float ow = 0;
+            if (!new HashSet<>(on).containsAll(every)) ow = espLink(g, "Turn All On", x1 - 14 - lw, y + 7, accent, () -> {
+                for (String n : every) if (!on.contains(n)) on.add(n);
+                markDirty();
+            }) + 10;
+            if (!on.isEmpty()) espLink(g, "Turn All Off", x1 - 14 - lw - ow, y + 7, accent, () -> { on.clear(); markDirty(); });
         }
         y += 16;
         if (g != null) drawField(g, ESP_KEY, espIn, x0, y, x1 - x0, 20, "Search mobs", false, false);
         y += 26;
-        if (!on.isEmpty()) {
+        if (!on.isEmpty() && on.size() <= 30) {
             List<String> picked = new ArrayList<>(on);
             picked.sort(String.CASE_INSENSITIVE_ORDER);
             float cx = x0;
@@ -1954,7 +1960,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     private float cosmeticHeight() {
         int presets = DataStore.settings.cosmeticNamePresets.size();
-        return 34 + 30 + 24 + 30 + 74 + (presets == 0 ? 22 : presets * 22) + 10;
+        return 34 + 30 + 30 + 74 + (presets == 0 ? 22 : presets * 22) + 10;
     }
 
     private final Model.Color[] cosStops = new Model.Color[CosmeticStyle.MAX_STOPS];
@@ -2006,12 +2012,6 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         cosSet(in, CosmeticStyle.compose(new CosmeticStyle.Simple(p.anim(), p.formats(), st, cosText(p))));
     }
 
-    private void cosLook(TextInput in, int[] stops) {
-        CosmeticStyle.Simple p = CosmeticStyle.parse(in.value);
-        if (p == null) { showToast("Custom codes | clear the name to use a look"); return; }
-        cosSet(in, CosmeticStyle.compose(new CosmeticStyle.Simple(p.anim(), p.formats(), stops.clone(), cosText(p))));
-    }
-
     private float drawCosmeticStyle(GuiGraphicsExtractor g, TextInput in, float x0, float x1, float ry, int accent) {
         CosmeticStyle.Simple sp = CosmeticStyle.parse(in.value);
         text(g, "Colors", x0 + 2, ry, a(T.text), Font.R10);
@@ -2058,25 +2058,6 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         }
         if (cur == CosmeticStyle.WAVE && (sp == null || sp.stops() == null || sp.stops().length < 2)) {
             text(g, "Wave needs 2 or more colors", ax + 4, ry, a(T.faint), Font.R9);
-        }
-
-        ry += 24;
-        text(g, "Looks", x0 + 2, ry, a(T.text), Font.R10);
-        float lx = sx, lw = 30, lh = 14;
-        for (int k = 0; k < CosmeticStyle.LOOKS.length; k++) {
-            CosmeticStyle.Look lk = CosmeticStyle.LOOKS[k];
-            if (lx + lw > x1) break;
-            int[] st = lk.stops();
-            for (int j = 0; j < st.length - 1; j++) {
-                float a0 = lx + lw * j / (st.length - 1), a1 = lx + lw * (j + 1) / (st.length - 1) + (j < st.length - 2 ? 0.5f : 0);
-                float rl = j == 0 ? 5 : 0, rr = j == st.length - 2 ? 5 : 0;
-                SmoothShapes.rect(g, a0, ry - lh / 2, a1, ry + lh / 2, rl, rr, rr, rl, a(0xFF000000 | st[j]), a(0xFF000000 | st[j + 1]), true, 0f);
-            }
-            boolean hov = overBody(lx, ry - lh / 2, lw, lh);
-            if (hov) SmoothShapes.stroke(g, lx - 1, ry - lh / 2 - 1, lx + lw + 1, ry + lh / 2 + 1, 6, 1f, a(T.text));
-            bodyHit(lx, ry - lh / 2, lw, lh, () -> cosLook(in, lk.stops()), null, CursorTypes.POINTING_HAND, "cos-look" + k);
-            if (hov && colorOpt == null) tip("cos-look" + k, lk.name(), lx, ry + 12);
-            lx += lw + 6;
         }
         return ry;
     }

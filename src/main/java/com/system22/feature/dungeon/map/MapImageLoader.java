@@ -145,10 +145,11 @@ public final class MapImageLoader {
             f = decode(Files.readAllBytes(path));
         } catch (IOException e) {
             FAILED.put(fileName, fileStamp);
+            String why = e.getMessage() != null && (e.getMessage().startsWith("GIF too big") || e.getMessage().startsWith("image too big")) ? "Too big to load" : "Not a supported image";
             Minecraft.getInstance().execute(() -> {
                 LOADING.remove(fileName);
                 STAMPS.put(fileName, fileStamp);
-                ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load image §f" + fileName + " §8| §7Not a supported image")
+                ChatUtil.send(Component.literal(ChatUtil.prefix() + "§cCouldn't load image §f" + fileName + " §8| §7" + why)
                         .withStyle(st -> st.withClickEvent(new ClickEvent.OpenFile(IMAGES_PATH.toFile()))
                                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to open the images folder")))));
             });

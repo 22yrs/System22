@@ -93,7 +93,6 @@ public final class DungeonMap {
         Scan.reset();
         SpecialColumn.reset();
         Prince.reset();
-        InstaClear.reset();
         DungeonState.reset();
         DungeonPlayers.reset();
         DungeonScore.reset();
@@ -178,7 +177,6 @@ public final class DungeonMap {
         SpecialColumn.updateSpecialColumn();
         Prince.updatePrince();
         ErrorReport.run("E781", "Blood Rush Splits", BloodRushSplits::onMap);
-        ErrorReport.run("E1222", "Instaclear Notifier", () -> InstaClear.onMap(com.system22.util.PacketClock.ms()));
     }
 
     private static boolean initializeSizes(byte[] colors) {

@@ -2,14 +2,11 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.tracker.TrackerSplits;
-import com.system22.feature.general.BestiaryHud;
-import com.system22.gui.ui.Theme;
 import com.system22.util.ChatUtil;
 import com.system22.util.ColorUtil;
 import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.PacketClock;
-import com.system22.util.SmoothShapes;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -28,9 +25,10 @@ public final class BloodRushSplits {
 
     private BloodRushSplits() {}
 
-    private static final float MIN_W = 100, X = 5, TOP = 2, ROW = 26, BAR = 1.5f, GAP = 2;
+    private static final int PAD = 6, LINE = 9, HEAD_H = 10;
+    private static final int WHITE = 0xFFFFFFFF, GRAY = 0xFFAAAAAA, YELLOW = 0xFFFFFF55, AQUA = 0xFF55FFFF, GREEN = 0xFF55FF55, RED = 0xFFFF5555, DARK = 0xFF555555;
     private static final int CHAT_GAP = 12;
-    private static final String[] PHASES = {"Clear", "Key", "Door"};
+    private static final String[] HEAD = {"Blood Rush", "Clear", "Key", "Door", "Total"};
 
     private static final class Rush {
         final Room room;
@@ -348,80 +346,57 @@ public final class BloodRushSplits {
         return ms < 0 ? "-" : TrackerSplits.fmtTime(ms);
     }
 
-    private static float detailWidth(Font font, Row r) {
-        float w = (GAP * 2 + font.width("|")) * 2, t = 0;
-        for (int i = 0; i < 3; i++) {
-            w += font.width(PHASES[i]) + GAP;
-            t += font.width(r.times[i]);
-        }
-        return w + Math.max(t, font.width("00.00") + font.width("0.00") * 2);
+    private static String[] cells(Row r) {
+        return new String[]{r.name, r.times[0], r.times[1], r.times[2], r.total};
     }
 
-    private static float timeWidth(Font font, String t) {
-        return Math.max(font.width(t), font.width("00.00"));
+    private static int[] columns(Font font, Card c) {
+        int[] w = new int[HEAD.length];
+        for (int j = 0; j < w.length; j++) w[j] = font.width(HEAD[j]);
+        for (Row r : c.rows) {
+            String[] t = cells(r);
+            for (int j = 0; j < w.length; j++) w[j] = Math.max(w[j], font.width(t[j]));
+        }
+        w[0] = Math.max(w[0], font.width("Total"));
+        w[4] = Math.max(w[4], font.width(c.total));
+        return w;
     }
 
     private static float width(Font font, Card c) {
-        float w = MIN_W;
-        for (Row r : c.rows) {
-            float line = Math.max(font.width(r.name) + 8 + timeWidth(font, r.total), detailWidth(font, r));
-            w = Math.max(w, X + line + X);
-        }
-        return (float) Math.ceil(w);
+        int sum = 0;
+        for (int x : columns(font, c)) sum += x;
+        return sum + PAD * (HEAD.length - 1);
     }
 
     private static float height(int n) {
-        return TOP + n * ROW + TOP;
+        return HEAD_H + n * LINE + LINE;
     }
 
     private static void draw(GuiGraphicsExtractor g, Minecraft mc, Card c) {
-        Theme T = Theme.current();
         Font font = mc.font;
-        boolean liquid = T.glass == Theme.GLASS_LIQUID;
-        boolean shadow = liquid && !T.light;
-        int[] phase = {T.accents[1], T.accents[2], T.accents[3]};
-        long max = 1;
-        for (Row r : c.rows) max = Math.max(max, r.totalMs);
-        float w = width(font, c), h = height(c.rows.size());
+        int[] w = columns(font, c);
+        int[] x = new int[w.length];
+        for (int j = 1; j < w.length; j++) x[j] = x[j - 1] + w[j - 1] + PAD;
         float s = GuiUtil.clampScale(DataStore.bloodRushHud.scale);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(DataStore.bloodRushHud.x, DataStore.bloodRushHud.y);
         pose.scale(s, s);
-        BestiaryHud.glass(g, T, liquid, w, h);
-        for (int i = 0; i < c.rows.size(); i++) row(g, font, T, c.rows.get(i), w, TOP + i * ROW, phase, max, shadow);
+        g.text(font, HEAD[0], 0, 0, GRAY, true);
+        for (int j = 1; j < w.length; j++) g.text(font, HEAD[j], x[j] + w[j] - font.width(HEAD[j]), 0, GRAY, true);
+        int y = HEAD_H;
+        for (Row r : c.rows) {
+            String[] t = cells(r);
+            int name = r.ahead ? DARK : r.slowest ? RED : WHITE;
+            int total = r.ahead ? DARK : r.slowest ? RED : r.running ? AQUA : YELLOW;
+            g.text(font, t[0], 0, y, name, true);
+            for (int j = 1; j < 4; j++) g.text(font, t[j], x[j] + w[j] - font.width(t[j]), y, r.ahead ? DARK : GRAY, true);
+            g.text(font, t[4], x[4] + w[4] - font.width(t[4]), y, total, true);
+            y += LINE;
+        }
+        g.text(font, "Total", 0, y, AQUA, true);
+        g.text(font, c.total, x[4] + w[4] - font.width(c.total), y, GREEN, true);
         pose.popMatrix();
-    }
-
-    private static void row(GuiGraphicsExtractor g, Font font, Theme T, Row r, float w, float y, int[] phase, long max, boolean shadow) {
-        float right = w - X;
-        float a =r.ahead ? 0.45f : 1f;
-        int track = Theme.alpha(T.light ? 0x1F000000 : 0x24FFFFFF, a), text = Theme.alpha(T.text, a), muted = Theme.alpha(T.muted, a);
-
-        float ty = y + 3;
-        BestiaryHud.text(g, font, r.name, X, ty, r.slowest ? T.red : text, shadow);
-        BestiaryHud.text(g, font, r.total, right - font.width(r.total), ty, r.slowest ? T.red : r.running ? phase[0] : text, shadow);
-        float x = X;
-        for (int p = 0; p < 3; p++) {
-            if (p > 0) {
-                BestiaryHud.text(g, font, "|", x + GAP, ty + 10, muted, shadow);
-                x += GAP * 2 + font.width("|");
-            }
-            BestiaryHud.text(g, font, PHASES[p], x, ty + 10, Theme.alpha(phase[p], a), shadow);
-            x += font.width(PHASES[p]) + GAP;
-            BestiaryHud.text(g, font, r.times[p], x, ty + 10, muted, shadow);
-            x += font.width(r.times[p]);
-        }
-        if (x > right) ErrorReport.alert("E787", "Blood Rush Splits", "time line drawn past the card edge | line end " + x + " | card right " + right + " | room " + r.name);
-
-        float by = y + ROW - 3, bw = right - X, bx = X;
-        SmoothShapes.rect(g, X, by, right, by + BAR, BAR / 2, track);
-        for (int p = 0; p < 3; p++) {
-            if (r.ms[p] <= 0) continue;
-            float sw = bw * r.ms[p] / max;
-            SmoothShapes.rect(g, bx, by, Math.min(right, bx + sw), by + BAR, BAR / 2, phase[p]);
-            bx += sw;
-        }
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {

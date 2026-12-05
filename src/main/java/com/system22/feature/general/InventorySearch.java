@@ -2,6 +2,7 @@ package com.system22.feature.general;
 
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
+import com.system22.gui.ui.Theme;
 import com.system22.mixin.ContainerScreenAccessor;
 import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
@@ -19,14 +20,15 @@ import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -44,14 +46,15 @@ public final class InventorySearch {
     private static final int CACHE_MAX = 1024;
     private static final Pattern MATH = Pattern.compile("[0-9.,+\\-*/x^%()\\skmbKMB]+");
     private static final Pattern HAS_OP = Pattern.compile("\\d[kmbKMB]?\\s*[+\\-*/x^%]\\s*[\\d(.]|\\(");
-    private static final DecimalFormat NUM = new DecimalFormat("#,##0.##");
+    private static final DecimalFormat NUM = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
-    private static final int GLASS = 0xE6141418, RIM = 0x33FFFFFF, TEXT = 0xFFF2F2F5, FAINT = 0xFF8A8A93,
-            ACCENT = 0xFF0A84FF, CLEAR = 0x40FFFFFF;
+    private static final int[] DARK = {0xFF1E1E1E, 0x19FFFFFF, 0x8CFFFFFF, 0x3FFFFFFF, 0xD8FFFFFF, 0xFF0A84FF, 0x7F1AA9FF, 0xFF3F638B};
+    private static final int[] LIGHT = {0xFFFFFFFF, 0x19000000, 0x7F000000, 0x3F000000, 0xD8000000, 0xFF007AFF, 0x7F0067F4, 0xFFB3D7FF};
+    private static final int FILL = 0, BORDER = 1, GLYPH = 2, HINT = 3, TEXT = 4, ACCENT = 5, FOCUS = 6, SELECT = 7;
 
     private static String text = "";
-    private static boolean focused;
-    private static int cursor;
+    private static boolean focused, dragging;
+    private static int cursor, anchor, scroll;
     private static String[] terms = new String[0];
     private static String math;
     private static final Map<ItemStack, String> HAY = new IdentityHashMap<>();
@@ -81,11 +84,16 @@ public final class InventorySearch {
     private static void attach(Screen screen) {
         if (!applies(screen)) return;
         focused = false;
+        dragging = false;
+        anchor = cursor = text.length();
+        scroll = 0;
         HAY.clear();
         ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
             if (on()) ErrorReport.run("E1525", "Inventory Search Bar", () -> draw(g, Minecraft.getInstance(), x(s), y(s), text, focused, math));
         });
         ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !on() || guard("E1526", "Inventory Search Click", () -> click(s, e), true));
+        ScreenMouseEvents.allowMouseDrag(screen).register((s, e, dx, dy) -> !on() || guard("E1530", "Inventory Search Drag", () -> drag(s, e), true));
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, e) -> !on() || guard("E1530", "Inventory Search Drag", () -> release(), true));
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, e) -> !on() || guard("E1527", "Inventory Search Key", () -> key(e), true));
         ScreenKeyboardEvents.allowCharType(screen).register((s, e) -> !on() || guard("E1528", "Inventory Search Key", () -> character(e), true));
     }
@@ -123,42 +131,79 @@ public final class InventorySearch {
     private static boolean click(Screen screen, MouseButtonEvent e) {
         if (!inside(screen, e.x(), e.y())) {
             focused = false;
+            anchor = cursor;
             return true;
         }
-        if (!text.isEmpty() && e.x() >= x(screen) + (W - 15) * scale()) set("");
         focused = true;
-        cursor = text.length();
+        if (!text.isEmpty() && e.x() >= x(screen) + (W - 15) * scale()) {
+            set("");
+            return false;
+        }
+        cursor = indexAt(screen, e.x());
+        if (!e.hasShiftDown()) anchor = cursor;
+        dragging = true;
         return false;
+    }
+
+    private static boolean drag(Screen screen, MouseButtonEvent e) {
+        if (!dragging) return true;
+        cursor = indexAt(screen, e.x());
+        return false;
+    }
+
+    private static boolean release() {
+        if (!dragging) return true;
+        dragging = false;
+        return false;
+    }
+
+    private static int indexAt(Screen screen, double mx) {
+        Font font = Minecraft.getInstance().font;
+        double local = (mx - x(screen)) / scale() - 15;
+        int i = Math.min(scroll, text.length());
+        while (i < text.length()) {
+            int w = font.width(text.substring(scroll, i + 1));
+            if (local < w - font.width(text.substring(i, i + 1)) / 2.0) break;
+            i++;
+        }
+        return i;
     }
 
     private static boolean key(KeyEvent e) {
         if (!focused) return true;
         int k = e.key();
+        boolean shift = e.hasShiftDown(), ctrl = e.hasControlDown();
         if (k == InputConstants.KEY_ESCAPE || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             focused = false;
-            return false;
-        }
-        if (k == InputConstants.KEY_BACKSPACE && cursor > 0) {
-            int from = e.hasControlDown() ? wordStart(cursor) : cursor - 1;
-            text = text.substring(0, from) + text.substring(cursor);
-            cursor = from;
-            changed();
-        } else if (k == InputConstants.KEY_DELETE && cursor < text.length()) {
-            text = text.substring(0, cursor) + text.substring(cursor + 1);
-            changed();
-        } else if (k == InputConstants.KEY_LEFT) {
-            cursor = Math.max(0, cursor - 1);
-        } else if (k == InputConstants.KEY_RIGHT) {
-            cursor = Math.min(text.length(), cursor + 1);
-        } else if (k == InputConstants.KEY_HOME) {
-            cursor = 0;
-        } else if (k == InputConstants.KEY_END) {
-            cursor = text.length();
+            anchor = cursor;
         } else if (e.isSelectAll()) {
-            set("");
+            anchor = 0;
+            cursor = text.length();
+        } else if (e.isCopy()) {
+            if (anchor != cursor) Minecraft.getInstance().keyboardHandler.setClipboard(selected());
+        } else if (e.isCut()) {
+            if (anchor != cursor) {
+                Minecraft.getInstance().keyboardHandler.setClipboard(selected());
+                insert("");
+            }
         } else if (e.isPaste()) {
             String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
             if (clip != null) insert(ChatFormatting.stripFormatting(clip).replaceAll("[\\r\\n\\t]", " "));
+        } else if (k == InputConstants.KEY_BACKSPACE) {
+            if (anchor == cursor) anchor = ctrl ? wordStart(cursor) : Math.max(0, cursor - 1);
+            insert("");
+        } else if (k == InputConstants.KEY_DELETE) {
+            if (anchor == cursor) anchor = ctrl ? wordEnd(cursor) : Math.min(text.length(), cursor + 1);
+            insert("");
+        } else if (k == InputConstants.KEY_LEFT || k == InputConstants.KEY_RIGHT) {
+            boolean left = k == InputConstants.KEY_LEFT;
+            if (!shift && anchor != cursor && !ctrl) cursor = left ? Math.min(anchor, cursor) : Math.max(anchor, cursor);
+            else if (ctrl) cursor = left ? wordStart(cursor) : wordEnd(cursor);
+            else cursor = left ? Math.max(0, cursor - 1) : Math.min(text.length(), cursor + 1);
+            if (!shift) anchor = cursor;
+        } else if (k == InputConstants.KEY_HOME || k == InputConstants.KEY_END) {
+            cursor = k == InputConstants.KEY_HOME ? 0 : text.length();
+            if (!shift) anchor = cursor;
         }
         return false;
     }
@@ -169,6 +214,10 @@ public final class InventorySearch {
         return false;
     }
 
+    private static String selected() {
+        return text.substring(Math.min(anchor, cursor), Math.max(anchor, cursor));
+    }
+
     private static int wordStart(int from) {
         int i = from;
         while (i > 0 && text.charAt(i - 1) == ' ') i--;
@@ -176,19 +225,27 @@ public final class InventorySearch {
         return i;
     }
 
+    private static int wordEnd(int from) {
+        int i = from;
+        while (i < text.length() && text.charAt(i) == ' ') i++;
+        while (i < text.length() && text.charAt(i) != ' ') i++;
+        return i;
+    }
+
     private static void insert(String s) {
-        if (s == null || s.isEmpty()) return;
-        int room = MAX_LEN - text.length();
-        if (room <= 0) return;
-        if (s.length() > room) s = s.substring(0, room);
-        text = text.substring(0, cursor) + s + text.substring(cursor);
-        cursor += s.length();
+        if (s == null) return;
+        int a = Math.min(anchor, cursor), b = Math.max(anchor, cursor);
+        int room = MAX_LEN - (text.length() - (b - a));
+        if (s.length() > room) s = s.substring(0, Math.max(0, room));
+        if (s.isEmpty() && a == b) return;
+        text = text.substring(0, a) + s + text.substring(b);
+        anchor = cursor = a + s.length();
         changed();
     }
 
     public static void set(String s) {
         text = s == null ? "" : s.length() > MAX_LEN ? s.substring(0, MAX_LEN) : s;
-        cursor = text.length();
+        anchor = cursor = text.length();
         changed();
     }
 
@@ -227,8 +284,8 @@ public final class InventorySearch {
     private static String hay(ItemStack stack) {
         StringBuilder sb = new StringBuilder(ChatFormatting.stripFormatting(stack.getHoverName().getString()));
         if (DataStore.settings.inventorySearchLore) {
-            ItemLore lore = stack.get(DataComponents.LORE);
-            if (lore != null) for (Component line : lore.lines()) sb.append('\n').append(ChatFormatting.stripFormatting(line.getString()));
+            Minecraft mc = Minecraft.getInstance();
+            for (Component line : stack.getTooltipLines(Item.TooltipContext.of(mc.level), mc.player, TooltipFlag.NORMAL)) sb.append('\n').append(ChatFormatting.stripFormatting(line.getString()));
         }
         return sb.toString().toLowerCase(Locale.ROOT);
     }
@@ -327,45 +384,54 @@ public final class InventorySearch {
     private static void draw(GuiGraphicsExtractor g, Minecraft mc, int x, int y, String value, boolean focus, String answer) {
         Font font = mc.font;
         float s = scale();
+        int mode = DataStore.settings.uiTheme;
+        int[] c = mode == Theme.MODE_LIGHT || (mode == Theme.MODE_AUTO && Theme.autoLight()) ? LIGHT : DARK;
+        float px = 1f / (float) (mc.getWindow().getGuiScale() * s);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(s, s);
-        SmoothShapes.halo(g, 0, 2, W, H + 2, R, 6, 0x59000000);
-        if (focus) SmoothShapes.rect(g, -1.5f, -1.5f, W + 1.5f, H + 1.5f, R + 1.5f, 0x730A84FF);
-        SmoothShapes.rect(g, 0, 0, W, H, R, GLASS);
-        SmoothShapes.stroke(g, 0, 0, W, H, R, 0.5f, RIM, RIM, 0.5f);
+        if (focus) {
+            float f = Math.max(1, Math.round(1.5f / px)) * px;
+            SmoothShapes.rect(g, -f, -f, W + f, H + f, R + f, c[FOCUS]);
+        }
+        SmoothShapes.rect(g, 0, 0, W, H, R, c[FILL]);
+        SmoothShapes.stroke(g, 0, 0, W, H, R, px, c[BORDER]);
 
         float cy = H / 2f;
-        SmoothShapes.ring(g, 7.6f, cy - 0.6f, 2.3f, 3.3f, FAINT);
-        SmoothShapes.line(g, 9.9f, cy + 1.7f, 11.6f, cy + 3.4f, 1.1f, FAINT);
+        SmoothShapes.ring(g, 7.6f, cy - 0.6f, 2.3f, 3.3f, c[GLYPH]);
+        SmoothShapes.line(g, 9.9f, cy + 1.7f, 11.6f, cy + 3.4f, 1.1f, c[GLYPH]);
 
         int tx = 15, ty = Math.round(cy - 4);
         int right = W - 5;
         if (!value.isEmpty()) {
             right = W - 16;
-            SmoothShapes.disc(g, W - 8.5f, cy, 4.2f, CLEAR);
-            SmoothShapes.line(g, W - 10.2f, cy - 1.7f, W - 6.8f, cy + 1.7f, 0.9f, TEXT);
-            SmoothShapes.line(g, W - 10.2f, cy + 1.7f, W - 6.8f, cy - 1.7f, 0.9f, TEXT);
+            SmoothShapes.disc(g, W - 8.5f, cy, 4.2f, c[GLYPH]);
+            SmoothShapes.line(g, W - 10.2f, cy - 1.7f, W - 6.8f, cy + 1.7f, 0.9f, c[FILL]);
+            SmoothShapes.line(g, W - 10.2f, cy + 1.7f, W - 6.8f, cy - 1.7f, 0.9f, c[FILL]);
         }
         String shown = answer == null ? null : "= " + answer;
         if (shown != null) {
             int aw = font.width(shown);
-            g.text(font, shown, right - aw, ty, ACCENT, false);
+            g.text(font, shown, right - aw, ty, c[ACCENT], false);
             right -= aw + 4;
         }
+        boolean blink = focus && (System.currentTimeMillis() / 500) % 2 == 0;
         if (value.isEmpty()) {
-            g.text(font, "Search", tx, ty, FAINT, false);
-            if (focus && (System.currentTimeMillis() / 500) % 2 == 0) g.fill(tx, ty - 1, tx + 1, ty + 9, ACCENT);
+            g.text(font, "Search", tx, ty, c[HINT], false);
+            if (blink) g.fill(tx - 1, ty - 1, tx, ty + 8, c[ACCENT]);
         } else {
             int room = right - tx;
-            int start = 0;
-            while (start < cursor && font.width(value.substring(start, cursor)) > room) start++;
-            String vis = font.plainSubstrByWidth(value.substring(start), room);
-            g.text(font, vis, tx, ty, TEXT, false);
-            if (focus && (System.currentTimeMillis() / 500) % 2 == 0) {
-                int cx = tx + font.width(value.substring(start, Math.max(start, Math.min(cursor, start + vis.length()))));
-                g.fill(cx, ty - 1, cx + 1, ty + 9, ACCENT);
+            scroll = Math.max(0, Math.min(scroll, Math.min(cursor, value.length())));
+            while (scroll < cursor && font.width(value.substring(scroll, cursor)) > room) scroll++;
+            String vis = font.plainSubstrByWidth(value.substring(scroll), room);
+            int end = scroll + vis.length();
+            int a = Math.max(scroll, Math.min(anchor, cursor)), b = Math.min(end, Math.max(anchor, cursor));
+            if (focus && a < b) g.fill(tx + font.width(value.substring(scroll, a)), ty - 1, tx + font.width(value.substring(scroll, b)), ty + 8, c[SELECT]);
+            g.text(font, vis, tx, ty, c[TEXT], false);
+            if (blink && anchor == cursor) {
+                int cx = tx + font.width(value.substring(scroll, Math.max(scroll, Math.min(cursor, end))));
+                g.fill(cx - 1, ty - 1, cx, ty + 8, c[ACCENT]);
             }
         }
         pose.popMatrix();

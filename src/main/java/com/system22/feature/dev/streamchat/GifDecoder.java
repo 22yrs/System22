@@ -28,6 +28,10 @@ public final class GifDecoder {
     public record Result(int width, int height, List<NativeImage> frames, List<Integer> delaysMs) {}
 
     public static Result decode(byte[] bytes) throws Exception {
+        return decode(bytes, Integer.MAX_VALUE, TARGET_HEIGHT, 0);
+    }
+
+    public static Result decode(byte[] bytes, int maxW, int maxH, long budget) throws Exception {
         Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
         if (!readers.hasNext()) return null;
         ImageReader reader = readers.next();
@@ -52,7 +56,10 @@ public final class GifDecoder {
             List<Integer> delays = new ArrayList<>();
             BufferedImage previous = null;
 
-            int limit = Math.min(count, MAX_FRAMES);
+            double s = Math.min(1.0, Math.min(maxW / (double) w, maxH / (double) h));
+            long one = 4L * Math.max(1, Math.round(w * s)) * Math.max(1, Math.round(h * s));
+            int k = budget <= 0 ? 1 : (int) Math.max(1, Math.ceil(one * (double) count / budget));
+            int limit = budget <= 0 ? Math.min(count, MAX_FRAMES) : count;
             for (int i = 0; i < limit; i++) {
                 BufferedImage frame = (i == 0 && firstFrame != null) ? firstFrame : reader.read(i);
                 int[] meta = readFrameMeta(reader, i);
@@ -61,8 +68,13 @@ public final class GifDecoder {
                 if (disposal == DISPOSE_PREVIOUS) previous = copy(canvas);
 
                 g.drawImage(frame, left, top, null);
-                frames.add(toNativeImage(downscale(canvas)));
-                delays.add(delayCs <= 0 ? 100 : delayCs * 10);
+                int ms = delayCs <= (budget > 0 ? 1 : 0) ? 100 : delayCs * 10;
+                if (i % k == 0) {
+                    frames.add(toNativeImage(downscale(canvas, maxW, maxH)));
+                    delays.add(ms);
+                } else {
+                    delays.set(delays.size() - 1, delays.get(delays.size() - 1) + ms);
+                }
 
                 if (disposal == DISPOSE_BACKGROUND) {
                     var old = g.getComposite();
@@ -83,7 +95,7 @@ public final class GifDecoder {
             int made = frames.size();
             for (NativeImage f : frames) f.close();
             frames.clear();
-            if (made > 0) ErrorReport.logOnce("E1731", "Animated Emote Decode", "GIF broke after " + made + " frames, " + made + " freed | " + t);
+            if (made > 0 && budget <= 0) ErrorReport.logOnce("E1731", "Animated Emote Decode", "GIF broke after " + made + " frames, " + made + " freed | " + t);
             throw t;
         } finally {
             reader.dispose();
@@ -162,16 +174,17 @@ public final class GifDecoder {
         return out;
     }
 
-    private static BufferedImage downscale(BufferedImage src) {
-        int h = src.getHeight();
-        if (h <= TARGET_HEIGHT) return src;
-        int w = Math.max(1, Math.round(src.getWidth() * (TARGET_HEIGHT / (float) h)));
-        BufferedImage out = new BufferedImage(w, TARGET_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+    private static BufferedImage downscale(BufferedImage src, int maxW, int maxH) {
+        double s = Math.min(maxW / (double) src.getWidth(), maxH / (double) src.getHeight());
+        if (s >= 1.0) return src;
+        int w = Math.max(1, (int) Math.round(src.getWidth() * s));
+        int h = Math.max(1, (int) Math.round(src.getHeight() * s));
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.setComposite(AlphaComposite.Src);
-        g.drawImage(src, 0, 0, w, TARGET_HEIGHT, null);
+        g.drawImage(src, 0, 0, w, h, null);
         g.dispose();
         return out;
     }

@@ -147,7 +147,9 @@ public final class TrackerStore {
         Map<String, V> out = new LinkedHashMap<>();
         int bad = 0;
         RuntimeException first = null;
-        for (var e : JsonParser.parseReader(r).getAsJsonObject().entrySet()) {
+        var root = JsonParser.parseReader(r);
+        if (!root.isJsonObject()) return out;
+        for (var e : root.getAsJsonObject().entrySet()) {
             try {
                 V v = GSON.fromJson(e.getValue(), valueType);
                 if (v != null) out.put(e.getKey(), v);

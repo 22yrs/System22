@@ -242,8 +242,6 @@ public class Settings {
     public Map<String, Integer> splitsNameColors = new LinkedHashMap<>();
     public int     splitsPbColor       = 0xFFFFD700;
     public boolean bloodRushSplits     = false;
-    public boolean instaClearNotify    = false;
-    public boolean instaClearParty     = false;
     public int     bloodRushHideAt     = 0;
     public boolean bloodRushChat       = true;
     public boolean bloodRushLegit      = true;
@@ -503,6 +501,7 @@ public class Settings {
     public boolean ircNameColorCustom = false;
     public int ircNameColor = 0xFF8BE9FD;
     public boolean ircSwearFilter = true;
+    public boolean ircJoinLeave = true;
     public boolean ircCommands = true;
     public boolean hideBossDialogue  = false;
     public boolean chatFilters = false;

@@ -180,7 +180,7 @@ public class PartyUtil {
     public static void fetchProfiles(String ign, String replyTarget, BiConsumer<String, JsonObject> onMember) {
         IrcCommands.touch(replyTarget);
         if (Whitelist.getTokenB64() == null) {
-            fail(replyTarget, "§cNot whitelisted for API access.", true);
+            fail(replyTarget, "§cNot whitelisted for API access", true);
             return;
         }
 
@@ -216,7 +216,7 @@ public class PartyUtil {
                 if (code == 401) { fail(replyTarget, "§cAuth token rejected. Restart Minecraft", true); return; }
                 if (code == 403) {
                     boolean removed = result.body() != null && result.body().contains("api access removed");
-                    fail(replyTarget, removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access.", true);
+                    fail(replyTarget, removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access", true);
                     return;
                 }
                 if (code != 200) { fail(replyTarget, "§cAPI error " + code, true); return; }

@@ -1,56 +1,72 @@
-0.0.9
-Note: Version 0.1.0 Will be on 26.3! Plan Accordingly!
+0.1.0
+Note: System22 is now on 26.3!
 New Features:
-- Blood Rush Splits
-- F1-F5/M1-M5 Boss Splits
-- F4/M4 Bow Shot Splits
-- Lava Color
-- Water Color
-- Compact Tree Messages
-- Terminal Tracker Customization (colors, sounds, etc)
-- Core Open Title on Terminal Tracker
-- Global Cosmetic Name Change shows quicker (~5 secs used to be ~2-5 minutes)
-- Keybinds Save when updating
-- Map Info M P B
-- Terminal Section Announce
-- Added ~60 error codes
+- IRC Chat (talk to other System22 users, /irc or the IRC chat tab)
+- Discord Images and GIFs in IRC Chat (hover to preview)
+- IRC Join/Leave Message Toggle
+- Chat Tabs (All, Party, Guild, Private, IRC)
+- Notch (replaces Now Playing, has music controls, clock, FPS, TPS, ping)
+- Notch Customization (colors, scale, position, corner radius, animation speed, hide in chat/inventories)
+- Lyrics on the Notch
+- Inventory Search (search bar for chests and inventories, searches lore, can do math)
+- Daily Reminders + Daily Tasks HUD (experiments, commissions, pearls, cakes, fetchur, dark auction)
+- Shiny Safari ESP
+- Custom ESP Render Types (Outline, Box, Box Outline, Filled Outline)
+- Custom ESP Max Mobs and Max Lines can be set to All
+- Custom ESP Turn All On button + an on/off switch for every island
+- Clear Swamp Water (bayou + galatea)
+- Map Class Colors, Head Scale and Hide Entrance/Blood Names
+- Cosmetic Name Customization (gradients, wave + shimmer)
+- Case Insensitive Commands (/22, /SPLITSPB etc)
+- /atoll and /stonks warps
+- NEW SLIDERS :)
+- TTT Solver Rework (blocks wrong clicks)
+- Undo Merge Session inside of the tracker
+- Blood Rush Splits new UI
+- System22 retries loading when the server hiccups
+- Jar is about 500 KB smaller (2.7 MB to 2.2 MB)
+- Added 91 error codes, removed 3
 
-Tweaks/Changes:
-- Bestiary HUD Redesign
-- Improved Tracker Splits
-- New Split Colors Grouping System
-- Announce All Splits now shows Boss Entry
-- Map Insight now works after the run ends
-- Core Entry Times was moved in the ui (P3)
-- Composter Refill now sends seeds first
-- Blaze Completion message only sends when all blazes are dead
-- TTT Correct Click Improvements (not perfect yet)
-- Improved Sound Searching Mechanic
-- Renamed Prince Crown to Prince Icon
-- PB's only save on hypixel (not any other server, alpha included)
-- HELLA GUI TWEAKS (it bothered me okay)
-
-Bug Fixes:
-- Artifact of Control now displays gemstones properly with old gemstones turned on
-- Fixed 300 score sending the wrong time
-- Fixed tracker rarely not reading cata xp line (~1/50 runs)
-- HUDs that went offscreen after GUI resizing get pulled back onscreen
-- Fixed reading some usernames as floors
-- Fixed terminal splits not starting after reconnecting during clear
-- Fixed chat stacking not stacking properly
-- Fixed chat filters not working while in the /22 UI
-- Fixed color UI not receiving #AARRGGBB
-- Fixed Potion Tracking breaking on a huge amount of sells (like 2B)
-- Fixed an error when the party had 6 players
-- Fixed /timer crashing on huge times (like 1B seconds)
-- Fixed Composter Login Reminder showing when not on hypixel
-- Fixed Explo Shot saving PB's when not in a dungeon
- - Fixed a run getting stuck when the end message had a huge time
-- Fixed Custom Death Messages crashing when the text was only commas
-- Fixed /timer showing an error when the timer was off
-- Fixed !cata crashing on not Minecraft usernames
-- Fixed Compact Tree Messages crashing on odd lines and hiding a player's chat message
-- Fixed the screen images folder being rescanned several times a frame (less lag)
-- Fixed 3x3 overlay showing old textures after a resource pack reload
-- Fixed a player typing "entered The Catacombs, Floor" in chat putting party floor commands on cooldown
-- Fixed a Composter crash when the drain rate was 0
+Fixed:
+- Fixed Puzzle Overlay and Compact Tab List reread tab every frame
+- Fixed Blood Rush total and Blood Open split showing different times (both end when the blood door opens now)
+- Fixed Dungeon Score reading 3-7 too high when the blood room never turned green on the map
+- Fixed puzzle score penalty going below 0
+- Fixed a failed Paul lookup wiping a good one (-10 score for 5 mins)
+- Fixed the game freezing on some L rooms on the map
+- Fixed some L rooms getting the wrong rotation
+- Fixed the red cross on failed rooms hiding when checkmarks were off
+- Fixed floor reading as F1 when the sidebar came the same tick as Mort's line
+- Fixed Storm Death Time drifting (uses the same clock as splits now)
+- Fixed Blaze Solver sending completed after failing the puzzle
+- Fixed TTT highlights staying after you leave the room
+- Fixed Simon Says Practice running after turning it off or changing worlds
+- Fixed Gyro Wand Overlay reacting to player chat
+- Fixed tracker not saving the run after the late score/xp line (also saves when you close the game now)
+- Fixed dungeon sim servers throwing fake error codes
+- Fixed /splitspb, !pb and !runs using long dashes in the wrong floor message
+- Fixed Blood Rush Splits rebuilding every frame (less lag)
+- Fixed settings and PBs not saving when the file was open
+- Fixed one bad entry in a save file wiping the whole file (keeps a backup now)
+- Fixed empty tracker files loading as broken
+- Fixed Maxed Mobs sitting on the Bestiary HUD until Idle Timeout
+- Fixed Bestiary /h and ETA going negative after a level up
+- Fixed Custom ESP being on the tail of multi part mobs like Titanoboa (its on the head now)
+- Fixed Critter Safari ESP not drawing anything
+- Fixed Trapper ESP not clearing on world change
+- Fixed TPS only showing <number>.0 (and it resets on disconnect now)
+- Fixed Compact Tree Messages not resetting on disconnect
+- Fixed Compact Tab List columns being 1 line short and titles sitting alone at the bottom
+- Fixed Mouse Lock dropping during a garden to garden swap
+- Fixed Death Message saying "You" instead of your name and sending on disconnect
+- Fixed Pet Swap Title not working when the summon message shows the pet level
+- Fixed custom mp4 sounds freezing a thread at 100% CPU (more mp4/m4a files play now too)
+- Fixed stream chat emotes showing on the wrong line with twitch + youtube on
+- Fixed stream chat emotes leaking memory and broken gif emotes
+- Fixed cosmetic names getting wiped by a bad server message
+- Fixed a crash when Restore Previous Image is selected as a GIF
+- Fixed a deleted image spamming chat every frame
+- Fixed images that are too big saying not supported (says Too big to load now)
+- Fixed a Composter crash on odd numbers
+- Fixed the System22 connection getting stuck after your internet drops
+- Fixed ESP not working under water, through glass and particles

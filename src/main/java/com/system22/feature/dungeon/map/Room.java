@@ -305,7 +305,7 @@ public final class Room {
         };
         if (resource == null) return;
         if (resource != MapTextures.QUESTION && type == Type.FAIRY) return;
-        if (resource != MapTextures.QUESTION && !DataStore.settings.mapCheckmarks) return;
+        if ((resource == MapTextures.GREEN_CHECK || resource == MapTextures.WHITE_CHECK) && !DataStore.settings.mapCheckmarks) return;
 
         int px, pz;
         if (state == State.UNOPENED) {
