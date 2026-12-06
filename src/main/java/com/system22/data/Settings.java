@@ -566,6 +566,24 @@ public class Settings {
     public int customEspOutlineColor  = 0xFFFFFFFF;
     public int customEspLineColor     = 0xFFFFFFFF;
 
+    public boolean roomCulling          = false;
+    public boolean roomCullingSightline = true;
+    public int     teammateArrows       = 0;
+    public boolean arrowsArcher         = false;
+    public boolean arrowsBerserk        = false;
+    public boolean arrowsHealer         = false;
+    public boolean arrowsMage           = false;
+    public boolean arrowsTank           = false;
+    public boolean idleStandSkip        = false;
+    public boolean farPlayerDetail      = false;
+    public float   farPlayerDistance    = 16f;
+    public boolean farPlayerKeepParty   = true;
+    public boolean nametagRange         = false;
+    public float   nametagRangeBlocks   = 48f;
+    public float   nametagRangePlayers  = 32f;
+    public boolean perfReadout          = false;
+    public boolean perfReadoutCsv       = false;
+
     public LegitSaved legitSaved;
     public boolean legitOff = false;
     public LegitPrev legitPrev;

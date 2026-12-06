@@ -7,5 +7,6 @@
   "key.system22.notch_play": "Notch: Play or Pause",
   "key.system22.notch_next": "Notch: Skip",
   "key.system22.notch_volume_up": "Notch: Spotify Volume Up",
-  "key.system22.notch_volume_down": "Notch: Spotify Volume Down"
+  "key.system22.notch_volume_down": "Notch: Spotify Volume Down",
+  "key.system22.perf_toggle": "Performance Helpers On/Off (Dev)"
 }

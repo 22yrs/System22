@@ -26,7 +26,7 @@ public class ParticlePacketMixin {
         try {
             ShinySafariEsp.onParticle(packet);
         } catch (Throwable t) {
-            ErrorReport.send("E1732", "Shiny Safari ESP", t);
+            ErrorReport.send("E1732", "Sparkling ESP", t);
         }
     }
 }

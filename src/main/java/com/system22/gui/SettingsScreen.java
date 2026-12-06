@@ -93,7 +93,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private static final int[][] TILE = {
             {0xFF5EE07A, 0xFF23A845}, {0xFF63D3FF, 0xFF1A8BE0}, {0xFFFFBF4D, 0xFFF27A00},
             {0xFFCF8BFF, 0xFF8A3FE0}, {0xFFFF8FC8, 0xFFE0408F}, {0xFF6BEBD6, 0xFF0FA396},
-            {0xFF9AA6FF, 0xFF4A5CE6}};
+            {0xFF9AA6FF, 0xFF4A5CE6}, {0xFFFFE066, 0xFFE0A800}};
     private static final int[] TILE_LOOK = {0xFF5A5A60, 0xFF1E1E22};
     private static final int[] TILE_HUD  = {0xFFFF7A95, 0xFFE0305A};
     private static final int[] TILE_IDEA = {0xFFFFE14D, 0xFFFFA300};

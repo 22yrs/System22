@@ -80,6 +80,7 @@ import com.system22.feature.misc.IrcChat;
 import com.system22.feature.misc.TreeChat;
 import com.system22.feature.misc.AdminInbox;
 import com.system22.feature.misc.Updater;
+import com.system22.feature.performance.PerfReadout;
 import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FirstInstallMessage;
 import com.system22.feature.misc.InstallReporter;
@@ -177,6 +178,7 @@ public final class CoreBootstrap {
         AdminInbox.register();
         LiveSocket.register();
         Updater.register();
+        PerfReadout.register();
 
         OpenGuiCommand.registerTickHandler();
 

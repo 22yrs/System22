@@ -42,8 +42,8 @@ public final class ShinySafariEsp {
     private static final Set<UUID> waxed = new HashSet<>(), told = new HashSet<>();
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E792", "Shiny Safari ESP", ShinySafariEsp::tick));
-        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E793", "Shiny Safari ESP Render", ShinySafariEsp::render));
+        ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E792", "Sparkling ESP", ShinySafariEsp::tick));
+        LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E793", "Sparkling ESP Render", ShinySafariEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             shiny.clear();
             waxed.clear();

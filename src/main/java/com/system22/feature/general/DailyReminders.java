@@ -34,13 +34,15 @@ public final class DailyReminders {
     private static final int CHECK_TICKS = 100;
 
     private static final Pattern EXPERIMENT = Pattern.compile("^You claimed the (?:Superpairs|Chronomatron|Ultrasequencer) rewards!$");
-    private static final Pattern COMMISSION = Pattern.compile("^\\+[\\d,.]+ .+ \\(Daily Bonus\\)$");
-    private static final Pattern PEARL = Pattern.compile("^You collected a Heavy Pearl!$");
-    private static final Pattern CAKE = Pattern.compile("^(?:Big )?Yum! You (?:gain|refresh) \\+[\\d,.]+ .+ for 48 hours!$");
+    private static final Pattern COMMISSION = Pattern.compile("^[A-Z][A-Z' ]+ Commission Complete! Visit the King to claim your rewards!$");
+    private static final Pattern COMMISSION_HOTF = Pattern.compile("^\\+[\\d,.]+ HOTF Exp \\(Daily Bonus\\)$");
+    private static final Pattern PEARL = Pattern.compile("^Your Matriarch Cubs attribute has granted you \\d+ additional Heavy Pearls?!$");
+    private static final Pattern CAKE = Pattern.compile("^(?:Big )?Yum! You (?:gain|refresh) \\+[\\d,.]+\\S*\\s.+ for 48 hours!$");
 
     private enum Task {
         EXPERIMENTS("experiments", "Experimentation Table", DAY_MS, 0),
-        COMMISSIONS("commissions", "Commission Daily Bonus", 0, 4),
+        COMMISSIONS("commissions", "Commission Bonus (HOTM)", 0, 4),
+        COMMISSIONS_HOTF("commissionsHotf", "Commission Bonus (HOTF)", 0, 3),
         PEARLS("pearls", "Heavy Pearls", DAY_MS, 0),
         CAKES("cakes", "Century Cakes", 2 * DAY_MS, 0),
         FETCHUR("fetchur", "Fetchur", 0, 1);
@@ -60,7 +62,7 @@ public final class DailyReminders {
         boolean on(Settings s) {
             return switch (this) {
                 case EXPERIMENTS -> s.dailyRemindExperiments;
-                case COMMISSIONS -> s.dailyRemindCommissions;
+                case COMMISSIONS, COMMISSIONS_HOTF -> s.dailyRemindCommissions;
                 case PEARLS -> s.dailyRemindPearls;
                 case CAKES -> s.dailyRemindCakes;
                 case FETCHUR -> s.dailyRemindFetchur;
@@ -79,7 +81,7 @@ public final class DailyReminders {
 
     private static final List<Row> EXAMPLE = List.of(
             new Row("Experimentation Table", "Ready", true),
-            new Row("Commission Daily Bonus", "2/4", false),
+            new Row("Commission Bonus (HOTM)", "2/4", false),
             new Row("Century Cakes", "31h 12m", false),
             new Row("Dark Auction", "in 23m", false));
 
@@ -192,6 +194,7 @@ public final class DailyReminders {
         else if (PEARL.matcher(plain).matches()) markDone(Task.PEARLS.id, now);
         else if (CAKE.matcher(plain).matches()) markDone(Task.CAKES.id, now);
         else if (COMMISSION.matcher(plain).matches()) markDone(Task.COMMISSIONS.id, now);
+        else if (COMMISSION_HOTF.matcher(plain).matches()) markDone(Task.COMMISSIONS_HOTF.id, now);
         else if (plain.startsWith("[NPC] Fetchur: ") && (plain.contains("thanks thats probably what i needed") || plain.contains("take some gifts!"))) markDone(Task.FETCHUR.id, now);
     }
 

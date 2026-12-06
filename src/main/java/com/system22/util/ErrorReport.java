@@ -5,6 +5,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.CommandNode;
 import com.system22.System22;
 import com.system22.feature.misc.ErrorUploader;
+import com.system22.feature.performance.PerfCost;
+import com.system22.feature.performance.PerfReadout;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -131,35 +133,39 @@ public final class ErrorReport {
     }
 
     public static void run(String code, String feature, Runnable body) {
+        long s0 = PerfReadout.on ? System.nanoTime() : 0;
         try { body.run(); } catch (Throwable t) { send(code, feature, t); }
+        if (s0 != 0) PerfCost.add(code, feature, PerfCost.OTHER, s0);
     }
 
     public static void chat(String code, String feature, Consumer<String> handler, String msg) {
+        long s0 = PerfReadout.on ? System.nanoTime() : 0;
         try { handler.accept(msg); } catch (Throwable t) { send(code, feature, t); }
+        if (s0 != 0) PerfCost.add(code, feature, PerfCost.OTHER, s0);
     }
 
     public static ClientTickEvents.StartTick startTick(String code, String feature, ClientTickEvents.StartTick body) {
-        return mc -> { try { body.onStartTick(mc); } catch (Throwable t) { send(code, feature, t); } };
+        return mc -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.onStartTick(mc); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.TICK, s0); };
     }
 
     public static ClientTickEvents.EndTick endTick(String code, String feature, ClientTickEvents.EndTick body) {
-        return mc -> { try { body.onEndTick(mc); } catch (Throwable t) { send(code, feature, t); } };
+        return mc -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.onEndTick(mc); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.TICK, s0); };
     }
 
     public static ClientTickEvents.EndLevelTick levelTick(String code, String feature, ClientTickEvents.EndLevelTick body) {
-        return level -> { try { body.onEndTick(level); } catch (Throwable t) { send(code, feature, t); } };
+        return level -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.onEndTick(level); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.TICK, s0); };
     }
 
     public static LevelRenderEvents.BeforeGizmos beforeGizmos(String code, String feature, LevelRenderEvents.BeforeGizmos body) {
-        return ctx -> { try { body.beforeGizmos(ctx); } catch (Throwable t) { send(code, feature, t); } };
+        return ctx -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.beforeGizmos(ctx); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.FRAME, s0); };
     }
 
     public static LevelRenderEvents.CollectSubmits collectSubmits(String code, String feature, LevelRenderEvents.CollectSubmits body) {
-        return ctx -> { try { body.collectSubmits(ctx); } catch (Throwable t) { send(code, feature, t); } };
+        return ctx -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.collectSubmits(ctx); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.FRAME, s0); };
     }
 
     public static HudElement hud(String code, String feature, HudElement body) {
-        return (g, delta) -> { try { body.extractRenderState(g, delta); } catch (Throwable t) { send(code, feature, t); } };
+        return (g, delta) -> { long s0 = PerfReadout.on ? System.nanoTime() : 0; try { body.extractRenderState(g, delta); } catch (Throwable t) { send(code, feature, t); } if (s0 != 0) PerfCost.add(code, feature, PerfCost.FRAME, s0); };
     }
 
     @SuppressWarnings("unchecked")

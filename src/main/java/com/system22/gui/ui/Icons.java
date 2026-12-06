@@ -61,6 +61,7 @@ public final class Icons {
                 p.line(9.1f, 3.4f, 9.9f, 2.6f, 1f);
             }
             case "title" -> { p.line(2.4f, 2.6f, 9.6f, 2.6f, 1.5f); p.line(6, 2.6f, 6, 10f, 1.5f); }
+            case "gauge" -> { p.arc(6, 8f, 4.8f, 1.2f, PI, 2 * PI); p.line(6, 8f, 8.6f, 4.6f, 1.2f); p.disc(6, 8f, 1.2f); }
             case "eye", "eyeSlash" -> {
                 p.arc(6, 10.6f, 6.2f, 1.1f, 1.25f * PI, 1.75f * PI);
                 p.arc(6, 1.4f, 6.2f, 1.1f, 0.25f * PI, 0.75f * PI);

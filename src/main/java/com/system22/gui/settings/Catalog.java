@@ -25,6 +25,7 @@ import com.system22.feature.misc.CosmeticNameRegistry;
 import com.system22.feature.misc.FluidColors;
 import com.system22.feature.misc.IrcChat;
 import com.system22.feature.misc.LiveSocket;
+import com.system22.feature.performance.RoomCulling;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.dungeon.TrackerScreen;
 import com.system22.gui.settings.Model.Button;
@@ -79,6 +80,7 @@ public final class Catalog {
         out.add(new Category("Party", "party", 5, party()));
         out.add(new Category("Chat", "chat", 6, chat()));
         out.add(new Category("Miscellaneous", "misc", 3, misc(nav)));
+        out.add(new Category("Performance", "gauge", 7, performance()));
         if (DevMode.isActive()) out.add(new Category("Developer", "dev", 4, dev().stream().filter(g -> !g.features().isEmpty()).toList()));
         for (Category c : out) for (Feature f : c.features()) f.icon = ICONS.get(f.name);
         return out;
@@ -631,8 +633,7 @@ public final class Catalog {
                     sec(null,
                         col("Color", s -> s.waterColorValue, (s, v) -> { s.waterColorValue = v; FluidColors.onChange(); }, false))),
                 feat("Clear swamp water", "Removes the underwater fog in swamp biomes (Galatea, Bayou) | Client side",
-                    m(s -> s.clearSwampWater, (s, v) -> s.clearSwampWater = v),
-                    sec(null)),
+                    m(s -> s.clearSwampWater, (s, v) -> s.clearSwampWater = v)),
                 feat("Classic pause menu", "Puts the pause menu back to the 26.1.2 layout, without the icon row",
                     m(s -> s.classicPauseMenu, (s, v) -> s.classicPauseMenu = v)))),
             new Group("Tracking", List.of(
@@ -996,8 +997,6 @@ public final class Catalog {
                         tog("Accent from album art", s -> s.notchAlbumAccent, (s, v) -> s.notchAlbumAccent = v).when(s -> s.notchCustomColors),
                         col("Accent", s -> s.notchAccentColor, (s, v) -> s.notchAccentColor = v, false).when(s -> s.notchCustomColors && !s.notchAlbumAccent),
                         num("Scale", 0.5, 2, 0.5, s -> s.notchScale, (s, v) -> s.notchScale = (float) v, 1, "x"),
-                        num("Move sideways", -200, 200, 1, s -> s.notchOffsetX, (s, v) -> s.notchOffsetX = (float) v, 0, ""),
-                        num("Move down", 0, 100, 1, s -> s.notchOffsetY, (s, v) -> s.notchOffsetY = (float) v, 0, ""),
                         num("Corner radius", 0, 12, 0.5, s -> s.notchRadius, (s, v) -> s.notchRadius = (float) v, 1, ""),
                         num("Animation speed", 0.5, 2, 0.25, s -> s.notchAnimSpeed, (s, v) -> s.notchAnimSpeed = (float) v, 2, "x"),
                         choice("Boss bars", List.of("Move the notch", "Move the bar"), s -> s.notchBossMode, (s, i) -> s.notchBossMode = i),
@@ -1006,7 +1005,8 @@ public final class Catalog {
                         tog("Hide in chat", s -> s.notchHideChat, (s, v) -> s.notchHideChat = v),
                         tog("Hide in inventories", s -> s.notchHideInventory, (s, v) -> s.notchHideInventory = v),
                         tog("Hide on the pause screen", s -> s.notchHidePause, (s, v) -> s.notchHidePause = v),
-                        info("Match the appearance uses your Mode and Window Glass | Custom colors replace it"))))),
+                        info("Match the appearance uses your Mode and Window Glass | Custom colors replace it"),
+                        move(nav))))),
             new Group("Overlay", List.of(
                 feat("Screen image", "Keeps an image from your images folder on your screen",
                     m(s -> s.screenImage, (s, v) -> s.screenImage = v),
@@ -1032,6 +1032,50 @@ public final class Catalog {
         );
     }
 
+    private static List<Group> performance() {
+        return Stream.of(
+            new Group("Dungeons", List.of(
+                feat("Dungeon room culling", "Skips drawing dungeon rooms you can't see from where you stand",
+                    m(s -> s.roomCulling, (s, v) -> { s.roomCulling = v; RoomCulling.markDirty(); }),
+                    sec(null,
+                        tog("Sightline culling", s -> s.roomCullingSightline, (s, v) -> { s.roomCullingSightline = v; RoomCulling.markDirty(); }),
+                        info("Off draws every room your room connects to | On draws only rooms seen through doorways"),
+                        info("Mobs with an outline or glow and your teammates are always drawn"))),
+                feat("Teammate arrows", "Hides arrows other players shoot in dungeons",
+                    m(s -> s.teammateArrows != 0, (s, v) -> s.teammateArrows = v ? Math.max(1, s.teammateArrows) : 0),
+                    sec(null,
+                        choice("Arrows", List.of("Hide other players' arrows", "Show only my arrows"), s -> Math.max(0, s.teammateArrows - 1), (s, i) -> s.teammateArrows = i + 1)
+                            .when(s -> s.teammateArrows != 0),
+                        tog("Show Archer arrows", s -> s.arrowsArcher, (s, v) -> s.arrowsArcher = v).when(s -> s.teammateArrows != 0),
+                        tog("Show Berserk arrows", s -> s.arrowsBerserk, (s, v) -> s.arrowsBerserk = v).when(s -> s.teammateArrows != 0),
+                        tog("Show Healer arrows", s -> s.arrowsHealer, (s, v) -> s.arrowsHealer = v).when(s -> s.teammateArrows != 0),
+                        tog("Show Mage arrows", s -> s.arrowsMage, (s, v) -> s.arrowsMage = v).when(s -> s.teammateArrows != 0),
+                        tog("Show Tank arrows", s -> s.arrowsTank, (s, v) -> s.arrowsTank = v).when(s -> s.teammateArrows != 0),
+                        info("A teammate's arrows stay if their class is on").when(s -> s.teammateArrows != 0))))),
+            new Group("Everywhere", List.of(
+                feat("Idle armour stand skip", "Skips the client tick of invisible armour stands that aren't moving",
+                    m(s -> s.idleStandSkip, (s, v) -> s.idleStandSkip = v)),
+                feat("Far player detail", "Draws far away players without armour, held items, cape and score line",
+                    m(s -> s.farPlayerDetail, (s, v) -> s.farPlayerDetail = v),
+                    sec(null,
+                        num("Full detail within", 4, 64, 1, s -> s.farPlayerDistance, (s, v) -> s.farPlayerDistance = (float) v, 0, " blocks"),
+                        tog("Keep party members full detail", s -> s.farPlayerKeepParty, (s, v) -> s.farPlayerKeepParty = v),
+                        info("Only real players | You, glowing players, NPCs and dungeon mobs stay in full"))),
+                feat("Nametag range", "Stops drawing names past a set distance: NPCs, holograms and armour stand text",
+                    m(s -> s.nametagRange, (s, v) -> s.nametagRange = v),
+                    sec(null,
+                        num("Names within", 8, 64, 1, s -> s.nametagRangeBlocks, (s, v) -> s.nametagRangeBlocks = (float) v, 0, " blocks"),
+                        num("Player names within", 8, 64, 1, s -> s.nametagRangePlayers, (s, v) -> s.nametagRangePlayers = (float) v, 0, " blocks"),
+                        info("Party, teammates, glowing and ESP mobs keep their names | Mods still read every name"))))),
+            new Group("Testing", DevMode.isActive() ? List.of(
+                feat("Performance readout", "Splits each frame into tick, world, GUI, present and limiter time",
+                    m(s -> s.perfReadout, (s, v) -> s.perfReadout = v),
+                    sec(null,
+                        tog("CSV log", s -> s.perfReadoutCsv, (s, v) -> s.perfReadoutCsv = v),
+                        info("One line per second in config/System22/perf")))) : List.of())
+        ).filter(g -> !g.features().isEmpty()).toList();
+    }
+
     private static List<Group> dev() {
         return List.of(
             new Group("Tools", DataStore.settings.legitSaved != null ? List.of() : List.of(
@@ -1045,7 +1089,7 @@ public final class Catalog {
                     sec("Last seen spot",
                         col("Box", s -> s.trapperLastBoxColor, (s, v) -> s.trapperLastBoxColor = v, true),
                         col("Line", s -> s.trapperLastLineColor, (s, v) -> s.trapperLastLineColor = v, true))),
-                feat("Shiny Safari ESP", "Box, line and an alert on a Sparkling critter in the Safari",
+                feat("Sparkling ESP", "Box, line and an alert on a Sparkling critter in the Safari",
                     m(s -> s.shinySafariEsp, (s, v) -> s.shinySafariEsp = v),
                     sec(null,
                         tog("Show line", s -> s.shinySafariLine, (s, v) -> s.shinySafariLine = v),

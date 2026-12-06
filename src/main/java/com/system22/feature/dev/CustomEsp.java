@@ -296,6 +296,7 @@ public final class CustomEsp {
     private static final Map<String, String> skins = new HashMap<>();
     private static final Map<LivingEntity, Integer> tiers = new HashMap<>();
     private static final Set<ArmorStand> bugs = new HashSet<>();
+    private static final Set<ArmorStand> tags = new HashSet<>();
     private static volatile Map<Entity, Integer> glow = Map.of();
     private static LivingEntity nearest;
     private static long nearestSince;
@@ -307,6 +308,7 @@ public final class CustomEsp {
         LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E750", "Custom ESP Render", CustomEsp::render));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             shown.clear();
+            tags.clear();
             skins.clear();
             tiers.clear();
             bugs.clear();
@@ -320,6 +322,7 @@ public final class CustomEsp {
         Settings s = DataStore.settings;
         if (mc.level == null || !s.customEsp || !DevMode.isActive()) {
             shown.clear();
+            tags.clear();
             return;
         }
         shown.removeIf(e -> !e.isAlive());
@@ -327,6 +330,7 @@ public final class CustomEsp {
         if (ticks++ % SCAN_TICKS != 0) return;
 
         shown.clear();
+        tags.clear();
         for (String n : s.customEspMobs) if (n == null || !ROWS.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
         if (s.customEspRenderType < 0 || s.customEspRenderType > 3) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline), 1 (Box), 2 (Box Outline) or 3 (Filled Outline), drawing outlines");
         if (s.customEspMobs.isEmpty()) return;
@@ -362,7 +366,7 @@ public final class CustomEsp {
             LivingEntity mob = n == null ? null : under(mc.level, tag, n);
             if (mob == null || !mob.isAlive()) continue;
             tagRows.put(mob, n);
-            if (picked.contains(n)) shown.add(mob);
+            if (picked.contains(n)) { shown.add(mob); tags.add(tag); }
         }
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity mob) || e instanceof ArmorStand || !mob.isAlive()) continue;
@@ -404,6 +408,10 @@ public final class CustomEsp {
         }
         bugs.add(bug);
         shown.add(bug);
+    }
+
+    public static boolean marked(Entity e) {
+        return !shown.isEmpty() && (shown.contains(e) || tags.contains(e));
     }
 
     public static int outline(Entity e) {

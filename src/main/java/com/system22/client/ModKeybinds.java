@@ -6,6 +6,7 @@ import com.system22.util.ErrorReport;
 import com.system22.command.OpenGuiCommand;
 import com.system22.feature.dungeon.puzzles.SimonSaysPractice;
 import com.system22.feature.general.ChatPeek;
+import com.system22.feature.performance.PerfToggle;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
@@ -33,6 +34,7 @@ public final class ModKeybinds {
     public static KeyMapping NOTCH_NEXT;
     public static KeyMapping NOTCH_VOL_UP;
     public static KeyMapping NOTCH_VOL_DOWN;
+    public static KeyMapping PERF_TOGGLE;
 
     private ModKeybinds() {
     }
@@ -58,6 +60,7 @@ public final class ModKeybinds {
         NOTCH_NEXT = unbound("key.system22.notch_next");
         NOTCH_VOL_UP = unbound("key.system22.notch_volume_up");
         NOTCH_VOL_DOWN = unbound("key.system22.notch_volume_down");
+        PERF_TOGGLE = unbound("key.system22.perf_toggle");
 
         ErrorReport.run("E110", "Keybind Backup", ModKeybinds::syncBackup);
 
@@ -68,6 +71,9 @@ public final class ModKeybinds {
             }
             while (OPEN_GUI.consumeClick()) {
                 OpenGuiCommand.openSettings();
+            }
+            while (PERF_TOGGLE.consumeClick()) {
+                PerfToggle.toggle();
             }
         }));
     }
@@ -90,7 +96,7 @@ public final class ModKeybinds {
             }
         }
         if (found.isEmpty()) {
-            for (KeyMapping k : List.of(PRACTICE_SS, OPEN_GUI, MAP_INSIGHT, CHAT_PEEK, NOTCH_PLAY, NOTCH_NEXT, NOTCH_VOL_UP, NOTCH_VOL_DOWN)) {
+            for (KeyMapping k : List.of(PRACTICE_SS, OPEN_GUI, MAP_INSIGHT, CHAT_PEEK, NOTCH_PLAY, NOTCH_NEXT, NOTCH_VOL_UP, NOTCH_VOL_DOWN, PERF_TOGGLE)) {
                 String saved = DataStore.keybinds.get(k.getName());
                 if (saved != null) k.setKey(InputConstants.getKey(saved));
             }

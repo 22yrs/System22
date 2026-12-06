@@ -1,3 +1,4 @@
+/* Tenor/Giphy page links resolved to their og:image GIF is from FishMod by Redfish2471: https://github.com/Redfish247/FishMod */
 package com.system22.feature.misc;
 
 import com.google.gson.JsonElement;
@@ -74,6 +75,10 @@ public final class IrcMedia {
     private static final Pattern HOST = Pattern.compile(
         "^(cdn\\.discordapp\\.com|media\\.discordapp\\.net|images-ext-\\d+\\.discordapp\\.net|media\\d*\\.tenor\\.com|c\\.tenor\\.com|media\\d*\\.giphy\\.com|i\\.giphy\\.com)$");
 
+    private static final Pattern PAGE_HOST = Pattern.compile("^(?:www\\.)?(tenor|giphy)\\.com$");
+    private static final Pattern OG_IMAGE_A = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OG_IMAGE_B = Pattern.compile("<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']", Pattern.CASE_INSENSITIVE);
+
     private static final HttpClient CLIENT = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(8))
         .followRedirects(HttpClient.Redirect.NEVER)
@@ -144,7 +149,7 @@ public final class IrcMedia {
     public static boolean hover(GuiGraphicsExtractor g, Font font, Style style, int x, int y) {
         if (style == null || !(style.getClickEvent() instanceof ClickEvent.OpenUrl open)) return false;
         Media m = LINKS.get(open.uri().toString());
-        if (m == null || m.prev().isEmpty()) return false;
+        if (m == null || m.prev().isEmpty() && !page(m.url())) return false;
         Preview p = preview(m);
         if (p.pending != null) pump(p);
         List<ClientTooltipComponent> lines = new ArrayList<>();
@@ -169,13 +174,14 @@ public final class IrcMedia {
     }
 
     private static Preview preview(Media m) {
-        String key = m.prev().get(0);
+        String key = m.prev().isEmpty() ? m.url() : m.prev().get(0);
         Preview p = CACHE.get(key);
         if (p != null) return p;
         Preview fresh = new Preview();
         CACHE.put(key, fresh);
         trim();
-        List<String> urls = m.prev();
+        List<String> urls = new ArrayList<>(m.prev());
+        if (page(m.url())) urls.add(m.url());
         POOL.execute(() -> load(key, fresh, urls));
         return fresh;
     }
@@ -183,7 +189,7 @@ public final class IrcMedia {
     private static void load(String key, Preview p, List<String> urls) {
         for (String url : urls) {
             try {
-                byte[] b = download(url);
+                byte[] b = page(url) ? fromPage(url) : download(url);
                 if (b == null) continue;
                 MapImageLoader.Frames f = frames(b);
                 if (f.images().isEmpty()) continue;
@@ -212,11 +218,32 @@ public final class IrcMedia {
         return MapImageLoader.decode(b, FRAME_BUDGET);
     }
 
+    private static boolean page(String url) {
+        URI u = url == null ? null : uri(url);
+        if (u == null) return false;
+        java.util.regex.Matcher h = PAGE_HOST.matcher(u.getHost().toLowerCase(Locale.ROOT));
+        String path = u.getPath() == null ? "" : u.getPath();
+        return h.matches() && path.startsWith(h.group(1).equals("tenor") ? "/view/" : "/gifs/");
+    }
+
+    private static byte[] fromPage(String url) throws IOException, InterruptedException {
+        byte[] html = download(url);
+        if (html == null) return null;
+        String s = new String(html, java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher m = OG_IMAGE_A.matcher(s);
+        if (!m.find()) {
+            m = OG_IMAGE_B.matcher(s);
+            if (!m.find()) return null;
+        }
+        String img = m.group(1).replace("&amp;", "&");
+        return allowed(img) ? download(img) : null;
+    }
+
     private static byte[] download(String url) throws IOException, InterruptedException {
         String at = url;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             URI u = uri(at);
-            if (u == null || !allowed(at)) return null;
+            if (u == null || !allowed(at) && !page(at)) return null;
             HttpRequest req = HttpRequest.newBuilder(u).timeout(Duration.ofSeconds(10)).header("User-Agent", Http.USER_AGENT).GET().build();
             HttpResponse<InputStream> res = CLIENT.send(req, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream in = res.body()) {

@@ -12,6 +12,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
@@ -123,6 +124,11 @@ public final class DungeonPlayers {
             Room.Tile tile = DungeonMap.roomIn((int) Math.floor(x), (int) Math.floor(z));
             if (tile != null && tile.getOwner() == room) return true;
         }
+        return false;
+    }
+
+    public static boolean isTeammate(Entity e) {
+        for (DungeonPlayer p : teammates) if (p.entity == e) return true;
         return false;
     }
 
@@ -290,7 +296,7 @@ public final class DungeonPlayers {
         return null;
     }
 
-    static String classOf(String name) {
+    public static String classOf(String name) {
         DungeonPlayer p = find(name);
         return p == null ? null : p.clazz;
     }

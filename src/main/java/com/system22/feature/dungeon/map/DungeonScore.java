@@ -94,7 +94,7 @@ public final class DungeonScore {
         var st = DataStore.settings;
         int tab = Location.tabChanges();
         if (!scoreNeeded(st)) {
-            if (st.roomSecretsTimer || st.bloodRushSplits) roster(mc, tab);
+            if (st.roomSecretsTimer || st.bloodRushSplits || st.roomCulling) roster(mc, tab);
             return;
         }
 
