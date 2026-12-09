@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.system22.feature.dev.streamchat.GifDecoder;
 import com.system22.feature.dungeon.map.MapImageLoader;
+import com.system22.mixin.ChatComponentAccessor;
 import com.system22.mixin.GuiGraphicsTooltipInvoker;
 import com.system22.util.ErrorReport;
 import com.system22.util.Http;
@@ -13,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.ClickEvent;
@@ -22,7 +23,10 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
+import org.joml.Vector2i;
+import org.joml.Vector2ic;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -155,8 +159,46 @@ public final class IrcMedia {
         List<ClientTooltipComponent> lines = new ArrayList<>();
         if (p.ids != null) lines.add(new Image(p));
         else lines.add(line(Component.literal(p.done ? "No preview" : "Loading...").withColor(0xD4D4DA)));
-        ((GuiGraphicsTooltipInvoker) (Object) g).system22$tooltip(font, lines, x, y, DefaultTooltipPositioner.INSTANCE, null, false);
+        String uri = open.uri().toString();
+        ((GuiGraphicsTooltipInvoker) (Object) g).system22$tooltip(font, lines, x, y, (sw, sh, mx, my, w, h) -> beside(font, uri, sw, sh, mx, my, w, h), null, false);
         return true;
+    }
+
+    private static Vector2ic beside(Font font, String uri, int sw, int sh, int mx, int my, int w, int h) {
+        Minecraft mc = Minecraft.getInstance();
+        double s = mc.options.chatScale().get();
+        if (s <= 0) s = 1;
+        int lineH = Math.max(1, (int) (9 * (mc.options.chatLineSpacing().get() + 1)));
+        int bottom = (int) Math.floor((sh - 40) / s);
+        int slot = Math.max(0, (int) Math.floor((bottom - my / s) / lineH));
+        int lineBottom = (int) Math.ceil((bottom - slot * lineH) * s);
+        int right = mx + 8;
+        var chat = (ChatComponentAccessor) mc.gui.hud.getChat();
+        int i = chat.getChatScrollbarPos() + slot;
+        List<GuiMessage.Line> trimmed = chat.getTrimmedMessages();
+        if (i < trimmed.size()) {
+            int end = tagEnd(font, trimmed.get(i).content(), uri);
+            if (end >= 0) right = (int) Math.ceil((4 + end) * s);
+        }
+        return place(sw, sh, right, lineBottom, w, h);
+    }
+
+    private static int tagEnd(Font font, FormattedCharSequence seq, String uri) {
+        int[] at = {0, -1};
+        seq.accept((idx, st, cp) -> {
+            at[0] += font.width(FormattedCharSequence.codepoint(cp, st));
+            if (st.getClickEvent() instanceof ClickEvent.OpenUrl u && u.uri().toString().equals(uri)) at[1] = at[0];
+            return true;
+        });
+        return at[1];
+    }
+
+    private static Vector2ic place(int sw, int sh, int right, int lineBottom, int w, int h) {
+        Vector2i v = new Vector2i(right + 6, lineBottom - h - 3);
+        if (v.x + w + 3 > sw) v.x = Math.max(sw - w - 4, 4);
+        if (v.y + h + 3 > sh) v.y = sh - h - 3;
+        if (v.y < 4) v.y = 4;
+        return v;
     }
 
     private static ClientTooltipComponent line(Component c) {

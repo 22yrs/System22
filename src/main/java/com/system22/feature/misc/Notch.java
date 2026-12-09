@@ -1,7 +1,6 @@
 package com.system22.feature.misc;
 
 import com.system22.gui.HudEditScreen;
-import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.system22.client.ModKeybinds;
@@ -26,8 +25,9 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import org.lwjgl.sdl.SDLMisc;
 
-import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -886,7 +886,7 @@ public final class Notch {
             st().notchPopups = f;
             return true;
         }
-        if (onArt(m, top)) Blaze3D.openUri(URI.create("spotify:"));
+        if (onArt(m, top)) Util.nonCriticalIoPool().execute(() -> SDLMisc.SDL_OpenURL("spotify:"));
         return true;
     }
 

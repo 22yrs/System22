@@ -40,8 +40,8 @@ public final class InventorySearch {
 
     private InventorySearch() {}
 
-    public static final int W = 124, H = 15;
-    private static final float R = 4.5f;
+    public static final int W = 176, H = 18;
+    private static final float R = 5.5f;
     private static final int MAX_LEN = 64;
     private static final int CACHE_MAX = 1024;
     private static final Pattern MATH = Pattern.compile("[0-9.,+\\-*/x^%()\\skmbKMB]+");
@@ -206,7 +206,9 @@ public final class InventorySearch {
         if (!focused) return true;
         int k = e.key();
         boolean shift = e.hasShiftDown(), ctrl = e.hasControlDown();
-        if (k == InputConstants.KEY_ESCAPE || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
+        if ((k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) && math != null) {
+            set(math.replace(",", ""));
+        } else if (k == InputConstants.KEY_ESCAPE || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
             focus(false);
             anchor = cursor;
         } else if (e.isSelectAll()) {
@@ -456,6 +458,7 @@ public final class InventorySearch {
         } else {
             int room = right - tx;
             scroll = Math.max(0, Math.min(scroll, Math.min(cursor, value.length())));
+            while (scroll > 0 && font.width(value.substring(scroll - 1)) <= room) scroll--;
             while (scroll < cursor && font.width(value.substring(scroll, cursor)) > room) scroll++;
             String vis = font.plainSubstrByWidth(value.substring(scroll), room);
             int end = scroll + vis.length();
