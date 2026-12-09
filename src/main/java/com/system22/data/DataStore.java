@@ -187,8 +187,6 @@ public class DataStore {
     public static long    exploShotPbF7            = -1;
     public static long    exploShotPbM7            = -1;
 
-    public static String  lastRunFloor             = null;
-
     public static long    chatFiltersDeleted       = 0;
 
     public static int     potionsSold              = 0;
@@ -339,7 +337,6 @@ public class DataStore {
                 }
             });
             entry(() -> { if (json.has("chatFiltersDeleted")) chatFiltersDeleted = json.get("chatFiltersDeleted").getAsLong(); });
-            entry(() -> { if (json.has("lastRunFloor") && !json.get("lastRunFloor").isJsonNull()) lastRunFloor = json.get("lastRunFloor").getAsString(); });
             entry(() -> { if (json.has("potionsSold")) potionsSold = json.get("potionsSold").getAsInt(); });
             entry(() -> { if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong(); });
             entry(() -> { if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString(); });
@@ -614,7 +611,6 @@ public class DataStore {
         for (HudPos p : actionbarPos.values()) ab.add(p.key, posJson(p));
         o.add("actionbar", ab);
         o.addProperty("chatFiltersDeleted", chatFiltersDeleted);
-        o.addProperty("lastRunFloor", lastRunFloor);
         o.addProperty("splitsPbReset", true);
         o.addProperty("lagAveragesCleaned", true);
         o.addProperty("bossPiecesSplit", bossPiecesSplit);

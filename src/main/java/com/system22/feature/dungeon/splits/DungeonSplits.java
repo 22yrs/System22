@@ -724,10 +724,7 @@ public class DungeonSplits {
             if (!pendingSubs.isEmpty()) DataStore.saveSubSplits();
         }
         pendingSubs.clear();
-        if (!noSave) {
-            DataStore.lastRunFloor = currentFloor;
-            DataStore.saveData();
-        }
+        if (!noSave) DataStore.saveData();
         LOG.info("[DungeonSplits] Run ended: floor={}", currentFloor);
         runActive   = false;
         runFinished = true;
