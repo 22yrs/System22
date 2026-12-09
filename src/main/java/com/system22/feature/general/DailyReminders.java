@@ -36,7 +36,7 @@ public final class DailyReminders {
     private static final Pattern EXPERIMENT = Pattern.compile("^You claimed the (?:Superpairs|Chronomatron|Ultrasequencer) rewards!$");
     private static final Pattern COMMISSION = Pattern.compile("^[A-Z][A-Z' ]+ Commission Complete! Visit the King to claim your rewards!$");
     private static final Pattern COMMISSION_HOTF = Pattern.compile("^\\+[\\d,.]+ HOTF Exp \\(Daily Bonus\\)$");
-    private static final Pattern PEARL = Pattern.compile("^Your Matriarch Cubs attribute has granted you \\d+ additional Heavy Pearls?!$");
+    private static final Pattern PEARL = Pattern.compile("^(?:Your Matriarch Cubs attribute has granted you \\d+ additional Heavy Pearls?!|Find a way to reach the top of the stomach!)$");
     private static final Pattern CAKE = Pattern.compile("^(?:Big )?Yum! You (?:gain|refresh) \\+[\\d,.]+\\S*\\s.+ for 48 hours!$");
 
     private enum Task {
