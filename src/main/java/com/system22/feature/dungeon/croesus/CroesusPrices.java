@@ -53,6 +53,7 @@ public final class CroesusPrices {
     private static final long ITEMS_TTL_MS = 12 * 3_600_000L;
 
     private static final Map<String, String> REPLACEMENTS = Map.ofEntries(
+            Map.entry("Auto Recombobulator", "AUTO_RECOMBOBULATOR"),
             Map.entry("Shiny Wither Boots", "WITHER_BOOTS"),
             Map.entry("Shiny Wither Leggings", "WITHER_LEGGINGS"),
             Map.entry("Shiny Wither Chestplate", "WITHER_CHESTPLATE"),
@@ -66,7 +67,8 @@ public final class CroesusPrices {
             Map.entry("Scarf Shard", "SHARD_SCARF"),
             Map.entry("Necron Dye", "DYE_NECRON"),
             Map.entry("Livid Dye", "DYE_LIVID"),
-            Map.entry("Tentacle Dye", "TENTACLE_DYE"));
+            Map.entry("Tentacle Dye", "TENTACLE_DYE"),
+            Map.entry("Wither Spectre Shard", "SHARD_WITHER_SPECTER"));
 
     private static final Set<String> ULTIMATES = Set.of(
             "Bank", "Bobbin Time", "Chimera", "Combo", "Duplex", "Fatal Tempo", "Flash",
@@ -110,7 +112,14 @@ public final class CroesusPrices {
             "FERVOR_HELMET", "FERVOR_CHESTPLATE", "FERVOR_LEGGINGS", "FERVOR_BOOTS",
             "SHARD_ANANKE", "SHARD_BARBARIAN_DUKE_X", "SHARD_BEZAL", "SHARD_CINDER_BAT", "SHARD_DAEMON", "SHARD_FIRE_EEL",
             "SHARD_FLARE", "SHARD_HELLWISP", "SHARD_KADA_KNIGHT", "SHARD_KRAKEN", "SHARD_LAVA_FLAME", "SHARD_LORD_JAWBUS",
-            "SHARD_MAGMA_SLUG", "SHARD_MATCHO", "SHARD_MOLTENFISH", "SHARD_TAURUS", "SHARD_WITHER_SPECTER", "SHARD_XYZ");
+            "SHARD_MAGMA_SLUG", "SHARD_MATCHO", "SHARD_MOLTENFISH", "SHARD_TAURUS", "SHARD_WITHER_SPECTER", "SHARD_XYZ",
+            "ENCHANTED_RED_SAND", "ENCHANTED_MYCELIUM", "CORRUPTED_NETHER_STAR", "KISMET_FEATHER");
+
+    private static final Map<String, String> BOOK_KEYS = Map.of(
+            "Vivacious Vitality", "FEROCIOUS_MANA",
+            "Hardened Vitality", "HARDENED_MANA",
+            "Strong Vitality", "STRONG_MANA",
+            "Vampiric Vitality", "MANA_VAMPIRE");
 
     private static boolean drop(String id) {
         return DROPS.contains(id.startsWith("ENCHANTMENT_") ? id.substring(0, id.lastIndexOf('_')) : id);
@@ -226,12 +235,18 @@ public final class CroesusPrices {
         return p == null ? 0 : p;
     }
 
+    public static double buy(String id) {
+        Double p = sellOffer.get(id);
+        if (p == null || p <= 0) p = instasell.get(id);
+        return p == null ? 0 : p;
+    }
+
     static String id(String name) {
         String id = REPLACEMENTS.get(name);
         if (id != null) return id;
         Matcher m = BOOK.matcher(name);
         if (m.matches()) {
-            String key = m.group(1).toUpperCase(Locale.ROOT).replace(' ', '_').replace("'", "");
+            String key = BOOK_KEYS.getOrDefault(m.group(1), m.group(1).toUpperCase(Locale.ROOT).replace(' ', '_').replace("'", ""));
             if (ULTIMATES.contains(m.group(1)) && !key.startsWith("ULTIMATE_")) key = "ULTIMATE_" + key;
             String lvl = m.group(2);
             int level = Character.isDigit(lvl.charAt(0)) ? Integer.parseInt(lvl) : Roman.toInt(lvl);
@@ -241,6 +256,10 @@ public final class CroesusPrices {
         if (m.matches()) return "ESSENCE_" + m.group(1).toUpperCase(Locale.ROOT);
         id = names.get(name);
         if (id != null) return id;
+        if (name.endsWith(" Shard")) {
+            id = "SHARD_" + name.substring(0, name.length() - 6).toUpperCase(Locale.ROOT).replace(' ', '_');
+            if (drop(id)) return id;
+        }
         if (!names.isEmpty()) ErrorReport.logOnce("E1419", "Croesus Item List | " + name, "not on the drop list, so no icon or price");
         return "";
     }

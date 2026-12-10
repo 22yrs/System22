@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,7 @@ public class SimonSaysTracker {
     private static final int BTN_X  = 110;
     private static final int GRID_Y_MIN = 120, GRID_Y_MAX = 123;
     private static final int GRID_Z_MIN = 92,  GRID_Z_MAX = 95;
+    private static final int START_X = 110, START_Y = 121, START_Z = 91;
 
     private static final double RANGE_MIN_X = 106.7, RANGE_MAX_X = 110.7;
     private static final double RANGE_MIN_Y = 119.0, RANGE_MAX_Y = 124.0;
@@ -74,14 +76,18 @@ public class SimonSaysTracker {
         if (!DataStore.settings.simonSaysChatAnnounce && !DataStore.settings.simonSaysProgress) return;
         if (packet instanceof ClientboundBlockUpdatePacket p) {
             BlockPos pos = p.getPos();
-            if (pos.getX() != WALL_X || !inGrid(pos) || p.getBlockState().getBlock() != Blocks.SEA_LANTERN) return;
-            BlockPos lantern = pos.immutable();
-            Minecraft.getInstance().execute(() -> ErrorReport.run("E917", "Simon Says Block Updates", () -> addLantern(lantern)));
+            boolean start = isStartPress(pos, p.getBlockState());
+            if (!start && (pos.getX() != WALL_X || !inGrid(pos) || p.getBlockState().getBlock() != Blocks.SEA_LANTERN)) return;
+            BlockPos lantern = start ? null : pos.immutable();
+            Minecraft.getInstance().execute(() -> ErrorReport.run("E917", "Simon Says Block Updates", () -> {
+                if (lantern == null) solution.clear(); else addLantern(lantern);
+            }));
         } else if (packet instanceof ClientboundSectionBlocksUpdatePacket p) {
             scanAirButtons = 0;
             scanLanterns   = null;
+            scanStart      = false;
             p.runUpdates(SimonSaysTracker::scanCell);
-            boolean cleared = scanAirButtons >= GRID_CELLS;
+            boolean cleared = scanAirButtons >= GRID_CELLS || scanStart;
             List<BlockPos> lanterns = scanLanterns;
             if (!cleared && lanterns == null) return;
             Minecraft.getInstance().execute(() -> ErrorReport.run("E917", "Simon Says Block Updates", () -> {
@@ -94,8 +100,15 @@ public class SimonSaysTracker {
     private static final int GRID_CELLS = (GRID_Y_MAX - GRID_Y_MIN + 1) * (GRID_Z_MAX - GRID_Z_MIN + 1);
     private static int scanAirButtons;
     private static List<BlockPos> scanLanterns;
+    private static boolean scanStart;
+
+    private static boolean isStartPress(BlockPos pos, BlockState state) {
+        return pos.getX() == START_X && pos.getY() == START_Y && pos.getZ() == START_Z
+            && state.getBlock() == Blocks.STONE_BUTTON && state.getValue(BlockStateProperties.POWERED);
+    }
 
     private static void scanCell(BlockPos pos, BlockState state) {
+        if (isStartPress(pos, state)) scanStart = true;
         if (!inGrid(pos)) return;
         if (pos.getX() == BTN_X && state.isAir()) {
             scanAirButtons++;

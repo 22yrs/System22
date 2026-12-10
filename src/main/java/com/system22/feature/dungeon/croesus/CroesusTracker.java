@@ -31,6 +31,7 @@ public final class CroesusTracker {
     private static boolean runClaimed;
     private static boolean firstChest = true;
     private static long    rewardsUntil;
+    private static int     pendingKismets;
 
     public static void register() {
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> ErrorReport.run("E914", "Croesus Loot Tracker Screen", () -> onInit(screen)));
@@ -78,6 +79,10 @@ public final class CroesusTracker {
 
     public static void onChatMessage(String msg) {
         if (!DataStore.settings.croesusTracker) return;
+        if (msg.contains("Kismet Feather!") && ChatUtil.stripColor(msg).trim().equals("You used a Kismet Feather!")) {
+            pendingKismets++;
+            return;
+        }
         if (rewardsUntil == 0 && !msg.contains("CHEST REWARDS")) return;
         if (DungeonState.noSave()) {
             if (msg.contains("CHEST REWARDS")) ErrorReport.alpha("E1017", "Croesus Loot", "chest rewards not counted: " + ChatUtil.stripColor(msg).trim());
@@ -91,7 +96,11 @@ public final class CroesusTracker {
             }
             rewardsUntil = 0;
         }
-        if (!msg.contains("CHEST REWARDS") || !REWARDS.matcher(ChatUtil.stripColor(msg).trim()).matches()) return;
+        if (!msg.contains("CHEST REWARDS")) return;
+        int kismets = pendingKismets;
+        pendingKismets = 0;
+        if (!REWARDS.matcher(ChatUtil.stripColor(msg).trim()).matches()) return;
+        DataStore.croesusKismets += kismets;
         if (firstChest) DataStore.croesusRuns++;
         firstChest = false;
         runClaimed = true;

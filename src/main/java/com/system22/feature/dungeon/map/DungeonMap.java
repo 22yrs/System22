@@ -93,6 +93,7 @@ public final class DungeonMap {
         Scan.reset();
         SpecialColumn.reset();
         Prince.reset();
+        InstaClear.reset();
         DungeonState.reset();
         DungeonPlayers.reset();
         DungeonScore.reset();

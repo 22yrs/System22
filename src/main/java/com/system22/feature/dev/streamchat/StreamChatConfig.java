@@ -7,7 +7,6 @@ import com.system22.util.Background;
 import com.system22.util.ErrorReport;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,8 +58,8 @@ public class StreamChatConfig {
 
     public static void load() {
         try {
-            if (Files.exists(FILE)) {
-                String json = Files.readString(FILE);
+            String json = DataStore.readText(FILE);
+            if (json != null) {
                 instance = GSON.fromJson(json, StreamChatConfig.class);
             }
         } catch (Exception e) {

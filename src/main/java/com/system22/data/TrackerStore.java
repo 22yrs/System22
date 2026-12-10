@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.io.StringReader;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,8 +110,9 @@ public final class TrackerStore {
         }
 
         Map<String, TrackerPlayer> loadedPlayers = null;
-        if (Files.exists(PLAYERS_FILE)) {
-            try (Reader r = Files.newBufferedReader(PLAYERS_FILE)) {
+        String playersRaw = raw(PLAYERS_FILE);
+        if (playersRaw != null) {
+            try (Reader r = new StringReader(playersRaw)) {
                 loadedPlayers = readEach(PLAYERS_FILE, r, TrackerPlayer.class);
                 for (Map.Entry<String, TrackerPlayer> e : loadedPlayers.entrySet()) {
                     TrackerPlayer p = e.getValue();
@@ -123,8 +125,9 @@ public final class TrackerStore {
         }
 
         Map<String, Map<String, FloorAgg>> loadedFloors = null;
-        if (Files.exists(FLOORS_FILE)) {
-            try (Reader r = Files.newBufferedReader(FLOORS_FILE)) {
+        String floorsRaw = raw(FLOORS_FILE);
+        if (floorsRaw != null) {
+            try (Reader r = new StringReader(floorsRaw)) {
                 loadedFloors = readEach(FLOORS_FILE, r, new TypeToken<Map<String, FloorAgg>>(){}.getType());
             } catch (Exception e) {
                 DataStore.quarantine(FLOORS_FILE, e);
@@ -132,8 +135,9 @@ public final class TrackerStore {
         }
 
         Map<String, BestRun> loadedBest = null;
-        if (Files.exists(BEST_FILE)) {
-            try (Reader r = Files.newBufferedReader(BEST_FILE)) {
+        String bestRaw = raw(BEST_FILE);
+        if (bestRaw != null) {
+            try (Reader r = new StringReader(bestRaw)) {
                 loadedBest = readEach(BEST_FILE, r, BestRun.class);
             } catch (Exception e) {
                 DataStore.quarantine(BEST_FILE, e);
@@ -141,6 +145,15 @@ public final class TrackerStore {
         }
 
         return new Loaded(loadedPlayers, loadedFloors, loadedBest);
+    }
+
+    private static String raw(Path file) {
+        try {
+            return DataStore.readText(file);
+        } catch (Exception e) {
+            DataStore.quarantine(file, e);
+            return null;
+        }
     }
 
     private static <V> Map<String, V> readEach(Path file, Reader r, Type valueType) {
@@ -391,7 +404,9 @@ public final class TrackerStore {
 
     public static List<Path> listSessionFiles() {
         try (var s = Files.list(SESSIONS_DIR)) {
-            return s.filter(p -> p.getFileName().toString().endsWith(".json"))
+            return s.map(p -> p.getFileName().toString().endsWith(".json.tmp") ? p.resolveSibling(p.getFileName().toString().replace(".json.tmp", ".json")) : p)
+                    .filter(p -> p.getFileName().toString().endsWith(".json"))
+                    .distinct()
                     .sorted(Comparator.reverseOrder())
                     .toList();
         } catch (Exception e) {
@@ -404,8 +419,9 @@ public final class TrackerStore {
         List<T> out = new ArrayList<>();
         for (Path p : listSessionFiles()) {
             if (out.size() >= limit) break;
-            try (Reader r = Files.newBufferedReader(p)) {
-                T d = GSON.fromJson(r, type);
+            try {
+                String raw = DataStore.readText(p);
+                T d = raw == null ? null : GSON.fromJson(raw, type);
                 if (d != null) out.add(d);
             } catch (Exception e) {
                 ErrorReport.send("E1805", "Tracker Session File", e);

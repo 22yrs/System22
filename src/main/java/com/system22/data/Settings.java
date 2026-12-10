@@ -66,7 +66,10 @@ public class Settings {
     public boolean dailyRemindTitle       = false;
     public boolean dailyRemindDarkAuction = false;
     public float   dailyDarkAuctionLead   = 5f;
+    public boolean dailyRemindRepeat      = false;
+    public String  dailyRemindRepeatEvery = "5m";
     public boolean dailyRemindHud         = false;
+    public int     dailyRemindHudKey      = -1;
     public boolean inventorySearch        = false;
     public boolean inventorySearchLore    = true;
     public boolean inventorySearchMath    = true;
@@ -241,6 +244,15 @@ public class Settings {
     public boolean terminalSplitsAnnouncePb = false;
     public Map<String, Integer> splitsNameColors = new LinkedHashMap<>();
     public int     splitsPbColor       = 0xFFFFD700;
+    public boolean instaClearNotify    = false;
+    public boolean instaClearParty     = false;
+    public boolean instaClearChat      = true;
+    public String  instaClearChatText  = "<room> was Instacleared!";
+    public int     instaClearChatColor = 0xFF55FFFF;
+    public boolean instaClearTitle     = true;
+    public String  instaClearTitleText = "<room> Instacleared!";
+    public int     instaClearTitleColor = 0xFF55FFFF;
+    public float   instaClearTitleTime  = 2.0f;
     public boolean bloodRushSplits     = false;
     public int     bloodRushHideAt     = 0;
     public boolean bloodRushChat       = true;
@@ -278,6 +290,8 @@ public class Settings {
 
     public boolean croesusTracker   = false;
     public int     croesusPriceMode = 0;
+
+    public boolean kuudraTracker = false;
 
     public boolean potionTracker = false;
 

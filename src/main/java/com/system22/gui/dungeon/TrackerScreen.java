@@ -7,6 +7,7 @@ import com.system22.data.TrackerStore;
 import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.dungeon.croesus.CroesusIcons;
 import com.system22.feature.dungeon.croesus.CroesusPrices;
+import com.system22.feature.kuudra.KuudraTracker;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.tracker.TrackerHooks;
 import com.system22.feature.dungeon.tracker.TrackerSession;
@@ -49,7 +50,7 @@ import java.util.Map;
 
 public class TrackerScreen extends Screen {
 
-    public static final int TAB_PLAYERS = 0, TAB_SESSIONS = 1, TAB_FLOORS = 2, TAB_LOOT = 3, TAB_PARTY_FINDER = 4, TAB_KICKLIST = 5;
+    public static final int TAB_PLAYERS = 0, TAB_SESSIONS = 1, TAB_FLOORS = 2, TAB_LOOT = 3, TAB_PARTY_FINDER = 4, TAB_KICKLIST = 5, TAB_KUUDRA = 6;
 
     private static final int C_GROUND_TOP = 0xFF0C1119, C_GROUND_BOT = 0xFF06080D;
     private static final int C_GLASS    = 0x94141924;
@@ -121,7 +122,7 @@ public class TrackerScreen extends Screen {
     private static final int PAST_SESSIONS = 30;
 
     private static final int SC_ROSTER = 0, SC_PROFILE = 1, SC_SLIST = 2, SC_SESSION = 3, SC_FLOORS = 4, SC_LOOTPAGE = 5,
-            SC_LOOT = 6, SC_PF = 7, SC_KLIST = 8, SC_KDETAIL = 9, SC_POP = 10, SC_N = 11;
+            SC_LOOT = 6, SC_PF = 7, SC_KLIST = 8, SC_KDETAIL = 9, SC_POP = 10, SC_KUUDRA = 11, SC_N = 12;
 
     private static final int A_NONE = 1, A_TAB = 2, A_LIVE = 3, A_SEARCH = 4, A_MODE = 5, A_FLOORNUM = 6, A_PLAYER = 7,
             A_NOTE = 8, A_KICK_ADD = 9, A_KICK_OPEN = 10, A_PFLOOR = 11, A_TIME = 12, A_COPY_SPLIT = 13,
@@ -133,12 +134,14 @@ public class TrackerScreen extends Screen {
             A_PF_KIND = 41, A_PF_FRESH_ON = 42, A_TPL = 43, A_TPL_RESET = 44, A_PH = 45, A_PF_CLASS = 46,
             A_PF_STAT = 47, A_PF_TIME = 48, A_PF_RESET_CLASS = 49, A_PF_NOTE = 50, A_KB_TOGGLE = 51,
             A_KICK_ROW = 52, A_KICK_SEARCH = 53, A_KICK_SUBMIT = 54, A_KICK_PROFILE = 55, A_KICK_REMOVE = 56,
-            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60, A_S_MERGE = 61, A_S_UNDO = 62;
+            A_KNOTE = 57, A_POP_ROW = 58, A_KS_MODE = 59, A_BAR = 60, A_S_MERGE = 61, A_S_UNDO = 62,
+            A_LOOT_KIND = 63, A_KUUDRA_TIER = 64, A_KUUDRA_TRACK = 65;
 
     private static final int ST_IDLE = 0, ST_JVOL = 1, ST_JPITCH = 2, ST_JDELAY = 3, ST_FVOL = 4, ST_FPITCH = 5,
             ST_FREPS = 6, ST_FGAP = 7, ST_KVOL = 8, ST_KPITCH = 9;
 
-    private static final String[] TABS = { "Players", "Sessions", "Floors", "Loot", "Party Finder", "Kicklist" };
+    private static final String[] TABS = { "Players", "Sessions", "Floors", "Loot", "Party Finder", "Kicklist", "Kuudra" };
+    private static final String[] LOOT_KINDS = { "Dungeons", "Kuudra" };
     private static final String[] MODES = { "F", "M" };
     private static final String[] NUMS = { "1", "2", "3", "4", "5", "6", "7" };
     private static final String[] TIMES = { "Real", "Tick" };
@@ -213,6 +216,8 @@ public class TrackerScreen extends Screen {
     private int floorSel;
     private int partySize;
 
+    private static boolean lootKuudra;
+    private int kuudraTier = -1;
     private int lootTab;
     private int lootSort = 3;
     private boolean lootDesc = true;
@@ -856,6 +861,7 @@ public class TrackerScreen extends Screen {
             case TAB_FLOORS       -> drawFloors(g);
             case TAB_LOOT         -> drawLoot(g);
             case TAB_PARTY_FINDER -> drawPartyFinder(g);
+            case TAB_KUUDRA       -> drawKuudra(g);
             default               -> drawKicklist(g);
         }
         strokeR(g, 0, 0, W, H, R, C_LINE2);
@@ -1745,7 +1751,8 @@ public class TrackerScreen extends Screen {
     }
 
     private void rebuildLoot() {
-        int key = DataStore.croesusLoot.hashCode() * 31 + DataStore.croesusRuns;
+        Map<String, Integer> loot = lootKuudra ? KuudraTracker.data.loot : DataStore.croesusLoot;
+        int key = lootKuudra ? KuudraTracker.version * 31 + 1 : DataStore.croesusLoot.hashCode() * 31 + DataStore.croesusRuns;
         key = key * 31 + CroesusPrices.version();
         key = key * 31 + DataStore.settings.croesusPriceMode;
         key = key * 31 + lootTab;
@@ -1760,7 +1767,7 @@ public class TrackerScreen extends Screen {
         lootTotal = 0;
         lootDrops = 0;
         lootUnpriced = 0;
-        for (Map.Entry<String, Integer> e : DataStore.croesusLoot.entrySet()) {
+        for (Map.Entry<String, Integer> e : loot.entrySet()) {
             String name = e.getKey();
             int qty = e.getValue();
             String cat = CroesusPrices.category(name);
@@ -1808,19 +1815,36 @@ public class TrackerScreen extends Screen {
         rebuildLoot();
         var s = DataStore.settings;
         int y = beginScroll(g, SC_LOOTPAGE, 1, BODY, W - 2, H - 1 - BODY) + 13;
-        int per = Math.max(1, DataStore.croesusRuns);
         int mode = Math.floorMod(s.croesusPriceMode, PRICE_MODES.length);
-        y = stats(g, PX0, y, PW, LOOT_STAT_H,
-                new String[]{ "Total value", "Per run", "Runs", "Drops" },
-                new String[]{ coins(lootTotal), coins(lootTotal / per), grouped(DataStore.croesusRuns), grouped(lootDrops) },
-                new int[]{ C_GOOD, C_TEXT, C_TEXT, C_TEXT },
-                new String[]{ null, null, "Claimed at Croesus", "Excluding essence" }) + 10;
+        var kd = KuudraTracker.data;
+        boolean tracking = lootKuudra ? s.kuudraTracker : s.croesusTracker;
+        if (lootKuudra) {
+            double keys = KuudraTracker.keysSpent(), kis = KuudraTracker.kismetsSpent(), profit = lootTotal - keys - kis;
+            int chests = kd.free + kd.paid;
+            y = stats(g, PX0, y, PW, LOOT_STAT_H,
+                    new String[]{ "Profit", "Per chest", "Total value", "Costs", "Chests" },
+                    new String[]{ (profit < 0 ? "-" : "") + coins(Math.abs(profit)), (profit < 0 ? "-" : "") + coins(Math.abs(profit) / Math.max(1, chests)),
+                            coins(lootTotal), coins(keys + kis), grouped(chests) },
+                    new int[]{ profit < 0 ? C_BAD : C_GOOD, C_TEXT, C_TEXT, C_BAD, C_TEXT },
+                    new String[]{ "Total value minus keys and Kismet Feathers", null, null,
+                            "Keys " + coins(keys) + " | " + plural(kd.kismets, "Kismet Feather") + " " + coins(kis),
+                            plural(kd.free, "free chest") + " | " + plural(kd.paid, "paid chest") }) + 10;
+        } else {
+            int per = Math.max(1, DataStore.croesusRuns);
+            double kis = DataStore.croesusKismets * CroesusPrices.buy("KISMET_FEATHER");
+            y = stats(g, PX0, y, PW, LOOT_STAT_H,
+                    new String[]{ "Total value", "Per run", "Runs", "Drops", "Kismet cost" },
+                    new String[]{ coins(lootTotal), coins(lootTotal / per), grouped(DataStore.croesusRuns), grouped(lootDrops), coins(kis) },
+                    new int[]{ C_GOOD, C_TEXT, C_TEXT, C_TEXT, C_BAD },
+                    new String[]{ null, null, "Claimed at Croesus", "Excluding essence", plural(DataStore.croesusKismets, "Kismet Feather") + " used" }) + 10;
+        }
 
-        int pw = seg(g, PX0, y, 0, PRICE_MODES, null, mode, A_LOOT_MODE, null);
+        int kw = seg(g, PX0, y, 0, LOOT_KINDS, null, lootKuudra ? 1 : 0, A_LOOT_KIND, null);
+        int pw = kw + 8 + seg(g, PX0 + kw + 8, y, 0, PRICE_MODES, null, mode, A_LOOT_MODE, null);
         int rx = PX0 + PW, right;
         if (lootArmed) {
             int w1 = btnW("Wipe loot", false), w0 = btnW("Cancel", false);
-            String msg1 = "Wipe all loot?", msg2 = " Clears every drop and the run count";
+            String msg1 = "Wipe all loot?", msg2 = lootKuudra ? " Clears every drop and the chest count" : " Clears every drop and the run count";
             int cw = 12 + font.width(msg1) + font.width(msg2) + 10 + w0 + 6 + w1 + 4;
             box(g, rx - cw, y - 3, cw, 28, 8, C_BAD_BG, C_BAD_EDGE);
             text(g, msg1, rx - cw + 12, y + 7, C_BAD);
@@ -1829,16 +1853,18 @@ public class TrackerScreen extends Screen {
             btn(g, rx - 4 - w1, y, BTN_H, "Wipe loot", B_DANGER_ON, false, A_LOOT_WIPE, 0, null);
             right = rx - cw;
         } else {
-            boolean empty = DataStore.croesusLoot.isEmpty() && DataStore.croesusRuns == 0;
+            boolean empty = lootKuudra ? kd.loot.isEmpty() && kd.free + kd.paid + kd.kismets == 0
+                    : DataStore.croesusLoot.isEmpty() && DataStore.croesusRuns + DataStore.croesusKismets == 0;
             int rw = btnW("Reset all", false);
             if (empty) {
                 box(g, rx - rw, y, rw, BTN_H, 6.5f, 0, mul(C_LINE, 0.4f));
                 text(g, "Reset all", rx - rw + 10, y + 7, mul(C_BAD, 0.4f));
             } else btn(g, rx - rw, y, BTN_H, "Reset all", B_QUIET_RED, false, A_LOOT_ARM, 0, null);
             int tx = rx - rw - 12 - 23;
-            toggle(g, tx, y + 4, s.croesusTracker, false, A_LOOT_TRACK, 0);
-            textR(g, "Track loot", tx - 8, y + 7, C_TEXT2);
-            right = tx - 8 - font.width("Track loot");
+            toggle(g, tx, y + 4, tracking, false, A_LOOT_TRACK, 0);
+            String tl = lootKuudra ? "Track Kuudra" : "Track loot";
+            textR(g, tl, tx - 8, y + 7, C_TEXT2);
+            right = tx - 8 - font.width(tl);
         }
         long at = CroesusPrices.pricedAt();
         int down = CroesusPrices.down();
@@ -1846,15 +1872,17 @@ public class TrackerScreen extends Screen {
                 : at == 0 ? "Loading prices" : "Prices updated " + timeOf(at);
         text(g, fit(status, right - (PX0 + pw + 12) - 12), PX0 + pw + 12, y + 7, down != 0 ? C_BAD : C_MUTED);
         y += SEG_H + 10;
-        if (!s.croesusTracker) {
+        if (!tracking) {
             box(g, PX0, y, PW, 24, 7, C_OK_BG, C_OK_EDGE);
-            text(g, "Loot tracking is off, so new Croesus claims aren't counted", PX0 + 10, y + 8, C_OK);
+            text(g, lootKuudra ? "Kuudra tracking is off, so new Kuudra chests aren't counted"
+                    : "Loot tracking is off, so new Croesus claims aren't counted", PX0 + 10, y + 8, C_OK);
             y += 24 + 10;
         }
         if (lootAll.isEmpty()) {
             panel(g, PX0, y, PW, 58);
             textC(g, "No loot tracked yet", PX0 + PW / 2, y + 16, C_MUTED);
-            textC(g, "Claim chests at Croesus and every drop shows up here", PX0 + PW / 2, y + 32, C_MUTED);
+            textC(g, lootKuudra ? "Open Kuudra chests and every drop shows up here"
+                    : "Claim chests at Croesus and every drop shows up here", PX0 + PW / 2, y + 32, C_MUTED);
             endScroll(g, SC_LOOTPAGE, y + 58 + 17);
             return;
         }
@@ -2091,6 +2119,107 @@ public class TrackerScreen extends Screen {
         if (st[0] != null && st[0].getHoverEvent() instanceof HoverEvent.ShowText(Component tip)) {
             g.setTooltipForNextFrame(font, font.split(tip, Math.max(width / 2, 200)), tipX(), tipY());
         }
+    }
+
+    private static String mss(long secs) {
+        return secs <= 0 ? "-" : secs / 60 + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60;
+    }
+
+    private void drawKuudra(GuiGraphicsExtractor g) {
+        var s = DataStore.settings;
+        List<KuudraTracker.Run> all = KuudraTracker.data.runs;
+        String[] counts = new String[5];
+        int[] n = new int[5];
+        for (KuudraTracker.Run r : all) n[r.tier - 1]++;
+        for (int i = 0; i < 5; i++) counts[i] = String.valueOf(n[i]);
+        if (kuudraTier < 0) kuudraTier = all.isEmpty() ? 0 : all.get(all.size() - 1).tier - 1;
+        int tier = kuudraTier + 1;
+
+        int y = beginScroll(g, SC_KUUDRA, 1, BODY, W - 2, H - 1 - BODY) + 13;
+        seg(g, PX0, y, 0, KuudraTracker.TIERS, counts, kuudraTier, A_KUUDRA_TIER, null);
+        int tx = PX0 + PW - 23;
+        toggle(g, tx, y + 4, s.kuudraTracker, false, A_KUUDRA_TRACK, 0);
+        textR(g, "Track Kuudra", tx - 8, y + 7, C_TEXT2);
+        y += SEG_H + 10;
+
+        long best = 0, total = 0, last = 0;
+        int runs = 0;
+        for (KuudraTracker.Run r : all) {
+            if (r.tier != tier) continue;
+            runs++;
+            total += r.secs;
+            last = r.secs;
+            if (best == 0 || r.secs < best) best = r.secs;
+        }
+        y = stats(g, PX0, y, PW, LOOT_STAT_H,
+                new String[]{ "Runs", "Personal best", "Average", "Last run" },
+                new String[]{ grouped(runs), mss(best), mss(runs == 0 ? 0 : Math.round(total / (double) runs)), mss(last) },
+                new int[]{ C_TEXT, C_GOOD, C_TEXT, C_TEXT },
+                new String[]{ "Finished runs only", "Hypixel's run time", null, null }) + 10;
+
+        if (!s.kuudraTracker) {
+            box(g, PX0, y, PW, 24, 7, C_OK_BG, C_OK_EDGE);
+            text(g, "Kuudra tracking is off, so new runs aren't saved", PX0 + 10, y + 8, C_OK);
+            y += 24 + 10;
+        }
+
+        int[] shown = KuudraTracker.phasesOf(tier);
+        long[] pBest = new long[7], pSum = new long[7];
+        int[] pN = new int[7];
+        for (KuudraTracker.Run r : all) {
+            if (r.tier != tier || r.phases == null) continue;
+            for (int i = 0; i < 7; i++) {
+                long v = r.phases[i];
+                if (v <= 0) continue;
+                pN[i]++;
+                pSum[i] += v;
+                if (pBest[i] == 0 || v < pBest[i]) pBest[i] = v;
+            }
+        }
+        int phH = HEAD_TXT + shown.length * 20 + 6;
+        panel(g, PX0, y, PW, phH);
+        int py = panelHead(g, PX0, y, PW, "Phases", "Personal best | Average | Runs with this phase");
+        for (int k = 0; k < shown.length; k++) {
+            int i = shown[k];
+            text(g, KuudraTracker.PHASES[i], PX0 + 12, py + 6, C_TEXT);
+            text(g, t(pBest[i]), PX0 + 190, py + 6, pBest[i] > 0 ? C_GOOD : C_MUTED);
+            text(g, t(pN[i] == 0 ? 0 : pSum[i] / pN[i]), PX0 + 290, py + 6, C_TEXT2);
+            text(g, plural(pN[i], "run"), PX0 + 420, py + 6, C_MUTED);
+            py += 20;
+            if (k < shown.length - 1) hline(g, PX0 + 1, PX0 + PW - 1, py, C_LINE);
+        }
+        y += phH + 10;
+
+        List<KuudraTracker.Session> list = new ArrayList<>();
+        for (KuudraTracker.Session ss : KuudraTracker.sessions()) {
+            for (KuudraTracker.Run r : ss.runs()) if (r.tier == tier) { list.add(ss); break; }
+        }
+        int rowH = 24, ph = HEAD_TXT + Math.max(1, list.size()) * rowH + 6;
+        panel(g, PX0, y, PW, ph);
+        int ry = panelHead(g, PX0, y, PW, "Sessions", "New session after " + s.trackerSessionIdleMins + " minutes idle");
+        if (list.isEmpty()) {
+            textC(g, "No " + KuudraTracker.TIERS[kuudraTier] + " runs yet | Finish a run and it shows up here", PX0 + PW / 2, ry + 8, C_MUTED);
+        }
+        for (int i = list.size() - 1; i >= 0; i--) {
+            KuudraTracker.Session ss = list.get(i);
+            long sb = 0, st = 0;
+            int sr = 0;
+            for (KuudraTracker.Run r : ss.runs()) {
+                if (r.tier != tier) continue;
+                sr++;
+                st += r.secs;
+                if (sb == 0 || r.secs < sb) sb = r.secs;
+            }
+            int cy = ry + 8;
+            text(g, dateOf(ss.start()), PX0 + 12, cy, C_TEXT);
+            text(g, plural(sr, "run"), PX0 + 190, cy, C_TEXT2);
+            text(g, "Average " + mss(Math.round(st / (double) sr)), PX0 + 290, cy, C_TEXT2);
+            text(g, "Best " + mss(sb), PX0 + 420, cy, sb == best ? C_GOOD : C_TEXT2);
+            textR(g, TrackerSplits.fmtLong((ss.end() - ss.start()) / 1000), PX0 + PW - 12, cy, C_MUTED);
+            ry += rowH;
+            if (i > 0) hline(g, PX0 + 1, PX0 + PW - 1, ry, C_LINE);
+        }
+        endScroll(g, SC_KUUDRA, y + ph + 17);
     }
 
     private void drawPartyFinder(GuiGraphicsExtractor g) {
@@ -2679,16 +2808,38 @@ public class TrackerScreen extends Screen {
                 }
             }
             case A_LOOT_TRACK -> {
-                s.croesusTracker = !s.croesusTracker;
+                if (lootKuudra) {
+                    s.kuudraTracker = !s.kuudraTracker;
+                    toast("Kuudra tracking " + (s.kuudraTracker ? "on" : "off"));
+                } else {
+                    s.croesusTracker = !s.croesusTracker;
+                    toast("Loot tracking " + (s.croesusTracker ? "on" : "off"));
+                }
                 DataStore.saveSettings();
-                toast("Loot tracking " + (s.croesusTracker ? "on" : "off"));
             }
+            case A_KUUDRA_TRACK -> {
+                s.kuudraTracker = !s.kuudraTracker;
+                DataStore.saveSettings();
+                toast("Kuudra tracking " + (s.kuudraTracker ? "on" : "off"));
+            }
+            case A_LOOT_KIND -> {
+                if (lootKuudra != (v == 1)) {
+                    lootKuudra = v == 1;
+                    lootArmed = false;
+                    sPos[SC_LOOT] = 0;
+                }
+            }
+            case A_KUUDRA_TIER -> kuudraTier = v;
             case A_LOOT_ARM -> lootArmed = true;
             case A_LOOT_CANCEL -> lootArmed = false;
             case A_LOOT_WIPE -> {
-                DataStore.croesusLoot.clear();
-                DataStore.croesusRuns = 0;
-                DataStore.saveCroesus();
+                if (lootKuudra) KuudraTracker.wipeLoot();
+                else {
+                    DataStore.croesusLoot.clear();
+                    DataStore.croesusRuns = 0;
+                    DataStore.croesusKismets = 0;
+                    DataStore.saveCroesus();
+                }
                 lootArmed = false;
                 toast("Loot wiped");
             }

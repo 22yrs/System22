@@ -8,7 +8,6 @@ import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,8 +33,9 @@ public final class ChatFilters {
 
     public static void load() {
         try {
-            if (Files.exists(FILE)) {
-                Data d = GSON.fromJson(Files.readString(FILE), Data.class);
+            String raw = DataStore.readText(FILE);
+            if (raw != null) {
+                Data d = GSON.fromJson(raw, Data.class);
                 if (d != null && d.filters() != null) filters = d.filters().stream().filter(Objects::nonNull).toList();
             }
         } catch (Exception e) {

@@ -91,7 +91,10 @@ public final class CroesusIcons {
             Map.entry("Warped Stone", "54d48ac7e65b91467904f2f4d154556776ffa9cd2d526b12a0499bb59cc656c7"),
             Map.entry("Wither Blood", "bf5d20e0600174dcbab7745d944832fb2063c2bd1490c6505901b28bfaacd8e5"),
             Map.entry("Precursor Gear", "1ff107e20e95f5f6ab61ae73dc42523a112fc458c333a114812b313a2b8dd8a7"),
-            Map.entry("Dark Orb", "97c4036f80bf3609180c7c4a9568853fd815f154ad8438b92f3851019835b070"));
+            Map.entry("Dark Orb", "97c4036f80bf3609180c7c4a9568853fd815f154ad8438b92f3851019835b070"),
+            Map.entry("Crimson Essence", "67c41930f8ff0f2b0430e169ae5f38e984df1244215705c6f173862844543e9d"),
+            Map.entry("Kraken Shard", "1f0239fb498e5907ede12ab32629ee95f0064574a9ffdff9fc3a1c8e2ec17587"),
+            Map.entry("Hellwisp Shard", "199c3470ba4317913717ab36b626aec0b563266e28b3a517d71e9a0af0c90f96"));
 
     private static final Map<String, ItemStack> CACHE = new HashMap<>();
     private static Map<String, Look> seen;

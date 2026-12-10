@@ -129,6 +129,7 @@ public final class SoundUtil {
         Pcm decoded = null;
         try {
             decoded = n.endsWith(".ogg") ? ogg(file) : n.endsWith(".mp3") ? mp3(file) : mp4(file);
+            if (decoded.format() == AL10.AL_FORMAT_MONO16) decoded = stereo(decoded);
         } catch (Throwable e) {
             if (n.endsWith(".ogg")) ErrorReport.send("E108", "Custom Sound", e);
             else if (n.endsWith(".mp3")) ErrorReport.send("E107", "Custom MP3 Sound", e);
@@ -433,6 +434,16 @@ public final class SoundUtil {
         ByteBuffer data = ByteBuffer.allocateDirect(out.size());
         data.put(out.toByteArray()).flip();
         return new Pcm(data, channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, rate);
+    }
+
+    private static Pcm stereo(Pcm mono) {
+        ByteBuffer in = mono.data();
+        ByteBuffer out = ByteBuffer.allocateDirect(in.remaining() * 2);
+        while (in.remaining() >= 2) {
+            byte lo = in.get(), hi = in.get();
+            out.put(lo).put(hi).put(lo).put(hi);
+        }
+        return new Pcm(out.flip(), AL10.AL_FORMAT_STEREO16, mono.rate());
     }
 
     private static long stamp(Path file) {

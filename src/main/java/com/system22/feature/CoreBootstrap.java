@@ -32,9 +32,11 @@ import com.system22.feature.dungeon.combat.DungeonBreaker;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.croesus.CroesusTracker;
+import com.system22.feature.kuudra.KuudraTracker;
 import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.dungeon.map.DoorEsp;
 import com.system22.feature.dungeon.map.DungeonMap;
+import com.system22.feature.dungeon.map.InstaClear;
 import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.map.MapHud;
@@ -112,6 +114,7 @@ public final class CoreBootstrap {
         Location.register();
         DataStore.load();
         TrackerStore.load();
+        KuudraTracker.load();
         ChatFilters.load();
         DungeonSplits.seedDefaults();
 
@@ -133,6 +136,7 @@ public final class CoreBootstrap {
         ClockOverlay.register();
         BestiaryHud.register();
         BloodRushSplits.register();
+        InstaClear.register();
         DungeonSplits.register();
         TerminalTracker.register();
         TerminalSplits.register();
@@ -158,6 +162,7 @@ public final class CoreBootstrap {
         SecretsDisplay.register();
         RoomSecretsTracker.register();
         CroesusTracker.register();
+        KuudraTracker.register();
         CoreTimes.register();
         PositionalAlerts.register();
         StormDeathTime.register();
@@ -326,6 +331,7 @@ public final class CoreBootstrap {
             if (game) ErrorReport.chat("E628", "Blood Rush Splits", BloodRushSplits::onChatMessage, msg);
             if (game) ErrorReport.chat("E630", "Blaze Solver", Blaze::onChatMessage, msg);
             if (game) ErrorReport.chat("E631", "Daily Reminders", DailyReminders::onChatMessage, msg);
+            if (game) ErrorReport.chat("E633", "Kuudra Tracker", KuudraTracker::onChatMessage, msg);
         }
     }
 }

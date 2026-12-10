@@ -165,6 +165,7 @@ public class DataStore {
     public static final Map<String, String> scoreBestTimes = new HashMap<>();
 
     public static int croesusRuns = 0;
+    public static int croesusKismets = 0;
     public static final Map<String, Integer> croesusLoot = new LinkedHashMap<>();
 
     public static long    composterFueledAt      = -1;
@@ -211,6 +212,16 @@ public class DataStore {
     }
 
     private static void readJson(Path file, Consumer<JsonObject> body) {
+        String unsaved = unsaved(file, DataStore::wholeObject);
+        if (unsaved != null) {
+            try {
+                body.accept(JsonParser.parseString(unsaved).getAsJsonObject());
+                writeAsync(file, unsaved, file.getFileName().toString());
+                return;
+            } catch (Exception e) {
+                ErrorReport.logOnce("E115", "Unsaved " + file.getFileName(), e.toString());
+            }
+        }
         if (!Files.exists(file)) return;
         badEntries = 0;
         firstBad = null;
@@ -221,6 +232,17 @@ public class DataStore {
             return;
         }
         if (badEntries > 0) keepBadCopy(file, badEntries, firstBad);
+    }
+
+    public static String readText(Path file) throws IOException {
+        String unsaved = unsaved(file, DataStore::wholeObject);
+        if (unsaved == null) return Files.exists(file) ? Files.readString(file) : null;
+        writeAsync(file, unsaved, file.getFileName().toString());
+        return unsaved;
+    }
+
+    private static boolean wholeObject(String raw) {
+        return JsonParser.parseString(raw).isJsonObject();
     }
 
     public static void keepBadCopy(Path file, int bad, Throwable cause) {
@@ -259,6 +281,21 @@ public class DataStore {
         return s;
     }
 
+    private static String unsaved(Path file, java.util.function.Predicate<String> whole) {
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        if (!Files.exists(tmp)) return null;
+        try {
+            if (Files.exists(file) && Files.getLastModifiedTime(tmp).compareTo(Files.getLastModifiedTime(file)) < 0) return null;
+            String raw = Files.readString(tmp);
+            if (!whole.test(raw)) throw new IOException(tmp.getFileName() + " is not a whole save");
+            LOG.warn("Loaded unsaved {} from {}", file.getFileName(), tmp.getFileName());
+            return raw;
+        } catch (Exception e) {
+            ErrorReport.logOnce("E115", "Unsaved " + file.getFileName(), e.toString());
+            return null;
+        }
+    }
+
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
@@ -269,13 +306,14 @@ public class DataStore {
             return;
         }
 
-        boolean settingsExisted = Files.exists(SETTINGS_FILE);
+        String unsaved = unsaved(SETTINGS_FILE, raw -> parseSettings(raw) != null);
+        boolean settingsExisted = unsaved != null || Files.exists(SETTINGS_FILE);
         String settingsRaw = null;
         if (!settingsExisted) {
             settings.firstInstall = true;
         } else {
             try {
-                settingsRaw = Files.readString(SETTINGS_FILE);
+                settingsRaw = unsaved != null ? unsaved : Files.readString(SETTINGS_FILE);
                 Settings loaded = parseSettings(settingsRaw);
                 if (loaded == null) throw new IOException("settings.json is empty");
                 settings = loaded;
@@ -297,7 +335,7 @@ public class DataStore {
         if (settings.activeTab < 0) settings.activeTab = 0;
         if (settingsExisted) {
             String json = GSON.toJson(settings);
-            if (!json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "Settings");
+            if (unsaved != null || !json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "Settings");
             if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
         }
 
@@ -315,6 +353,7 @@ public class DataStore {
 
         readJson(CROESUS_FILE, json -> {
             entry(() -> { if (json.has("runs")) croesusRuns = json.get("runs").getAsInt(); });
+            entry(() -> { if (json.has("kismets")) croesusKismets = json.get("kismets").getAsInt(); });
             if (json.has("loot")) {
                 for (var e : json.getAsJsonObject("loot").entrySet()) entry(() -> croesusLoot.merge(com.system22.feature.dungeon.croesus.CroesusTracker.clean(e.getKey()), e.getValue().getAsInt(), Integer::sum));
             }
@@ -511,6 +550,7 @@ public class DataStore {
                 throw e;
             } catch (java.nio.file.FileSystemException e) {
                 if (attempt >= MOVE_RETRIES) throw e;
+                LOG.warn("Save of {} blocked ({}), retry {} of {}", file.getFileName(), e.getClass().getSimpleName(), attempt + 1, MOVE_RETRIES);
                 try {
                     Thread.sleep(MOVE_RETRY_BASE_MS << attempt);
                 } catch (InterruptedException ie) {
@@ -1101,6 +1141,7 @@ public class DataStore {
     public static void saveCroesus() {
         JsonObject o = new JsonObject();
         o.addProperty("runs", croesusRuns);
+        o.addProperty("kismets", croesusKismets);
         o.add("loot", GSON.toJsonTree(croesusLoot));
         writeAsync(CROESUS_FILE, GSON.toJson(o), "Croesus Loot");
     }

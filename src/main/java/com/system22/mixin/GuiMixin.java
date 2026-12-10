@@ -30,7 +30,6 @@ public class GuiMixin {
         if (!st.secretDisplay && !st.roomSecretsTimer && !st.actionbarParser) return message;
         try {
             String text = message.getString();
-            SecretsDisplay.captureFrom(text);
             Component out = SecretsDisplay.handleActionbar(message, text);
             return out == message ? ActionbarParser.parse(message, text) : out;
         } catch (Throwable t) {

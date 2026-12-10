@@ -1,5 +1,6 @@
 package com.system22.feature.general;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
@@ -10,6 +11,7 @@ import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
 import com.system22.util.Location;
 import com.system22.util.SmoothShapes;
+import com.system22.util.TimeParseUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -23,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 public final class DailyReminders {
@@ -85,8 +88,14 @@ public final class DailyReminders {
             new Row("Century Cakes", "31h 12m", false),
             new Row("Dark Auction", "in 23m", false));
 
+    private static final long REPEAT_MIN_MS = 60_000L;
+    private static final long REPEAT_DEFAULT_MS = 5 * 60_000L;
+
     private static int ticks;
     private static volatile List<Row> rows = List.of();
+    private static boolean keyHeld;
+    private static String repeatText;
+    private static long repeatMs = REPEAT_DEFAULT_MS;
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E1520", "Daily Reminders", DailyReminders::tick));
@@ -214,8 +223,13 @@ public final class DailyReminders {
         Settings s = DataStore.settings;
         if (!CoreLoader.isLoaded() || !s.dailyReminders || mc.player == null) {
             rows = List.of();
+            keyHeld = false;
             return;
         }
+        int key = s.dailyRemindHudKey;
+        boolean down = key >= 0 && mc.gui.screen() == null && InputConstants.isKeyDown(key);
+        if (down && !keyHeld) ErrorReport.run("E1532", "Daily Reminders Toggle Key", () -> toggleHud(s));
+        keyHeld = down;
         ++ticks;
         if (ticks % HUD_TICKS != 0) return;
         if (!Location.skyBlockTab()) {
@@ -228,12 +242,13 @@ public final class DailyReminders {
         if (ticks % CHECK_TICKS != 0) return;
 
         List<String> ready = new ArrayList<>();
+        long repeat = s.dailyRemindRepeat ? repeatInterval(s) : 0;
         for (Task t : Task.values()) {
             if (!t.on(s)) continue;
             long at = readyAt(t, now);
             if (at <= 0 || now < at) continue;
             long[] v = DataStore.daily.computeIfAbsent(t.id, k -> new long[4]);
-            if (v[3] >= at) continue;
+            if (v[3] >= at && (repeat <= 0 || now - v[3] < repeat)) continue;
             v[3] = now;
             ready.add(t.label);
         }
@@ -242,6 +257,28 @@ public final class DailyReminders {
         String names = String.join("§7, §b", ready);
         notify(s, "§b" + names + " §7" + (ready.size() == 1 ? "is" : "are") + " ready again",
                 ready.size() == 1 ? "§b" + ready.get(0) : "§b" + ready.size() + " Daily Tasks", "§7Ready again");
+    }
+
+    private static void toggleHud(Settings s) {
+        s.dailyRemindHud = !s.dailyRemindHud;
+        DataStore.saveSettings();
+        ChatUtil.msg("Daily Reminders HUD " + (s.dailyRemindHud ? "§aon" : "§coff"));
+        rows = s.dailyRemindHud && Location.skyBlockTab() ? buildRows(s, System.currentTimeMillis()) : List.of();
+    }
+
+    private static long repeatInterval(Settings s) {
+        try {
+            String text = s.dailyRemindRepeatEvery;
+            if (!Objects.equals(text, repeatText)) {
+                repeatText = text;
+                long ms = TimeParseUtil.parseToMs(text);
+                repeatMs = ms < REPEAT_MIN_MS ? REPEAT_DEFAULT_MS : ms;
+            }
+            return repeatMs;
+        } catch (RuntimeException t) {
+            ErrorReport.send("E1533", "Daily Reminders Repeat", t);
+            return 0;
+        }
     }
 
     private static void darkAuction(Settings s, long now) {

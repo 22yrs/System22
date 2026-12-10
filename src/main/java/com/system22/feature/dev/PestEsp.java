@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,7 +65,6 @@ public final class PestEsp {
 
     private static final List<ArmorStand> pests = new ArrayList<>();
     private static final Map<ArmorStand, LivingEntity> mobs = new HashMap<>();
-    private static final Set<ArmorStand> dead = new HashSet<>();
     private static int ticks;
 
     public static void register() {
@@ -78,7 +76,6 @@ public final class PestEsp {
     private static void clear() {
         pests.clear();
         mobs.clear();
-        dead.clear();
         ticks = 0;
     }
 
@@ -91,12 +88,11 @@ public final class PestEsp {
         if (ticks++ % SCAN_TICKS != 0) return;
 
         pests.clear();
-        dead.removeIf(Entity::isRemoved);
         mobs.keySet().removeIf(Entity::isRemoved);
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (!(e instanceof ArmorStand stand) || dead.contains(stand) || !isPest(stand)) continue;
+            if (!(e instanceof ArmorStand stand) || stand.isDeadOrDying() || !isPest(stand)) continue;
             LivingEntity mob = mobs.get(stand);
-            if (mob == null || mob.isRemoved()) link(mc, stand);
+            if (mob == null || !mob.isAlive()) link(mc, stand);
             if (!mobs.containsKey(stand)) {
                 if (deathAnimation(mc, stand)) continue;
                 if (stand.tickCount > 40 && mc.player != null && stand.distanceToSqr(mc.player) < 400) {
@@ -114,15 +110,13 @@ public final class PestEsp {
 
     private static boolean died(ArmorStand stand) {
         LivingEntity mob = mobs.get(stand);
-        if (!stand.isDeadOrDying() && (mob == null || !mob.isDeadOrDying())) return false;
-        dead.add(stand);
-        return true;
+        return stand.isDeadOrDying() || mob != null && mob.isDeadOrDying();
     }
 
     private static void link(Minecraft mc, ArmorStand stand) {
         mobs.remove(stand);
         mc.level.getEntitiesOfClass(LivingEntity.class, stand.getBoundingBox().inflate(0.3, 2.0, 0.3),
-                        e -> (e instanceof Bat || e instanceof Silverfish) && e.isAlive())
+                        e -> (e instanceof Bat || e instanceof Silverfish) && e.isAlive() && !mobs.containsValue(e))
                 .stream()
                 .min(Comparator.comparingDouble(e -> e.distanceToSqr(stand)))
                 .ifPresent(mob -> mobs.put(stand, mob));

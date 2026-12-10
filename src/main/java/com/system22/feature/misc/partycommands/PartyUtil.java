@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 public class PartyUtil {
@@ -27,8 +28,9 @@ public class PartyUtil {
     public static final String CMD        = "[!.]";
 
     public static final long   COOLDOWN_MS    = 29_750L;
-    public static final long   DELAY_MS       = 200L;
+    public static final long   DELAY_MS       = 300L;
     private static      long   cooldownStart  = 0L;
+    private static volatile boolean lookupBusy;
 
     public static final String[] PB_FIELDS   = {"fastest_time_s_plus", "fastest_time_s", "fastest_time"};
     public static final String[] TIER_LABELS = {"S+", "S", ""};
@@ -183,6 +185,11 @@ public class PartyUtil {
             fail(replyTarget, "§cNot whitelisted for API access", true);
             return;
         }
+        if (lookupBusy) {
+            fail(replyTarget, "§cLookup in progress §8| §7Ask again for §f" + ign, true);
+            return;
+        }
+        lookupBusy = true;
 
         CompletableFuture
             .supplyAsync(() -> {
@@ -232,7 +239,8 @@ public class PartyUtil {
                 String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
                 if (msg != null) fail(replyTarget, "§cLookup failed: " + msg, true);
                 return null;
-            });
+            })
+            .whenComplete((v, e) -> Background.SCHEDULER.schedule(() -> lookupBusy = false, DELAY_MS, TimeUnit.MILLISECONDS));
     }
 
     public static JsonObject getMember(String body, String uuid) {
