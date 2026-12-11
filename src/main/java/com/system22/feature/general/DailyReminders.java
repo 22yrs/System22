@@ -272,7 +272,8 @@ public final class DailyReminders {
             if (!Objects.equals(text, repeatText)) {
                 repeatText = text;
                 long ms = TimeParseUtil.parseToMs(text);
-                repeatMs = ms < REPEAT_MIN_MS ? REPEAT_DEFAULT_MS : ms;
+                repeatMs = ms <= 0 ? REPEAT_DEFAULT_MS : Math.max(ms, REPEAT_MIN_MS);
+                if (ms < REPEAT_MIN_MS) ErrorReport.alert("E1534", "Daily Reminders Repeat", "\"" + text + "\" is not a time of 1m or more, using " + repeatMs / 60_000L + "m");
             }
             return repeatMs;
         } catch (RuntimeException t) {

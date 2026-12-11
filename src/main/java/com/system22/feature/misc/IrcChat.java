@@ -7,16 +7,22 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.system22.data.DataStore;
 import com.system22.data.Settings;
+import com.system22.feature.general.ChatTabs;
 import com.system22.feature.misc.partycommands.IrcCommands;
 import com.system22.util.Background;
 import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
+import com.system22.util.PacketClock;
+import com.system22.util.SoundUtil;
 import com.system22.util.TimeParseUtil;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,6 +34,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 public final class IrcChat {
 
@@ -55,6 +62,11 @@ public final class IrcChat {
     private static boolean channel;
     private static ScheduledFuture<?> colorTask;
     private static volatile String sentColor;
+    private static final long PING_COOLDOWN_MS = 2_000L;
+    private static long lastPing;
+    public static final String REPLY_CLICK = "/irc reply:";
+    private static String replyId;
+    private static String replyName;
 
     private static final Set<String> SEEN = Collections.newSetFromMap(new LinkedHashMap<>() {
         @Override
@@ -201,6 +213,16 @@ public final class IrcChat {
             return;
         }
         String t = text == null ? "" : text.trim();
+        String re = null;
+        if (replyId != null) {
+            String at = "@" + replyName;
+            if (t.regionMatches(true, 0, at, 0, at.length()) && (t.length() == at.length() || t.charAt(at.length()) == ' ')) {
+                re = replyId;
+                t = t.substring(at.length()).trim();
+            }
+            replyId = null;
+            replyName = null;
+        }
         if (t.isEmpty()) {
             ChatUtil.msg("§cEmpty message");
             return;
@@ -209,7 +231,19 @@ public final class IrcChat {
         JsonObject o = new JsonObject();
         o.addProperty("t", "irc");
         o.addProperty("text", t);
+        if (re != null) o.addProperty("re", re);
         if (!LiveSocket.send(o.toString(), IrcChat::sendFailed)) ChatUtil.msg(OFFLINE);
+    }
+
+    public static String reply(String click) {
+        if (!DataStore.settings.ircChat || !click.startsWith(REPLY_CLICK)) return null;
+        String rest = click.substring(REPLY_CLICK.length());
+        int cut = rest.indexOf(':');
+        if (cut <= 0 || cut == rest.length() - 1) return null;
+        replyId = rest.substring(0, cut);
+        replyName = rest.substring(cut + 1);
+        String at = "@" + replyName + " ";
+        return channelOn() || ChatTabs.ircTyping() ? at : "/irc " + at;
     }
 
     private static void sendFailed() {
@@ -240,7 +274,10 @@ public final class IrcChat {
         if (live == null && error == null) return;
         Minecraft.getInstance().execute(() -> ErrorReport.run("E1921", "IRC Chat Line", () -> {
             if (!DataStore.settings.ircChat) return;
-            if (live != null) for (Msg m : live) if (m.id == null || SEEN.add(m.id)) show(m);
+            if (live != null) for (Msg m : live) if (m.id == null || SEEN.add(m.id)) {
+                show(m);
+                ErrorReport.run("E1933", "IRC Ping", () -> ping(m));
+            }
             if (error != null) ChatUtil.msg("§c" + errorText(error, until));
         }));
     }
@@ -289,7 +326,13 @@ public final class IrcChat {
         MutableComponent line = m.discord
             ? Component.literal(BRIDGE_PREFIX).withColor(DISCORD_COLOR)
             : Component.literal(LINE_PREFIX).withColor(m.sys ? SYS_COLOR : PREFIX_COLOR);
-        line.append(Component.literal(clean(m.ign)).withColor(name));
+        boolean replyable = !m.sys && m.id != null && !m.id.isBlank() && m.id.indexOf(':') < 0;
+        MutableComponent who = Component.literal(clean(m.ign)).withColor(name);
+        if (replyable) {
+            who.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to reply").withColor(SEP_COLOR))));
+            line.withStyle(s -> s.withClickEvent(new ClickEvent.SuggestCommand(REPLY_CLICK + m.id + ":" + clean(m.ign))));
+        }
+        line.append(who);
         if (m.to != null && !m.to.isBlank()) {
             line.append(Component.literal(" → ").withColor(SEP_COLOR));
             line.append(Component.literal(clean(m.to)).withColor(nameColor(m.to, m.toColor)));
@@ -298,6 +341,24 @@ public final class IrcChat {
         if (m.sys || m.media.isEmpty()) line.append(Component.literal(m.sys ? clean(m.text) : filtered(clean(m.text))).withColor(m.sys ? NAME_COLOR : TEXT_COLOR));
         else line.append(withMedia(m.text, m.media));
         mc.gui.hud.getChat().addClientSystemMessage(line);
+    }
+
+    private static void ping(Msg m) {
+        if (!DataStore.settings.ircPingSound || m.sys || m.cmd || m.join || m.leave) return;
+        String me = Minecraft.getInstance().getUser().getName();
+        if (!m.discord && me.equalsIgnoreCase(m.ign)) return;
+        boolean mention = me.equalsIgnoreCase(m.to)
+            || Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(me) + "(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE).matcher(m.text).find();
+        if (!mention) return;
+        long now = PacketClock.nowMs();
+        if (now - lastPing < PING_COOLDOWN_MS) return;
+        lastPing = now;
+        playPingSound();
+    }
+
+    public static void playPingSound() {
+        SoundUtil.play(DataStore.settings.ircPingSoundId, DataStore.settings.ircPingVolume,
+                DataStore.settings.ircPingPitch, SoundEvents.NOTE_BLOCK_PLING.value());
     }
 
     private static MutableComponent withMedia(String text, List<IrcMedia.Media> media) {

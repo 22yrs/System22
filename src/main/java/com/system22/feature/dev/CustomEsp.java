@@ -103,16 +103,17 @@ public final class CustomEsp {
             Crimson Isle: Ashfang, Barbarian Duke X, Bezal, Bladesoul, Blaze, Dive Ghast, Flaming Spider, Flare, Ghast, Hellwisp, Kada Knight,
                 Mage Outlaw, Magma Boss, Magma Cube, Magma Cube Rider, Matcho, Millennia-Aged Blaze, Mushroom Bull, Mutated Blaze, Pack Magma Cube,
                 Smoldering Blaze, Vanquisher, Wither Skeleton, Wither Spectre
-            Deep Caverns: Emerald Slime, Lapis Zombie, Miner Skeleton, Miner Zombie, Redstone Pigman, Sneaky Creeper
+            Deep Caverns: Emerald Slime, Lapis Zombie, Miner Skeleton, Miner Zombie, Redstone Piglin, Sneaky Creeper
             Dwarven Mines: Creeper, Creeperlobber, Diamond Goblin, Fireslinger, Ghost, Glacite Bowman, Glacite Caver, Glacite Mage, Glacite Mutt,
                 Glacite Walker, Goblin, Goblin Flamethrower, Golden Goblin, Knifethrower, Littlefoot, Murderlover, Pitfighter, Powder Ghast,
                 Star Sentry, Superprotectron, Treasure Hoarder, Weakling
             Crystal Hollows: Automaton, Bal, Boss Corleone, Butterfly, Executive Sebastian, Executive Viper, Executive Wendy, Grunt, Key Guardian,
                 Scatha, Sludge, Stoneworm, Thyst, Yog
             The Park: Howling Spirit, Pack Spirit, Soul of the Alpha
-            Moonglade Marsh: Azure, Bambuleaf, Birries, Bogged, Chillblade, Chillshot, Cod, Coralot, Dreadwing, Ent, Hewver, Hideonleaf,
-                Honeyhog, Honeymite, Hydrospear, Invisibug, Joydive, Lumisquid, Mochibear, Mossybit, Murkbat, Nessie, Phanflare, Phanpyre, Salmon,
-                Seacurse, Shellwise, Spike, Stag Beetle, Stridersurfer, Tadgang, The Loch Emperor, Tidetot, Verdant, Wetwing, Woodlouse
+            Moonglade Marsh: Azure, Bambuleaf, Birries, Bogged, Chillblade, Chillshot, Cod, Coralot, Dreadwing, Ent, Follower Soul, Hewver,
+                Hideonleaf, Honeyhog, Honeymite, Hydrospear, Invisibug, Joydive, Lumisquid, Mochibear, Mossybit, Murkbat, Nessie, Phanflare,
+                Phanpyre, Poochtergeist, Restless Spirit, Salmon, Seacurse, Shellwise, Spike, Stag Beetle, Stridersurfer, Tadgang,
+                The Loch Emperor, Tidetot, Verdant, Wetwing, Woodlouse
             Torrhus Canyon: Ant, Beeheemoth, Blue Jay, Brineling, Bunbun, Cheeky Tiki, Drybark, Dustybit, Ember, Firefox, Giant Isopod, Goldolot,
                 Grizzly Bear, Groundhog, Haggard, Hideonsun, Hivethief, Honeybuzz, Mountain Goat, Pangolin, Parched, Pollendart, Puck, Queen Ant,
                 Sepialot, Shrieky Tiki, Silkbreeze, Sneaky Tiki, Solar, Sprawl, Timil, Torrid, Water Snake
@@ -176,7 +177,7 @@ public final class CustomEsp {
             Map.entry("Lotus Atoll", List.of("Lotus Atoll")));
 
     private static final Set<String> KNOWN_ISLANDS = Set.of("Private Island", "Private Island Guest", "Hub", "Dark Auction", "Jerry's Workshop",
-            "The Farming Islands", "Garden", "Garden Guest", "Gold Mine", "Deep Caverns", "Dwarven Mines", "Crystal Hollows", "Mineshaft",
+            "The Farming Islands", "Garden", "Garden Guest", "Gold Mine", "Golemforge", "Deep Caverns", "Dwarven Mines", "Crystal Hollows", "Mineshaft",
             "Backwater Bayou", "Lotus Atoll", "The Park", "Moonglade Marsh", "Torrhus Canyon", "Spider's Den", "The End", "Crimson Isle",
             "Dungeon Hub", "Catacombs", "Kuudra", "The Rift", "Safari");
 
@@ -185,6 +186,7 @@ public final class CustomEsp {
     private static final Set<String> ROWS = Set.copyOf(NAMES);
 
     private static final Set<String> CRITTERS = rows("Critter Safari");
+    private static final Set<String> RIDDEN = Set.of("Kada Knight", "Magma Cube Rider");
 
     private static final Set<String> BARE = rows("Torrhus Canyon", "Critter Safari", "Lotus Atoll");
 
@@ -241,7 +243,7 @@ public final class CustomEsp {
             new Mob("Ghast", "Ghast", null, 100000f),
             new Mob("Kada Knight", "Zombified Piglin", null, 800000f),
             new Mob("Magma Cube", "Magma Cube", null, 400000f, 600000f),
-            new Mob("Magma Cube Rider", "Zombified Piglin", null, 1200000f),
+            new Mob("Magma Cube Rider", "Zombified Piglin", null, 750000f),
             new Mob("Mage Outlaw", "Mage Outlaw", null, 70000000f),
             new Mob("Matcho", "matcho ", "ef2daabb78a1f7aa12d145d88c0ca46b9e856f5534e9286e555faf0c291f4fd5", 750000f),
             new Mob("Millennia-Aged Blaze", "Blaze", null, 12000000f),
@@ -255,7 +257,7 @@ public final class CustomEsp {
             new Mob("Lapis Zombie", "Zombie", null, 200f),
             new Mob("Miner Skeleton", "Skeleton", null, 250f, 300f),
             new Mob("Miner Zombie", "Zombie", null, 250f, 300f),
-            new Mob("Redstone Pigman", "Zombified Piglin", null, 250f),
+            new Mob("Redstone Piglin", "Zombified Piglin", null, 250f),
             new Mob("Sneaky Creeper", "Creeper", null, 120f),
 
             new Mob("Ghost", "Creeper", null, 1000000f),
@@ -286,6 +288,9 @@ public final class CustomEsp {
             new Mob("Tidetot", "Drowned", null, 4000f),
             new Mob("Seacurse", "Drowned", null, 5000f),
             new Mob("Hydrospear", "Drowned", null, 6000f),
+            new Mob("Restless Spirit", "Wolf", null, 125000f),
+            new Mob("Poochtergeist", "Wolf", null, 500000f),
+            new Mob("Follower Soul", "Wolf", null, 3000000f),
 
             new Mob("Blue Jay", "Parrot", null, 1000f));
 
@@ -297,6 +302,7 @@ public final class CustomEsp {
     private static final Map<LivingEntity, Integer> tiers = new HashMap<>();
     private static final Set<ArmorStand> bugs = new HashSet<>();
     private static final Set<ArmorStand> tags = new HashSet<>();
+    private static final Set<LivingEntity> ridden = new HashSet<>();
     private static volatile Map<Entity, Integer> glow = Map.of();
     private static LivingEntity nearest;
     private static long nearestSince;
@@ -309,6 +315,7 @@ public final class CustomEsp {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
             shown.clear();
             tags.clear();
+            ridden.clear();
             skins.clear();
             tiers.clear();
             bugs.clear();
@@ -323,6 +330,7 @@ public final class CustomEsp {
         if (mc.level == null || !s.customEsp || !DevMode.isActive()) {
             shown.clear();
             tags.clear();
+            ridden.clear();
             return;
         }
         shown.removeIf(e -> !e.isAlive());
@@ -331,6 +339,7 @@ public final class CustomEsp {
 
         shown.clear();
         tags.clear();
+        ridden.clear();
         for (String n : s.customEspMobs) if (n == null || !ROWS.contains(n)) ErrorReport.logOnce("E1714", "Custom ESP", "saved mob \"" + n + "\" is not in the mob list");
         if (s.customEspRenderType < 0 || s.customEspRenderType > 3) ErrorReport.logOnce("E1723", "Custom ESP", "render type " + s.customEspRenderType + " is not 0 (Outline), 1 (Box), 2 (Box Outline) or 3 (Filled Outline), drawing outlines");
         if (s.customEspMobs.isEmpty()) return;
@@ -367,6 +376,7 @@ public final class CustomEsp {
             if (mob == null || !mob.isAlive()) continue;
             tagRows.put(mob, n);
             if (picked.contains(n)) { shown.add(mob); tags.add(tag); }
+            if (picked.contains(n) && RIDDEN.contains(n) && mob.getVehicle() instanceof LivingEntity) ridden.add(mob);
         }
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity mob) || e instanceof ArmorStand || !mob.isAlive()) continue;
@@ -382,6 +392,7 @@ public final class CustomEsp {
                 n = m == null ? null : m.beName;
             }
             if (picked.contains(n)) shown.add(mob);
+            if (picked.contains(n) && RIDDEN.contains(n) && mob.getVehicle() instanceof LivingEntity) ridden.add(mob);
         }
         if (picked.contains("Invisibug")) shown.addAll(bugs);
     }
@@ -494,6 +505,7 @@ public final class CustomEsp {
                 ErrorReport.logOnce("E1715", "Custom ESP", "nametag \"" + ColorUtil.stripColors(tag.getCustomName().getString()) + "\" follows real player " + p.getName().getString());
                 return null;
             }
+            if (RIDDEN.contains(row) && e != null && e.getFirstPassenger() instanceof LivingEntity rider && !(rider instanceof ArmorStand)) return rider;
             return e instanceof LivingEntity mob ? head(level, mob, row) : null;
         }
     }
@@ -620,6 +632,7 @@ public final class CustomEsp {
             Map<Entity, Integer> next = new HashMap<>();
             for (int i = 0; i < n; i++) {
                 if (!(order.get(i) instanceof ArmorStand)) next.put(order.get(i), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
+                if (ridden.contains(order.get(i)) && order.get(i).getVehicle() != null) next.put(order.get(i).getVehicle(), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
             }
             glow = next;
         }
@@ -681,6 +694,7 @@ public final class CustomEsp {
         Vec3 p = e.getPosition(partial);
         if (bugs.contains(e)) return new AABB(p.x - 0.2, p.y + 0.4, p.z - 0.2, p.x + 0.4, p.y + 1, p.z + 0.4);
         if (e instanceof ArmorStand) return AABB.ofSize(p, LABEL_SIZE, LABEL_SIZE, LABEL_SIZE);
-        return e.getBoundingBox().move(p.subtract(e.position()));
+        AABB own = e.getBoundingBox().move(p.subtract(e.position()));
+        return ridden.contains(e) && e.getVehicle() != null ? own.minmax(box(e.getVehicle(), partial)) : own;
     }
 }

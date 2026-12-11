@@ -34,6 +34,7 @@ public class DataStore {
 
     private static final Logger LOG  = LoggerFactory.getLogger("System22/DataStore");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson SETTINGS_GSON = new GsonBuilder().setPrettyPrinting().registerTypeAdapterFactory(new HexColors()).create();
     private static final Path CONFIG_DIR           = FabricLoader.getInstance().getConfigDir().resolve("System22");
     private static final Path SETTINGS_FILE        = CONFIG_DIR.resolve("settings").resolve("settings.json");
     private static final Path SETTINGS_BACKUP      = CONFIG_DIR.resolve("settings").resolve("settings.json.bak");
@@ -276,7 +277,7 @@ public class DataStore {
     }
 
     private static Settings parseSettings(String raw) {
-        Settings s = GSON.fromJson(raw, Settings.class);
+        Settings s = SETTINGS_GSON.fromJson(raw, Settings.class);
         if (s != null && !JsonParser.parseString(raw).getAsJsonObject().has("keysScancodes")) s.keysScancodes = false;
         return s;
     }
@@ -326,6 +327,7 @@ public class DataStore {
             if (settings.ssProgressProgressText != null) settings.ssProgressProgressText = settings.ssProgressProgressText.replace("(n)", "<progress>");
             if (settings.pestTimerText != null) settings.pestTimerText = settings.pestTimerText.replace("{time}", "<time>");
             if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
+            if (settings.customEspMobs != null && settings.customEspMobs.remove("Redstone Pigman") && !settings.customEspMobs.contains("Redstone Piglin")) settings.customEspMobs.add("Redstone Piglin");
         }
         if (settings.legitOff) settings.legitSaved = null;
         else if (settings.legitSaved == null) settings.legitSaved = new Settings.LegitSaved();
@@ -334,9 +336,9 @@ public class DataStore {
         if (!settings.mapInfoWords && !settings.mapInfoNoWords) settings.mapInfoWords = true;
         if (settings.activeTab < 0) settings.activeTab = 0;
         if (settingsExisted) {
-            String json = GSON.toJson(settings);
+            String json = SETTINGS_GSON.toJson(settings);
             if (unsaved != null || !json.equals(settingsRaw)) writeAsync(SETTINGS_FILE, json, "Settings");
-            if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
+            if (settingsRaw != null) writeAsync(SETTINGS_BACKUP, GSON.toJson(settings), "Settings Backup");
         }
 
         readJson(SPLITS_FILE, DataStore::loadSplitAverages);
@@ -414,9 +416,8 @@ public class DataStore {
         settings.classMessageKey = scancodeOf(cls);
         settings.composterRefillKey = scancodeOf(comp);
         LOG.info("Key setting update: Class Message {} -> {}, Composter Refill {} -> {}", cls, settings.classMessageKey, comp, settings.composterRefillKey);
-        String json = GSON.toJson(settings);
-        writeAsync(SETTINGS_FILE, json, "Settings");
-        writeAsync(SETTINGS_BACKUP, json, "Settings Backup");
+        writeAsync(SETTINGS_FILE, SETTINGS_GSON.toJson(settings), "Settings");
+        writeAsync(SETTINGS_BACKUP, GSON.toJson(settings), "Settings Backup");
     }
 
     private static int scancodeOf(int glfw) {
@@ -577,7 +578,8 @@ public class DataStore {
     }
 
     public static void saveSettings() {
-        writeAsync(SETTINGS_FILE, GSON.toJson(settings), "Settings");
+        writeAsync(SETTINGS_FILE, SETTINGS_GSON.toJson(settings), "Settings");
+        writeAsync(SETTINGS_BACKUP, GSON.toJson(settings), "Settings Backup");
     }
 
     public static void saveSplits() {

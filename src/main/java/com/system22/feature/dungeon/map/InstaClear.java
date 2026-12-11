@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 
@@ -90,7 +91,7 @@ public final class InstaClear {
     private static void track(Minecraft mc, long now) {
         next.clear();
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (e instanceof Enemy && e.isAlive()) next.put(e.getId(), seen.getOrDefault(e.getId(), now));
+            if ((e instanceof Enemy || fake(mc, e)) && e.isAlive()) next.put(e.getId(), seen.getOrDefault(e.getId(), now));
         }
         Int2LongOpenHashMap t = seen;
         seen = next;
@@ -99,12 +100,16 @@ public final class InstaClear {
 
     private static boolean hasMobs(Minecraft mc, Room room, long oldAt) {
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (!(e instanceof Enemy) || !e.isAlive()) continue;
+            if (!(e instanceof Enemy || fake(mc, e)) || !e.isAlive()) continue;
             if (oldAt >= 0 && oldAt - seen.getOrDefault(e.getId(), oldAt) < OLD_MS) continue;
             Room.Tile t = DungeonMap.roomIn(e.getBlockX(), e.getBlockZ());
             if (t != null && t.getOwner() == room) return true;
         }
         return false;
+    }
+
+    private static boolean fake(Minecraft mc, Entity e) {
+        return e instanceof Player p && p != mc.player && p.getUUID().version() == 2 && !"Skeletor Prime".equals(p.getGameProfile().name());
     }
 
     private static String fill(String raw, String room) {

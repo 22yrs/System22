@@ -37,6 +37,7 @@ import com.system22.feature.dungeon.map.BloodRushSplits;
 import com.system22.feature.dungeon.map.DoorEsp;
 import com.system22.feature.dungeon.map.DungeonMap;
 import com.system22.feature.dungeon.map.InstaClear;
+import com.system22.feature.dungeon.map.KeyBroken;
 import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.feature.dungeon.map.MapHud;
@@ -137,6 +138,7 @@ public final class CoreBootstrap {
         BestiaryHud.register();
         BloodRushSplits.register();
         InstaClear.register();
+        KeyBroken.register();
         DungeonSplits.register();
         TerminalTracker.register();
         TerminalSplits.register();
@@ -329,6 +331,7 @@ public final class CoreBootstrap {
             ErrorReport.chat("E624", "Mouse Lock", MouseLock::onChatMessage, msg);
             ErrorReport.chat("E625", "Trapper ESP", TrapperEsp::onChatMessage, msg);
             if (game) ErrorReport.chat("E628", "Blood Rush Splits", BloodRushSplits::onChatMessage, msg);
+            ErrorReport.chat("E1237", "Key Broken Alert", KeyBroken::onChatMessage, msg);
             if (game) ErrorReport.chat("E630", "Blaze Solver", Blaze::onChatMessage, msg);
             if (game) ErrorReport.chat("E631", "Daily Reminders", DailyReminders::onChatMessage, msg);
             if (game) ErrorReport.chat("E633", "Kuudra Tracker", KuudraTracker::onChatMessage, msg);

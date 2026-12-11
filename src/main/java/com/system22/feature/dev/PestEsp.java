@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,6 +66,7 @@ public final class PestEsp {
 
     private static final List<ArmorStand> pests = new ArrayList<>();
     private static final Map<ArmorStand, LivingEntity> mobs = new HashMap<>();
+    private static final Set<ArmorStand> gone = new HashSet<>();
     private static int ticks;
 
     public static void register() {
@@ -76,6 +78,7 @@ public final class PestEsp {
     private static void clear() {
         pests.clear();
         mobs.clear();
+        gone.clear();
         ticks = 0;
     }
 
@@ -89,11 +92,16 @@ public final class PestEsp {
 
         pests.clear();
         mobs.keySet().removeIf(Entity::isRemoved);
+        gone.removeIf(Entity::isRemoved);
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (!(e instanceof ArmorStand stand) || stand.isDeadOrDying() || !isPest(stand)) continue;
+            if (!(e instanceof ArmorStand stand) || stand.isDeadOrDying() || gone.contains(stand) || !isPest(stand)) continue;
             LivingEntity mob = mobs.get(stand);
             if (mob == null || !mob.isAlive()) link(mc, stand);
             if (!mobs.containsKey(stand)) {
+                if (mob != null && mob.isDeadOrDying()) {
+                    gone.add(stand);
+                    continue;
+                }
                 if (deathAnimation(mc, stand)) continue;
                 if (stand.tickCount > 40 && mc.player != null && stand.distanceToSqr(mc.player) < 400) {
                     ErrorReport.alert("E1711", "Pest ESP", "no bat or silverfish under the pest at " + stand.blockPosition().toShortString());

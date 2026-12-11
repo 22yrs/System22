@@ -79,6 +79,11 @@ public class Settings {
     public float   bestiaryHudTimeout      = 1.0f;
     public boolean bestiaryHudActiveOnly   = true;
     public boolean bestiaryHudResetOnWorld = false;
+    public boolean bestiaryHudLevel        = true;
+    public boolean bestiaryHudCount        = true;
+    public boolean bestiaryHudPercent      = true;
+    public boolean bestiaryHudRate         = true;
+    public boolean bestiaryHudEta          = true;
 
     public boolean oldMasterStar = false;
     public boolean oldGemstones = false;
@@ -253,6 +258,12 @@ public class Settings {
     public String  instaClearTitleText = "<room> Instacleared!";
     public int     instaClearTitleColor = 0xFF55FFFF;
     public float   instaClearTitleTime  = 2.0f;
+    public boolean keyBrokenSend       = false;
+    public boolean keyBrokenRecvTitle  = false;
+    public boolean keyBrokenTitle      = true;
+    public String  keyBrokenTitleText  = "<type> KEY BROKEN";
+    public int     keyBrokenTitleColor = 0xFFFF5555;
+    public float   keyBrokenTitleTime  = 2.0f;
     public boolean bloodRushSplits     = false;
     public int     bloodRushHideAt     = 0;
     public boolean bloodRushChat       = true;
@@ -517,6 +528,10 @@ public class Settings {
     public boolean ircSwearFilter = true;
     public boolean ircJoinLeave = true;
     public boolean ircCommands = true;
+    public boolean ircPingSound = true;
+    public String  ircPingSoundId = "minecraft:block.note_block.pling";
+    public float   ircPingVolume = 1.0f;
+    public float   ircPingPitch = 1.0f;
     public boolean hideBossDialogue  = false;
     public boolean chatFilters = false;
     public boolean chatFiltersHideBlank = false;

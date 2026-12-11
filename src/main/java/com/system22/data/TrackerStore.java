@@ -298,10 +298,10 @@ public final class TrackerStore {
         markFloorsDirty();
     }
 
-    public static boolean offerBestRun(String floor, long real, long tick, String[] names, long[] reals,
+    public static boolean offerBestRun(String floor, int partySize, long real, long tick, String[] names, long[] reals,
                                        long[] ticks, long score300Real, long score300Tick, Map<String, String> party, int score) {
         if (floor == null || real <= 0) return false;
-        String key = bestKey(floor, party.size());
+        String key = bestKey(floor, partySize);
         BestRun cur = bestRuns.get(key);
         if (cur != null && cur.real <= real) return false;
         BestRun b = new BestRun();

@@ -296,7 +296,7 @@ public final class BloodRushSplits {
         return false;
     }
 
-    private static boolean touches(Room a, Room b) {
+    static boolean touches(Room a, Room b) {
         for (Room.Tile ta : a.getTiles())
             for (Room.Tile tb : b.getTiles())
                 if (Math.abs(ta.getPos().getX() - tb.getPos().getX()) + Math.abs(ta.getPos().getZ() - tb.getPos().getZ()) == 32) return true;

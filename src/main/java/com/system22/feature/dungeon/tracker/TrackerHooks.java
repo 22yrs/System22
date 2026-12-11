@@ -70,6 +70,7 @@ public final class TrackerHooks {
 
     private static Map<String, String> lateParty = null;
     private static String lateFloor = null;
+    private static int    lateSize  = 1;
     private static long   lateUntil = 0;
 
     private static String xpFloor = null;
@@ -420,9 +421,10 @@ public final class TrackerHooks {
             p.countRun(floor);
         }
 
-        TrackerStore.recordFloorRun(floor, party.size(), secs, teamScore);
+        int size = Math.min(5, Math.max(1, party.size()));
+        TrackerStore.recordFloorRun(floor, size, secs, teamScore);
         DungeonSplits.LastRun ls = lastSplits;
-        boolean best = ls != null && TrackerStore.offerBestRun(floor, ls.real(), ls.tick(),
+        boolean best = ls != null && TrackerStore.offerBestRun(floor, size, ls.real(), ls.tick(),
                 ls.names(), ls.reals(), ls.ticks(), ls.score300Real(), ls.score300Tick(), party, teamScore);
         if (session != null) {
             session.endRun(secs, teamScore, floor, party, splitDone);
@@ -432,6 +434,7 @@ public final class TrackerHooks {
         if (teamScore <= 0) {
             lateParty = new LinkedHashMap<>(party);
             lateFloor = floor;
+            lateSize  = size;
             lateUntil = WallClock.ms() + 15_000L;
             lateBest  = best;
         } else {
@@ -446,12 +449,12 @@ public final class TrackerHooks {
 
     private static void applyLateScore(int score) {
         if (lateParty == null || score <= 0 || WallClock.ms() > lateUntil) return;
-        TrackerStore.recordFloorScore(lateFloor, lateParty.size(), score);
+        TrackerStore.recordFloorScore(lateFloor, lateSize, score);
         if (session != null) {
             session.applyScore(lateFloor, score);
             session.saveAsync();
         }
-        if (lateBest) TrackerStore.setBestRunScore(lateFloor, lateParty.size(), score);
+        if (lateBest) TrackerStore.setBestRunScore(lateFloor, lateSize, score);
         lateParty = null;
         lateBest  = false;
     }

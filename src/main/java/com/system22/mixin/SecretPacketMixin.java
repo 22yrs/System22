@@ -2,6 +2,7 @@ package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.map.DungeonScore;
+import com.system22.feature.dungeon.map.KeyBroken;
 import com.system22.feature.dungeon.map.SecretAttribution;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
@@ -50,12 +51,17 @@ public class SecretPacketMixin {
         if (packet.getEventId() != SecretAttribution.DEATH_EVENT || !system22$onClientThread()) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
+        Entity entity = packet.getEntity(level);
         try {
-            Entity entity = packet.getEntity(level);
             SecretAttribution.onDeathEvent(entity);
             DungeonScore.onDeathEvent(entity);
         } catch (Throwable t) {
             ErrorReport.send("E304", "Bat and Score Tracking", t);
+        }
+        try {
+            KeyBroken.onDeathEvent(entity);
+        } catch (Throwable t) {
+            ErrorReport.send("E1238", "Key Broken Alert", t);
         }
     }
 
