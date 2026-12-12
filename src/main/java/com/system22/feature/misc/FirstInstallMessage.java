@@ -14,7 +14,7 @@ public class FirstInstallMessage {
     private static final String[] LINES = {
         DIVIDER,
         "§fThanks for installing §b§lSystem22§f!",
-        "§fRun §b/22 §fto open settings.",
+        "§fRun §b/22 §fto open settings",
         DIVIDER
     };
 

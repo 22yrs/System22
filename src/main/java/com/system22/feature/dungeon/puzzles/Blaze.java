@@ -223,7 +223,7 @@ public final class Blaze {
         if (isPb && DungeonState.noSave())
             ErrorReport.alpha("E1011", "Blaze Solver", "personal best " + took + "ms shown but not saved (saved: " + prev + "ms)");
         else if (isPb) { DataStore.blazePB = took; DataStore.savePbs(); }
-        String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r. First killed at §b%.2fs",
+        String line = String.format(Locale.US, "Blaze solved in §b%.2fs§r | First killed at §b%.2fs",
             took / 1000.0, (kill - blazeEntered) / 1000.0);
         ChatUtil.msgHover(isPb ? line + " §d§lPB!" : line, PuzzlePb.hover(took, prev, isPb));
         String announce = DataStore.settings.blazeCompleteMessage;

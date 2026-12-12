@@ -62,7 +62,7 @@ public final class StreamChat {
 
     public static void start() {
         if (!DevMode.isActive()) {
-            ChatUtil.msg("§cStream chat is a dev feature.");
+            ChatUtil.msg("§cStream chat is a dev feature");
             return;
         }
         StreamChatConfig cfg = StreamChatConfig.get();
@@ -79,7 +79,7 @@ public final class StreamChat {
             youtube.start();
             any = true;
         }
-        if (!any) ChatUtil.msg("§cNothing to connect to - set a Twitch channel or YouTube video first.");
+        if (!any) ChatUtil.msg("§cNothing to connect to | Set a Twitch channel or YouTube video first");
     }
 
     public static void stop() { stop(false); }
@@ -89,7 +89,7 @@ public final class StreamChat {
         if (youtube != null) { youtube.stop(); youtube = null; }
         QUEUE.clear();
         EmoteStore.clearSets();
-        if (!quiet) ChatUtil.msg("§7Stream chat disconnected.");
+        if (!quiet) ChatUtil.msg("§7Stream chat disconnected");
     }
 
     public static void reload() {
@@ -112,7 +112,7 @@ public final class StreamChat {
         long now = System.currentTimeMillis();
         if (now - windowStart >= 1000) {
             if (dropped > 0) {
-                QUEUE.add(Component.literal("§8... " + dropped + " chat lines skipped"));
+                QUEUE.add(Component.literal(ChatUtil.prefix() + "§8" + dropped + (dropped == 1 ? " chat line skipped" : " chat lines skipped")));
                 dropped = 0;
             }
             windowStart = now;

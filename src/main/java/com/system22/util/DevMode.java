@@ -16,6 +16,6 @@ public class DevMode {
         DataStore.settings.devMode = !DataStore.settings.devMode;
         DataStore.saveSettings();
         ClientCommands.refreshCommandCompletions();
-        ChatUtil.msg(DataStore.settings.devMode ? "§aDev mode enabled." : "§cDev mode disabled.");
+        ChatUtil.msg(DataStore.settings.devMode ? "§aDev mode on" : "§cDev mode off");
     }
 }

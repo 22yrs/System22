@@ -42,7 +42,7 @@ public class TacticalInsertionTimer {
             if (timerEndTick.get() == 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.hud.isHidden()) return;
-            renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, false);
+            renderAt(g, mc, DataStore.tacticalInsertionHud.lineX(previewWidth(mc)), DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, false);
         }));
     }
 
@@ -100,11 +100,11 @@ public class TacticalInsertionTimer {
                                   float x, float y, float scale, boolean editMode) {
         String txt = editMode ? "3.00" : currentText();
         int col   = editMode ? 0xFF55FF55 : currentColor();
-        GuiUtil.drawScaled(g, mc, txt, x, y, scale, col, false);
+        GuiUtil.drawScaled(g, mc, txt, x, y, scale, col, true);
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.tacticalInsertionHud.x, DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, true);
+        renderAt(g, mc, DataStore.tacticalInsertionHud.lineX(previewWidth(mc)), DataStore.tacticalInsertionHud.y, DataStore.tacticalInsertionHud.scale, true);
     }
 
     public static int previewWidth(Minecraft mc) { return mc.font.width("3.00"); }

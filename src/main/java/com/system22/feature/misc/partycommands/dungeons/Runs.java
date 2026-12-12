@@ -67,7 +67,7 @@ public class Runs {
         }
 
         PartyUtil.FloorRef ref = PartyUtil.floorRef(floorArg);
-        if (ref == null) { PartyUtil.fail(replyTarget, "§cInvalid floor, use e, f1-f7, m1-m7, or t1-t5", false); return; }
+        if (ref == null) { PartyUtil.fail(replyTarget, "§cInvalid floor | Use e, f1-f7, m1-m7 or t1-t5", false); return; }
 
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long count = extractDungeonRuns(member, ref.dungeon(), ref.tier());

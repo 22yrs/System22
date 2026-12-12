@@ -47,7 +47,7 @@ public class PersonalBest {
 
     private static void handlePb(String ign, String floorArg, String replyTarget) {
         PartyUtil.FloorRef ref = PartyUtil.floorRef(floorArg);
-        if (ref == null) { PartyUtil.fail(replyTarget, "§cInvalid floor, use e/entrance, f1-f7, or m1-m7", false); return; }
+        if (ref == null) { PartyUtil.fail(replyTarget, "§cInvalid floor | Use e/entrance, f1-f7 or m1-m7", false); return; }
         PartyUtil.fetchProfiles(ign, replyTarget, (uuid, member) -> {
             long[] pb = PartyUtil.extractPb(member, ref.dungeon(), ref.tier());
             String out = pb[0] < 0

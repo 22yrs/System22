@@ -36,7 +36,7 @@ public class PotionTracker {
         DataStore.potionCoins += coins;
         DataStore.saveData();
 
-        String line = String.format(Locale.US, "§fSold: §c%dx §f| Profit: §a%.2fm",
+        String line = String.format(Locale.US, "§fPotions sold: §c%dx §f| Profit: §a%.2fm",
                 DataStore.potionsSold, DataStore.potionCoins / 1_000_000.0);
         Background.SCHEDULER.schedule(() -> Minecraft.getInstance().execute(() -> ChatUtil.msg(line)),
                 10, TimeUnit.MILLISECONDS);

@@ -318,7 +318,7 @@ public final class RoomScan {
         LOG.info("{} copied {} blocks in {} ticks, {} ms on the client thread ({} chunks not loaded)",
                 FEATURE, j.count, j.ticks, j.copyNs / 1_000_000, j.unloaded.size());
         if (j.count == 0) {
-            if (!j.unloaded.isEmpty()) fail("E1230", "None of the " + j.unloaded.size() + " chunks are loaded | Walk closer");
+            if (!j.unloaded.isEmpty()) fail("E1230", "No chunks in the box are loaded | Walk closer");
             else fail("E1230", "No blocks found in the box");
             return;
         }

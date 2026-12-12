@@ -67,7 +67,7 @@ public final class ScreenOverlay {
     }
 
     public static void renderTextForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        GuiUtil.drawScaledComponent(g, mc, text(), DataStore.screenTextHud.x, DataStore.screenTextHud.y, DataStore.screenTextHud.scale, false);
+        GuiUtil.drawScaledComponent(g, mc, text(), DataStore.screenTextHud.lineX(textWidth(mc)), DataStore.screenTextHud.y, DataStore.screenTextHud.scale, true);
     }
 
     public static int textWidth(Minecraft mc) {

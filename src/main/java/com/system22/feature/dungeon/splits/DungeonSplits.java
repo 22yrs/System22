@@ -456,7 +456,7 @@ public class DungeonSplits {
             h.append("§bPersonal Best §a").append(TrackerSplits.fmtTime(bestReal));
             if (bestTick > 0) h.append(" §7").append(TrackerSplits.fmtTime(bestTick));
         } else {
-            h.append("§7No PB yet");
+            h.append("§7No personal best yet");
         }
         if (isPb) {
             h.append("\n§7Previous §c").append(TrackerSplits.fmtTime(pbMs));

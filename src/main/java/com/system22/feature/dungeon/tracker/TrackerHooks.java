@@ -63,7 +63,7 @@ public final class TrackerHooks {
     private static boolean pre4Done     = false;
     private static boolean score300Done = false;
 
-    private static volatile int ticks   = 0;
+    private static int     runStartTick = 0;
 
     private static long lastRosterTry = 0;
     private static final long ROSTER_RETRY_MS = 1000L;
@@ -130,10 +130,6 @@ public final class TrackerHooks {
         splitDone.clear();
     }
 
-    public static void onServerTick() {
-        if (runActive) ticks++;
-    }
-
     private static long lastIdleCheck = 0;
     private static final long IDLE_CHECK_MS = 5_000L;
 
@@ -167,7 +163,7 @@ public final class TrackerHooks {
         if (DungeonScore.score < SCORE_300) return;
         score300Done = true;
         long ms   = PacketClock.ms() - runClockMs;
-        long tkMs = (long) ticks * TICK_MS;
+        long tkMs = (long) (PacketClock.ticks() - runStartTick) * TICK_MS;
         splitDone.put(TrackerSplits.SCORE_300, ms);
         attribute(TrackerSplits.SCORE_300, ms, tkMs);
     }
@@ -341,7 +337,7 @@ public final class TrackerHooks {
         runStartMs    = WallClock.ms();
         runClockMs    = PacketClock.ms();
         lastRosterTry = 0;
-        ticks         = 0;
+        runStartTick  = PacketClock.ticks();
         runActive     = true;
         scanRoster();
 
@@ -461,7 +457,7 @@ public final class TrackerHooks {
 
     private static void begin(String split) {
         splitStart.put(split, PacketClock.ms());
-        splitTick.put(split, ticks);
+        splitTick.put(split, PacketClock.ticks());
     }
 
     private static void finish(String split) {
@@ -469,7 +465,7 @@ public final class TrackerHooks {
         Integer st = splitTick.remove(split);
         if (start == null || splitDone.containsKey(split)) return;
         long ms   = PacketClock.ms() - start;
-        long tkMs = st == null ? 0 : (long) (ticks - st) * TICK_MS;
+        long tkMs = st == null ? 0 : (long) (PacketClock.ticks() - st) * TICK_MS;
         if (!TrackerSplits.plausible(split, ms)) return;
         splitDone.put(split, ms);
         attribute(split, ms, tkMs);
@@ -480,7 +476,7 @@ public final class TrackerHooks {
         Integer st = splitTick.remove(TrackerSplits.STORM_KILL);
         splitStart.remove(TrackerSplits.STORM_KILL);
         if (st == null || splitDone.containsKey(TrackerSplits.STORM_KILL)) return;
-        long tkMs = (long) (ticks - st) * TICK_MS;
+        long tkMs = (long) (PacketClock.ticks() - st) * TICK_MS;
         if (!TrackerSplits.plausible(TrackerSplits.STORM_KILL, tkMs)) return;
         splitDone.put(TrackerSplits.STORM_KILL, tkMs);
         String f = floor;
@@ -532,7 +528,7 @@ public final class TrackerHooks {
             long ms = PacketClock.ms() - termsStart;
             if (!TrackerSplits.plausible(TrackerSplits.SS, ms)) return;
             Integer ts = splitTick.get(TrackerSplits.TERMS);
-            long raw = ts == null ? 0 : (long) (ticks - ts) * TICK_MS;
+            long raw = ts == null ? 0 : (long) (PacketClock.ticks() - ts) * TICK_MS;
             long tkMs = raw > 0 && raw < TrackerSplits.minMs(TrackerSplits.SS) ? 0 : raw;
             String f = floor;
             splitDone.put(TrackerSplits.SS, ms);

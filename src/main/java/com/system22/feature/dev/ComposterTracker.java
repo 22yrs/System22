@@ -299,8 +299,8 @@ public class ComposterTracker {
         long fuelLeft = DataStore.composterFuelAt   >= 0 ? DataStore.composterFuelAt   - now : -1;
 
         if (refueled) {
-            if (omRefueled   && omLeft   >= 0) ChatUtil.msg("Composter Refueled: §eOrganic Matter§f: " + fmtTime(omLeft));
-            if (fuelRefueled && fuelLeft >= 0) ChatUtil.msg("Composter Refueled: §aFuel§f: " + fmtTime(fuelLeft));
+            if (omRefueled   && omLeft   >= 0) ChatUtil.msg("Composter Refueled | §eOrganic Matter§f: " + fmtTime(omLeft));
+            if (fuelRefueled && fuelLeft >= 0) ChatUtil.msg("Composter Refueled | §aFuel§f: " + fmtTime(fuelLeft));
             return;
         }
 
@@ -314,14 +314,14 @@ public class ComposterTracker {
 
         if (now - lastOpenedMsgMs >= OPENED_COOLDOWN_MS) {
             if (!DataStore.composterUpgradesScanned) {
-                ChatUtil.msg("§eOpen §6Composter Upgrades§e screen first so the timers use your upgrade levels");
+                ChatUtil.msg("§eOpen §6Composter Upgrades§e first so the timers use your upgrade levels");
             } else {
                 if (hasOM   && omLeft   >= 0)
                     ChatUtil.msg("§eOrganic Matter§f: " + fmtTime(omLeft)
-                            + (boxes > 0 ? " (need §e" + boxes + " boxes of seeds§f)" : ""));
+                            + (boxes > 0 ? " (need §e" + boxes + (boxes == 1 ? " box" : " boxes") + " of seeds§f)" : ""));
                 if (hasFuel && fuelLeft >= 0)
                     ChatUtil.msg("§aFuel§f: " + fmtTime(fuelLeft)
-                            + (oils > 0 ? " (need §a" + oils + " sunflower oils§f)" : ""));
+                            + (oils > 0 ? " (need §a" + oils + (oils == 1 ? " sunflower oil" : " sunflower oils") + "§f)" : ""));
             }
             lastOpenedMsgMs = now;
         }
@@ -363,8 +363,8 @@ public class ComposterTracker {
         DataStore.composterFuelAt   = fuelAt;
         if (omRefueled || fuelRefueled || drifted) DataStore.saveComposter();
 
-        if (omRefueled)   ChatUtil.msg("Composter Refueled: §eOrganic Matter§f: " + fmtTime(omAt - now));
-        if (fuelRefueled) ChatUtil.msg("Composter Refueled: §aFuel§f: " + fmtTime(fuelAt - now));
+        if (omRefueled)   ChatUtil.msg("Composter Refueled | §eOrganic Matter§f: " + fmtTime(omAt - now));
+        if (fuelRefueled) ChatUtil.msg("Composter Refueled | §aFuel§f: " + fmtTime(fuelAt - now));
     }
 
     private static float parseAmount(String raw) {
@@ -392,7 +392,7 @@ public class ComposterTracker {
             DataStore.composterUpgradesScanned = true;
             DataStore.saveComposter();
             lastOpenedMsgMs = 0;
-            ChatUtil.msg("§aComposter upgrades scanned. §fSpeed §e" + DataStore.composterSpeedTier
+            ChatUtil.msg("§aComposter upgrades scanned §f| Speed §e" + DataStore.composterSpeedTier
                     + "§f, Cost §e" + DataStore.composterCostTier);
         }
     }
@@ -478,11 +478,11 @@ public class ComposterTracker {
 
         lastReminderMs = now;
         if (omOut && fuelOut)
-            ChatUtil.msg("§eComposter Reminder!§f Out of §eOrganic Matter§f and §aFuel§f");
+            ChatUtil.msg("§eComposter Reminder §f| Out of §eOrganic Matter§f and §aFuel§f");
         else if (omOut)
-            ChatUtil.msg("§eComposter Reminder!§f Out of §eOrganic Matter§f");
+            ChatUtil.msg("§eComposter Reminder §f| Out of §eOrganic Matter§f");
         else
-            ChatUtil.msg("§eComposter Reminder!§f Out of §aFuel§f");
+            ChatUtil.msg("§eComposter Reminder §f| Out of §aFuel§f");
     }
 
     private static ItemStack findItem(AbstractContainerMenu menu, String name) {

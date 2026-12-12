@@ -48,7 +48,7 @@ public class OpenGuiCommand {
         ErrorReport.command("E430", "Loot Command", dispatcher.register(ClientCommands.literal("loot").requires(src -> !Minecraft.getInstance().hasSingleplayerServer()).executes(ctx -> { pendingCroesus = true; return 1; })));
         ErrorReport.command("E511", "Waypoint Test Command", dispatcher.register(ClientCommands.literal("wptoggle").requires(src -> DevMode.isActive()).executes(ctx -> {
             WaypointTest.enabled = !WaypointTest.enabled;
-            ChatUtil.msg("Waypoint test: " + (WaypointTest.enabled ? "§aON" : "§cOFF"));
+            ChatUtil.msg("Waypoint test " + (WaypointTest.enabled ? "§aon" : "§coff"));
             return 1;
         })));
     }

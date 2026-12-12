@@ -80,7 +80,7 @@ public final class KeyBroken {
     }
 
     private static boolean active() {
-        return DataStore.settings.keyBrokenSend && !bloodOpen && DungeonState.isInDungeon() && !DungeonState.isInBoss();
+        return DataStore.settings.keyBroken && DataStore.settings.keyBrokenSend && !bloodOpen && DungeonState.isInDungeon() && !DungeonState.isInBoss();
     }
 
     private static boolean isKey(String n) {
@@ -232,7 +232,7 @@ public final class KeyBroken {
     }
 
     private static void receive(String s) {
-        if (!DataStore.settings.keyBrokenRecvTitle || s.indexOf(" KEY BROKEN in ") < 0) return;
+        if (!DataStore.settings.keyBroken || !DataStore.settings.keyBrokenRecvTitle || s.indexOf(" KEY BROKEN in ") < 0) return;
         Matcher m = RECEIVE.matcher(s);
         if (!m.matches()) return;
         Minecraft mc = Minecraft.getInstance();

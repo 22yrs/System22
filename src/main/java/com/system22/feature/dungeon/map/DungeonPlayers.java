@@ -132,6 +132,13 @@ public final class DungeonPlayers {
         return false;
     }
 
+    public static List<Player> alive(String clazz) {
+        List<Player> out = new ArrayList<>();
+        for (DungeonPlayer p : teammates)
+            if (!p.dead && p.entity != null && p.entity.isAlive() && (clazz == null || clazz.equals(p.clazz))) out.add(p.entity);
+        return out;
+    }
+
     public static void updateRoster(Minecraft mc) {
         ClientPacketListener conn = mc.getConnection();
         if (conn == null) return;

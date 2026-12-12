@@ -2,9 +2,9 @@ package com.system22.mixin;
 
 import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
+import com.system22.feature.dungeon.StormPadPredictor;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
 import com.system22.feature.dungeon.puzzles.SimonSaysTracker;
-import com.system22.feature.dungeon.tracker.TrackerHooks;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
 import com.system22.util.PacketClock;
@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import net.minecraft.resources.Identifier;
@@ -41,12 +42,14 @@ public class ServerTickMixin {
         if (packet instanceof ClientboundPingPacket ping) {
             if (ping.getId() == 0) return;
             PacketClock.serverTick();
-            TrackerHooks.onServerTick();
             TpsTracker.onServerTick();
             SimonSaysTracker.onServerTick();
             TacticalInsertionTimer.onServerTick();
         } else if (packet instanceof ClientboundBlockUpdatePacket || packet instanceof ClientboundSectionBlocksUpdatePacket) {
             SimonSaysTracker.onBlockPacket(packet);
+            StormPadPredictor.onBlockPacket(packet);
+        } else if (packet instanceof ClientboundSetTimePacket time) {
+            StormPadPredictor.onGameTime(time.gameTime());
         } else if (packet instanceof ClientboundPongResponsePacket pong) {
             PingTracker.onPong(pong.time());
         } else if (packet instanceof ClientboundSoundPacket sp) {

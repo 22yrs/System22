@@ -31,10 +31,11 @@ public class EasierWarps {
         new Warp("park",        "",                          "warp park"),
         new Warp("jungle",      "",                          "warp jungle"),
         new Warp("howlingcave", "howl",                      "warp howl"),
-        new Warp("gold",        "",                          "warp gold"),
+        new Warp("goldmine",    "",                          "warp gold"),
         new Warp("dwarf",       "mines,dwarves,dwarven",     "warp mines"),
         new Warp("nucleus",     "nuke,nuc,cn",               "warp nucleus"),
         new Warp("forge",       "",                          "warp forge"),
+        new Warp("golem",       "golemforge,gold",           "warp golem"),
         new Warp("spider",      "den",                       "warp spider"),
         new Warp("nest",        "top",                       "warp nest"),
         new Warp("arachne",     "sanctuary,arach,arac,ara",  "warp arachne"),
@@ -55,6 +56,7 @@ public class EasierWarps {
         new Warp("canyon",      "torrhus",                   "warp canyon"),
         new Warp("spring",      "springs",                   "warp spring"),
         new Warp("murk",        "",                          "warp murk"),
+        new Warp("restless",    "rest",                      "warp restless"),
         new Warp("safari",      "",                          "warp safari"),
         new Warp("atoll",       "lotus",                     "warp atoll"),
         new Warp("stonks",      "",                          "warp stonks"),
@@ -117,7 +119,7 @@ public class EasierWarps {
             var conn = mc.getConnection();
             if (conn == null || mc.player == null) return;
             if (command.startsWith("call ") && !hasAbiphone(mc.player.getInventory())) {
-                ChatUtil.msg("§cYou need an Abiphone in your inventory to use call aliases.");
+                ChatUtil.msg("§cYou need an Abiphone in your inventory to use call aliases");
                 return;
             }
             conn.sendCommand(command);

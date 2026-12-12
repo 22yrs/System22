@@ -35,11 +35,11 @@ public class P3Sim {
                             DataStore.settings.p3SimEnabled = !DataStore.settings.p3SimEnabled;
                             DataStore.saveSettings();
                             if (!DataStore.settings.p3SimEnabled) {
-                                ChatUtil.msg("§cP3 sim off.");
+                                ChatUtil.msg("§cP3 sim off");
                             } else if (onSimServer()) {
-                                ChatUtil.msg("§aP3 sim on. Goldor line starts F7 terminals.");
+                                ChatUtil.msg("§aP3 sim on | Goldor line starts F7 terminals");
                             } else {
-                                ChatUtil.msg("§aP3 sim armed. §7Idle until you join " + SIM_HOST + ".");
+                                ChatUtil.msg("§aP3 sim armed §7| Idle until you join " + SIM_HOST);
                             }
                             return 1;
                         })

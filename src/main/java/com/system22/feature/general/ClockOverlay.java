@@ -22,16 +22,16 @@ public class ClockOverlay {
             if (!DataStore.settings.clockDisplay) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.hud.isHidden()) return;
-            renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
+            renderForEdit(g, mc);
         }));
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.clockHud.x, DataStore.clockHud.y, DataStore.clockHud.scale);
+        renderAt(g, mc, DataStore.clockHud.lineX(baseWidth(mc)), DataStore.clockHud.y, DataStore.clockHud.scale);
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale) {
-        GuiUtil.drawScaled(g, mc, timeStr(), x, y, scale, DataStore.settings.clockColor, false);
+        GuiUtil.drawScaled(g, mc, timeStr(), x, y, scale, DataStore.settings.clockColor, true);
     }
 
     private static String cachedTime = "";

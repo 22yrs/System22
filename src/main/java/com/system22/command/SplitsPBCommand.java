@@ -54,35 +54,35 @@ public class SplitsPBCommand {
 
     private static void resetAll() {
         int n = DataStore.clearSplitPBs();
-        ChatUtil.msg("§aCleared §f" + n + "§a split PB" + (n == 1 ? "" : "s") + " across all floors.");
+        ChatUtil.msg("§aCleared §f" + n + "§a split personal best" + (n == 1 ? "" : "s") + " on all floors");
     }
 
     private static void resetFloor(String rawFloor) {
         String floor = DungeonState.normalizeFloor(rawFloor);
-        if (floor == null) { ChatUtil.msg("§cInvalid floor, use E, F1-F7 or M1-M7 (e.g. /splitspb reset m7)"); return; }
+        if (floor == null) { ChatUtil.msg("§cInvalid floor | Use E, F1-F7 or M1-M7, like /splitspb reset m7"); return; }
         int n = DataStore.clearSplitPBs(floor);
-        if (n == 0) ChatUtil.msg("§7No " + floor + " split PBs to clear.");
-        else ChatUtil.msg("§aCleared §f" + n + "§a " + floor + " split PB" + (n == 1 ? "" : "s") + ".");
+        if (n == 0) ChatUtil.msg("§7No " + floor + " split personal bests to clear");
+        else ChatUtil.msg("§aCleared §f" + n + "§a " + floor + " split personal best" + (n == 1 ? "" : "s"));
     }
 
     private static void resetSplit(String rawFloor, String rawSplit) {
         String floor = DungeonState.normalizeFloor(rawFloor);
-        if (floor == null) { ChatUtil.msg("§cInvalid floor, use E, F1-F7 or M1-M7 (e.g. /splitspb reset m7 necron)"); return; }
+        if (floor == null) { ChatUtil.msg("§cInvalid floor | Use E, F1-F7 or M1-M7, like /splitspb reset m7 necron"); return; }
 
         String match = null;
         for (String name : pbSplits(floor)) {
             if (name.equalsIgnoreCase(rawSplit.trim())) { match = name; break; }
         }
         if (match == null) {
-            ChatUtil.msg("§cNo split called \"" + rawSplit.trim() + "\" on " + floor + ".");
+            ChatUtil.msg("§cNo split called \"" + rawSplit.trim() + "\" on " + floor);
             ChatUtil.msg("§7Splits: §f" + String.join("§7, §f", pbSplits(floor)));
             return;
         }
 
         if (DataStore.clearSplitPB(floor, match))
-            ChatUtil.msg("§aCleared the §f" + floor + " " + match + "§a PB.");
+            ChatUtil.msg("§aCleared the §f" + floor + " " + match + "§a personal best");
         else
-            ChatUtil.msg("§7No " + floor + " " + match + " PB to clear.");
+            ChatUtil.msg("§7No " + floor + " " + match + " personal best to clear");
     }
 
     private static List<String> pbSplits(String floor) {
@@ -105,7 +105,7 @@ public class SplitsPBCommand {
     private static void show(String rawFloor) {
         String floor = DungeonState.normalizeFloor(rawFloor);
         if (floor == null) {
-            ChatUtil.msg("§cInvalid floor, use E, F1-F7 or M1-M7 (e.g. /splitspb m4)");
+            ChatUtil.msg("§cInvalid floor | Use E, F1-F7 or M1-M7, like /splitspb m4");
             return;
         }
 
@@ -132,7 +132,7 @@ public class SplitsPBCommand {
         realCol.add(TrackerSplits.fmt(anyReal ? totalReal : 0));
         tickCol.add(TrackerSplits.fmt(anyTick ? totalTick : 0));
 
-        String title = floor + " Splits PBs";
+        String title = floor + " Personal Bests";
         int nameW = ChatUtil.width(title);
         for (String s : rows) nameW = Math.max(nameW, ChatUtil.width(s));
         nameW += COL_GAP;

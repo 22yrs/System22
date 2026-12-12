@@ -52,6 +52,7 @@ import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -498,6 +499,11 @@ public final class CustomEsp {
 
     private static LivingEntity under(ClientLevel level, ArmorStand tag, String row) {
         if (CRITTERS.contains(row)) return critter(level, tag, row);
+        if (row.equals("Butterfly")) {
+            if (level.getEntity(tag.getId() - 1) instanceof ArmorStand a && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.PLAYER_HEAD)) return a;
+            ErrorReport.logOnce("E1733", "Custom ESP Butterfly", "tag has no armor stand wearing a player head right before it");
+            return null;
+        }
         for (int id = tag.getId() - 1; ; id--) {
             Entity e = level.getEntity(id);
             if (e instanceof ArmorStand) continue;
@@ -693,6 +699,10 @@ public final class CustomEsp {
     private static AABB box(Entity e, float partial) {
         Vec3 p = e.getPosition(partial);
         if (bugs.contains(e)) return new AABB(p.x - 0.2, p.y + 0.4, p.z - 0.2, p.x + 0.4, p.y + 1, p.z + 0.4);
+        if (e instanceof ArmorStand a && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.PLAYER_HEAD)) {
+            double k = a.isSmall() ? 0.5 : 1, r = Math.toRadians(a.getYRot()), w = 0.6 * k * (Math.abs(Math.cos(r)) + Math.abs(Math.sin(r)));
+            return AABB.ofSize(p.add(0, 1.74 * k, 0), w, 0.6 * k, w);
+        }
         if (e instanceof ArmorStand) return AABB.ofSize(p, LABEL_SIZE, LABEL_SIZE, LABEL_SIZE);
         AABB own = e.getBoundingBox().move(p.subtract(e.position()));
         return ridden.contains(e) && e.getVehicle() != null ? own.minmax(box(e.getVehicle(), partial)) : own;

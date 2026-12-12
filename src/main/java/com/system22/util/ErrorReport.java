@@ -209,7 +209,7 @@ public final class ErrorReport {
             return 0;
         }
         Minecraft.getInstance().keyboardHandler.setClipboard(REPORTS.get(id));
-        ChatUtil.msg("Report Copied | Paste in Suggestions Tab");
+        ChatUtil.msg("Report copied | Paste it in the Suggestion tab");
         return 1;
     }
 
@@ -229,7 +229,7 @@ public final class ErrorReport {
                 .append(Component.literal("\n  " + title + "\n").withColor(WHITE))
                 .append(Component.literal("  " + error).withColor(GRAY))
                 .append(Component.literal(" | ").withColor(DIM))
-                .append(Component.literal("Paste in Suggestions Tab\n").withColor(GRAY))
+                .append(Component.literal("Paste in Suggestion Tab\n").withColor(GRAY))
                 .append(Component.literal("  [ Copy Report ]\n").withColor(BLUE))
                 .append(Component.literal(divider).withStyle(s -> s.withStrikethrough(true).withColor(DIM)))
                 .withStyle(s -> s.withHoverEvent(new HoverEvent.ShowText(hover))

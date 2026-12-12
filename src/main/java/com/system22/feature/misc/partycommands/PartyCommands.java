@@ -6,6 +6,8 @@ import com.system22.feature.general.ClientStatsTracker;
 import com.system22.feature.general.PingTracker;
 import com.system22.feature.general.TpsTracker;
 import com.system22.feature.general.tablist.TabListParser;
+import com.system22.feature.misc.Notch;
+import com.system22.feature.misc.NowPlaying;
 import com.system22.feature.misc.partycommands.dungeons.*;
 import com.system22.mixin.PlayerTabOverlayAccessor;
 import com.system22.util.Background;
@@ -108,6 +110,7 @@ public class PartyCommands {
             case "cookie" -> {
                 if (bare && en(irc, priv, s.partyCookie, s.privCookie)) ErrorReport.run("E422", "Cookie Command", () -> sendCookie(replyTarget));
             }
+            case "playing" -> { if (bare && irc) sendPlaying(replyTarget); }
             case "racism" -> {
                 if (bare && en(irc, priv, s.partyRacism, s.privRacism)) {
                     PartyUtil.sendDelayed("pc " + sender + " is " + randomPct() + "% racist. Racism is not allowed!", replyTarget);
@@ -127,6 +130,16 @@ public class PartyCommands {
         if (h == 0) h = 12;
         PartyUtil.sendDelayed(String.format(Locale.US, "pc %d:%02d:%02d %s",
                 h, t.getMinute(), t.getSecond(), t.getHour() >= 12 ? "PM" : "AM"), replyTarget);
+    }
+
+    private static void sendPlaying(String replyTarget) {
+        NowPlaying.Track t = NowPlaying.track();
+        if (t == null || !t.playing()) {
+            PartyUtil.sendDelayed("pc Not playing anything", replyTarget);
+            return;
+        }
+        String time = t.dur() > 0 ? " (" + Notch.time(t.position(System.currentTimeMillis())) + "/" + Notch.time(t.dur()) + ")" : "";
+        PartyUtil.sendDelayed("pc " + t.title() + (t.artist().isEmpty() ? "" : " - " + t.artist()) + time, replyTarget);
     }
 
     private static void sendCookie(String replyTarget) {

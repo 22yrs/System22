@@ -38,7 +38,7 @@ public final class StormDeathTime {
             if (!hudEnabled() || !showing()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.hud.isHidden()) return;
-            renderAt(g, mc, DataStore.stormDeathTimerHud.x, DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, false);
+            renderAt(g, mc, DataStore.stormDeathTimerHud.lineX(previewWidth(mc), mc.font.width(currentText())), DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, false);
         }));
     }
 
@@ -106,7 +106,7 @@ public final class StormDeathTime {
             ErrorReport.alpha("E1012", "Storm Death Time", key + " personal best " + ms + "ms shown but not saved (saved: " + prev + "ms)");
         else if (isPb) setPb(key, ms);
 
-        String line = "§fStorm died in §b" + TrackerSplits.fmtTime(ms) + "s§f.";
+        String line = "§fStorm died in §b" + TrackerSplits.fmtTime(ms) + "s";
         if (isPb) line += " §d§lPB!";
 
         StringBuilder hover = new StringBuilder("§bPersonal Best");
@@ -142,11 +142,11 @@ public final class StormDeathTime {
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc,
                                  float x, float y, float scale, boolean editMode) {
         String txt = editMode ? PREVIEW : currentText();
-        GuiUtil.drawScaled(g, mc, txt, x, y, scale, DataStore.settings.stormDeathTimeColor, false);
+        GuiUtil.drawScaled(g, mc, txt, x, y, scale, DataStore.settings.stormDeathTimeColor, true);
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.stormDeathTimerHud.x, DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, true);
+        renderAt(g, mc, DataStore.stormDeathTimerHud.lineX(previewWidth(mc)), DataStore.stormDeathTimerHud.y, DataStore.stormDeathTimerHud.scale, true);
     }
 
     public static int previewWidth(Minecraft mc) { return mc.font.width(PREVIEW); }

@@ -53,7 +53,7 @@ public final class YouTubeChatClient {
 
     public void start() {
         if (target.isEmpty()) {
-            status.accept("§cYouTube: no video or channel set.");
+            status.accept("§cYouTube: no video or channel set");
             return;
         }
         if (!running.compareAndSet(false, true)) return;
@@ -70,15 +70,15 @@ public final class YouTubeChatClient {
 
     private void run() {
         try {
-            status.accept("§7YouTube: resolving §f" + target + "§7...");
+            status.accept("§7YouTube: resolving §f" + target);
             videoId = resolveVideoId(target);
             if (videoId == null) {
-                status.accept("§cYouTube: could not find a live video for that link.");
+                status.accept("§cYouTube: could not find a live video for that link");
                 running.set(false);
                 return;
             }
             if (!bootstrap()) {
-                status.accept("§cYouTube: chat is not open for that video.");
+                status.accept("§cYouTube: chat is not open for that video");
                 running.set(false);
                 return;
             }
@@ -89,7 +89,7 @@ public final class YouTubeChatClient {
                 long wait = poll();
                 if (wait < 0) {
                     if (++failures >= 5) {
-                        status.accept("§cYouTube: chat feed ended.");
+                        status.accept("§cYouTube: chat feed ended");
                         break;
                     }
                     wait = 4000;

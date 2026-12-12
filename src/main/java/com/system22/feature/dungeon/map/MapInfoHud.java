@@ -76,9 +76,9 @@ public final class MapInfoHud {
 
         int blockW = Math.max(mc.font.width(l1), mc.font.width(l2));
         pose.pushMatrix();
-        pose.translate(DataStore.mapInfoHud.x, DataStore.mapInfoHud.y);
+        pose.translate(DataStore.mapInfoHud.lineX(blockW, blockW), DataStore.mapInfoHud.y);
         pose.scale(s, s);
-        drawLines(g, mc, l1, l2, blockW / 2, lh);
+        drawLines(g, mc, l1, l2, 0, lh);
         pose.popMatrix();
     }
 
@@ -113,7 +113,7 @@ public final class MapInfoHud {
         if (!DataStore.settings.mapInfoShowSecrets) return "";
         String s;
         if (example) {
-            s = "§b0§7-§e0§7-§c0";
+            s = "§b0§7-§e40§7-§c45";
         } else {
             int total  = DungeonScore.calculateTotalSecrets();
             int needed = DungeonScore.calculateMinimumSecrets(false, false);

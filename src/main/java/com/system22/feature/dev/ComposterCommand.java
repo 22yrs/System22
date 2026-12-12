@@ -16,7 +16,7 @@ public class ComposterCommand {
                             long fuelLeft = ComposterTracker.getTimeLeftFuelMs();
 
                             if (omLeft < 0 && fuelLeft < 0) {
-                                ChatUtil.msg("Open Composter to start Tracking");
+                                ChatUtil.msg("Open the Composter to start tracking");
                                 return 1;
                             }
 

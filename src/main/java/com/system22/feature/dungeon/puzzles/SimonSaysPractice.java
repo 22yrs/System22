@@ -160,7 +160,7 @@ public class SimonSaysPractice {
         int blocked = 0;
         for (boolean v : gridValid) if (!v) blocked++;
         if (blocked > 0) {
-            ChatUtil.msg("§cIncompatible Location. Move your character and try again!");
+            ChatUtil.msg("§cIncompatible location | Move and try again");
             structure.clear();
             clickBoxes.clear();
             gridWallPositions.clear();
@@ -433,7 +433,7 @@ public class SimonSaysPractice {
                         DataStore.savePbs();
                     }
                     long best = isNewPB ? ms : prevPB;
-                    String message = "§fSimon Says Completed In §b" + formatTime(ms, false) + " §fseconds";
+                    String message = "§fSimon Says completed in §b" + formatTime(ms, false) + "s";
                     if (isNewPB) message += " §d§lPB!";
                     ChatUtil.msgHover(message, "§bPersonal Best §a" + formatTime(best, true));
                     if (DataStore.settings.ssPracticeCompletionSound) playCompletionSound();
@@ -443,7 +443,7 @@ public class SimonSaysPractice {
                 }
             }
         } else {
-            ChatUtil.msg("§cSimon Says Failed");
+            ChatUtil.msg("§cSimon Says failed");
             resetForNewRound();
         }
     }

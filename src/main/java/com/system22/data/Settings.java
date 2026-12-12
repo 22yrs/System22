@@ -258,8 +258,9 @@ public class Settings {
     public String  instaClearTitleText = "<room> Instacleared!";
     public int     instaClearTitleColor = 0xFF55FFFF;
     public float   instaClearTitleTime  = 2.0f;
-    public boolean keyBrokenSend       = false;
-    public boolean keyBrokenRecvTitle  = false;
+    public boolean keyBroken           = false;
+    public boolean keyBrokenSend       = true;
+    public boolean keyBrokenRecvTitle  = true;
     public boolean keyBrokenTitle      = true;
     public String  keyBrokenTitleText  = "<type> KEY BROKEN";
     public int     keyBrokenTitleColor = 0xFFFF5555;
@@ -349,6 +350,27 @@ public class Settings {
     public boolean stormDeathTime      = false;
     public boolean stormDeathTimeHud   = false;
     public int     stormDeathTimeColor = 0xFFFFFFFF;
+
+    public boolean stormPad                = false;
+    public boolean stormPadPurple          = true;
+    public int     stormPadPurpleColor     = 0xFFA020F0;
+    public int     stormPadPurpleFillColor = 0x55A020F0;
+    public boolean stormPadYellow          = true;
+    public int     stormPadYellowColor     = 0xFFF2D000;
+    public int     stormPadYellowFillColor = 0x55F2D000;
+    public boolean stormPadGreen           = true;
+    public int     stormPadGreenColor      = 0xFF55FF55;
+    public int     stormPadGreenFillColor  = 0x5555FF55;
+    public boolean stormPadLine            = true;
+    public int     stormPadLineColor       = 0xFFF2D000;
+    public boolean stormPadOutline         = true;
+    public boolean stormPadFill            = false;
+    public boolean stormPadThroughWalls    = true;
+    public boolean stormPadArcher          = true;
+    public boolean stormPadBerserk         = true;
+    public boolean stormPadHealer          = true;
+    public boolean stormPadMage            = true;
+    public boolean stormPadTank            = true;
 
     public boolean terminalTracker   = false;
     public String  terminalTrackerTerminalText        = "Terminal";
@@ -656,5 +678,6 @@ public class Settings {
         public boolean mapRoomAdditionsMimic;
         public boolean mapMimicOnInsight;
         public boolean bloodRushLegit = true;
+        public boolean stormPad;
     }
 }

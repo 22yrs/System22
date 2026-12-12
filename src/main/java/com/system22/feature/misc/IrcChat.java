@@ -54,7 +54,7 @@ public final class IrcChat {
     private static final double MIN_LUMINANCE = 0.25;
     private static final long COLOR_SETTLE_MS = 1_500L;
     private static final String OFFLINE = "§cIRC offline §7| §cNot sent";
-    private static final String OFF = "§fIRC is off §7| §f/22 > Chat";
+    private static final String OFF = "§fIRC is off §7| §fTurn it on in /22 > Chat";
     private static final int NOT_CHAT = 0;
     private static final int CHAT_OTHER = 1;
     private static final int CHAT_IRC = 2;
@@ -224,7 +224,7 @@ public final class IrcChat {
             replyName = null;
         }
         if (t.isEmpty()) {
-            ChatUtil.msg("§cEmpty message");
+            ChatUtil.msg("§cIRC message is empty");
             return;
         }
         if (t.length() > MAX_TEXT) t = t.substring(0, Character.isHighSurrogate(t.charAt(MAX_TEXT - 1)) ? MAX_TEXT - 1 : MAX_TEXT);
@@ -320,7 +320,7 @@ public final class IrcChat {
             if (!DataStore.settings.ircJoinLeave) return;
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal(LINE_PREFIX).withColor(PREFIX_COLOR)
                 .append(Component.literal(clean(m.ign)).withColor(name))
-                .append(Component.literal(m.join ? " joined." : " left.").withColor(JOIN_COLOR)));
+                .append(Component.literal(m.join ? " joined" : " left").withColor(JOIN_COLOR)));
             return;
         }
         MutableComponent line = m.discord

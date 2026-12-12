@@ -28,6 +28,7 @@ import com.system22.feature.dungeon.M7BlockOverlay;
 import com.system22.feature.dungeon.PositionalAlerts;
 import com.system22.feature.dungeon.SecretsDisplay;
 import com.system22.feature.dungeon.StormDeathTime;
+import com.system22.feature.dungeon.StormPadPredictor;
 import com.system22.feature.dungeon.combat.DungeonBreaker;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
@@ -94,6 +95,7 @@ import com.system22.feature.misc.ScreenOverlay;
 import com.system22.feature.misc.FluidColors;
 import com.system22.feature.misc.partycommands.PartyCommands;
 import com.system22.feature.misc.partycommands.PartyTracker;
+import com.system22.gui.HudEditScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.gui.ui.Theme;
 import com.system22.util.ChatUtil;
@@ -168,6 +170,7 @@ public final class CoreBootstrap {
         CoreTimes.register();
         PositionalAlerts.register();
         StormDeathTime.register();
+        StormPadPredictor.register();
         PetSwapTitle.register();
         Timer.register();
         PestTimer.register();
@@ -241,6 +244,7 @@ public final class CoreBootstrap {
             ErrorReport.run("E807", "Simon Says Tracker World Load", SimonSaysTracker::onWorldLoad);
             ErrorReport.run("E808", "Core Times World Load", CoreTimes::onWorldLoad);
             ErrorReport.run("E809", "Storm Death Time World Load", StormDeathTime::onWorldLoad);
+            ErrorReport.run("E1420", "Storm Pad Predictor World Load", StormPadPredictor::reset);
             ErrorReport.run("E810", "Gyro Wand Overlay World Load", GyroWandOverlay::onWorldLoad);
             ErrorReport.run("E811", "Tactical Insertion Timer World Load", TacticalInsertionTimer::onWorldLoad);
             ErrorReport.run("E812", "Secrets Display World Load", SecretsDisplay::onWorldLoad);
@@ -248,6 +252,7 @@ public final class CoreBootstrap {
             ErrorReport.run("E814", "Croesus Loot Tracker World Load", CroesusTracker::onWorldLoad);
             ErrorReport.run("E815", "Party Tracker World Load", PartyTracker::onWorldLoad);
             ErrorReport.run("E816", "Dungeon Tracker World Load", TrackerHooks::onWorldLoad);
+            ErrorReport.run("E1114", "HUD Auto Spot", HudEditScreen::autoSpot);
         });
 
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, world) -> {
@@ -271,6 +276,7 @@ public final class CoreBootstrap {
             ErrorReport.run("E827", "Core Times Disconnect", CoreTimes::onDisconnect);
             ErrorReport.run("E828", "Positional Alerts Reset", PositionalAlerts::reset);
             ErrorReport.run("E829", "Storm Death Time Disconnect", StormDeathTime::onDisconnect);
+            ErrorReport.run("E1421", "Storm Pad Predictor Disconnect", StormPadPredictor::reset);
             ErrorReport.run("E830", "Gyro Wand Overlay Disconnect", GyroWandOverlay::onDisconnect);
             ErrorReport.run("E831", "Tactical Insertion Timer Disconnect", TacticalInsertionTimer::onDisconnect);
             ErrorReport.run("E832", "Room Secrets Tracker Disconnect", RoomSecretsTracker::onDisconnect);
@@ -320,6 +326,7 @@ public final class CoreBootstrap {
             if (game) ErrorReport.chat("E613", "Positional Alerts", PositionalAlerts::onChatMessage, msg);
             if (game) ErrorReport.chat("E614", "Death Message", DeathMessage::onChatMessage, msg);
             if (game) ErrorReport.chat("E615", "Storm Death Time", StormDeathTime::onChatMessage, msg);
+            if (game) ErrorReport.chat("E1422", "Storm Pad Predictor", StormPadPredictor::onChatMessage, msg);
             ErrorReport.chat("E616", "Dungeon Score", DungeonScore::onChatMessage, msg);
             if (game) ErrorReport.chat("E617", "Score Messages", ScoreMessages::onChatMessage, msg);
             if (game) ErrorReport.chat("E618", "Door ESP", DoorEsp::onChatMessage, msg);

@@ -46,6 +46,7 @@ public final class Icons {
             case "idea"    -> bulb(g, cx, cy, size, color);
             case "update"  -> download(g, cx, cy, size, color);
             case "check"   -> check(g, cx, cy, size, color);
+            case "cog"     -> cog(g, cx, cy, size, color);
             default        -> glyph(key, p(g, cx, cy, size, color));
         }
     }
@@ -156,6 +157,22 @@ public final class Icons {
                 p.line(8.6f, 5.2f, 8.6f, 6.2f, 1.3f);
                 p.rect(2f, 6f, 10f, 10.6f, 1.2f);
             }
+            case "undo", "redo" -> {
+                boolean redo = key.equals("redo");
+                float m = redo ? 12f : 0f, d = redo ? -1f : 1f, w = 1.35f;
+                p.line(m + d * 4.6f, 2f, m + d * 2f, 4.6f, w);
+                p.line(m + d * 2f, 4.6f, m + d * 4.6f, 7.2f, w);
+                p.line(m + d * 2f, 4.6f, m + d * 7.2f, 4.6f, w);
+                p.arc(m + d * 7.2f, 7.3f, 2.7f, w, redo ? PI / 2f : -PI / 2f, redo ? 1.5f * PI : PI / 2f);
+                p.line(m + d * 7.2f, 10f, m + d * 5.2f, 10f, w);
+            }
+            case "center" -> { p.line(6f, 1f, 6f, 11f, 1.35f); p.rect(2f, 3.6f, 10f, 8.4f, 1.1f); }
+            case "reset" -> {
+                p.arc(6f, 6.2f, 4f, 1.35f, -0.17f * PI, 1.5f * PI);
+                p.disc(6f, 2.2f, 0.67f);
+                p.line(9.9f, 1.5f, 9.6f, 4.2f, 1.35f);
+                p.line(9.6f, 4.2f, 6.9f, 4f, 1.35f);
+            }
             case "note" -> {
                 p.disc(4f, 9f, 1.9f);
                 p.line(5.4f, 9f, 5.4f, 1.9f, 1.2f);
@@ -171,8 +188,13 @@ public final class Icons {
 
     public static void gear(GuiGraphicsExtractor g, float cx, float cy, float size, int color) {
         P p = p(g, cx, cy, size, color);
-        p.ring(6, 6, 3.1f, 1.6f);
         p.disc(6, 6, 1.1f);
+        cog(g, cx, cy, size, color);
+    }
+
+    public static void cog(GuiGraphicsExtractor g, float cx, float cy, float size, int color) {
+        P p = p(g, cx, cy, size, color);
+        p.ring(6, 6, 3.1f, 1.6f);
         var pose = g.pose();
         for (int i = 0; i < 8; i++) {
             pose.pushMatrix();

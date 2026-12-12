@@ -28,7 +28,7 @@ public class CatacombsLevel {
                 if (level >= 1000) return;
                 PartyUtil.sendDelayed("pc " + ign + " is " + String.format(Locale.US, "C%.2f", level) + " " + PartyUtil.formatXp(xp) + " XP", replyTarget);
             } catch (Exception ignored) {
-                PartyUtil.fail(replyTarget, "§c" + ign + " has no catacombs data", false);
+                PartyUtil.fail(replyTarget, "§c" + ign + " has no Catacombs data", false);
             }
         });
     }

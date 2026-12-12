@@ -33,7 +33,7 @@ public class TimerCommand {
     }
 
     private static void usage() {
-        ChatUtil.msg("§cUsage: §f/timer set <time> §7| §f/timer show §7| §f/timer stop §7(e.g. /timer set 5m, /timer set 2m 40s)");
+        ChatUtil.msg("§cUsage: §f/timer set <time> §7| §f/timer show §7| §f/timer stop §7| Example: /timer set 2m 40s");
     }
 
     private static void set(String raw) {
@@ -43,28 +43,28 @@ public class TimerCommand {
         }
         long durationMs = TimeParseUtil.parseToMs(raw, 1000L);
         if (durationMs <= 0) {
-            ChatUtil.msg("§cInvalid time. Use a number of seconds, or combine h/m/s (e.g. 90, 5m, 2m 40s, 1h30m).");
+            ChatUtil.msg("§cInvalid time | Use seconds or h/m/s, like 90, 5m or 2m 40s");
             return;
         }
         durationMs = Math.min(durationMs, MAX_DURATION_MS);
         Timer.start(durationMs);
-        ChatUtil.msg("§aTimer set to " + TimeParseUtil.formatShort(durationMs) + ".");
+        ChatUtil.msg("§aTimer set to " + TimeParseUtil.formatShort(durationMs));
     }
 
     private static void show() {
         if (!Timer.isRunning()) {
-            ChatUtil.msg("§7No timer running.");
+            ChatUtil.msg("§7No timer running");
             return;
         }
-        ChatUtil.msg("§b" + TimeParseUtil.formatShort(Timer.remainingMs()) + " remaining.");
+        ChatUtil.msg("§b" + TimeParseUtil.formatShort(Timer.remainingMs()) + " remaining");
     }
 
     private static void stop() {
         if (!Timer.isRunning()) {
-            ChatUtil.msg("§7No timer running.");
+            ChatUtil.msg("§7No timer running");
             return;
         }
         Timer.stop();
-        ChatUtil.msg("§aTimer stopped.");
+        ChatUtil.msg("§aTimer stopped");
     }
 }

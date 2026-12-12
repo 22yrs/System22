@@ -16,7 +16,7 @@ public final class IrcCommands {
     private static final Set<String> ANY = Set.of(
         "c", "cata", "class", "classaverage", "ca", "cl", "stats", "mp", "pb", "runs", "rtc", "rtca",
         "secrets", "s/r", "s", "gay", "racism", "time", "clock");
-    private static final Set<String> SELF = Set.of("fps", "tps", "ping", "cookie");
+    private static final Set<String> SELF = Set.of("fps", "tps", "ping", "cookie", "playing");
     private static final Set<String> BARE = Set.of("gay", "racism", "time", "clock");
 
     private static String current;

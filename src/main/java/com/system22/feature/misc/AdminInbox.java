@@ -138,6 +138,6 @@ public final class AdminInbox {
         s.cosmeticNameShare = false;
         DataStore.saveSettings();
         CosmeticNameRegistry.invalidate();
-        ChatUtil.msg("§fYour Cosmetic Name Was Reset by an Admin");
+        ChatUtil.msg("§fYour Cosmetic Name was reset by an admin");
     }
 }

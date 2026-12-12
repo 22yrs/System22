@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import com.system22.feature.dev.LegitToggle;
 import com.system22.util.Background;
 import com.system22.util.ErrorReport;
+import com.system22.util.GuiUtil;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,11 +68,16 @@ public class DataStore {
 
     public static final class HudPos {
         public float x, y, scale;
+        public final float defX, defY, defScale;
         final String key;
 
         HudPos(String key, float x, float y, float scale) {
-            this.key = key; this.x = x; this.y = y; this.scale = scale;
+            this.key = key; this.x = defX = x; this.y = defY = y; this.scale = defScale = scale;
         }
+
+        public float lineX(int width) { return x > 0 ? x : 100 + width / 2 * GuiUtil.clampScale(scale); }
+
+        public float lineX(int width, int live) { return Math.max(live / 2 * GuiUtil.clampScale(scale), lineX(width)); }
     }
 
     private static final List<HudPos> HUDS = new ArrayList<>();
@@ -82,13 +88,13 @@ public class DataStore {
         return p;
     }
 
-    public static final HudPos clockHud             = hud("clock",             100, 100, 1.0f);
+    public static final HudPos clockHud             = hud("clock",               0, 100, 1.0f);
     public static final HudPos petSwapTitleHud      = hud("petSwapTitle",      100, 100, 1.0f);
-    public static final HudPos timerHud             = hud("timer",             100, 100, 1.0f);
+    public static final HudPos timerHud             = hud("timer",               0, 100, 1.0f);
     public static final HudPos timerPopupHud        = hud("timerPopup",         -1,  -1, 1.5f);
     public static final HudPos bestiaryHud          = hud("bestiary",          100, 100, 1.0f);
     public static final HudPos dungeonMapHud        = hud("dungeonMap",        100, 100, 1.5f);
-    public static final HudPos mapInfoHud           = hud("mapInfo",           100, 100, 1.0f);
+    public static final HudPos mapInfoHud           = hud("mapInfo",             0, 100, 1.0f);
     public static final HudPos secretDisplayHud     = hud("secretDisplay",     100, 100, 1.0f);
     public static final HudPos puzzleOverlayHud     = hud("puzzleOverlay",     100, 100, 1.0f);
     public static final HudPos dungeonSplitsHud     = hud("dungeonSplits",     100, 100, 1.0f);
@@ -96,15 +102,15 @@ public class DataStore {
     public static final HudPos terminalSplitsHud    = hud("terminalSplits",    100, 100, 1.0f);
     public static final HudPos scoreTitleHud        = hud("scoreTitle",         -1,  -1, 1.5f);
     public static final HudPos explosiveShotHud     = hud("explosiveShot",     100, 100, 1.0f);
-    public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",   100, 100, 1.0f);
+    public static final HudPos stormDeathTimerHud   = hud("stormDeathTimer",     0, 100, 1.0f);
     public static final HudPos terminalTrackerHud   = hud("terminalTracker",   100, 100, 1.0f);
     public static final HudPos positionalAlertsHud  = hud("positionalAlerts",   -1,  -1, 1.5f);
     public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", 100, 100, 1.0f);
-    public static final HudPos tacticalInsertionHud = hud("tacticalInsertion", 100, 100, 1.0f);
+    public static final HudPos tacticalInsertionHud = hud("tacticalInsertion",   0, 100, 1.0f);
     public static final HudPos pestTimerHud         = hud("pestTimer",          -1,  -1, 2.0f);
-    public static final HudPos mouseLockHud         = hud("mouseLock",         100, 100, 1.0f);
+    public static final HudPos mouseLockHud         = hud("mouseLock",           0, 100, 1.0f);
     public static final HudPos screenImageHud       = hud("screenImage",       100, 100, 1.0f);
-    public static final HudPos screenTextHud        = hud("screenText",        100, 100, 1.0f);
+    public static final HudPos screenTextHud        = hud("screenText",          0, 100, 1.0f);
     public static final HudPos dailyHud             = hud("daily",              10, 120, 1.0f);
     public static final HudPos searchBarHud         = hud("searchBar",          -1,  -1, 1.0f);
 
@@ -195,6 +201,8 @@ public class DataStore {
     public static long    potionCoins              = 0;
 
     public static String  lastVersion              = null;
+    public static boolean hudsSpread;
+    public static boolean hudsCentered = true;
 
     private static boolean bossPiecesSplit         = false;
 
@@ -366,6 +374,8 @@ public class DataStore {
         readJson(PBS_FILE, DataStore::loadPbs);
 
         readJson(DATA_FILE, json -> {
+            hudsCentered = json.has("hudsCentered");
+            if (!hudsCentered) for (HudPos p : HUDS) if (p.defX == 0) p.x = 100;
             if (json.has("hud")) entry(() -> {
                 JsonObject hud = json.getAsJsonObject("hud");
                 for (HudPos p : HUDS) if (hud.has(p.key)) entry(() -> readPos(hud.getAsJsonObject(p.key), p));
@@ -382,6 +392,7 @@ public class DataStore {
             entry(() -> { if (json.has("potionCoins")) potionCoins = json.get("potionCoins").getAsLong(); });
             entry(() -> { if (json.has("lastVersion") && !json.get("lastVersion").isJsonNull()) lastVersion = json.get("lastVersion").getAsString(); });
             if (json.has("keybinds")) entry(() -> json.getAsJsonObject("keybinds").entrySet().forEach(e -> entry(() -> keybinds.put(e.getKey(), e.getValue().getAsString()))));
+            entry(() -> { if (json.has("hudsSpread")) hudsSpread = json.get("hudsSpread").getAsBoolean(); });
             entry(() -> { if (json.has("bossPiecesSplit")) bossPiecesSplit = json.get("bossPiecesSplit").getAsBoolean(); });
         });
 
@@ -659,6 +670,8 @@ public class DataStore {
         o.addProperty("potionsSold", potionsSold);
         o.addProperty("potionCoins", potionCoins);
         o.addProperty("lastVersion", lastVersion);
+        o.addProperty("hudsSpread", hudsSpread);
+        if (hudsCentered) o.addProperty("hudsCentered", true);
         JsonObject keys = new JsonObject();
         keybinds.forEach(keys::addProperty);
         o.add("keybinds", keys);

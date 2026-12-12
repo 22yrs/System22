@@ -32,7 +32,8 @@ public class Timer {
             if (!DataStore.settings.timerDisplay || endAtMs <= 0) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.hud.isHidden()) return;
-            renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, currentText());
+            String text = currentText();
+            renderAt(g, mc, DataStore.timerHud.lineX(previewWidth(mc), mc.font.width(text)), DataStore.timerHud.y, DataStore.timerHud.scale, text);
         }));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, Identifier.fromNamespaceAndPath("system22", "timer_popup"), ErrorReport.hud("E770", "Timer Popup HUD", (g, delta) -> {
@@ -102,7 +103,7 @@ public class Timer {
     }
 
     private static void renderAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale, String text) {
-        GuiUtil.drawScaled(g, mc, text, x, y, scale, DataStore.settings.timerColor, false);
+        GuiUtil.drawScaled(g, mc, text, x, y, scale, DataStore.settings.timerColor, true);
     }
 
     private static void renderPopupAt(GuiGraphicsExtractor g, Minecraft mc, float x, float y, float scale, float alpha) {
@@ -118,7 +119,7 @@ public class Timer {
     private static final String PREVIEW_TEXT = "Timer: 5m 0s";
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        renderAt(g, mc, DataStore.timerHud.x, DataStore.timerHud.y, DataStore.timerHud.scale, PREVIEW_TEXT);
+        renderAt(g, mc, DataStore.timerHud.lineX(previewWidth(mc)), DataStore.timerHud.y, DataStore.timerHud.scale, PREVIEW_TEXT);
     }
 
     public static void renderPopupForEdit(GuiGraphicsExtractor g, Minecraft mc) {

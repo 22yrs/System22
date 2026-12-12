@@ -40,7 +40,7 @@ public class RunsTilCata {
                 PartyUtil.sendDelayed("pc " + ign + " has " + String.format(Locale.US, "%,d", runs)
                     + " " + PartyUtil.floorLabel(floorIdx) + " runs until Cata " + targetLevel, replyTarget);
             } catch (Exception ignored) {
-                PartyUtil.fail(replyTarget, "§c" + ign + " has no catacombs data", false);
+                PartyUtil.fail(replyTarget, "§c" + ign + " has no Catacombs data", false);
             }
         });
     }

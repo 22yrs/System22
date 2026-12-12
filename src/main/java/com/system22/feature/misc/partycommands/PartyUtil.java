@@ -220,7 +220,7 @@ public class PartyUtil {
                 if (result == null) return;
                 String uuid = result.uuid();
                 int code = result.code();
-                if (code == 401) { fail(replyTarget, "§cAuth token rejected. Restart Minecraft", true); return; }
+                if (code == 401) { fail(replyTarget, "§cAuth token rejected | Restart Minecraft", true); return; }
                 if (code == 403) {
                     boolean removed = result.body() != null && result.body().contains("api access removed");
                     fail(replyTarget, removed ? "§cAPI access was removed for this account" : "§cNot whitelisted for API access", true);

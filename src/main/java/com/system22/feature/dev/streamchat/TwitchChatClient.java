@@ -49,7 +49,7 @@ public final class TwitchChatClient {
 
     public synchronized void start() {
         if (channel.isEmpty()) {
-            status.accept("§cTwitch: no channel set.");
+            status.accept("§cTwitch: no channel set");
             return;
         }
         if (started) return;
@@ -88,7 +88,7 @@ public final class TwitchChatClient {
                 attempt++;
                 long delay = Math.min(30_000L, 2_000L * (1L << Math.min(attempt - 1, 4)));
                 status.accept("§eTwitch: lost connection (" + e.getMessage()
-                        + ") - retrying in " + (delay / 1000) + "s");
+                        + ") | Retrying in " + (delay / 1000) + "s");
                 try { Thread.sleep(delay); } catch (InterruptedException ie) { break; }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -99,7 +99,7 @@ public final class TwitchChatClient {
 
     private void connectAndListen() throws IOException, InterruptedException {
         joined = false;
-        status.accept("§7Twitch: connecting to §f" + channel + "§7...");
+        status.accept("§7Twitch: connecting to §f" + channel);
 
         Socket s = SSLSocketFactory.getDefault().createSocket(HOST, PORT);
         s.setSoTimeout(READ_TIMEOUT_MS);
@@ -170,7 +170,7 @@ public final class TwitchChatClient {
         String args    = sp < 0 ? ""   : rest.substring(sp + 1);
 
         switch (command) {
-            case "001"  -> status.accept("§7Twitch: logged in, joining §f" + channel + "§7...");
+            case "001"  -> status.accept("§7Twitch: logged in, joining §f" + channel);
             case "JOIN" -> {
                 if (!joined) {
                     joined = true;
@@ -178,7 +178,7 @@ public final class TwitchChatClient {
                 }
             }
             case "RECONNECT" -> {
-                status.accept("§eTwitch: server asked us to reconnect.");
+                status.accept("§eTwitch: server asked us to reconnect");
                 closeQuietly();
             }
             case "ROOMSTATE" -> {
@@ -188,7 +188,7 @@ public final class TwitchChatClient {
                     if (!setsRequested) {
                         setsRequested = true;
                         EmoteStore.loadTwitchSets(channel, roomId, count ->
-                                status.accept("§7Twitch: loaded §f" + count + "§7 emotes."));
+                                status.accept("§7Twitch: loaded §f" + count + "§7 emotes"));
                     }
                 }
             }

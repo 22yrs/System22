@@ -109,7 +109,7 @@ public final class ScoreMessages {
 
         StringBuilder hover = new StringBuilder();
         if (best != null) hover.append("§bPersonal Best §a").append(best);
-        else              hover.append("§7No PB yet");
+        else              hover.append("§7No personal best yet");
         if (newBest && prev != null) hover.append("\n§7Previous §c").append(prev);
         ChatUtil.msgHover(msg, hover.toString());
     }

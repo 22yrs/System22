@@ -83,11 +83,11 @@ public class MouseLock {
 
     private static void toggle() {
         if (!DataStore.settings.mouseLock) {
-            ChatUtil.msg("§cMouse Lock is turned off in the settings.");
+            ChatUtil.msg("§cMouse Lock is off | Turn it on in /22");
             return;
         }
         if (!locked && !Location.inGarden()) {
-            ChatUtil.msg("§cMouse Lock only works on the Garden.");
+            ChatUtil.msg("§cMouse Lock only works on the Garden");
             return;
         }
         setLocked(!locked);
@@ -95,12 +95,12 @@ public class MouseLock {
 
     private static void setLocked(boolean value) {
         locked = value;
-        ChatUtil.msg(value ? "§aMouse locked." : "§eMouse unlocked.");
+        ChatUtil.msg(value ? "§aMouse locked" : "§eMouse unlocked");
     }
 
     public static void renderForEdit(GuiGraphicsExtractor g, Minecraft mc) {
-        GuiUtil.drawScaled(g, mc, LABEL, DataStore.mouseLockHud.x, DataStore.mouseLockHud.y, DataStore.mouseLockHud.scale,
-                DataStore.settings.mouseLockColor, false);
+        GuiUtil.drawScaled(g, mc, LABEL, DataStore.mouseLockHud.lineX(previewWidth(mc)), DataStore.mouseLockHud.y, DataStore.mouseLockHud.scale,
+                DataStore.settings.mouseLockColor, true);
     }
 
     public static int previewWidth(Minecraft mc) {

@@ -194,7 +194,6 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
     private long statsAt;
     private String sTime = "", sTps = "", sFps = "", sPing = "", sServer = "";
     private int cTps, cFps, cPing;
-    private long pingAt;
 
     private List<String> soundIds;
 
@@ -208,6 +207,18 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
 
     @Override
     public void openPage(String id) { go(new Page(id, currentCat(), null)); }
+
+    public void openFeature(String name) {
+        dev = DevMode.isActive();
+        cats = Catalog.build(this);
+        for (int i = 0; i < cats.size(); i++) for (Feature f : cats.get(i).features()) {
+            if (!f.name.equals(name)) continue;
+            go(new Page("cat", i, null));
+            go(new Page("feat", i, f));
+            return;
+        }
+        ErrorReport.alert("E1115", "HUD Editor Open Settings", "No /22 page named " + name);
+    }
 
     @Override
     protected void init() {
@@ -313,6 +324,7 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
         commitFocus();
         syncTextInput();
         flush();
+        ErrorReport.run("E1114", "HUD Auto Spot", HudEditScreen::autoSpot);
         CosmeticNameRegistry.invalidate();
         InstallReporter.nameChanged();
         super.removed();
@@ -777,11 +789,13 @@ public class SettingsScreen extends Screen implements Catalog.Nav {
             sTps = "-"; cTps = T.faint; sPing = "-"; cPing = T.faint;
             sServer = sp ? "Singleplayer" : "-";
         } else {
+            PingTracker.request();
             double tps = TpsTracker.getCurrentTps();
+            long held = PingTracker.heldSince();
+            if (held > 0) tps = TpsTracker.tpsAt(held);
             sTps = String.format(Locale.US, "%.1f", tps);
             cTps = tps >= 19 ? T.accents[0] : tps >= 16 ? T.accents[2] : T.red;
-            if (now - pingAt > 2000) { pingAt = now; PingTracker.request(); }
-            int p = PingTracker.getCurrentPing();
+            int p = PingTracker.shownPing();
             if (p >= 0) {
                 sPing = p + "ms";
                 cPing = p <= 60 ? T.accents[0] : p <= 120 ? T.accents[2] : T.red;

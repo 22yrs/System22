@@ -68,7 +68,7 @@ public final class Notch {
     private static volatile int bossBars;
     private static volatile float bossOffset;
 
-    private static long statsAt, pingAt;
+    private static long statsAt;
     private static String sFps = "", sTps = "-", sPing = "-";
     private static int cFps = W, cTps = W, cPing = W;
     private static String clock = "", date = "";
@@ -214,16 +214,18 @@ public final class Notch {
         cFps = quiet(fps >= 90 ? GR : fps >= 60 ? OR : RD);
         boolean online = mc.getCurrentServer() != null && !mc.isLocalServer();
         if (online) {
+            if (s.notchTps || s.notchPing) PingTracker.request();
             if (!TpsTracker.none()) {
                 double tps = TpsTracker.getCurrentTps();
+                long held = PingTracker.heldSince();
+                if (held > 0) tps = TpsTracker.tpsAt(held);
                 sTps = String.format(Locale.US, "%.1f", tps);
                 cTps = quiet(tps >= 19 ? GR : tps >= 16 ? OR : RD);
             } else {
                 sTps = "-";
                 cTps = FA;
             }
-            if (s.notchPing && now - pingAt > 2000) { pingAt = now; PingTracker.request(); }
-            int p = PingTracker.getCurrentPing();
+            int p = PingTracker.shownPing();
             if (p >= 0) {
                 sPing = p + "ms";
                 cPing = quiet(p <= 60 ? GR : p <= 120 ? OR : RD);
@@ -450,6 +452,7 @@ public final class Notch {
             float targetW = open ? openW : closedW;
             float start = aw / 2f - targetW / 2f + PAD;
             float lx = start, mxT = start + (open || lW == 0 ? 0 : lW + GAP), rxT = mxT + (mW > 0 ? mW + GAP : 0);
+            if (rW == 0 && (open || lW == 0)) mxT += (mW - f.width(clock) + 1) / 2f;
             if (mx < 0 || dt == 0) { mx = mxT; rx = rxT; }
             mx = approach(mx, mxT, dt, rate);
             rx = approach(rx, rxT, dt, rate);
@@ -750,7 +753,7 @@ public final class Notch {
         return -1;
     }
 
-    private static String time(long ms) {
+    public static String time(long ms) {
         long sec = Math.max(0, ms / 1000), h = sec / 3600, m = sec / 60 % 60;
         return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec % 60) : String.format(Locale.ROOT, "%d:%02d", m, sec % 60);
     }

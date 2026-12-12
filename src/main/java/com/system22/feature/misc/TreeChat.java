@@ -107,7 +107,8 @@ public final class TreeChat {
             return;
         }
         if (!green) ErrorReport.logOnce("E1034", "Compact Tree Messages", "Sweep Details " + s + " ended without a green logs number");
-        Component line = Component.literal("Sweep: " + s).withStyle(ChatFormatting.DARK_GREEN)
+        Component line = Component.literal(ChatUtil.prefix())
+                .append(Component.literal("Sweep: " + s).withStyle(ChatFormatting.DARK_GREEN))
                 .append(Component.literal(" -> ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(Double.parseDouble(l.replace(",", "")) + " logs").withStyle(ChatFormatting.GREEN));
         Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(line);

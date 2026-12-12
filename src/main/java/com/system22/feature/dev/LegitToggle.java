@@ -29,12 +29,12 @@ public final class LegitToggle {
             s.legitSaved = new Settings.LegitSaved();
             s.legitOff = false;
             enforce(s);
-            ChatUtil.msg("Legit Mode §aOn");
+            ChatUtil.msg("Legit Mode §aon");
         } else {
             s.legitSaved = null;
             s.legitOff = true;
             restore(s);
-            ChatUtil.msg("Legit Mode §cOff");
+            ChatUtil.msg("Legit Mode §coff");
         }
         DataStore.saveSettings();
     }
@@ -53,6 +53,7 @@ public final class LegitToggle {
         p.mapRoomAdditionsMimic = s.mapRoomAdditionsMimic;
         p.mapMimicOnInsight = s.mapMimicOnInsight;
         p.bloodRushLegit = s.bloodRushLegit;
+        p.stormPad = s.stormPad;
         return p;
     }
 
@@ -73,6 +74,7 @@ public final class LegitToggle {
         s.mapRoomAdditionsMimic = p.mapRoomAdditionsMimic;
         s.mapMimicOnInsight = p.mapMimicOnInsight;
         s.bloodRushLegit = p.bloodRushLegit;
+        s.stormPad = p.stormPad;
     }
 
     public static void keepDefaults(Settings s) {
@@ -93,5 +95,6 @@ public final class LegitToggle {
         s.mapRoomAdditionsMimic = false;
         s.mapMimicOnInsight = false;
         s.bloodRushLegit = true;
+        s.stormPad = false;
     }
 }

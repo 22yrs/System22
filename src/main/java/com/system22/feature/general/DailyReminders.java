@@ -262,7 +262,7 @@ public final class DailyReminders {
     private static void toggleHud(Settings s) {
         s.dailyRemindHud = !s.dailyRemindHud;
         DataStore.saveSettings();
-        ChatUtil.msg("Daily Reminders HUD " + (s.dailyRemindHud ? "§aon" : "§coff"));
+        ChatUtil.msg("Daily Tasks " + (s.dailyRemindHud ? "§ashown" : "§chidden"));
         rows = s.dailyRemindHud && Location.skyBlockTab() ? buildRows(s, System.currentTimeMillis()) : List.of();
     }
 
