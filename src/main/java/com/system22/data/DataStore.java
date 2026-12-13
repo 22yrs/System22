@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.system22.feature.dev.LegitToggle;
+import com.system22.feature.general.InventoryButtons;
 import com.system22.util.Background;
 import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
@@ -42,6 +43,7 @@ public class DataStore {
     private static final Path DATA_FILE            = CONFIG_DIR.resolve("data").resolve("data.json");
     private static final Path COMPOSTER_FILE       = CONFIG_DIR.resolve("data").resolve("composter.json");
     private static final Path DAILY_FILE           = CONFIG_DIR.resolve("data").resolve("daily.json");
+    private static final Path BUTTONS_FILE         = CONFIG_DIR.resolve("data").resolve("inventory_buttons.json");
     private static final Path DUNGEON_DIR          = CONFIG_DIR.resolve("dungeon");
     private static final Path SPLITS_DIR           = DUNGEON_DIR.resolve("splits");
     private static final Path SPLITS_FILE          = SPLITS_DIR.resolve("splits.json");
@@ -107,6 +109,7 @@ public class DataStore {
     public static final HudPos positionalAlertsHud  = hud("positionalAlerts",   -1,  -1, 1.5f);
     public static final HudPos simonSaysProgressHud = hud("simonSaysProgress", 100, 100, 1.0f);
     public static final HudPos tacticalInsertionHud = hud("tacticalInsertion",   0, 100, 1.0f);
+    public static final HudPos venomousStacksHud    = hud("venomousStacks",      0, 100, 1.0f);
     public static final HudPos pestTimerHud         = hud("pestTimer",          -1,  -1, 2.0f);
     public static final HudPos mouseLockHud         = hud("mouseLock",           0, 100, 1.0f);
     public static final HudPos screenImageHud       = hud("screenImage",       100, 100, 1.0f);
@@ -414,6 +417,10 @@ public class DataStore {
                 for (int i = 0; i < v.length && i < a.size(); i++) v[i] = a.get(i).getAsLong();
                 daily.put(e.getKey(), v);
             });
+        });
+
+        readJson(BUTTONS_FILE, json -> {
+            for (var e : json.getAsJsonArray("buttons")) entry(() -> InventoryButtons.read(e.getAsJsonObject()));
         });
 
         ErrorReport.run("E111", "Boss Split Data Update", DataStore::dropOldBossSplits);
@@ -738,6 +745,10 @@ public class DataStore {
             o.add(k, a);
         });
         writeAsync(DAILY_FILE, GSON.toJson(o), "Daily Reminders");
+    }
+
+    public static void saveButtons() {
+        writeAsync(BUTTONS_FILE, GSON.toJson(InventoryButtons.write()), "Inventory Buttons");
     }
 
     public static void addSplitAverage(String floor, String splitName, long ms) {

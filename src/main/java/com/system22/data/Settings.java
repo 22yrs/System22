@@ -74,6 +74,7 @@ public class Settings {
     public boolean inventorySearchLore    = true;
     public boolean inventorySearchMath    = true;
     public float   inventorySearchDim     = 65f;
+    public boolean inventoryButtons       = false;
 
     public boolean bestiaryHud             = false;
     public float   bestiaryHudTimeout      = 1.0f;
@@ -350,6 +351,8 @@ public class Settings {
     public boolean stormDeathTime      = false;
     public boolean stormDeathTimeHud   = false;
     public int     stormDeathTimeColor = 0xFFFFFFFF;
+
+    public boolean venomousStacks = false;
 
     public boolean stormPad                = false;
     public boolean stormPadPurple          = true;

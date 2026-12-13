@@ -140,7 +140,7 @@ public final class InventorySearch {
     public static int y(Screen screen) {
         if (DataStore.searchBarHud.y >= 0) return (int) DataStore.searchBarHud.y;
         ContainerScreenAccessor a = (ContainerScreenAccessor) screen;
-        return Math.max(2, a.system22$topPos() - Math.round(H * scale()) - 4);
+        return Math.max(2, a.system22$topPos() - Math.round(H * scale()) - 4 - (InventoryButtons.above(screen) ? 20 : 0));
     }
 
     public static int resolvedX(Minecraft mc) {

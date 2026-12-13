@@ -1,9 +1,11 @@
 package com.system22.mixin;
 
 import com.system22.auth.CoreLoader;
+import com.system22.feature.dungeon.combat.VenomousStacks;
 import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.KeyBroken;
 import com.system22.feature.dungeon.map.SecretAttribution;
+import com.system22.feature.dungeon.puzzles.Blaze;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -63,6 +65,11 @@ public class SecretPacketMixin {
         } catch (Throwable t) {
             ErrorReport.send("E1238", "Key Broken Alert", t);
         }
+        try {
+            Blaze.onDeathEvent(entity);
+        } catch (Throwable t) {
+            ErrorReport.send("E1337", "Blaze Solver", t);
+        }
     }
 
     @Inject(method = "handleSoundEvent", at = @At("HEAD"), require = 0)
@@ -72,6 +79,16 @@ public class SecretPacketMixin {
             SecretAttribution.onBatSound(packet.getX(), packet.getY(), packet.getZ());
         } catch (Throwable t) {
             ErrorReport.send("E305", "Bat Sound Tracking", t);
+        }
+    }
+
+    @Inject(method = "handleSoundEvent", at = @At("HEAD"), require = 0)
+    private void system22$onVenomousSound(ClientboundSoundPacket packet, CallbackInfo ci) {
+        if (!system22$onClientThread()) return;
+        try {
+            VenomousStacks.onSound(packet);
+        } catch (Throwable t) {
+            ErrorReport.send("E1427", "Venomous Stacks Sound", t);
         }
     }
 }

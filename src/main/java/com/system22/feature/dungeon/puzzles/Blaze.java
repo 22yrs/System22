@@ -67,6 +67,8 @@ public final class Blaze {
     private static final List<ArmorStand> blazes = new ArrayList<>();
     private static final List<ArmorStand> lastOrder = new ArrayList<>();
     private static final Set<Integer> aliveIds = new HashSet<>();
+    private static final Set<Integer> deathEvents = new HashSet<>();
+    private static LivingEntity lastMob;
     private static boolean failed;
     private static boolean chatFailed;
     private static int lastAlive;
@@ -86,6 +88,8 @@ public final class Blaze {
         blazes.clear();
         lastOrder.clear();
         aliveIds.clear();
+        deathEvents.clear();
+        lastMob = null;
         failed = false;
         chatFailed = false;
         lastAlive = 0;
@@ -100,6 +104,10 @@ public final class Blaze {
     public static void onChatMessage(String msg) {
         if (msg.contains("PUZZLE FAIL!") && msg.contains("killed a Blaze in the wrong order")) chatFailed = true;
         else if (msg.contains("to reset Higher Or Lower")) { chatFailed = false; failed = false; firstKill = 0L; }
+    }
+
+    public static void onDeathEvent(Entity entity) {
+        if (inBlazeRoom && entity instanceof net.minecraft.world.entity.monster.Blaze) deathEvents.add(entity.getId());
     }
 
     private static Room room() {
@@ -198,9 +206,11 @@ public final class Blaze {
             if (!(entity instanceof net.minecraft.world.entity.monster.Blaze mob)) continue;
             Room.Tile at = DungeonMap.roomIn(mob.getBlockX(), mob.getBlockZ());
             if (at == null || at.getOwner() != room) continue;
-            if (!dead(level, mob)) { alive++; aliveIds.add(mob.getId()); }
+            if (!dead(level, mob)) { alive++; aliveIds.add(mob.getId()); lastMob = mob; }
             else if (aliveIds.remove(mob.getId())) died = true;
         }
+        if (aliveIds.removeAll(deathEvents)) died = true;
+        deathEvents.clear();
         int before = lastAlive;
         lastAlive = alive;
         if (died && firstKill == 0L) firstKill = WallClock.ms();
@@ -210,7 +220,7 @@ public final class Blaze {
 
         if (alive > 0 || before == 0 || failed || chatFailed) return;
         if (!died) {
-            if (!com.system22.feature.dungeon.map.DungeonState.onDungeonSim()) ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent");
+            if (!com.system22.feature.dungeon.map.DungeonState.onDungeonSim()) ErrorReport.alert("E1328", "Blaze Solver", "the last " + before + " blazes in the room went away without dying, so no solve was sent | last one: health " + Math.round(lastMob.getHealth()) + ", " + Math.round(lastMob.distanceTo(mc.player)) + " blocks away");
             return;
         }
 

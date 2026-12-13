@@ -51,6 +51,7 @@ public final class StormPadPredictor {
     private static final Vec3 USUAL_YELLOW = new Vec3(33.7, 169.0, 65.5);
     private static final double UP_FEET = 173.5;
     private static final double REACH = 2.0;
+    private static final double GREEN_STOP = 6.5;
 
     private static final int CHECK = 20;
     private static final int FIRST_CHECK = 11;
@@ -293,7 +294,7 @@ public final class StormPadPredictor {
         }
         if (pace == 0) return chase(p, bait);
         double d = flat(p, bait);
-        if (d <= 3) return p;
+        if (d <= (pace == 1 ? GREEN_STOP : 3)) return p;
         double speed = pace * (0.145 + 0.0205 * d) / d;
         return p.add((bait.x - p.x) * speed, Math.clamp(bait.y + 3 - p.y, -0.05, 0.05), (bait.z - p.z) * speed);
     }

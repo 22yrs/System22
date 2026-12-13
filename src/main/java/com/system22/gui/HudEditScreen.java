@@ -8,6 +8,7 @@ import com.system22.feature.dungeon.SecretsDisplay;
 import com.system22.feature.dungeon.StormDeathTime;
 import com.system22.feature.dungeon.combat.ExplosiveShot;
 import com.system22.feature.dungeon.combat.TacticalInsertionTimer;
+import com.system22.feature.dungeon.combat.VenomousStacks;
 import com.system22.feature.dungeon.map.MapHud;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.feature.dungeon.map.MapInfoHud;
@@ -58,7 +59,7 @@ public class HudEditScreen extends Screen {
     private static final int[] LINE = { 0xFF4AF068, 0xFF4AF068, 0xFF8BE9FD, 0xFFFFB86C, 0xFFBD93F9, 0xFFFF79C6, 0xFF969AA2 };
     private static final float SNAP = 4f;
     private static final Runnable NONE = () -> {};
-    private static final int[] LINES = { 1, 7, 11, 13, 14, 17, 20 };
+    private static final int[] LINES = { 1, 7, 11, 13, 14, 17, 20, 26 };
     private static Set<Integer> shown;
 
     private record Hit(float x, float y, float w, float h, String tip, Runnable fn) {
@@ -756,7 +757,7 @@ public class HudEditScreen extends Screen {
 
         float fullBottom() { return top() + h + gap(id, scale); }
 
-        static final int COUNT = 26, MAP = 8, IMAGE = 19, SEARCH = 24, NOTCH = 25;
+        static final int COUNT = 27, MAP = 8, IMAGE = 19, SEARCH = 24, NOTCH = 25;
         static final int TOTAL = COUNT + ActionbarParser.STATS.size();
 
         static final DataStore.HudPos[] POS = {
@@ -766,7 +767,7 @@ public class HudEditScreen extends Screen {
             DataStore.dungeonSplitsHud, DataStore.stormDeathTimerHud, DataStore.timerHud, DataStore.timerPopupHud,
             DataStore.pestTimerHud, DataStore.mouseLockHud, DataStore.positionalAlertsHud,
             DataStore.screenImageHud, DataStore.screenTextHud, DataStore.bestiaryHud, DataStore.bloodRushHud,
-            DataStore.dailyHud, DataStore.searchBarHud, null
+            DataStore.dailyHud, DataStore.searchBarHud, null, DataStore.venomousStacksHud
         };
 
         static DataStore.HudPos pos(int id) {
@@ -821,6 +822,7 @@ public class HudEditScreen extends Screen {
                 case 23 -> DataStore.settings.dailyReminders && DataStore.settings.dailyRemindHud;
                 case 24 -> DataStore.settings.inventorySearch;
                 case 25 -> DataStore.settings.nowPlaying;
+                case 26 -> DataStore.settings.venomousStacks;
                 default -> DataStore.settings.actionbarParser && ActionbarParser.STATS.get(id - COUNT).isCustom();
             };
         }
@@ -1013,6 +1015,12 @@ public class HudEditScreen extends Screen {
                     int[] b = Notch.editBox(mc);
                     yield new Elem(25, "Notch", DataStore.settings.notchScale, b[0], b[1], b[2], b[3]);
                 }
+                case 26 -> {
+                    float s = GuiUtil.clampScale(DataStore.venomousStacksHud.scale);
+                    yield new Elem(26, "Venomous Stacks", s,
+                            (int) DataStore.venomousStacksHud.x, (int) DataStore.venomousStacksHud.y,
+                            (int)(VenomousStacks.previewWidth(mc) * s), (int)(mc.font.lineHeight * s));
+                }
                 default -> {
                     var st = ActionbarParser.STATS.get(id - COUNT);
                     DataStore.HudPos p = pos(id);
@@ -1051,6 +1059,7 @@ public class HudEditScreen extends Screen {
                 case 23 -> DailyReminders.renderForEdit(g, mc);
                 case 24 -> InventorySearch.renderForEdit(g, mc);
                 case 25 -> Notch.renderForEdit(g, mc);
+                case 26 -> VenomousStacks.renderForEdit(g, mc);
                 default -> ActionbarParser.renderForEdit(g, mc, ActionbarParser.STATS.get(id - COUNT));
             }
         }
@@ -1062,7 +1071,7 @@ public class HudEditScreen extends Screen {
         float offX() {
             return switch (id) {
                 case 2, 3, 5, 6, 9, 10, 15, 16, 18 -> -w / 2f;
-                case 1, 7, 11, 13, 14, 17, 20 -> -(lineWidth() / 2) * scale;
+                case 1, 7, 11, 13, 14, 17, 20, 26 -> -(lineWidth() / 2) * scale;
                 case NOTCH -> (Minecraft.getInstance().getWindow().getGuiScaledWidth() - w) / 2f;
                 default -> id < COUNT ? 0 : -w / 2f;
             };
@@ -1077,6 +1086,7 @@ public class HudEditScreen extends Screen {
                 case 13 -> StormDeathTime.previewWidth(mc);
                 case 14 -> Timer.previewWidth(mc);
                 case 17 -> MouseLock.previewWidth(mc);
+                case 26 -> VenomousStacks.previewWidth(mc);
                 default -> ScreenOverlay.textWidth(mc);
             };
         }
@@ -1093,7 +1103,7 @@ public class HudEditScreen extends Screen {
                 case 15 -> Timer.resolvedPopupX(mc);
                 case 16 -> PestTimer.resolvedX(mc);
                 case 18 -> PositionalAlerts.resolvedX(mc);
-                case 1, 7, 11, 13, 14, 17, 20 -> pos(id).lineX(lineWidth());
+                case 1, 7, 11, 13, 14, 17, 20, 26 -> pos(id).lineX(lineWidth());
                 case 24 -> DataStore.searchBarHud.x >= 0 ? DataStore.searchBarHud.x : InventorySearch.resolvedX(mc);
                 case 25 -> DataStore.settings.notchOffsetX;
                 default -> pos(id).x;

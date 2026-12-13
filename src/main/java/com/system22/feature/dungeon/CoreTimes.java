@@ -128,10 +128,10 @@ public class CoreTimes {
 
         boolean solo = playerTimes.size() == 1;
         playerTimes.forEach((name, t) -> {
-            if (!solo && name.equals(lastPlayerIn)) return;
-            ChatUtil.msg(String.format(Locale.US, "§b%s §fentered core in §b%.3fs", name, t));
+            if (t == 0) ChatUtil.msg("§b" + name + " §fwas already in core");
+            else if (solo || !name.equals(lastPlayerIn)) ChatUtil.msg(String.format(Locale.US, "§b%s §fentered core in §b%.3fs", name, t));
         });
-        if (!solo && lastPlayerIn != null) {
+        if (!solo && lastPlayerTime > 0) {
             ChatUtil.msg(String.format(Locale.US, "§b%s §fwas last to enter core at §b%.3fs",
                 lastPlayerIn, lastPlayerTime));
         }

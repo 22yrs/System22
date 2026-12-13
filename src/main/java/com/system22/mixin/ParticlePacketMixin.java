@@ -3,6 +3,7 @@ package com.system22.mixin;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dev.CustomEsp;
 import com.system22.feature.dev.ShinySafariEsp;
+import com.system22.feature.dungeon.combat.VenomousStacks;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -27,6 +28,11 @@ public class ParticlePacketMixin {
             ShinySafariEsp.onParticle(packet);
         } catch (Throwable t) {
             ErrorReport.send("E1732", "Sparkling ESP", t);
+        }
+        try {
+            VenomousStacks.onParticle(packet);
+        } catch (Throwable t) {
+            ErrorReport.send("E1428", "Venomous Stacks Particles", t);
         }
     }
 }

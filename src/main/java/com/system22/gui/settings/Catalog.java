@@ -8,6 +8,7 @@ import com.system22.feature.dev.streamchat.StreamChat;
 import com.system22.feature.dev.streamchat.StreamChatConfig;
 import com.system22.feature.dungeon.ClassMessage;
 import com.system22.feature.dungeon.PositionalAlerts;
+import com.system22.feature.dungeon.combat.VenomousStacks;
 import com.system22.feature.dungeon.splits.DungeonSplits;
 import com.system22.feature.dungeon.splits.TerminalTracker;
 import com.system22.feature.dungeon.splits.ThornSplits;
@@ -28,6 +29,7 @@ import com.system22.feature.misc.LiveSocket;
 import com.system22.feature.performance.RoomCulling;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.dungeon.TrackerScreen;
+import com.system22.gui.misc.InventoryButtonsScreen;
 import com.system22.gui.settings.Model.Button;
 import com.system22.gui.settings.Model.Category;
 import com.system22.gui.settings.Model.Choice;
@@ -225,7 +227,7 @@ public final class Catalog {
                     s -> st.isHide(), (s, v) -> st.setHide(v),
                     s -> st.isCustom(), (s, v) -> st.setCustom(v)).noReset());
         }
-        ab.add(move(nav, 26));
+        ab.add(move(nav, 27));
 
         return List.of(
             new Group("HUD", List.of(
@@ -279,6 +281,10 @@ public final class Catalog {
                         tog("Show math answers", s -> s.inventorySearchMath, (s, v) -> s.inventorySearchMath = v),
                         num("Dim strength", 20, 95, 5, s -> s.inventorySearchDim, (s, v) -> s.inventorySearchDim = (float) v, 0, "%"),
                         move(nav, 24))),
+                feat("Inventory buttons", "Buttons in and around your inventory that run a command | Only on SkyBlock",
+                    m(s -> s.inventoryButtons, (s, v) -> s.inventoryButtons = v),
+                    sec(null,
+                        btn("Buttons", "Edit", () -> Minecraft.getInstance().gui.setScreen(new InventoryButtonsScreen(nav.self()))))),
                 feat("Pet swap title", "Title with the pet name when you swap pets",
                     m(s -> s.petSwapTitle, (s, v) -> s.petSwapTitle = v),
                     sec(null,
@@ -725,6 +731,9 @@ public final class Catalog {
                         tog("Timer on screen", s -> s.stormDeathTimeHud, (s, v) -> s.stormDeathTimeHud = v),
                         col("Timer color", s -> s.stormDeathTimeColor, (s, v) -> s.stormDeathTimeColor = v, false).when(s -> s.stormDeathTimeHud),
                         move(nav, 13).when(s -> s.stormDeathTimeHud))),
+                feat("Venomous stacks", "Counts your own hits, teammates' stacks aren't included",
+                    m(s -> s.venomousStacks, (s, v) -> { s.venomousStacks = v; VenomousStacks.reset(); }),
+                    sec(null, move(nav, 26))),
                 DataStore.settings.legitSaved != null ? null : feat("Storm pad predictor", "Shows Storm's hitbox where the next pillar will crush him, Purple first, then Yellow or Green with a line from Storm | F7 and M7",
                     m(s -> s.stormPad, (s, v) -> s.stormPad = v),
                     sec(null,

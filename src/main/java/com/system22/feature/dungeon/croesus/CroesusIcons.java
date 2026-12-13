@@ -108,7 +108,7 @@ public final class CroesusIcons {
         return CACHE.computeIfAbsent(name, CroesusIcons::build);
     }
 
-    static String texture(String value) {
+    public static String texture(String value) {
         try {
             String json = new String(Base64.getMimeDecoder().decode(value), StandardCharsets.UTF_8);
             int i = json.indexOf("texture/");
@@ -140,7 +140,7 @@ public final class CroesusIcons {
         return s;
     }
 
-    private static ItemStack head(String hash) {
+    public static ItemStack head(String hash) {
         String json = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/" + hash + "\"}}}";
         String value = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
         PropertyMap props = new PropertyMap(ImmutableMultimap.of("textures", new Property("textures", value)));
@@ -150,7 +150,7 @@ public final class CroesusIcons {
         return s;
     }
 
-    private static ItemStack stack(String material, int damage) {
+    public static ItemStack stack(String material, int damage) {
         String id = switch (material) {
             case "SKULL_ITEM"         -> pick(HEADS, damage);
             case "INK_SACK"           -> pick(DYES, damage);

@@ -8,6 +8,7 @@ import com.system22.feature.dev.WaypointTest;
 import com.system22.gui.HudEditScreen;
 import com.system22.gui.SettingsScreen;
 import com.system22.gui.dungeon.TrackerScreen;
+import com.system22.gui.misc.InventoryButtonsScreen;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.DevMode;
@@ -21,6 +22,7 @@ public class OpenGuiCommand {
     private static int testErrors;
     private static boolean pending         = false;
     private static boolean pendingHud      = false;
+    private static boolean pendingButtons  = false;
     private static boolean pendingTracker  = false;
     private static String  trackerTarget   = null;
     private static boolean pendingCroesus  = false;
@@ -45,6 +47,7 @@ public class OpenGuiCommand {
                 .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                     .executes(ctx -> { pending = true; return 1; }))));
         }
+        ErrorReport.command("E1540", "Inventory Buttons Command", dispatcher.register(ClientCommands.literal("22buttons").executes(ctx -> { pendingButtons = true; return 1; })));
         ErrorReport.command("E430", "Loot Command", dispatcher.register(ClientCommands.literal("loot").requires(src -> !Minecraft.getInstance().hasSingleplayerServer()).executes(ctx -> { pendingCroesus = true; return 1; })));
         ErrorReport.command("E511", "Waypoint Test Command", dispatcher.register(ClientCommands.literal("wptoggle").requires(src -> DevMode.isActive()).executes(ctx -> {
             WaypointTest.enabled = !WaypointTest.enabled;
@@ -59,6 +62,11 @@ public class OpenGuiCommand {
             if (pendingHud) {
                 pendingHud = false;
                 client.gui.setScreen(new HudEditScreen(client.gui.screen()));
+                return;
+            }
+            if (pendingButtons) {
+                pendingButtons = false;
+                client.gui.setScreen(new InventoryButtonsScreen(client.gui.screen()));
                 return;
             }
             if (pendingTracker) {
