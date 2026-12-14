@@ -227,7 +227,7 @@ public final class PositionalAlerts {
         return c.append(Component.literal("!").withColor(TEXT_COLOR));
     }
 
-    private static int classColor(String cls) {
+    static int classColor(String cls) {
         if (cls == null) return TEXT_COLOR;
         return switch (cls) {
             case "Archer"               -> 0xFFFF5555;

@@ -186,7 +186,7 @@ public final class InventoryButtons {
     }
 
     private static boolean on() {
-        return CoreLoader.isLoaded() && DataStore.settings.inventoryButtons && !BUTTONS.isEmpty() && Location.skyBlockTab();
+        return CoreLoader.isLoaded() && DataStore.settings.inventoryButtons && !BUTTONS.isEmpty() && (Location.skyBlockTab() || Location.inDungeon());
     }
 
     private static boolean bookOpen() {
@@ -230,6 +230,7 @@ public final class InventoryButtons {
         float px = 1f / mc.getWindow().getGuiScale();
         boolean book = bookOpen();
         Button hover = s.getMenu().getCarried().isEmpty() ? at(s, mx, my) : null;
+        for (Button b : BUTTONS) if (shown(b, s, book)) shadow(g, a.system22$leftPos() + b.spot.x, a.system22$topPos() + b.spot.y, px, theme);
         for (Button b : BUTTONS) {
             if (!shown(b, s, book)) continue;
             int x = a.system22$leftPos() + b.spot.x, y = a.system22$topPos() + b.spot.y;
@@ -242,27 +243,38 @@ public final class InventoryButtons {
                 : List.of(Component.literal(hover.name), command.copy().withStyle(ChatFormatting.GRAY)), mx, my);
     }
 
-    public static void tile(GuiGraphicsExtractor g, float x, float y, float px, Theme theme, boolean hover) {
-        int[] c = theme.light ? LIGHT : DARK;
-        SmoothShapes.halo(g, x, y, x + SIZE, y + SIZE, R, 2.5f, c[SHADOW]);
-        SmoothShapes.gradient(g, x, y, x + SIZE, y + SIZE, R, c[TOP], c[MID], false, 0.45f);
-        SmoothShapes.gradient(g, x, y, x + SIZE, y + SIZE, R, 0x00FFFFFF, 0x0DFFFFFF, false);
-        if (hover) SmoothShapes.stroke(g, x, y, x + SIZE, y + SIZE, R, 1f, theme.accent(0));
-        else rim(g, x, y, px);
+    private static float inset(float px) {
+        return Math.round(0.5f / px) * px;
     }
 
-    private static void rim(GuiGraphicsExtractor g, float x, float y, float px) {
+    public static void shadow(GuiGraphicsExtractor g, float x, float y, float px, Theme theme) {
+        float in = inset(px), end = SIZE - in;
+        SmoothShapes.halo(g, x + in, y + in, x + end, y + end, R, 2.5f, (theme.light ? LIGHT : DARK)[SHADOW]);
+    }
+
+    public static void tile(GuiGraphicsExtractor g, float x, float y, float px, Theme theme, boolean hover) {
+        int[] c = theme.light ? LIGHT : DARK;
+        float in = inset(px), size = SIZE - 2 * in;
+        x += in;
+        y += in;
+        SmoothShapes.gradient(g, x, y, x + size, y + size, R, c[TOP], c[MID], false, 0.45f);
+        SmoothShapes.gradient(g, x, y, x + size, y + size, R, 0x00FFFFFF, 0x0DFFFFFF, false);
+        if (hover) SmoothShapes.stroke(g, x, y, x + size, y + size, R, 1f, theme.accent(0));
+        else rim(g, x, y, size, px);
+    }
+
+    private static void rim(GuiGraphicsExtractor g, float x, float y, float size, float px) {
         float w = Math.max(1, Math.round(0.4f / px)) * px, in = px / 2f, r = R - in;
         float[] xs = new float[POINTS], ys = new float[POINTS];
         int[] cs = new int[POINTS];
         for (int corner = 0, n = 0; corner < 4; corner++) {
-            float cx = corner == 1 || corner == 2 ? SIZE - R : R, cy = corner >= 2 ? SIZE - R : R;
+            float cx = corner == 1 || corner == 2 ? size - R : R, cy = corner >= 2 ? size - R : R;
             for (int i = 0; i <= ARC; i++, n++) {
                 double t = Math.PI * (1 + corner * 0.5 + 0.5 * i / ARC);
                 float lx = cx + r * (float) Math.cos(t), ly = cy + r * (float) Math.sin(t);
                 xs[n] = x + lx;
                 ys[n] = y + ly;
-                cs[n] = Math.round(rimAlpha((lx + ly) / (2f * SIZE)) * 255) << 24 | 0xFFFFFF;
+                cs[n] = Math.round(rimAlpha((lx + ly) / (2f * size)) * 255) << 24 | 0xFFFFFF;
             }
         }
         SmoothShapes.polyStroke(g, xs, ys, cs, POINTS, true, Math.max(0.001f, w - px));

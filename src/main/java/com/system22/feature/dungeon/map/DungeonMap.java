@@ -44,7 +44,7 @@ public final class DungeonMap {
         var s = DataStore.settings;
         return s.mapEnabled || Boolean.TRUE.equals(s.mapInfoEnabled)
             || s.mapScoreMessages || s.secretDisplay || s.doorEsp
-            || s.puzzleOverlay || s.roomSecretsTimer
+            || s.puzzleOverlay || s.roomSecretsTimer || s.partialSecretsMsg
             || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits || s.bloodRushSplits || (s.keyBroken && s.keyBrokenSend) || s.roomCulling;
     }
 
@@ -94,6 +94,7 @@ public final class DungeonMap {
         SpecialColumn.reset();
         Prince.reset();
         InstaClear.reset();
+        PartialSecrets.reset();
         KeyBroken.reset();
         DungeonState.reset();
         DungeonPlayers.reset();

@@ -80,6 +80,7 @@ public class Settings {
     public float   bestiaryHudTimeout      = 1.0f;
     public boolean bestiaryHudActiveOnly   = true;
     public boolean bestiaryHudResetOnWorld = false;
+    public boolean bestiaryHudMax          = true;
     public boolean bestiaryHudLevel        = true;
     public boolean bestiaryHudCount        = true;
     public boolean bestiaryHudPercent      = true;
@@ -189,6 +190,7 @@ public class Settings {
 
     public boolean roomSecretsTimer          = false;
     public boolean roomSecretsAnnouncePbOnly = false;
+    public boolean partialSecretsMsg         = false;
 
     public boolean puzzleOverlay          = false;
     public boolean puzzleMapTied          = false;
@@ -295,6 +297,11 @@ public class Settings {
     public float   mapScoreTitlePitch             = 1.0f;
 
     public boolean coreTimes = false;
+
+    public boolean coreHighlight            = false;
+    public boolean coreHighlightEdge        = false;
+    public boolean coreHighlightClassColors = false;
+    public int     coreHighlightColor       = 0xFF55FF55;
 
     public boolean tracker            = false;
     public boolean trackerAutoSession = true;

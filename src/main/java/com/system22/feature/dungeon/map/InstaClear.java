@@ -30,6 +30,7 @@ public final class InstaClear {
 
     private static final Map<Room, Room.State> PREV = new IdentityHashMap<>();
     private static final Set<Room> TOLD = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Int2LongOpenHashMap SPAWNED = new Int2LongOpenHashMap();
     private static Room cand;
     private static long clearedAt;
     private static boolean entered;
@@ -44,6 +45,7 @@ public final class InstaClear {
         PREV.clear();
         TOLD.clear();
         seen.clear();
+        SPAWNED.clear();
         cand = null;
     }
 
@@ -51,6 +53,7 @@ public final class InstaClear {
         if (!DataStore.settings.instaClearNotify || mc.level == null || !DungeonState.isInDungeon() || DungeonState.isInBoss()) {
             PREV.clear();
             seen.clear();
+            SPAWNED.clear();
             cand = null;
             return;
         }
@@ -60,7 +63,7 @@ public final class InstaClear {
             Room.State st = r.getState();
             Room.State prev = PREV.put(r, st);
             if (prev == null || prev == st || !done(st) || done(prev)) continue;
-            if (!counts(r) || TOLD.contains(r) || hasMobs(mc, r, now)) continue;
+            if (!counts(r) || TOLD.contains(r) || hadMobs(r, now) || hasMobs(mc, r, now)) continue;
             cand = r;
             clearedAt = now;
             entered = false;
@@ -79,7 +82,7 @@ public final class InstaClear {
         tell(mc, r);
     }
 
-    private static boolean counts(Room room) {
+    static boolean counts(Room room) {
         Room.Type t = room.getType();
         return t == Room.Type.NORMAL || t == Room.Type.CHAMPION || t == Room.Type.RARE;
     }
@@ -91,11 +94,21 @@ public final class InstaClear {
     private static void track(Minecraft mc, long now) {
         next.clear();
         for (Entity e : mc.level.entitiesForRendering()) {
-            if ((e instanceof Enemy || fake(mc, e)) && e.isAlive()) next.put(e.getId(), seen.getOrDefault(e.getId(), now));
+            if (!(e instanceof Enemy || fake(mc, e)) || !e.isAlive()) continue;
+            if (!seen.containsKey(e.getId())) SPAWNED.putIfAbsent(MapVec2i.index(e.getBlockX(), e.getBlockZ()), now);
+            next.put(e.getId(), seen.getOrDefault(e.getId(), now));
         }
         Int2LongOpenHashMap t = seen;
         seen = next;
         next = t;
+    }
+
+    private static boolean hadMobs(Room room, long now) {
+        for (Room.Tile t : room.getTiles()) {
+            long at = SPAWNED.getOrDefault(MapVec2i.index(t.getPos().getX(), t.getPos().getZ()), now);
+            if (now - at >= OLD_MS) return true;
+        }
+        return false;
     }
 
     private static boolean hasMobs(Minecraft mc, Room room, long oldAt) {

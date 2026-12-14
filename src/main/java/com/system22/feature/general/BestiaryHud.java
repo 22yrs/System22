@@ -1,6 +1,11 @@
 /* Bestiary HUD is from kittycat by TurtleOnFire2: https://github.com/TurtleOnFire2/kittycat (CC0 1.0) */
+/* Bestiary tiers (bestiary.json) are from NotEnoughUpdates-REPO: https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO (MIT) */
 package com.system22.feature.general;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.system22.data.DataStore;
 import com.system22.gui.ui.Theme;
 import com.system22.util.ColorUtil;
@@ -18,13 +23,20 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.StreamSupport;
 
 public final class BestiaryHud {
 
@@ -48,6 +60,7 @@ public final class BestiaryHud {
     }
 
     private static final Map<String, Bestiary> bestiaries = new LinkedHashMap<>();
+    private static Map<String, List<int[]>> tiers;
     private static List<Row> rows = List.of();
     private static int tick;
 
@@ -132,15 +145,45 @@ public final class BestiaryHud {
         for (var en : bestiaries.entrySet()) {
             Bestiary b = en.getValue();
             if (!b.active && DataStore.settings.bestiaryHudActiveOnly) continue;
-            double pct = b.next > 0 ? b.progress * 100.0 / b.next : 0;
-            String count = String.format(Locale.US, "%,d/%,d", b.progress, b.next);
+            int max = DataStore.settings.bestiaryHudMax ? max(en.getKey(), b) : 0;
+            long goal = max > 0 ? max : b.next;
+            double pct = goal > 0 ? b.progress * 100.0 / goal : 0;
+            String count = String.format(Locale.US, "%,d/", b.progress) + (max >= 1000 && max % 1000 == 0 ? max / 1000 + "k" : String.format(Locale.US, "%,d", goal));
             long perHour = perHour(b);
             boolean rate = b.active && perHour > 0;
             String perH = rate ? String.format(Locale.US, "%,d/h", perHour) : "";
-            String eta = !b.active ? "Idle" : rate ? eta((b.next - b.progress) / (double) perHour) : "-";
+            String eta = !b.active ? "Idle" : rate ? eta((goal - b.progress) / (double) perHour) : "-";
             out.add(new Row(en.getKey(), String.valueOf(b.level), String.format(Locale.US, "%.1f%%", pct), count, perH, eta,
                     (float) Math.min(1, pct / 100), !b.active, b.levelUp > 0));
         }
+        return out;
+    }
+
+    private static int max(String name, Bestiary b) {
+        if (tiers == null) tiers = readTiers();
+        int max = 0;
+        for (int[] t : tiers.getOrDefault(name, List.of())) {
+            if (b.level < t.length && t[b.level] == b.next && b.progress <= b.next && (b.level == 0 || b.progress >= t[b.level - 1])) max = t[t.length - 1];
+        }
+        if (max == 0) ErrorReport.logOnce("E1620", "Bestiary HUD " + name, "no max known for \"" + name + " " + b.level + ": " + b.progress + "/" + b.next + "\", showing the next tier");
+        return max;
+    }
+
+    private static Map<String, List<int[]>> readTiers() {
+        Map<String, List<int[]>> out = new HashMap<>();
+        ErrorReport.run("E1619", "Bestiary HUD Tiers", () -> {
+            try (Reader r = new InputStreamReader(BestiaryHud.class.getResourceAsStream("/assets/system22/bestiary.json"), StandardCharsets.UTF_8)) {
+                JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
+                for (JsonElement e : o.getAsJsonArray("mobs")) {
+                    JsonArray m = e.getAsJsonArray();
+                    int cap = m.get(2).getAsInt();
+                    out.computeIfAbsent(m.get(0).getAsString(), k -> new ArrayList<>()).add(StreamSupport.stream(
+                            o.getAsJsonObject("brackets").getAsJsonArray(m.get(1).getAsString()).spliterator(), false).mapToInt(JsonElement::getAsInt).filter(v -> v <= cap).toArray());
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
         return out;
     }
 
@@ -151,7 +194,7 @@ public final class BestiaryHud {
     }
 
     private static String eta(double h) {
-        return h < 1 / 60.0 ? (int) (h * 3600) + "s" : h < 1 ? (int) (h * 60) + "m" : String.format(Locale.US, "%.1fh", h);
+        return h < 1 / 60.0 ? (int) (h * 3600) + "s" : h < 1 ? (int) (h * 60) + "m" : String.format(Locale.US, h < 100 ? "%.1fh" : "%,.0fh", h);
     }
 
     public static void resetSession() {

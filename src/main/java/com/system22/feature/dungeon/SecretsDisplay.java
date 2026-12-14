@@ -58,7 +58,7 @@ public final class SecretsDisplay {
     }
 
     public static void captureFrom(String text) {
-        if (!(DataStore.settings.secretDisplay || DataStore.settings.roomSecretsTimer)
+        if (!(DataStore.settings.secretDisplay || DataStore.settings.roomSecretsTimer || DataStore.settings.partialSecretsMsg)
                 || text == null || text.indexOf("Secrets") < 0) return;
         Matcher m = COUNT_RE.matcher(ColorUtil.stripColors(text));
         if (m.find()) {

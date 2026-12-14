@@ -16,7 +16,7 @@ public class HudSecretsReadMixin {
     @ModifyVariable(method = "setOverlayMessage", at = @At("HEAD"), argsOnly = true, index = 1)
     private Component system22$readSecrets(Component message) {
         if (!CoreLoader.isLoaded() || message == null) return message;
-        if (!DataStore.settings.secretDisplay && !DataStore.settings.roomSecretsTimer) return message;
+        if (!DataStore.settings.secretDisplay && !DataStore.settings.roomSecretsTimer && !DataStore.settings.partialSecretsMsg) return message;
         try {
             SecretsDisplay.captureFrom(message.getString());
         } catch (Throwable t) {

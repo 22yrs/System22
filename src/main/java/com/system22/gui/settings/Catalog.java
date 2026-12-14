@@ -7,6 +7,7 @@ import com.system22.data.Settings;
 import com.system22.feature.dev.streamchat.StreamChat;
 import com.system22.feature.dev.streamchat.StreamChatConfig;
 import com.system22.feature.dungeon.ClassMessage;
+import com.system22.feature.dungeon.CoreHighlight;
 import com.system22.feature.dungeon.PositionalAlerts;
 import com.system22.feature.dungeon.combat.VenomousStacks;
 import com.system22.feature.dungeon.splits.DungeonSplits;
@@ -298,12 +299,13 @@ public final class Catalog {
                         vol(s -> s.petSwapTitleVolume, (s, v) -> s.petSwapTitleVolume = (float) v).when(s -> s.petSwapTitleSound),
                         pitch(s -> s.petSwapTitlePitch, (s, v) -> s.petSwapTitlePitch = (float) v).when(s -> s.petSwapTitleSound),
                         test("Test sound", PetSwapTitle::playConfiguredSound).when(s -> s.petSwapTitleSound))),
-                feat("Bestiary HUD", "Bestiary progress from your tab list with the gain per hour and the time to the next level",
+                feat("Bestiary HUD", "Bestiary progress from your tab list with the gain per hour and the time to max or the next level",
                     m(s -> s.bestiaryHud, (s, v) -> s.bestiaryHud = v),
                     sec(null,
                         num("Idle timeout", 0.1, 60, 0.1, s -> s.bestiaryHudTimeout, (s, v) -> s.bestiaryHudTimeout = (float) v, 1, "m"),
                         tog("Show active only", s -> s.bestiaryHudActiveOnly, (s, v) -> s.bestiaryHudActiveOnly = v),
                         tog("Reset on world change", s -> s.bestiaryHudResetOnWorld, (s, v) -> s.bestiaryHudResetOnWorld = v),
+                        tog("Count to max", s -> s.bestiaryHudMax, (s, v) -> s.bestiaryHudMax = v),
                         tog("Show level", s -> s.bestiaryHudLevel, (s, v) -> s.bestiaryHudLevel = v),
                         tog("Show count", s -> s.bestiaryHudCount, (s, v) -> s.bestiaryHudCount = v),
                         tog("Show percent", s -> s.bestiaryHudPercent, (s, v) -> s.bestiaryHudPercent = v),
@@ -484,6 +486,8 @@ public final class Catalog {
                         choice("Chat message", List.of("Every room", "Personal bests only"),
                             s -> s.roomSecretsAnnouncePbOnly ? 1 : 0, (s, i) -> s.roomSecretsAnnouncePbOnly = i == 1),
                         btn("Room personal bests", "View", () -> nav.openPage("roompbs")))),
+                feat("Partial secrets message", "Tells your party the count when you leave a room after some of its secrets were found but not all, like Default: 3/5",
+                    m(s -> s.partialSecretsMsg, (s, v) -> s.partialSecretsMsg = v)),
                 feat("Puzzle overlay", "Lists the puzzles and whether they are done",
                     m(s -> s.puzzleOverlay, (s, v) -> s.puzzleOverlay = v),
                     sec(null,
@@ -867,7 +871,16 @@ public final class Catalog {
                         info("<healer> <mage> <berserk> <archer> <tank> become that player (counts as 16 chars) | Dungeons only"),
                         new Key("Keybind", s -> s.classMessageKey, (s, v) -> s.classMessageKey = v))),
                 feat("Core entry times", "Logs when each player enters the core",
-                    m(s -> s.coreTimes, (s, v) -> s.coreTimes = v)))),
+                    m(s -> s.coreTimes, (s, v) -> s.coreTimes = v)),
+                feat("Core highlight", "Lights up the corner to leap to when a teammate is inside the core",
+                    m(s -> s.coreHighlight, (s, v) -> { s.coreHighlight = v; CoreHighlight.reset(); }),
+                    sec(null,
+                        info("Follows the order of Odin's Leap Menu"),
+                        choice("Look", List.of("Corner", "Edge"),
+                            s -> s.coreHighlightEdge ? 1 : 0, (s, i) -> s.coreHighlightEdge = i == 1),
+                        choice("Colors", List.of("Custom", "Class colors"),
+                            s -> s.coreHighlightClassColors ? 1 : 0, (s, i) -> s.coreHighlightClassColors = i == 1),
+                        col("Color", s -> s.coreHighlightColor, (s, v) -> s.coreHighlightColor = v, false).when(s -> !s.coreHighlightClassColors))))),
             new Group("P4", List.of(
                 feat("3x3 blocks", "Changes the blocks on the 3x3 platform",
                     m(s -> s.m7BlockOverlay, (s, v) -> s.m7BlockOverlay = v),

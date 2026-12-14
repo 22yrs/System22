@@ -111,7 +111,7 @@ public class TerminalSplits {
     private static boolean allOff() {
         return !DataStore.settings.terminalSplits && !DataStore.settings.dungeonSplits
                 && !DataStore.settings.simonSaysProgress && !DataStore.settings.simonSaysChatAnnounce
-                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker;
+                && !DataStore.settings.positionalAlerts && !DataStore.settings.tracker && !DataStore.settings.coreHighlight;
     }
 
     public static void onChatMessage(String raw) {

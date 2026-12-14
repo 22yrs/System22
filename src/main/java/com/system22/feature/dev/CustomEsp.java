@@ -652,21 +652,24 @@ public final class CustomEsp {
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
 
-        boolean anyFill = fillAll;
-        for (int i = 0; i < n && !anyFill; i++) anyFill = outline && order.get(i) instanceof ArmorStand;
+        boolean anyFill = fillAll, anyEdges = edges;
+        for (int i = 0; i < n && outline; i++) {
+            if (boxOutlined(order.get(i))) anyEdges = true;
+            else if (order.get(i) instanceof ArmorStand) anyFill = true;
+        }
         if (anyFill) {
             RenderUtil.submit(out, ps, FILL, "E750", "Custom ESP Render", (pose, fill) -> {
                 for (int i = 0; i < n; i++) {
                     LivingEntity e = order.get(i);
-                    if (!fillAll && !(e instanceof ArmorStand)) continue;
+                    if (!fillAll && (!(e instanceof ArmorStand) || boxOutlined(e))) continue;
                     RenderUtil.fillBox(fill, pose.pose(), box(e, partial), i == 0 ? s.customEspNearBoxColor : s.customEspBoxColor);
                 }
             });
         }
 
-        if (lines > 0 || edges) {
+        if (lines > 0 || anyEdges) {
             RenderUtil.submit(out, ps, TrapperEsp.LINE, "E750", "Custom ESP Render", (pose, line) -> {
-                if (edges) for (int i = 0; i < n; i++) boxEdges(line, pose, box(order.get(i), partial), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
+                for (int i = 0; i < n; i++) if (edges || outline && boxOutlined(order.get(i))) boxEdges(line, pose, box(order.get(i), partial), ARGB.opaque(i == 0 ? s.customEspNearOutlineColor : s.customEspOutlineColor));
                 for (int i = 0; i < lines; i++) TrapperEsp.drawLine(line, pose, crosshair, box(order.get(i), partial).getCenter(), i == 0 ? s.customEspNearLineColor : s.customEspLineColor);
             });
         }
@@ -694,6 +697,10 @@ public final class CustomEsp {
             TrapperEsp.drawLine(vc, pose, c[k + 4], c[(k + 1) % 4 + 4], argb);
             TrapperEsp.drawLine(vc, pose, c[k], c[k + 4], argb);
         }
+    }
+
+    private static boolean boxOutlined(Entity e) {
+        return bugs.contains(e) || e instanceof ArmorStand a && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.PLAYER_HEAD);
     }
 
     private static AABB box(Entity e, float partial) {

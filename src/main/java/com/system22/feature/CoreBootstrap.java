@@ -22,6 +22,7 @@ import com.system22.feature.dev.streamchat.StreamChatConfig;
 import com.system22.feature.dungeon.AutoKick;
 import com.system22.feature.dungeon.BossDialogue;
 import com.system22.feature.dungeon.ClassMessage;
+import com.system22.feature.dungeon.CoreHighlight;
 import com.system22.feature.dungeon.CoreTimes;
 import com.system22.feature.dungeon.DeathMessage;
 import com.system22.feature.dungeon.M7BlockOverlay;
@@ -48,6 +49,7 @@ import com.system22.feature.dungeon.map.MapInfoHud;
 import com.system22.feature.dungeon.map.Mimic;
 import com.system22.feature.dungeon.map.MimicEsp;
 import com.system22.feature.dungeon.map.RoomScan;
+import com.system22.feature.dungeon.map.PartialSecrets;
 import com.system22.feature.dungeon.map.RoomSecretsTracker;
 import com.system22.feature.dungeon.map.Scan;
 import com.system22.feature.dungeon.map.ScoreMessages;
@@ -168,9 +170,11 @@ public final class CoreBootstrap {
         SimonSaysProgressDisplay.register();
         SecretsDisplay.register();
         RoomSecretsTracker.register();
+        PartialSecrets.register();
         CroesusTracker.register();
         KuudraTracker.register();
         CoreTimes.register();
+        CoreHighlight.register();
         PositionalAlerts.register();
         StormDeathTime.register();
         StormPadPredictor.register();
@@ -263,6 +267,7 @@ public final class CoreBootstrap {
             ErrorReport.run("E817", "Dungeon Map Reset", DungeonMap::reset);
             ErrorReport.run("E818", "Positional Alerts Reset", PositionalAlerts::reset);
             ErrorReport.run("E1431", "Venomous Stacks World Change", VenomousStacks::reset);
+            ErrorReport.run("E1437", "Core Highlight World Change", CoreHighlight::reset);
             ErrorReport.run("E837", "Auto Appearance", Theme::refreshAuto);
         });
 
@@ -285,6 +290,7 @@ public final class CoreBootstrap {
             ErrorReport.run("E830", "Gyro Wand Overlay Disconnect", GyroWandOverlay::onDisconnect);
             ErrorReport.run("E831", "Tactical Insertion Timer Disconnect", TacticalInsertionTimer::onDisconnect);
             ErrorReport.run("E1432", "Venomous Stacks Disconnect", VenomousStacks::reset);
+            ErrorReport.run("E1438", "Core Highlight Disconnect", CoreHighlight::reset);
             ErrorReport.run("E832", "Room Secrets Tracker Disconnect", RoomSecretsTracker::onDisconnect);
             ErrorReport.run("E833", "Party Tracker Disconnect", PartyTracker::onDisconnect);
             ErrorReport.run("E834", "Compact Tab List Reset", CompactTabList::reset);
@@ -334,6 +340,7 @@ public final class CoreBootstrap {
             if (game) ErrorReport.chat("E615", "Storm Death Time", StormDeathTime::onChatMessage, msg);
             if (game) ErrorReport.chat("E1422", "Storm Pad Predictor", StormPadPredictor::onChatMessage, msg);
             if (game) ErrorReport.chat("E1429", "Venomous Stacks", VenomousStacks::onChatMessage, msg);
+            if (game) ErrorReport.chat("E1436", "Core Highlight", CoreHighlight::onChatMessage, msg);
             ErrorReport.chat("E616", "Dungeon Score", DungeonScore::onChatMessage, msg);
             if (game) ErrorReport.chat("E617", "Score Messages", ScoreMessages::onChatMessage, msg);
             if (game) ErrorReport.chat("E618", "Door ESP", DoorEsp::onChatMessage, msg);

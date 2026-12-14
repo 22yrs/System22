@@ -390,6 +390,7 @@ public class InventoryButtonsScreen extends Screen {
                     Math.round(30 * k), 0.0625f, mx * k, my * k, player);
         }
         Spot to = drag != null && moved ? near(mx, my) : null;
+        for (Button b : InventoryButtons.BUTTONS) if (b.spot != drag || !moved) InventoryButtons.shadow(g, x0 + b.spot.x(), y0 + b.spot.y(), 1f / unit, T);
         for (Spot s : InventoryButtons.SPOTS.values()) {
             Button b = InventoryButtons.get(s);
             float x = x0 + s.x(), y = y0 + s.y();
@@ -429,6 +430,7 @@ public class InventoryButtonsScreen extends Screen {
         pose.pushMatrix();
         pose.translate(invX() + drag.x() + 9 + mx - pressX, invY() + drag.y() + 9 + my - pressY);
         pose.scale(1.15f, 1.15f);
+        InventoryButtons.shadow(g, -9, -9, 1f / unit, T);
         InventoryButtons.tile(g, -9, -9, 1f / unit, T, false);
         g.item(b.stack(), -8, -8);
         pose.popMatrix();
