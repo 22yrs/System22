@@ -10,14 +10,19 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonPlayers;
+import com.system22.feature.dungeon.map.DungeonState;
 import com.system22.util.ErrorReport;
 import com.system22.util.ChatUtil;
 import com.system22.util.CosmeticName;
 import com.system22.util.ItemUtil;
+import com.system22.util.PacketClock;
 import com.system22.util.RenderUtil;
 import com.system22.util.Roman;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -26,7 +31,12 @@ import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -40,9 +50,10 @@ import java.util.regex.Pattern;
 
 public final class GyroWandOverlay {
 
-    private static final Pattern GRAVITY_STORM = Pattern.compile("-\\d+ Mana \\(Gravity Storm\\)");
-    private static final Pattern MAGE_LEVEL    = Pattern.compile("\\(Mage ([IVXLCDM]+)\\)");
+    private static final Pattern ON_COOLDOWN   = Pattern.compile("This ability is on cooldown for (\\d+)s\\.");
     private static final long    BASE_CD_MS    = 30_000L;
+    private static final long    MATCH_MS      = 1_000L;
+    private static final long    PAUSE_MS      = 3_000L;
     private static final float   RADIUS        = 10f;
     private static final int     SEGMENTS      = 96;
 
@@ -57,7 +68,24 @@ public final class GyroWandOverlay {
         }
     }
 
-    private static long cooldownStart = 0L;
+    private static final class Click {
+        final long at;
+        final double x, y, z;
+        int sides;
+
+        Click(long at, BlockPos b) {
+            this.at = at;
+            x = b.getX() + 0.5;
+            y = b.getY() + 1.0;
+            z = b.getZ() + 0.5;
+        }
+    }
+
+    private static final Click[] CLICKS = new Click[8];
+    private static int clickIndex = 0;
+    private static long wandClickAt = -MATCH_MS;
+    private static long cooldownEnd = 0L;
+    private static long pauseUntil = 0L;
 
     private GyroWandOverlay() {}
 
@@ -95,17 +123,77 @@ public final class GyroWandOverlay {
 
     public static void register() {
         LevelRenderEvents.COLLECT_SUBMITS.register(ErrorReport.collectSubmits("E729", "Gyro Wand Overlay", GyroWandOverlay::render));
+        ClientPreAttackCallback.EVENT.register((mc, player, clickCount) -> {
+            if (clickCount != 0 && on()) ErrorReport.run("E1441", "Gyro Wand Left Click", GyroWandOverlay::onLeftClick);
+            return false;
+        });
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (level.isClientSide() && on()) wandClickAt = -MATCH_MS;
+            return InteractionResult.PASS;
+        });
     }
 
-    public static void onChatMessage(String msg) {
-        if (!DataStore.settings.gyroWandOverlay || ChatUtil.isPlayerChat(msg)) return;
-        if (GRAVITY_STORM.matcher(ChatUtil.stripColor(msg)).find()) {
-            cooldownStart = System.currentTimeMillis();
+    private static boolean on() {
+        return DataStore.settings.gyroWandOverlay && DataStore.settings.gyroWandShowCd;
+    }
+
+    private static void onLeftClick() {
+        if (!isHoldingWand()) return;
+        wandClickAt = PacketClock.ms();
+        BlockHitResult hit = raycastBlock(25.0);
+        if (hit != null) CLICKS[clickIndex++ % CLICKS.length] = new Click(wandClickAt, hit.getBlockPos());
+    }
+
+    public static void onSound(ClientboundSoundPacket packet) {
+        if (!on() || packet.getSound().value() != SoundEvents.ENDERMAN_TELEPORT || Math.abs(packet.getVolume() - 1) > 1e-3f) return;
+        double x = packet.getX(), y = packet.getY(), z = packet.getZ();
+        if (x - Math.floor(x) != 0.5 || z - Math.floor(z) != 0.5) return;
+        long now = PacketClock.ms();
+        if (now < pauseUntil) return;
+        for (Click c : CLICKS) {
+            if (c == null || now - c.at > MATCH_MS) continue;
+            if (Math.abs(x - c.x) <= 2 && Math.abs(y - c.y) <= 2.125 && Math.abs(z - c.z) <= 2) {
+                start(now);
+                return;
+            }
         }
     }
 
-    public static void onWorldLoad()  { cooldownStart = 0L; }
-    public static void onDisconnect() { cooldownStart = 0L; }
+    public static void onParticle(ClientboundLevelParticlesPacket packet) {
+        if (!on() || packet.particle().getType() != ParticleTypes.WITCH || packet.count() != 1) return;
+        if (packet.xDist() != 0 || packet.yDist() != 0 || packet.zDist() != 0) return;
+        if (packet.xMaxSpeed() != 0 || packet.yMaxSpeed() != 0 || packet.zMaxSpeed() != 0) return;
+        long now = PacketClock.ms();
+        if (now < pauseUntil) return;
+        for (Click c : CLICKS) {
+            if (c == null || now - c.at > MATCH_MS || Math.abs(packet.y() - c.y) > 2) continue;
+            double dx = packet.x() - c.x, dz = packet.z() - c.z, d = dx * dx + dz * dz;
+            if (d < 8 * 8 || d > 10.5 * 10.5) continue;
+            c.sides |= 1 << ((dx > 0 ? 1 : 0) + (dz > 0 ? 2 : 0));
+            if (c.sides == 15) {
+                start(now);
+                return;
+            }
+        }
+    }
+
+    private static void start(long now) {
+        pauseUntil = now + PAUSE_MS;
+        cooldownEnd = now + currentCooldownMs();
+    }
+
+    public static void onChatMessage(String msg) {
+        if (!on()) return;
+        long now = PacketClock.ms();
+        if (now - wandClickAt > MATCH_MS || !isHoldingWand()) return;
+        Matcher m = ON_COOLDOWN.matcher(ChatUtil.stripColor(msg));
+        if (!m.matches()) return;
+        long left = Integer.parseInt(m.group(1)) * 1000L;
+        if (cooldownEnd - now > left || cooldownEnd - now <= left - 1000) cooldownEnd = now + left;
+    }
+
+    public static void onWorldLoad()  { cooldownEnd = pauseUntil = 0L; }
+    public static void onDisconnect() { cooldownEnd = pauseUntil = 0L; }
 
     private static boolean isHoldingWand() {
         Minecraft mc = Minecraft.getInstance();
@@ -113,38 +201,25 @@ public final class GyroWandOverlay {
         return "GYROKINETIC_WAND".equals(ItemUtil.skyblockId(mc.player.getMainHandItem()));
     }
 
-    private static int cachedMageLevel = 0;
-    private static long mageLevelAt = 0;
-
-    private static int getMageLevel() {
-        long now = System.currentTimeMillis();
-        if (now - mageLevelAt >= 1000) {
-            mageLevelAt = now;
-            cachedMageLevel = scanMageLevel();
-        }
-        return cachedMageLevel;
-    }
-
-    private static int scanMageLevel() {
+    private static long currentCooldownMs() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.connection == null) return 0;
+        if (mc.player == null || mc.player.connection == null) return BASE_CD_MS;
+        String me = mc.player.getGameProfile().name();
+        int level = -1, mages = 0;
         for (PlayerInfo info : mc.player.connection.getOnlinePlayers()) {
             var comp = CosmeticName.rawTabName(info);
-            String display = comp != null ? comp.getString() : info.getProfile().name();
-            Matcher m = MAGE_LEVEL.matcher(ChatUtil.stripColor(display));
-            if (m.find()) {
-                int lvl = Roman.toInt(m.group(1));
-                if (lvl > 0) return lvl;
-            }
+            if (comp == null) continue;
+            Matcher m = DungeonState.TABLIST.matcher(ChatUtil.stripColor(comp.getString()));
+            if (!m.find()) continue;
+            String name = m.group(2), clazz = m.group(3);
+            if ("DEAD".equals(clazz)) clazz = DungeonPlayers.classOf(name);
+            if (!"Mage".equals(clazz)) continue;
+            mages++;
+            if (name.equals(me)) level = Roman.toInt(m.group(4));
         }
-        return 0;
-    }
-
-    private static long currentCooldownMs() {
-        int level = getMageLevel();
-        int reductionPct = Math.min(level, 50) / 2 + (level >= 50 ? 25 : 0);
-        double mult = 1.0 - (reductionPct / 100.0);
-        return (long) (BASE_CD_MS * mult);
+        if (level < 0) return BASE_CD_MS;
+        int reductionPct = 25 + Math.min(level, 50) / 2 + (mages == 1 ? 25 : 0);
+        return BASE_CD_MS * (100 - reductionPct) / 100;
     }
 
     private static BlockHitResult cachedHit;
@@ -186,8 +261,7 @@ public final class GyroWandOverlay {
         BlockPos block = hit.getBlockPos();
         Vec3 center = new Vec3(block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5);
 
-        boolean onCd = (System.currentTimeMillis() - cooldownStart) < currentCooldownMs();
-        int ringArgb = (DataStore.settings.gyroWandShowCd && onCd)
+        int ringArgb = (DataStore.settings.gyroWandShowCd && PacketClock.ms() < cooldownEnd)
                 ? DataStore.settings.gyroWandCdColor
                 : DataStore.settings.gyroWandColor;
         int blockArgb = DataStore.settings.gyroWandBlockColor;

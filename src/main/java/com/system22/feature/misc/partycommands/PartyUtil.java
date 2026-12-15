@@ -327,20 +327,25 @@ public class PartyUtil {
         } catch (Exception e) { return "C?"; }
     }
 
+    public static long totalRuns(JsonObject member) {
+        JsonObject types = member.getAsJsonObject("dungeons").getAsJsonObject("dungeon_types");
+        long runs = 0;
+        for (String dng : new String[]{"catacombs", "master_catacombs"}) {
+            if (!types.has(dng)) continue;
+            JsonObject d = types.getAsJsonObject(dng);
+            if (!d.has("tier_completions")) continue;
+            for (var e : d.getAsJsonObject("tier_completions").entrySet())
+                if (e.getKey().chars().allMatch(Character::isDigit))
+                    runs += e.getValue().getAsLong();
+        }
+        return runs;
+    }
+
     public static String formatSecretsPerRun(JsonObject member) {
         try {
             JsonObject dungeons = member.getAsJsonObject("dungeons");
-            JsonObject types    = dungeons.getAsJsonObject("dungeon_types");
             long secrets = dungeons.has("secrets") ? dungeons.get("secrets").getAsLong() : 0;
-            long runs = 0;
-            for (String dng : new String[]{"catacombs", "master_catacombs"}) {
-                if (!types.has(dng)) continue;
-                JsonObject d = types.getAsJsonObject(dng);
-                if (!d.has("tier_completions")) continue;
-                for (var e : d.getAsJsonObject("tier_completions").entrySet())
-                    if (e.getKey().chars().allMatch(Character::isDigit))
-                        runs += e.getValue().getAsLong();
-            }
+            long runs = totalRuns(member);
             if (runs == 0) return "0";
             return String.format(Locale.US, "%.1f", (double) secrets / runs);
         } catch (Exception e) { return "?"; }

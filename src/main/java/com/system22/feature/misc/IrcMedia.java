@@ -8,6 +8,7 @@ import com.system22.feature.dev.streamchat.GifDecoder;
 import com.system22.feature.dungeon.map.MapImageLoader;
 import com.system22.mixin.ChatComponentAccessor;
 import com.system22.mixin.GuiGraphicsTooltipInvoker;
+import com.system22.util.CosmeticTextReplacer;
 import com.system22.util.ErrorReport;
 import com.system22.util.Http;
 import net.minecraft.client.Minecraft;
@@ -52,8 +53,10 @@ public final class IrcMedia {
 
     public record Media(String tag, String kind, String url, List<String> prev) {}
 
+    private record Spot(int right, int top, int bottom) {}
+
     private static final class Preview {
-        boolean done;
+        boolean done, gif;
         Identifier[] ids;
         int[] ends;
         MapImageLoader.Frames pending;
@@ -74,8 +77,10 @@ public final class IrcMedia {
     private static final int MAX_DOWNLOAD = 8 << 20;
     private static final int MAX_REDIRECTS = 2;
     private static final int UPLOADS_PER_FRAME = 4;
-    private static final int BOX_W = 224;
-    private static final int BOX_H = 168;
+    private static final int BOX_W = 336;
+    private static final int BOX_H = 252;
+    private static final int GIF_W = 224;
+    private static final int GIF_H = 168;
     private static final Pattern HOST = Pattern.compile(
         "^(cdn\\.discordapp\\.com|media\\.discordapp\\.net|images-ext-\\d+\\.discordapp\\.net|media\\d*\\.tenor\\.com|c\\.tenor\\.com|media\\d*\\.giphy\\.com|i\\.giphy\\.com)$");
 
@@ -157,48 +162,46 @@ public final class IrcMedia {
         Preview p = preview(m);
         if (p.pending != null) pump(p);
         List<ClientTooltipComponent> lines = new ArrayList<>();
-        if (p.ids != null) lines.add(new Image(p));
+        Spot spot = spot(font, open.uri().toString(), g.guiHeight(), x, y);
+        if (p.ids != null) lines.add(new Image(p, spot, g.guiWidth(), g.guiHeight()));
         else lines.add(line(Component.literal(p.done ? "No preview" : "Loading...").withColor(0xD4D4DA)));
-        String uri = open.uri().toString();
-        ((GuiGraphicsTooltipInvoker) (Object) g).system22$tooltip(font, lines, x, y, (sw, sh, mx, my, w, h) -> beside(font, uri, sw, sh, mx, my, w, h), null, false);
+        ((GuiGraphicsTooltipInvoker) (Object) g).system22$tooltip(font, lines, x, y, (sw, sh, mx, my, w, h) -> place(sw, sh, spot, w, h), null, false);
         return true;
     }
 
-    private static Vector2ic beside(Font font, String uri, int sw, int sh, int mx, int my, int w, int h) {
+    private static Spot spot(Font font, String uri, int sh, int mx, int my) {
         Minecraft mc = Minecraft.getInstance();
         double s = mc.options.chatScale().get();
         if (s <= 0) s = 1;
         int lineH = Math.max(1, (int) (9 * (mc.options.chatLineSpacing().get() + 1)));
         int bottom = (int) Math.floor((sh - 40) / s);
         int slot = Math.max(0, (int) Math.floor((bottom - my / s) / lineH));
+        int lineTop = (int) Math.floor((bottom - (slot + 1) * lineH) * s);
         int lineBottom = (int) Math.ceil((bottom - slot * lineH) * s);
         int right = mx + 8;
         var chat = (ChatComponentAccessor) mc.gui.hud.getChat();
         int i = chat.getChatScrollbarPos() + slot;
         List<GuiMessage.Line> trimmed = chat.getTrimmedMessages();
         if (i < trimmed.size()) {
-            int end = tagEnd(font, trimmed.get(i).content(), uri);
+            float end = tagEnd(font, trimmed.get(i).content(), uri);
             if (end >= 0) right = (int) Math.ceil((4 + end) * s);
         }
-        return place(sw, sh, right, lineBottom, w, h);
+        return new Spot(right, lineTop, lineBottom);
     }
 
-    private static int tagEnd(Font font, FormattedCharSequence seq, String uri) {
-        int[] at = {0, -1};
-        seq.accept((idx, st, cp) -> {
-            at[0] += font.width(FormattedCharSequence.codepoint(cp, st));
+    private static float tagEnd(Font font, FormattedCharSequence seq, String uri) {
+        float[] at = {0, -1};
+        CosmeticTextReplacer.handleCharSequence(seq).accept((idx, st, cp) -> {
+            at[0] += font.getSplitter().stringWidth(FormattedCharSequence.codepoint(cp, st));
             if (st.getClickEvent() instanceof ClickEvent.OpenUrl u && u.uri().toString().equals(uri)) at[1] = at[0];
             return true;
         });
         return at[1];
     }
 
-    private static Vector2ic place(int sw, int sh, int right, int lineBottom, int w, int h) {
-        Vector2i v = new Vector2i(right + 6, lineBottom - h - 3);
-        if (v.x + w + 3 > sw) v.x = Math.max(sw - w - 4, 4);
-        if (v.y + h + 3 > sh) v.y = sh - h - 3;
-        if (v.y < 4) v.y = 4;
-        return v;
+    private static Vector2ic place(int sw, int sh, Spot s, int w, int h) {
+        if (s.right + 6 + w + 4 > sw) return new Vector2i(Math.max(sw - w - 4, 4), Math.max(s.top - h - 4, 4));
+        return new Vector2i(s.right + 6, Math.max(Math.min(s.bottom - h - 3, sh - h - 4), 4));
     }
 
     private static ClientTooltipComponent line(Component c) {
@@ -235,6 +238,7 @@ public final class IrcMedia {
                 if (b == null) continue;
                 MapImageLoader.Frames f = frames(b);
                 if (f.images().isEmpty()) continue;
+                p.gif = gif(b);
                 Minecraft.getInstance().execute(() -> upload(key, p, f));
                 return;
             } catch (IOException ignored) {
@@ -245,10 +249,16 @@ public final class IrcMedia {
         Minecraft.getInstance().execute(() -> p.done = true);
     }
 
+    private static boolean gif(byte[] b) {
+        return b.length > 3 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F';
+    }
+
     private static MapImageLoader.Frames frames(byte[] b) throws IOException {
-        if (b.length > 3 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') {
+        int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        boolean gif = gif(b);
+        if (gif) {
             try {
-                GifDecoder.Result r = GifDecoder.decode(b, BOX_W * 2, BOX_H * 2, FRAME_BUDGET);
+                GifDecoder.Result r = GifDecoder.decode(b, GIF_W * Math.min(scale, 2), GIF_H * Math.min(scale, 2), FRAME_BUDGET);
                 if (r != null && !r.frames().isEmpty()) {
                     int[] ms = new int[r.delaysMs().size()];
                     for (int i = 0; i < ms.length; i++) ms[i] = r.delaysMs().get(i);
@@ -257,7 +267,10 @@ public final class IrcMedia {
             } catch (Exception ignored) {
             }
         }
-        return MapImageLoader.decode(b, FRAME_BUDGET);
+        MapImageLoader.Frames f = MapImageLoader.decode(b, FRAME_BUDGET);
+        List<NativeImage> small = new ArrayList<>();
+        for (NativeImage img : f.images()) small.add(GifDecoder.shrink(img, (gif ? GIF_W : BOX_W) * scale, (gif ? GIF_H : BOX_H) * scale));
+        return new MapImageLoader.Frames(small.get(0).getWidth(), small.get(0).getHeight(), small, f.delays());
     }
 
     private static boolean page(String url) {
@@ -406,9 +419,12 @@ public final class IrcMedia {
         private final Preview p;
         private final int w, h;
 
-        Image(Preview p) {
+        Image(Preview p, Spot s, int sw, int sh) {
             this.p = p;
-            double k = Math.min(1.0, Math.min(BOX_W / (double) p.w, BOX_H / (double) p.h));
+            double k = Math.min(1.0, Math.min((p.gif ? GIF_W : BOX_W) / (double) p.w, (p.gif ? GIF_H : BOX_H) / (double) p.h));
+            double beside = Math.min((sw - s.right - 10) / (double) p.w, (sh - 8) / (double) p.h);
+            double above = Math.min((sw - 8) / (double) p.w, (s.top - 8) / (double) p.h);
+            k = Math.min(k, Math.max(beside, above));
             this.w = Math.max(1, (int) Math.round(p.w * k));
             this.h = Math.max(1, (int) Math.round(p.h * k));
         }

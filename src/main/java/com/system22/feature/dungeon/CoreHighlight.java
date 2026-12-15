@@ -10,6 +10,7 @@ import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -54,7 +55,7 @@ public final class CoreHighlight {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(ErrorReport.endTick("E1434", "Core Highlight", CoreHighlight::tick));
-        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("system22", "core_highlight"),
+        HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, Identifier.fromNamespaceAndPath("system22", "core_highlight"),
             ErrorReport.hud("E1435", "Core Highlight HUD", (g, delta) -> {
                 if (!DataStore.settings.coreHighlight || inside.isEmpty() || Minecraft.getInstance().gui.hud.isHidden()) return;
                 for (int i = 0; i < corners.length; i++) if (corners[i] != 0) draw(g, i, corners[i]);
@@ -120,11 +121,10 @@ public final class CoreHighlight {
 
         List<String> order = odinOrder();
         if (order == null) order = classOrder();
-        var s = DataStore.settings;
         for (var e : inside.entrySet()) {
             int i = order.indexOf(e.getKey());
             if (e.getValue() < INSIDE_TICKS || i < 0 || i >= corners.length) continue;
-            corners[i] = 0xFF000000 | (s.coreHighlightClassColors ? PositionalAlerts.classColor(classes.get(e.getKey())) : s.coreHighlightColor);
+            corners[i] = 0xFF000000 | DataStore.settings.coreHighlightColor;
         }
     }
 
@@ -194,8 +194,10 @@ public final class CoreHighlight {
         for (int y = 0; y < GLOW_SIZE; y++) {
             for (int x = 0; x < GLOW_SIZE; x++) {
                 float u = (x + 0.5f) / GLOW_SIZE, v = (y + 0.5f) / GLOW_SIZE;
-                float a = look == 1 ? edge(u, v) : corner((float) Math.sqrt(u * u + v * v));
-                img.setPixel(x, y, Math.round(a * 255) << 24 | 0xFFFFFF);
+                float r = (float) Math.sqrt(u * u + v * v);
+                float a = look == 1 ? edge(u, v) : corner(r);
+                int gray = look == 1 || a == 0f ? 255 : Math.round(255 * Math.min(0.43f, 0.8f * (1f - r)) / a);
+                img.setPixel(x, y, Math.round(a * 255) << 24 | gray * 0x010101);
             }
         }
         Identifier id = Identifier.fromNamespaceAndPath("system22", "core_highlight_" + look);

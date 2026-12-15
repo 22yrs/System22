@@ -93,6 +93,7 @@ public class Settings {
     public boolean mapEnabled    = false;
     public boolean mapLegitMode  = false;
     public boolean mapInsightLegit = false;
+    public boolean mapSeenRooms    = false;
     public int     mapBackgroundColor = 0x46000000;
     public float   mapBackgroundSize  = 5.0f;
     public int     mapBorderColor     = 0xFFFFFFFF;
@@ -298,10 +299,9 @@ public class Settings {
 
     public boolean coreTimes = false;
 
-    public boolean coreHighlight            = false;
-    public boolean coreHighlightEdge        = false;
-    public boolean coreHighlightClassColors = false;
-    public int     coreHighlightColor       = 0xFF55FF55;
+    public boolean coreHighlight      = false;
+    public boolean coreHighlightEdge  = false;
+    public int     coreHighlightColor = 0xFF55FF55;
 
     public boolean tracker            = false;
     public boolean trackerAutoSession = true;
@@ -559,6 +559,7 @@ public class Settings {
     public int ircNameColor = 0xFF8BE9FD;
     public boolean ircSwearFilter = true;
     public boolean ircJoinLeave = true;
+    public boolean ircVoice = false;
     public boolean ircCommands = true;
     public boolean ircPingSound = true;
     public String  ircPingSoundId = "minecraft:block.note_block.pling";

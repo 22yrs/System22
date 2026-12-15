@@ -1,5 +1,6 @@
 package com.system22.feature.misc.partycommands;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.system22.data.DataStore;
@@ -71,12 +72,20 @@ public final class IrcCommands {
     }
 
     public static void answer(String replyTarget, String text, boolean retry) {
+        answer(replyTarget, text, retry, null);
+    }
+
+    public static void answer(String replyTarget, String text, boolean retry, JsonArray card) {
         touch(replyTarget);
         String plain = text.replaceAll("§.", "").trim();
-        send(replyTarget.substring(MARK.length()), plain, retry, null);
+        send(replyTarget.substring(MARK.length()), plain, retry, null, card);
     }
 
     private static void send(String id, String text, boolean retry, String err) {
+        send(id, text, retry, err, null);
+    }
+
+    private static void send(String id, String text, boolean retry, String err, JsonArray card) {
         ErrorReport.run("E1928", "IRC Command Answer", () -> {
             JsonObject o = new JsonObject();
             o.addProperty("t", "answer");
@@ -85,6 +94,7 @@ public final class IrcCommands {
             else {
                 o.addProperty("text", text);
                 if (retry) o.addProperty("retry", true);
+                if (card != null) o.add("card", card);
             }
             LiveSocket.send(o.toString(), null);
         });

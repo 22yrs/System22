@@ -75,7 +75,7 @@ public final class IrcChat {
         }
     });
 
-    private record Msg(String id, String ign, String text, boolean sys, boolean cmd, boolean discord, boolean join, boolean leave, String color, String to, String toColor, List<IrcMedia.Media> media) {}
+    private record Msg(String id, String ign, String text, boolean sys, boolean cmd, boolean discord, boolean join, boolean leave, String color, String to, String toColor, List<IrcMedia.Media> media, List<List<String>> card) {}
 
     private IrcChat() {}
 
@@ -141,6 +141,7 @@ public final class IrcChat {
         o.addProperty("irc", on);
         o.addProperty("cmds", true);
         if (on) {
+            if (DataStore.settings.ircVoice) o.addProperty("vc", true);
             sentColor = ownColor();
             o.addProperty("color", sentColor);
         }
@@ -267,6 +268,7 @@ public final class IrcChat {
             IrcCommands.ask(ask.getAsJsonObject());
             return;
         }
+        ErrorReport.run("E1935", "IRC Voice Message", () -> voice(irc.get("vc")));
         List<Msg> live = msgs(irc.get("msgs"));
         String error = string(irc.get("error"));
         JsonElement u = irc.get("until");
@@ -282,6 +284,24 @@ public final class IrcChat {
         }));
     }
 
+    private static void voice(JsonElement el) {
+        if (el == null || !el.isJsonObject() || !DataStore.settings.ircVoice) return;
+        String name = string(el.getAsJsonObject().get("name"));
+        JsonElement join = el.getAsJsonObject().get("join");
+        if (name == null || clean(name).isBlank() || join == null || !join.isJsonPrimitive() || !join.getAsJsonPrimitive().isBoolean()) return;
+        String what = join.getAsBoolean() ? " joined marxist vc" : " left marxist vc";
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> ErrorReport.run("E1935", "IRC Voice Message", () -> {
+            if (mc.gui != null && DataStore.settings.ircChat && DataStore.settings.ircVoice) joinLeave(name, nameColor(name, null), what);
+        }));
+    }
+
+    private static void joinLeave(String name, int color, String what) {
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal(LINE_PREFIX).withColor(PREFIX_COLOR)
+            .append(Component.literal(clean(name)).withColor(color))
+            .append(Component.literal(what).withColor(JOIN_COLOR)));
+    }
+
     private static List<Msg> msgs(JsonElement el) {
         if (el == null || !el.isJsonArray()) return null;
         List<Msg> out = new ArrayList<>();
@@ -294,7 +314,24 @@ public final class IrcChat {
             boolean isSys = sys != null && sys.isJsonPrimitive() && sys.getAsJsonPrimitive().isBoolean() && sys.getAsBoolean();
             String ign = string(o.get("ign"));
             if (ign == null || ign.isEmpty()) ign = isSys ? "System22" : "?";
-            out.add(new Msg(string(o.get("id")), ign, text, isSys, flag(o.get("cmd")), "discord".equals(string(o.get("src"))), flag(o.get("join")), flag(o.get("leave")), string(o.get("color")), string(o.get("to")), string(o.get("toColor")), IrcMedia.parse(o.get("media"))));
+            out.add(new Msg(string(o.get("id")), ign, text, isSys, flag(o.get("cmd")), "discord".equals(string(o.get("src"))), flag(o.get("join")), flag(o.get("leave")), string(o.get("color")), string(o.get("to")), string(o.get("toColor")), IrcMedia.parse(o.get("media")), card(o.get("card"))));
+        }
+        return out;
+    }
+
+    private static List<List<String>> card(JsonElement el) {
+        if (el == null || !el.isJsonArray()) return List.of();
+        List<List<String>> out = new ArrayList<>();
+        for (JsonElement e : el.getAsJsonArray()) {
+            if (!e.isJsonArray()) return List.of();
+            List<String> line = new ArrayList<>();
+            for (JsonElement p : e.getAsJsonArray()) {
+                String s = string(p);
+                if (s == null) return List.of();
+                line.add(s);
+            }
+            if (line.size() != 1 && line.size() % 2 != 0) return List.of();
+            out.add(line);
         }
         return out;
     }
@@ -312,15 +349,14 @@ public final class IrcChat {
         if (mc.gui == null) return;
         int name = m.sys ? SYS_COLOR : nameColor(m.ign, m.discord ? null : m.color);
         if (m.cmd) {
-            mc.gui.hud.getChat().addClientSystemMessage(Component.literal(LINE_PREFIX).withColor(SYS_COLOR)
-                .append(Component.literal(filtered(clean(m.text))).withColor(NAME_COLOR)));
+            MutableComponent out = Component.literal(LINE_PREFIX).withColor(SYS_COLOR);
+            if (m.card.isEmpty()) out.append(part(m.text, NAME_COLOR));
+            else addCard(out, m.card);
+            mc.gui.hud.getChat().addClientSystemMessage(out);
             return;
         }
         if (m.join || m.leave) {
-            if (!DataStore.settings.ircJoinLeave) return;
-            mc.gui.hud.getChat().addClientSystemMessage(Component.literal(LINE_PREFIX).withColor(PREFIX_COLOR)
-                .append(Component.literal(clean(m.ign)).withColor(name))
-                .append(Component.literal(m.join ? " joined" : " left").withColor(JOIN_COLOR)));
+            if (DataStore.settings.ircJoinLeave) joinLeave(m.ign, name, m.join ? " joined" : " left");
             return;
         }
         MutableComponent line = m.discord
@@ -341,6 +377,22 @@ public final class IrcChat {
         if (m.sys || m.media.isEmpty()) line.append(Component.literal(m.sys ? clean(m.text) : filtered(clean(m.text))).withColor(m.sys ? NAME_COLOR : TEXT_COLOR));
         else line.append(withMedia(m.text, m.media));
         mc.gui.hud.getChat().addClientSystemMessage(line);
+    }
+
+    private static void addCard(MutableComponent out, List<List<String>> card) {
+        for (int i = 0; i < card.size(); i++) {
+            List<String> line = card.get(i);
+            if (i > 0) out.append(Component.literal("\n  ").withColor(SEP_COLOR));
+            if (line.size() == 1) out.append(part(line.get(0), i == 0 ? NAME_COLOR : TEXT_COLOR));
+            else for (int j = 0; j < line.size(); j += 2) {
+                if (j > 0) out.append(Component.literal(" | ").withColor(SEP_COLOR));
+                out.append(part(line.get(j) + " ", TEXT_COLOR)).append(part(line.get(j + 1), PREFIX_COLOR));
+            }
+        }
+    }
+
+    private static MutableComponent part(String s, int color) {
+        return Component.literal(filtered(clean(s))).withColor(color);
     }
 
     private static void ping(Msg m) {

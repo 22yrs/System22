@@ -76,7 +76,10 @@ public final class MapHud {
                 room.render(g);
             }
             for (Door door : doors) {
-                if (legit && !door.getSeen() && !door.getPrevisited()) continue;
+                if (legit && !door.getSeen() && !door.getPrevisited()) {
+                    if (!door.getSighted()) continue;
+                    door.renderRoomsBehind(g);
+                }
                 door.render(g);
             }
             for (Room room : rooms) {

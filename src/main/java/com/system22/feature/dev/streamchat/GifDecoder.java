@@ -2,6 +2,8 @@ package com.system22.feature.dev.streamchat;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.system22.util.ErrorReport;
+import org.lwjgl.stb.STBImageResize;
+import org.lwjgl.system.MemoryUtil;
 import org.w3c.dom.Node;
 
 import javax.imageio.ImageIO;
@@ -12,6 +14,7 @@ import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -70,7 +73,7 @@ public final class GifDecoder {
                 g.drawImage(frame, left, top, null);
                 int ms = delayCs <= (budget > 0 ? 1 : 0) ? 100 : delayCs * 10;
                 if (i % k == 0) {
-                    frames.add(toNativeImage(downscale(canvas, maxW, maxH)));
+                    frames.add(budget > 0 ? frame(canvas, maxW, maxH) : toNativeImage(downscale(canvas, maxW, maxH)));
                     delays.add(ms);
                 } else {
                     delays.set(delays.size() - 1, delays.get(delays.size() - 1) + ms);
@@ -187,6 +190,28 @@ public final class GifDecoder {
         g.drawImage(src, 0, 0, w, h, null);
         g.dispose();
         return out;
+    }
+
+    private static NativeImage frame(BufferedImage src, int maxW, int maxH) {
+        NativeImage full = new NativeImage(src.getWidth(), src.getHeight(), false);
+        int[] px = ((DataBufferInt) src.getRaster().getDataBuffer()).getData();
+        MemoryUtil.memIntBuffer(full.getPointer(), px.length).put(px);
+        NativeImage out = shrink(full, maxW, maxH);
+        int[] argb = out.getPixelsABGR();
+        for (int i = 0; i < argb.length; i++) out.setPixel(i % out.getWidth(), i / out.getWidth(), argb[i]);
+        return out;
+    }
+
+    public static NativeImage shrink(NativeImage src, int maxW, int maxH) {
+        int w = src.getWidth(), h = src.getHeight();
+        double s = Math.min(maxW / (double) w, maxH / (double) h);
+        if (s >= 1.0) return src;
+        try (src) {
+            NativeImage out = new NativeImage(Math.max(1, (int) Math.round(w * s)), Math.max(1, (int) Math.round(h * s)), false);
+            STBImageResize.nstbir_resize(src.getPointer(), w, h, 0, out.getPointer(), out.getWidth(), out.getHeight(), 0,
+                    STBImageResize.STBIR_RGBA, STBImageResize.STBIR_TYPE_UINT8, STBImageResize.STBIR_EDGE_CLAMP, STBImageResize.STBIR_FILTER_BOX);
+            return out;
+        }
     }
 
     private static NativeImage toNativeImage(BufferedImage src) {

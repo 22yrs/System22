@@ -45,7 +45,10 @@ public class GuiMixin {
             String text = component.getString();
             TerminalSplits.onSubtitle(text);
             SimonSaysTracker.onSubtitle(text);
-            if (!TerminalTracker.inGoldorPhase) return;
+            if (!TerminalTracker.inGoldorPhase) {
+                if (DataStore.settings.terminalTracker && text.contains("The Core entrance is opening")) ci.cancel();
+                return;
+            }
             TerminalTracker.onSubtitle(text);
             if (DataStore.settings.terminalTracker) ci.cancel();
         } catch (Throwable t) {

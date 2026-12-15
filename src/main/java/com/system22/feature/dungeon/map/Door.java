@@ -14,6 +14,7 @@ public final class Door {
     private Type type;
     private final List<Room.Tile> rooms;
     private boolean locked;
+    private boolean sighted;
 
     public Door(MapVec2i pos, Type type, List<Room.Tile> rooms) {
         this.pos = pos;
@@ -51,6 +52,17 @@ public final class Door {
         return true;
     }
 
+    boolean getSighted() { return sighted && DataStore.settings.mapSeenRooms; }
+    void sight() { sighted = true; }
+
+    boolean canBeSighted() {
+        if (sighted || getSeen()) return false;
+        for (Room.Tile t : rooms) {
+            if (t.getOwner() != null && t.getOwner().getState() == Room.State.UNOPENED) return true;
+        }
+        return false;
+    }
+
     private float geomThickness = Float.NaN;
     private float placeX, placeZ;
     private int sizeX, sizeZ;
@@ -80,6 +92,14 @@ public final class Door {
         matrices.translate(placeX, placeZ);
         context.fill(0, 0, sizeX, sizeZ, color());
         matrices.popMatrix();
+    }
+
+    void renderRoomsBehind(GuiGraphicsExtractor context) {
+        for (Room.Tile t : rooms) {
+            if (t.getOwner() == null || t.getOwner().isDrawnAt(t)) continue;
+            int x = t.getPlacement().getX(), z = t.getPlacement().getZ();
+            context.fill(x, z, x + 16, z + 16, DataStore.settings.mapUnopenedRoomColor);
+        }
     }
 
     private int color() {

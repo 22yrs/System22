@@ -6,6 +6,7 @@ import com.system22.feature.dungeon.map.DungeonScore;
 import com.system22.feature.dungeon.map.KeyBroken;
 import com.system22.feature.dungeon.map.SecretAttribution;
 import com.system22.feature.dungeon.puzzles.Blaze;
+import com.system22.feature.dungeon.render.GyroWandOverlay;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -89,6 +90,11 @@ public class SecretPacketMixin {
             VenomousStacks.onSound(packet);
         } catch (Throwable t) {
             ErrorReport.send("E1427", "Venomous Stacks Sound", t);
+        }
+        try {
+            GyroWandOverlay.onSound(packet);
+        } catch (Throwable t) {
+            ErrorReport.send("E1442", "Gyro Wand Sound", t);
         }
     }
 }

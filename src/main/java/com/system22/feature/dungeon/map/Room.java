@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -55,6 +56,9 @@ public final class Room {
     private boolean rushRoom;
     private boolean mimic;
     private boolean previsited;
+    private boolean sighted;
+    private final LongOpenHashSet seenBlocks = new LongOpenHashSet();
+    private int looks;
 
     private int[] guessCache;
     private int guessVersion = Integer.MIN_VALUE;
@@ -103,6 +107,30 @@ public final class Room {
     public boolean isPrevisited() { return previsited; }
     public void setPrevisited(boolean b) { this.previsited = b; }
 
+    private boolean unopened() { return state == State.UNOPENED || state == State.UNDISCOVERED; }
+    private boolean known() { return previsited || (sighted && DataStore.settings.mapSeenRooms); }
+    boolean canBeSighted() { return !sighted && unopened(); }
+
+    boolean isDrawnAt(Tile tile) {
+        if (known()) return true;
+        return state == State.UNOPENED && entryTile != null
+                && entryTile.getX() * 20 == tile.getPlacement().getX() && entryTile.getZ() * 20 == tile.getPlacement().getZ();
+    }
+
+    void look(LongOpenHashSet blocks) {
+        seenBlocks.addAll(blocks);
+        if (blocks.size() >= 8) looks++;
+        int n = seenBlocks.size();
+        int needed = n < 60 ? Integer.MAX_VALUE : n < 100 ? 5 : n < 150 ? 4 : n < 200 ? 3 : 2;
+        if (data != null && looks >= needed) sighted = true;
+    }
+
+    void addLooks(Room other) {
+        sighted |= other.sighted;
+        seenBlocks.addAll(other.seenBlocks);
+        looks = Math.max(looks, other.looks);
+    }
+
     public void updateState(MapVec2i placement, int color) {
         if (state == State.GREEN && data != null && "Golden Oasis".equals(data.getName())) {
             return;
@@ -132,7 +160,7 @@ public final class Room {
         boolean mimicPeek = mimic && s.mapMimicOnInsight && MapColors.peeking()
                 && !s.mapInsightLegit;
 
-        if (legit && state == State.UNOPENED && !mimicPeek && !previsited) {
+        if (legit && state == State.UNOPENED && !mimicPeek && !known()) {
             if (known1x1) {
                 int seen = 0;
                 for (Door d : doors) if (d.getSeen()) seen++;
@@ -183,11 +211,11 @@ public final class Room {
 
     public void render(GuiGraphicsExtractor context) {
         boolean legit = MapColors.legit();
-        if (legit && state == State.UNDISCOVERED && !previsited) return;
+        if (legit && state == State.UNDISCOVERED && !known()) return;
 
         var matrices = context.pose();
 
-        if (legit && state == State.UNOPENED && !previsited) {
+        if (legit && state == State.UNOPENED && !known()) {
             if (entryTile == null) return;
             MapVec2i e = entryTile;
             matrices.pushMatrix();
@@ -243,7 +271,7 @@ public final class Room {
         }
 
         if (DataStore.settings.mapRoomAdditionsPrince && data != null && data.getPrince()
-                && !DungeonScore.princeKilled) {
+                && !DungeonScore.princeKilled && !(legit && unopened() && !previsited)) {
             matrices.pushMatrix();
             matrices.translate(bottomRight.getX() + 9f, bottomRight.getZ() + 10f);
             matrices.scale(0.7f);
@@ -258,7 +286,7 @@ public final class Room {
         int fontHeight = mc.font.lineHeight;
         boolean legit = MapColors.legit();
 
-        boolean showName = !(legit && !previsited && (state == State.UNDISCOVERED || state == State.UNOPENED)
+        boolean showName = !(legit && !known() && (state == State.UNDISCOVERED || state == State.UNOPENED)
                 || type == Type.FAIRY
                 || (DataStore.settings.mapHideSpecialNames && (type == Type.ENTRANCE || type == Type.BLOOD))
                 || data == null

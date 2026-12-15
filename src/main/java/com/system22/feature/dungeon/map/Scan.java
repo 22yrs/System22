@@ -258,6 +258,7 @@ public final class Scan {
                     if (found != null && mapItemRoom.getTiles().size() == 1) {
                         rooms.remove(mapItemRoom);
                         found.getDoors().addAll(mapItemRoom.getDoors());
+                        found.addLooks(mapItemRoom);
                         Room.Tile tile = found.roomTile(curr);
                         final Room old = mapItemRoom;
                         for (Door door : doors) {

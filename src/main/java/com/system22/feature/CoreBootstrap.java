@@ -52,6 +52,7 @@ import com.system22.feature.dungeon.map.RoomScan;
 import com.system22.feature.dungeon.map.PartialSecrets;
 import com.system22.feature.dungeon.map.RoomSecretsTracker;
 import com.system22.feature.dungeon.map.Scan;
+import com.system22.feature.dungeon.map.SeenRooms;
 import com.system22.feature.dungeon.map.ScoreMessages;
 import com.system22.feature.dungeon.puzzles.Blaze;
 import com.system22.feature.dungeon.puzzles.PuzzleOverlay;
@@ -160,6 +161,7 @@ public final class CoreBootstrap {
         MapHud.register();
         MapInfoHud.register();
         Scan.register();
+        SeenRooms.register();
         DungeonScore.register();
         ScoreMessages.register();
         Mimic.register();

@@ -2,10 +2,13 @@ package com.system22.feature.general;
 
 import com.system22.auth.CoreLoader;
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.splits.TerminalPatterns;
 import com.system22.gui.ui.Theme;
 import com.system22.mixin.ContainerScreenAccessor;
+import com.system22.util.ChatUtil;
 import com.system22.util.ErrorReport;
 import com.system22.util.GuiUtil;
+import com.system22.util.Location;
 import com.system22.util.SmoothShapes;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -53,7 +56,7 @@ public final class InventorySearch {
     private static final int FILL = 0, BORDER = 1, GLYPH = 2, HINT = 3, TEXT = 4, ACCENT = 5, FOCUS = 6, SELECT = 7;
 
     private static String text = "";
-    private static boolean focused, dragging;
+    private static boolean focused, dragging, noBar;
     private static int cursor, anchor, scroll;
     private static String[] terms = new String[0];
     private static String math;
@@ -74,7 +77,16 @@ public final class InventorySearch {
     }
 
     private static boolean applies(Screen screen) {
-        return screen instanceof AbstractContainerScreen<?> && !(screen instanceof CreativeModeInventoryScreen);
+        return screen instanceof AbstractContainerScreen<?> && !(screen instanceof CreativeModeInventoryScreen) && !noBar(screen);
+    }
+
+    private static boolean noBar(Screen screen) {
+        String title = ChatUtil.stripColor(screen.getTitle().getString());
+        return switch (title) {
+            case "Spirit Leap", "Teleport to Player", "Ready Up" -> true;
+            case "Chest", "Large Chest" -> Location.inDungeon();
+            default -> TerminalPatterns.MENU.matcher(title).matches();
+        };
     }
 
     private static boolean on() {
@@ -82,13 +94,14 @@ public final class InventorySearch {
     }
 
     private static void attach(Screen screen) {
+        noBar = noBar(screen);
         if (!applies(screen)) return;
         focus(false);
         dragging = false;
         anchor = cursor = text.length();
         scroll = 0;
         HAY.clear();
-        ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
+        ScreenEvents.afterForeground(screen).register((s, g, mx, my, delta) -> {
             if (on()) ErrorReport.run("E1525", "Inventory Search Bar", () -> draw(g, Minecraft.getInstance(), x(s), y(s), text, focused, math));
         });
         ScreenMouseEvents.allowMouseClick(screen).register((s, e) -> !on() || guard("E1526", "Inventory Search Click", () -> click(s, e), true));
@@ -326,7 +339,7 @@ public final class InventorySearch {
     }
 
     public static void afterSlot(GuiGraphicsExtractor g, Slot slot) {
-        if (terms.length == 0 || matches(slot.getItem())) return;
+        if (noBar || terms.length == 0 || matches(slot.getItem())) return;
         int a = Math.round(Math.max(0, Math.min(95, DataStore.settings.inventorySearchDim)) * 2.55f);
         g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, a << 24 | 0x0A0A0E);
     }
