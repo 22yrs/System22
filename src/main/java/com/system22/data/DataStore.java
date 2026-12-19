@@ -308,6 +308,23 @@ public class DataStore {
         }
     }
 
+    public static void migrateDashOpacity(Settings s) {
+        if (s.mapGuessDashMoved) return;
+        s.mapGuessDashMoved = true;
+        if (s.mapGuessDashOpacity == 70) s.mapGuessDashOpacity = 40;
+    }
+
+    public static void migrateWholeMapSizes(Settings s) {
+        s.mapDoorThickness = (float) Math.floor(s.mapDoorThickness);
+        s.mapBackgroundSize = (float) Math.floor(s.mapBackgroundSize);
+    }
+
+    public static void migrateTextScale(Settings s) {
+        if (s.mapTextMoved) return;
+        s.mapTextMoved = true;
+        if (s.mapTextScaling == 0.45f) s.mapTextScaling = 0.5f;
+    }
+
     public static void load() {
         try {
             Files.createDirectories(SETTINGS_FILE.getParent());
@@ -323,6 +340,8 @@ public class DataStore {
         String settingsRaw = null;
         if (!settingsExisted) {
             settings.firstInstall = true;
+            settings.mapGuessDashMoved = true;
+            settings.mapTextMoved = true;
         } else {
             try {
                 settingsRaw = unsaved != null ? unsaved : Files.readString(SETTINGS_FILE);
@@ -338,7 +357,13 @@ public class DataStore {
             if (settings.ssProgressProgressText != null) settings.ssProgressProgressText = settings.ssProgressProgressText.replace("(n)", "<progress>");
             if (settings.pestTimerText != null) settings.pestTimerText = settings.pestTimerText.replace("{time}", "<time>");
             if (settings.mapInfoWords && settings.mapInfoNoWords) settings.mapInfoWords = false;
+            settings.mapDoorEspWidth = Math.min(settings.mapDoorEspWidth, 5f);
+            settings.mapDoorEspNormalWidth = Math.min(settings.mapDoorEspNormalWidth, 5f);
+            settings.pestLineWidth = Math.min(settings.pestLineWidth, 5f);
             if (settings.customEspMobs != null && settings.customEspMobs.remove("Redstone Pigman") && !settings.customEspMobs.contains("Redstone Piglin")) settings.customEspMobs.add("Redstone Piglin");
+            migrateDashOpacity(settings);
+            migrateTextScale(settings);
+            migrateWholeMapSizes(settings);
         }
         if (settings.legitOff) settings.legitSaved = null;
         else if (settings.legitSaved == null) settings.legitSaved = new Settings.LegitSaved();

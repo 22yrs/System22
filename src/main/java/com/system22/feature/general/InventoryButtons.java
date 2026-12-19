@@ -26,6 +26,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.RecipeBookType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 
@@ -62,6 +63,7 @@ public final class InventoryButtons {
     }
 
     public static final int SIZE = 18;
+    private static final int REACH = 2;
     private static final int BOOK_REPLACES_BELOW = 379;
     public static final float R = 5.5f;
 
@@ -201,12 +203,25 @@ public final class InventoryButtons {
     private static Button at(InventoryScreen s, double mx, double my) {
         if (!on()) return null;
         ContainerScreenAccessor a = (ContainerScreenAccessor) s;
-        double x = mx - a.system22$leftPos(), y = my - a.system22$topPos();
+        int x = (int) Math.floor(mx) - a.system22$leftPos(), y = (int) Math.floor(my) - a.system22$topPos();
         boolean book = bookOpen();
+        Button near = null;
+        int best = Integer.MAX_VALUE;
         for (Button b : BUTTONS) {
-            if (x >= b.spot.x && x < b.spot.x + SIZE && y >= b.spot.y && y < b.spot.y + SIZE && shown(b, s, book)) return b;
+            int l = x - b.spot.x, t = y - b.spot.y;
+            if (l < -REACH || l >= SIZE + REACH || t < -REACH || t >= SIZE + REACH || !shown(b, s, book)) continue;
+            if (l >= 0 && l < SIZE && t >= 0 && t < SIZE) return b;
+            int d = Math.max(Math.max(-l, l - SIZE + 1), Math.max(-t, t - SIZE + 1));
+            if (d < best) {
+                best = d;
+                near = b;
+            }
         }
-        return null;
+        if (near == null) return null;
+        for (Slot slot : s.getMenu().slots) {
+            if (slot.isActive() && x >= slot.x - 1 && x < slot.x + 17 && y >= slot.y - 1 && y < slot.y + 17) return null;
+        }
+        return near;
     }
 
     public static boolean coversTitle() {

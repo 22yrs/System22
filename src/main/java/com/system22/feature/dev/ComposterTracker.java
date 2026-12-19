@@ -210,7 +210,7 @@ public class ComposterTracker {
         lastKnownFuel        = -1f;
         near                 = false;
         gfsQueue.clear();
-        lastReminderMs       = System.currentTimeMillis();
+        if (loginReminderPending) lastReminderMs = System.currentTimeMillis();
     }
 
     private static double drainPerSec(int speedTier, int costTier, double baseCost) {

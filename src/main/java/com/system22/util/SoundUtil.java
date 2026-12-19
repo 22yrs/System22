@@ -158,9 +158,14 @@ public final class SoundUtil {
 
     private static Pcm ogg(Path file) throws Exception {
         try (InputStream in = Files.newInputStream(file); JOrbisAudioStream ogg = new JOrbisAudioStream(in)) {
-            ByteBuffer data = ogg.readAll();
-            return new Pcm(data, ogg.getFormat().getChannels() == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16,
-                (int) ogg.getFormat().getSampleRate());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            for (ByteBuffer chunk; (chunk = ogg.read(1 << 16)).hasRemaining(); ) {
+                byte[] bytes = new byte[chunk.remaining()];
+                chunk.get(bytes);
+                out.writeBytes(bytes);
+                if (out.size() > MAX_PCM) throw new IOException("more than 64 MB of audio, use a shorter sound");
+            }
+            return pcm(out, ogg.getFormat().getChannels() == 1 ? 1 : 2, (int) ogg.getFormat().getSampleRate());
         }
     }
 

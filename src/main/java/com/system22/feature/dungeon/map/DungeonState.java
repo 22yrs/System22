@@ -25,7 +25,7 @@ public final class DungeonState {
 
     private static final Logger LOG = LoggerFactory.getLogger("System22/Map");
 
-    private static boolean inBoss = false;
+    private static volatile boolean inBoss = false;
     private static boolean started = false;
     private static boolean ended = false;
     private static long startedAt = 0;

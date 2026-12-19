@@ -110,6 +110,15 @@ public final class SecretAttribution {
         if (kind != null) record(pos, kind);
     }
 
+    public static boolean isSecretHead(SkullBlockEntity skull) {
+        String owner = ownerOf(skull);
+        return owner != null && (KEY_HEAD.equals(owner) || WITHER_HEADS.contains(owner));
+    }
+
+    public static boolean isKeyHead(SkullBlockEntity skull) {
+        return KEY_HEAD.equals(ownerOf(skull));
+    }
+
     private static String ownerOf(SkullBlockEntity skull) {
         ResolvableProfile owner = skull.getOwnerProfile();
         return owner == null ? null : String.valueOf(owner.partialProfile().id());

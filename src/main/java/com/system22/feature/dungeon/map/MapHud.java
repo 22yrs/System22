@@ -11,6 +11,8 @@ import net.minecraft.resources.Identifier;
 
 public final class MapHud {
 
+    private static final String WATERMARK = "System22 map by 22yrs, s22-map-22yrs-0b7e";
+
     private MapHud() {}
 
     public static void register() {
@@ -20,6 +22,12 @@ public final class MapHud {
             if (mc.gui.hud.isHidden()) return;
             if (!DungeonState.isInDungeon()) return;
             if (DungeonState.isInBoss() && !MapColors.peeking()) return;
+            if (mc.player != null && DungeonState.hasStarted() && !DungeonState.hasEnded() && !DungeonState.isInBoss()) {
+                ErrorReport.run("E1241", "Dungeon Map Own Room", () -> {
+                    DungeonMap.walkInto(mc.player.getBlockX(), mc.player.getBlockZ());
+                    DungeonPlayers.walkRooms(mc.player.getGameProfile().name());
+                });
+            }
             renderAt(g, mc, DataStore.dungeonMapHud.x, DataStore.dungeonMapHud.y, DataStore.dungeonMapHud.scale, false);
         }));
     }
@@ -34,11 +42,11 @@ public final class MapHud {
         pose.translate(x, y);
         pose.scale(scale, scale);
 
-        float bg = DataStore.settings.mapBackgroundSize;
+        int bg = (int) DataStore.settings.mapBackgroundSize;
         MapVec2i mapSize = DungeonMap.calculateMapSize();
         int roomsX = mapSize.getX() * 16 + (mapSize.getX() - 1) * 4;
         int roomsZ = mapSize.getZ() * 16 + (mapSize.getZ() - 1) * 4;
-        int offset = (int) bg * 2;
+        int offset = bg * 2;
 
         int bgW = roomsX + offset, bgH = roomsZ + offset;
         String imgSel = DataStore.settings.mapImageSelection;
@@ -66,7 +74,6 @@ public final class MapHud {
         pose.translate(bg, bg);
 
         if (!(edit && Scan.rooms.isEmpty())) {
-            float textFactor = 1.0f / Math.max(0.01f, DataStore.settings.mapTextScaling);
             boolean legit = MapColors.legit();
 
             var rooms = Scan.rooms;
@@ -77,14 +84,15 @@ public final class MapHud {
             }
             for (Door door : doors) {
                 if (legit && !door.getSeen() && !door.getPrevisited()) {
-                    if (!door.getSighted()) continue;
+                    if (!door.shown() && !door.getSighted()) continue;
                     door.renderRoomsBehind(g);
                 }
                 door.render(g);
             }
+            if (legit) GuessColors.marks(g);
             for (Room room : rooms) {
                 if (room.getType() == Room.Type.ENTRANCE || room.getType() == Room.Type.BLOOD) continue;
-                room.renderName(g, textFactor);
+                room.renderName(g);
             }
 
             if (!DungeonState.isInBoss()) {
@@ -102,7 +110,7 @@ public final class MapHud {
     }
 
     public static float[] tiedBounds() {
-        float bg = DataStore.settings.mapBackgroundSize;
+        int bg = (int) DataStore.settings.mapBackgroundSize;
         MapVec2i mapSize = DungeonMap.calculateMapSize();
         int roomsX = mapSize.getX() * 16 + (mapSize.getX() - 1) * 4;
         int roomsZ = mapSize.getZ() * 16 + (mapSize.getZ() - 1) * 4;

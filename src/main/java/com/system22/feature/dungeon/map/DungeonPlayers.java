@@ -12,10 +12,12 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
@@ -42,6 +44,10 @@ public final class DungeonPlayers {
         private float targetX, targetZ, targetYaw;
         private long animStart;
         private boolean hasTarget = false;
+        private double refX, refZ;
+        private boolean ref = false;
+        private boolean lost = false;
+        private int slot = -1;
 
         DungeonPlayer(String name) { this.name = name; }
 
@@ -76,9 +82,14 @@ public final class DungeonPlayers {
         private final float[] renderPos = new float[2];
 
         float[] mapRenderPosition() {
+            return mapRenderPosition(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        }
+
+        float[] mapRenderPosition(float partial) {
             if (entity != null && entity.isAlive()) {
-                renderPos[0] = (float) ((entity.getX() + 201.0) / 1.6);
-                renderPos[1] = (float) ((entity.getZ() + 201.0) / 1.6);
+                Vec3 at = entity.getPosition(partial);
+                renderPos[0] = (float) ((at.x + 201.0) / 1.6);
+                renderPos[1] = (float) ((at.z + 201.0) / 1.6);
             } else {
                 renderPos[0] = mapX;
                 renderPos[1] = mapZ;
@@ -87,7 +98,11 @@ public final class DungeonPlayers {
         }
 
         float mapRenderYaw() {
-            return (entity != null && entity.isAlive()) ? entity.getYRot() : yaw;
+            return mapRenderYaw(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        }
+
+        float mapRenderYaw(float partial) {
+            return (entity != null && entity.isAlive()) ? entity.getYRot(partial) : yaw;
         }
     }
 
@@ -123,6 +138,23 @@ public final class DungeonPlayers {
             }
             Room.Tile tile = DungeonMap.roomIn((int) Math.floor(x), (int) Math.floor(z));
             if (tile != null && tile.getOwner() == room) return true;
+        }
+        return false;
+    }
+
+    static void walkRooms(String selfName) {
+        for (DungeonPlayer p : teammates) {
+            if (p.dead || p.name.equals(selfName) || p.entity == null || !p.entity.isAlive()) continue;
+            Vec3 at = p.entity.getPositionCodec().getBase();
+            DungeonMap.walkInto(Mth.floor(at.x), Mth.floor(at.z));
+        }
+    }
+
+    private static boolean entityNear(float worldX, float worldZ) {
+        for (DungeonPlayer p : teammates) {
+            if (p.entity == null || !p.entity.isAlive()) continue;
+            Vec3 at = p.entity.getPositionCodec().getBase();
+            if (Math.hypot(at.x - worldX, at.z - worldZ) < 8) return true;
         }
         return false;
     }
@@ -210,23 +242,95 @@ public final class DungeonPlayers {
         }
 
         double scale = 32.0 / ((rs + 4.0) * 2.0);
-        int cursor = 0;
+        boolean walk = DungeonState.hasStarted() && !DungeonState.isInBoss();
+        List<float[]> marks = new ArrayList<>();
         for (MapDecoration decor : decorations.values()) {
             boolean frame = decor.getSpriteLocation().getPath().contains("frame");
-            DungeonPlayer target;
-            if (frame) {
-                target = self;
-            } else {
-                target = cursor < living.size() ? living.get(cursor++) : null;
-            }
-            if (target == null) continue;
-
             float worldX = (float) (center.getX() + decor.x() * scale);
             float worldZ = (float) (center.getZ() + decor.y() * scale);
-            float mx = (float) ((worldX + 201.0) / 1.6);
-            float mz = (float) ((worldZ + 201.0) / 1.6);
-            float markerYaw = decor.rot() * 360f / 16.0f;
-            target.setMapTarget(mx, mz, markerYaw);
+            if (walk && !frame && !entityNear(worldX, worldZ)) DungeonMap.walkInto((int) Math.floor(worldX), (int) Math.floor(worldZ), 2);
+            float[] m = {worldX, worldZ, decor.rot() * 360f / 16.0f, frame ? -1 : marks.size()};
+            if (!frame) marks.add(m);
+            else if (self != null) aim(self, m);
+        }
+        match(living, marks);
+    }
+
+    private static void aim(DungeonPlayer p, float[] m) {
+        p.setMapTarget((float) ((m[0] + 201.0) / 1.6), (float) ((m[1] + 201.0) / 1.6), m[2]);
+        p.refX = m[0];
+        p.refZ = m[1];
+        p.ref = true;
+        p.lost = false;
+        p.slot = (int) m[3];
+    }
+
+    private static int lastMarks = -1;
+
+    private static void match(List<DungeonPlayer> living, List<float[]> marks) {
+        boolean sameSlots = marks.size() == lastMarks;
+        lastMarks = marks.size();
+        List<DungeonPlayer> left = new ArrayList<>(living);
+        List<DungeonPlayer> near = new ArrayList<>();
+        List<float[]> free = new ArrayList<>(marks);
+        for (DungeonPlayer p : living) {
+            if (p.entity == null || !p.entity.isAlive()) continue;
+            Vec3 at = p.entity.getPositionCodec().getBase();
+            p.refX = at.x;
+            p.refZ = at.z;
+            p.ref = true;
+            near.add(p);
+        }
+        for (DungeonPlayer p : near) {
+            float[] m = sameSlots ? slotIn(free, p.slot) : null;
+            if (m != null && Math.hypot(m[0] - p.refX, m[1] - p.refZ) < 8) take(p, m, left, free);
+        }
+        closest(near, left, free, true);
+        for (DungeonPlayer p : new ArrayList<>(left)) {
+            float[] m = sameSlots ? slotIn(free, p.slot) : null;
+            if (m != null) take(p, m, left, free);
+        }
+        closest(left, left, free, true);
+        if (sameSlots && left.size() == 1 && free.size() == 1) { aim(left.get(0), free.get(0)); return; }
+        for (DungeonPlayer p : left) {
+            p.lost = true;
+            if (p.entity == null || !p.entity.isAlive()) { p.ref = false; p.slot = -1; }
+        }
+    }
+
+    private static float[] slotIn(List<float[]> free, int slot) {
+        if (slot < 0) return null;
+        for (float[] m : free) if ((int) m[3] == slot) return m;
+        return null;
+    }
+
+    private static void take(DungeonPlayer p, float[] m, List<DungeonPlayer> left, List<float[]> free) {
+        aim(p, m);
+        left.remove(p);
+        free.remove(m);
+    }
+
+    private static void closest(List<DungeonPlayer> who, List<DungeonPlayer> left, List<float[]> free, boolean strict) {
+        List<DungeonPlayer> unsure = new ArrayList<>();
+        while (true) {
+            DungeonPlayer bp = null;
+            float[] bm = null;
+            double best = 8;
+            for (DungeonPlayer p : who) {
+                if (!p.ref || !left.contains(p) || unsure.contains(p)) continue;
+                for (float[] m : free) {
+                    double d = Math.hypot(m[0] - p.refX, m[1] - p.refZ);
+                    if (d < best) { best = d; bp = p; bm = m; }
+                }
+            }
+            if (bp == null) return;
+            boolean sure = true;
+            if (strict) {
+                for (float[] m : free) if (m != bm && Math.hypot(m[0] - bp.refX, m[1] - bp.refZ) < best + 3) sure = false;
+                for (DungeonPlayer q : who) if (q != bp && q.ref && left.contains(q) && Math.hypot(bm[0] - q.refX, bm[1] - q.refZ) < best + 3) sure = false;
+            }
+            if (sure) take(bp, bm, left, free);
+            else unsure.add(bp);
         }
     }
 
@@ -235,13 +339,8 @@ public final class DungeonPlayers {
         var matrices = g.pose();
         List<DungeonPlayer> list = teammates;
         for (DungeonPlayer p : list) p.tickAnimation();
-        boolean ownLast = DataStore.settings.mapPlayerHeadDrawOwnLast;
-        if (ownLast) {
-            for (DungeonPlayer p : list) if (!isSelf(mc, p)) renderHead(g, matrices, mc, p, renderNames);
-            for (DungeonPlayer p : list) if (isSelf(mc, p)) renderHead(g, matrices, mc, p, renderNames);
-        } else {
-            for (DungeonPlayer p : list) renderHead(g, matrices, mc, p, renderNames);
-        }
+        for (DungeonPlayer p : list) if (!isSelf(mc, p)) renderHead(g, matrices, mc, p, renderNames);
+        for (DungeonPlayer p : list) if (isSelf(mc, p)) renderHead(g, matrices, mc, p, renderNames);
     }
 
     private static boolean isSelf(Minecraft mc, DungeonPlayer p) {
@@ -251,6 +350,7 @@ public final class DungeonPlayers {
     private static void renderHead(GuiGraphicsExtractor g, Matrix3x2fStack matrices,
                                    Minecraft mc, DungeonPlayer player, boolean renderNames) {
         if (player.isDead()) return;
+        if (player.lost && (player.entity == null || !player.entity.isAlive())) return;
         float[] pos = player.mapRenderPosition();
         matrices.pushMatrix();
         matrices.translate(pos[0] - 2, pos[1] - 2);

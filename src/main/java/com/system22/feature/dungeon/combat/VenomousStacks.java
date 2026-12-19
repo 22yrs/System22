@@ -29,6 +29,8 @@ public final class VenomousStacks {
 
     private static final int    MAX = 40;
     private static final long   LAST_MS = 5_000;
+    private static final long   RESET_MS = 4_900;
+    private static final long   FEROCITY_MS = 600;
     private static final long   MATCH_MS = 60;
     private static final double SOUND_RANGE = 2.5;
     private static final double TRAIL_RANGE = 4;
@@ -83,7 +85,12 @@ public final class VenomousStacks {
     }
 
     public static void onSound(ClientboundSoundPacket packet) {
-        if (!on() || packet.getSound().value() != SoundEvents.WITHER_HURT) return;
+        if (!on()) return;
+        if (packet.getSound().value() == SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR) {
+            ferocity(packet);
+            return;
+        }
+        if (packet.getSound().value() != SoundEvents.WITHER_HURT) return;
         if (Math.abs(packet.getVolume() - 1) > 1e-3f || Math.abs(packet.getPitch() - 1) > 1e-3f) return;
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || closestSqr(packet.getX(), packet.getY(), packet.getZ()) > SOUND_RANGE * SOUND_RANGE) return;
@@ -105,6 +112,15 @@ public final class VenomousStacks {
         if (!trailUsed && trailAt - soundAt <= MATCH_MS) hit(player);
     }
 
+    private static void ferocity(ClientboundSoundPacket packet) {
+        if (!DataStore.settings.venomousFerocity || stacks == 0 || PacketClock.ms() - hitAt > FEROCITY_MS) return;
+        if (Math.abs(packet.getVolume() - 0.25f) > 1e-3f || Math.abs(packet.getPitch() - 4 / 3f) > 1e-2f) return;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || closestSqr(packet.getX(), packet.getY(), packet.getZ()) > SOUND_RANGE * SOUND_RANGE) return;
+        if (!holdsVenomous(player) || !"Mage".equals(DungeonPlayers.classOf(player.getGameProfile().name()))) return;
+        stacks = Math.min(MAX, stacks + 1);
+    }
+
     private static double closestSqr(double x, double y, double z) {
         double best = Double.MAX_VALUE;
         for (Vec3 spot : spots) if (spot != null) best = Math.min(best, spot.distanceToSqr(x, y, z));
@@ -116,7 +132,7 @@ public final class VenomousStacks {
         soundAt = NEVER;
         trailUsed = true;
         if (!holdsVenomous(player) || !"Mage".equals(DungeonPlayers.classOf(player.getGameProfile().name()))) return;
-        if (at - hitAt >= LAST_MS) stacks = 0;
+        if (at - hitAt >= RESET_MS) stacks = 0;
         stacks = Math.min(MAX, stacks + 1);
         hitAt = at;
     }

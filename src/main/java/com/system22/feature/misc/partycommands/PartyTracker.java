@@ -36,7 +36,7 @@ public final class PartyTracker {
 
     private static final Pattern[] DISBAND = {
         Pattern.compile("^(?:\\[[^\\]]+] )?\\w{1,16} has disbanded the party!$"),
-        Pattern.compile("^You have been kicked from the party by (?:\\[[^\\]]+] )?\\w{1,16}$"),
+        Pattern.compile("^You have been kicked from the party by (?:\\[[^\\]]+] )?\\w{1,16} ?$"),
         Pattern.compile("^The party was disbanded because all invites expired and the party was empty\\.$"),
         Pattern.compile("^The party was disbanded because the party leader disconnected\\.$"),
         Pattern.compile("^You left the party\\.$"),

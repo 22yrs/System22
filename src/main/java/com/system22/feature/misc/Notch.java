@@ -123,6 +123,7 @@ public final class Notch {
         Settings s = st();
         while (ModKeybinds.NOTCH_PLAY.consumeClick()) media(0);
         while (ModKeybinds.NOTCH_NEXT.consumeClick()) media(1);
+        while (ModKeybinds.NOTCH_PREV.consumeClick()) media(2);
         while (ModKeybinds.NOTCH_VOL_UP.consumeClick()) volume(s.notchVolStep == 1 ? 10 : 5);
         while (ModKeybinds.NOTCH_VOL_DOWN.consumeClick()) volume(s.notchVolStep == 1 ? -10 : -5);
     }
@@ -214,7 +215,7 @@ public final class Notch {
         cFps = quiet(fps >= 90 ? GR : fps >= 60 ? OR : RD);
         boolean online = mc.getCurrentServer() != null && !mc.isLocalServer();
         if (online) {
-            if (s.notchTps || s.notchPing) PingTracker.request();
+            if (s.notchTps || s.notchPing) PingTracker.ping();
             if (!TpsTracker.none()) {
                 double tps = TpsTracker.getCurrentTps();
                 long held = PingTracker.heldSince();

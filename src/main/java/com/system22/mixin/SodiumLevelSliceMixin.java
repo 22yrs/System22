@@ -3,6 +3,7 @@ package com.system22.mixin;
 import com.system22.util.ErrorReport;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.M7BlockOverlay;
+import com.system22.feature.dungeon.map.SeeThroughDoors;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,11 +32,30 @@ public class SodiumLevelSliceMixin {
     @Inject(method = "copyData", at = @At("TAIL"), require = 0)
     private void system22$applyOverrides(ChunkRenderContext ctx, CallbackInfo ci) {
         if (!CoreLoader.isLoaded()) return;
+        try {
+            if (!SeeThroughDoors.cells().isEmpty()) system22$applyDoors();
+        } catch (Throwable t) {
+            ErrorReport.send("E1245", "See-Through Doors With Sodium", t);
+        }
         if (!M7BlockOverlay.isActive()) return;
         try {
             system22$apply();
         } catch (Throwable t) {
             ErrorReport.send("E911", "M7 Block Overlay With Sodium", t);
+        }
+    }
+
+    @Unique
+    private void system22$applyDoors() {
+        for (Map.Entry<BlockPos, SeeThroughDoors.Cell> e : SeeThroughDoors.cells().entrySet()) {
+            BlockPos pos = e.getKey();
+            int bx = pos.getX(), by = pos.getY(), bz = pos.getZ();
+            if (!volume.isInside(bx, by, bz)) continue;
+            int relX = bx - originBlockX, relY = by - originBlockY, relZ = bz - originBlockZ;
+            BlockState[] section = blockArrays[localSectionIndex(relX >> 4, relY >> 4, relZ >> 4)];
+            int blockIdx = localBlockIndex(relX & 15, relY & 15, relZ & 15);
+            BlockState existing = section[blockIdx];
+            if (existing != null && existing.getBlock() == e.getValue().block()) section[blockIdx] = SeeThroughDoors.AIR;
         }
     }
 

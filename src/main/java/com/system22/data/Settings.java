@@ -94,26 +94,40 @@ public class Settings {
     public boolean mapLegitMode  = false;
     public boolean mapInsightLegit = false;
     public boolean mapSeenRooms    = false;
+    public boolean mapGuessSpecial = false;
+    public int     mapGuessSpecialFrom = 80;
+    public boolean mapGuessBlood = false;
+    public int     mapGuessBloodFrom = 76;
+    public boolean mapGuessFairy = false;
+    public int     mapGuessFairyFrom = 80;
+    public boolean mapGuessDoor = false;
+    public int     mapGuessDoorFrom = 72;
+    public boolean mapGuessChances = false;
+    public boolean mapGuessDashes = true;
+    public int     mapGuessDashOpacity = 40;
+    public boolean mapGuessDashMoved = false;
+    public boolean mapTextMoved = false;
     public int     mapBackgroundColor = 0x46000000;
     public float   mapBackgroundSize  = 5.0f;
     public int     mapBorderColor     = 0xFFFFFFFF;
     public int     mapBorderWidth     = 1;
     public String  mapImageSelection  = "";
     public int     mapImageAlpha      = 255;
-    public float   mapTextScaling      = 0.45f;
+    public float   mapTextScaling      = 0.5f;
+    public boolean mapNameOutline      = false;
+    public boolean mapCrispText        = false;
+    public int     mapRoomText         = 0;
     public boolean mapTextCenter       = true;
     public boolean mapUglyQuestionMarks = false;
     public int     mapPlayerHeadBackground     = 0xB2000000;
     public int     mapPlayerHeadOwnBackground  = 0xB2FF0000;
     public int     mapPlayerHeadBackgroundSize = 1;
-    public boolean mapPlayerHeadDrawOwnLast    = false;
     public boolean mapPlayerUglyPointer        = false;
     public float   mapPlayerNamesScaling       = 0.75f;
     public float   mapPlayerHeadScale          = 1.0f;
     public boolean mapPlayerClassColors        = false;
     public boolean mapPlayerNameClassColors    = false;
     public boolean mapCheckmarks               = true;
-    public boolean mapHideSpecialNames         = false;
     public int     mapPlayerNameColor          = 0xFF464646;
     public boolean mapRoomAdditionsPrince = false;
     public boolean mapRoomAdditionsMimic  = true;
@@ -129,7 +143,7 @@ public class Settings {
     public int mapFairyRoomColor    = 0xFFF4138B;
     public int mapRareRoomColor     = 0xFFFFCB59;
     public int mapMimicRoomColor    = 0xFFBA4234;
-    public float   mapDoorThickness       = 9.0f;
+    public float   mapDoorThickness       = 8.0f;
     public boolean mapDoorGay             = false;
     public int mapUnopenedDoorColor = 0xFF1E1E1E;
     public int mapBloodDoorColor    = 0xFFFF0000;
@@ -161,16 +175,23 @@ public class Settings {
     public boolean doorEsp               = false;
     public boolean mapDoorEspNormal            = false;
     public int   mapDoorEsp              = 1;
-    public float mapDoorEspWidth         = 5.0f;
+    public float mapDoorEspWidth         = 2.0f;
     public int   mapDoorEspColor         = 0xFFFF0000;
     public int   mapDoorEspColorFilled   = 0x33FF0000;
     public int   mapDoorOpenableColor    = 0xFF00FF00;
     public int   mapDoorOpenableColorFilled = 0x3300FF00;
     public int   mapDoorFairyColor       = 0xFFF4138B;
     public int   mapDoorFairyColorFilled = 0x33F4138B;
-    public float mapDoorEspNormalWidth         = 8.0f;
+    public float mapDoorEspNormalWidth         = 2.0f;
     public int   mapDoorEspNormalColor         = 0xFFFFFFFF;
     public int   mapDoorEspNormalColorFilled   = 0x00FFFFFF;
+    public boolean seeThroughDoors          = false;
+    public boolean seeThroughWither         = true;
+    public boolean seeThroughBlood          = true;
+    public boolean seeThroughEntrance       = true;
+    public int     seeThroughOpacity        = 50;
+    public boolean seeThroughHeadFollows    = true;
+    public int     seeThroughHeadOpacity    = 0;
 
     public boolean mimicEsp             = false;
     public boolean mimicEspThroughWalls = true;
@@ -360,6 +381,7 @@ public class Settings {
     public int     stormDeathTimeColor = 0xFFFFFFFF;
 
     public boolean venomousStacks = false;
+    public boolean venomousFerocity = false;
 
     public boolean stormPad                = false;
     public boolean stormPadPurple          = true;
@@ -551,6 +573,7 @@ public class Settings {
     public List<String> cosmeticNamePresets = new ArrayList<>();
 
     public boolean chatPeek = false;
+    public boolean chatPeekInGui = false;
     public boolean chatStacking = false;
     public boolean chatTabs = false;
     public boolean chatTabsCoop = false;
@@ -612,7 +635,7 @@ public class Settings {
     public int   pestNearLineColor = 0xFF00FF00;
     public int   pestBoxColor      = 0x66FF0000;
     public int   pestLineColor     = 0xFFFF0000;
-    public float pestLineWidth     = 3f;
+    public float pestLineWidth     = 2f;
 
     public boolean customEsp = false;
     @SerializedName(value = "customEspMobs", alternate = {"customEspBoxMobs", "customEspLineMobs"})
@@ -690,5 +713,6 @@ public class Settings {
         public boolean mapMimicOnInsight;
         public boolean bloodRushLegit = true;
         public boolean stormPad;
+        public Boolean seeThroughDoors;
     }
 }

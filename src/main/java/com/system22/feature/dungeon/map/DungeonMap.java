@@ -2,6 +2,7 @@ package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
 import com.system22.feature.dungeon.puzzles.Blaze;
+import com.system22.feature.dungeon.map.predict.MapGuess;
 import com.system22.feature.dungeon.puzzles.TicTacToe;
 import com.system22.mixin.MapStateAccessor;
 import com.system22.util.ErrorReport;
@@ -21,6 +22,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class DungeonMap {
+
+    private static final String WATERMARK = "System22 map by 22yrs, s22-map-22yrs-0b7e";
 
     private DungeonMap() {}
 
@@ -45,7 +48,7 @@ public final class DungeonMap {
         return s.mapEnabled || Boolean.TRUE.equals(s.mapInfoEnabled)
             || s.mapScoreMessages || s.secretDisplay || s.doorEsp
             || s.puzzleOverlay || s.roomSecretsTimer || s.partialSecretsMsg
-            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits || s.bloodRushSplits || (s.keyBroken && s.keyBrokenSend) || s.roomCulling;
+            || s.puzzleSolver || s.blazeNoRender || s.tracker || s.mimicEsp || s.dungeonSplits || s.bloodRushSplits || (s.keyBroken && s.keyBrokenSend) || s.roomCulling || s.seeThroughDoors;
     }
 
     private static final MapVec2i[] FLOOR_SIZES = {
@@ -65,6 +68,25 @@ public final class DungeonMap {
         int idx = MapVec2i.index(mc.player.getBlockX(), mc.player.getBlockZ());
         if (idx < 0 || idx >= Scan.roomsList.length) return null;
         return Scan.roomsList[idx];
+    }
+
+    // Idea from Devonian (Synnerz/devonian, DungeonScanner.kt): show the room you stand in as opened before Hypixel's map does
+    static void walkInto(int worldX, int worldZ) { walkInto(worldX, worldZ, 0); }
+
+    static void walkInto(int worldX, int worldZ, int margin) {
+        int x = worldX + 200, z = worldZ + 200;
+        if (x < 0 || z < 0 || x >= 192 || z >= 192) return;
+        int tx = x >> 5, tz = z >> 5, inX = x & 31, inZ = z & 31;
+        Room room = ownerAt(tx, tz);
+        if (room == null
+                || inX >= 30 - margin && ownerAt(tx + 1, tz) != room || inX <= margin && ownerAt(tx - 1, tz) != room
+                || inZ >= 30 - margin && ownerAt(tx, tz + 1) != room || inZ <= margin && ownerAt(tx, tz - 1) != room) return;
+        room.walk();
+    }
+
+    private static Room ownerAt(int tx, int tz) {
+        if (tx < 0 || tz < 0 || tx > 5 || tz > 5) return null;
+        return Scan.roomsList[tx * 6 + tz].getOwner();
     }
 
     public static Room.Tile roomIn(int worldX, int worldZ) {
@@ -103,6 +125,7 @@ public final class DungeonMap {
         BloodRushSplits.reset();
         Blaze.reset();
         TicTacToe.reset();
+        MapGuess.reset();
     }
 
     public static void checkHealth() {
@@ -180,6 +203,7 @@ public final class DungeonMap {
         SpecialColumn.updateSpecialColumn();
         Prince.updatePrince();
         ErrorReport.run("E781", "Blood Rush Splits", BloodRushSplits::onMap);
+        MapGuess.onMap();
     }
 
     private static boolean initializeSizes(byte[] colors) {

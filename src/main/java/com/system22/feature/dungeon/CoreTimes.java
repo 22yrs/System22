@@ -87,7 +87,7 @@ public class CoreTimes {
 
         if (party == null || ++tabTicks >= TAB_REFRESH_TICKS) {
             tabTicks = 0;
-            if (party == null || party.isEmpty() || !refreshAlive()) snapshotParty(mc.getConnection());
+            if (party == null || party.isEmpty() || ghost || !refreshAlive()) snapshotParty(mc.getConnection());
         }
         int expected = alive <= 0 ? 1 : Math.min(MAX_PARTY_SIZE, alive);
 
@@ -144,6 +144,7 @@ public class CoreTimes {
     private static Set<String> partyNames = Set.of();
     private static int alive = 0;
     private static int tabTicks = 0;
+    private static boolean ghost = false;
 
     static String partyText(PlayerInfo info) {
         var disp = CosmeticName.rawTabName(info);
@@ -173,6 +174,7 @@ public class CoreTimes {
         party = entries;
         partyNames = names;
         alive = count;
+        ghost = dead;
     }
 
     private static boolean refreshAlive() {

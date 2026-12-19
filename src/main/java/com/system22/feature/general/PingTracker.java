@@ -17,9 +17,10 @@ public final class PingTracker {
 
     public static final long BURST_MS = 1_200L;
     private static final long SEND_INTERVAL_MS = 250L;
+    private static final long SINGLE_MS = 2_000L;
 
     private static volatile long burstUntilMs = 0;
-    private static long lastSendMs = 0, lastPongMs = 0, lateMs = 0, stallFrom = 0;
+    private static long lastSendMs = 0, lastPongMs = 0, lateMs = 0, stallFrom = 0, waitFrom = 0;
     private static int low = -1;
 
     public static void register() {
@@ -31,6 +32,22 @@ public final class PingTracker {
             lastSendMs = now;
             mc.getConnection().send(new ServerboundPingRequestPacket(now));
         }));
+    }
+
+    public static void ping() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null || mc.player == null) return;
+        long now = Util.getMillis();
+        if (now < burstUntilMs || now - lastSendMs < SINGLE_MS || now - lastPongMs < SINGLE_MS) return;
+        if (waitFrom <= lastPongMs) {
+            if (now - lastPongMs > SINGLE_MS + 1000) {
+                low = -1;
+                lastPongMs = 0;
+            }
+            waitFrom = now;
+        }
+        lastSendMs = now;
+        mc.getConnection().send(new ServerboundPingRequestPacket(now));
     }
 
     public static void request() {
@@ -83,7 +100,7 @@ public final class PingTracker {
         return min;
     }
 
-    private static boolean quiet(long now) {
+    private static long quietFrom(long now) {
         long first = 0, last = 0;
         int k = 0;
         for (int i = 0; i < count; i++) {
@@ -94,21 +111,29 @@ public final class PingTracker {
         }
         long limit = 500 + Math.max(low, 0);
         if (k >= 2) limit = Math.min(limit, Math.max(200, 4 * (last - first) / (k - 1)));
-        return lastPongMs > 0 && now - lastPongMs > limit;
+        long from = lastPongMs;
+        long prev = times[(head - 2 + SAMPLES * 2) % SAMPLES];
+        boolean stream = count >= 2 && prev >= burstUntilMs && lastPongMs - prev < 1000;
+        if (now >= burstUntilMs && !stream) {
+            if (waitFrom <= lastPongMs) return -1;
+            from = waitFrom;
+        }
+        return lastPongMs > 0 && now - from > limit ? from : -1;
     }
 
     public static long heldSince() {
         long now = Util.getMillis();
         getLowPing();
         if (now - lateMs < 250) return stallFrom;
-        if (quiet(now)) return lastPongMs;
+        if (quietFrom(now) >= 0) return lastPongMs;
         return -1;
     }
 
     public static int shownPing() {
         long now = Util.getMillis();
         int p = getLowPing();
-        return quiet(now) ? (int) (now - lastPongMs) + Math.max(low, 0) : p;
+        long q = quietFrom(now);
+        return q >= 0 ? (int) (now - q) + Math.max(low, 0) : p;
     }
 
     public static int getAvgPing() {

@@ -1,6 +1,7 @@
 package com.system22.feature.dungeon.map;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.predict.Guess;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,25 +109,20 @@ public final class SpecialColumn {
                 || new MapVec2i(x, z).equals(owner.getEntryTile());
     }
 
-    public static int[] roomColorGuess(Room room) {
+    public static int[] roomKindGuess(Room room) {
         int[] guess = guess(room);
         int floor = DungeonState.floorNumber();
         if (floor < 0 || floor > 2) return guess;
-        var s = DataStore.settings;
-        float dm = DataStore.settings.mapDarkenMultiplier;
-        int trap = MapColors.darker(s.mapTrapRoomColor, dm);
         int n = 0;
-        for (int c : guess) if (c != trap) guess[n++] = c;
-        if (n == 0) return new int[]{ MapColors.darker(s.mapChampionRoomColor, dm), MapColors.darker(s.mapPuzzleRoomColor, dm) };
+        for (int c : guess) if (c != Guess.TRAP) guess[n++] = c;
+        if (n == 0) return new int[]{ Guess.PUZZLE, Guess.YELLOW };
         return n == guess.length ? guess : Arrays.copyOf(guess, n);
     }
 
     private static int[] guess(Room room) {
-        var s = DataStore.settings;
-        float dm = DataStore.settings.mapDarkenMultiplier;
-        int puzzle  = MapColors.darker(s.mapPuzzleRoomColor, dm);
-        int trap    = MapColors.darker(s.mapTrapRoomColor, dm);
-        int champ   = MapColors.darker(s.mapChampionRoomColor, dm);
+        int puzzle = Guess.PUZZLE;
+        int trap = Guess.TRAP;
+        int champ = Guess.YELLOW;
 
         int specialColumnRoomCount = (column != -1 && columnRoomCount == 0) ? 1 : columnRoomCount;
         MapVec2i ms = DungeonMap.getMapSize();

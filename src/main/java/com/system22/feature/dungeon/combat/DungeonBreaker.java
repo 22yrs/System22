@@ -1,7 +1,10 @@
 package com.system22.feature.dungeon.combat;
 
 import com.system22.data.DataStore;
+import com.system22.feature.dungeon.map.DungeonMap;
 import com.system22.feature.dungeon.map.DungeonState;
+import com.system22.feature.dungeon.map.Room;
+import com.system22.feature.dungeon.map.SecretAttribution;
 import com.system22.util.ErrorReport;
 import com.system22.util.DevMode;
 import com.system22.util.ItemUtil;
@@ -11,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SkullBlockEntity;
 
 import java.util.Set;
 
@@ -35,6 +39,8 @@ public class DungeonBreaker {
         Blocks.FLOWER_POT, Blocks.LADDER, Blocks.CAULDRON, Blocks.IRON_BLOCK,
         Blocks.LEVER
     );
+
+    private static final Set<String> KEY_HEAD_ROOMS = Set.of("Redstone Crypt", "Redstone Key", "Golden Oasis");
 
     private static boolean holdsDungeonBreaker = false;
     private static ItemStack cachedStack = null;
@@ -63,6 +69,15 @@ public class DungeonBreaker {
         if (!isBlacklistActive()) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return false;
-        return BLACKLIST.contains(mc.level.getBlockState(pos).getBlock());
+        Block block = mc.level.getBlockState(pos).getBlock();
+        if (!BLACKLIST.contains(block)) return false;
+        if (block == Blocks.PLAYER_HEAD && mc.level.getBlockEntity(pos) instanceof SkullBlockEntity skull) return SecretAttribution.isSecretHead(skull) && !(SecretAttribution.isKeyHead(skull) && inKeyHeadRooms(pos));
+        return true;
+    }
+
+    private static boolean inKeyHeadRooms(BlockPos pos) {
+        Room.Tile tile = DungeonMap.roomIn(pos.getX(), pos.getZ());
+        Room room = tile == null ? null : tile.getOwner();
+        return room != null && room.getData() != null && KEY_HEAD_ROOMS.contains(room.getData().getName());
     }
 }

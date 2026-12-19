@@ -54,6 +54,7 @@ public final class LegitToggle {
         p.mapMimicOnInsight = s.mapMimicOnInsight;
         p.bloodRushLegit = s.bloodRushLegit;
         p.stormPad = s.stormPad;
+        p.seeThroughDoors = s.seeThroughDoors;
         return p;
     }
 
@@ -75,6 +76,7 @@ public final class LegitToggle {
         s.mapMimicOnInsight = p.mapMimicOnInsight;
         s.bloodRushLegit = p.bloodRushLegit;
         s.stormPad = p.stormPad;
+        if (p.seeThroughDoors != null) s.seeThroughDoors = p.seeThroughDoors;
     }
 
     public static void keepDefaults(Settings s) {
@@ -96,5 +98,6 @@ public final class LegitToggle {
         s.mapMimicOnInsight = false;
         s.bloodRushLegit = true;
         s.stormPad = false;
+        s.seeThroughDoors = false;
     }
 }

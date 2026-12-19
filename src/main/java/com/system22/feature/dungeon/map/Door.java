@@ -8,6 +8,8 @@ import java.util.function.Predicate;
 
 public final class Door {
 
+    private static final String WATERMARK = "System22 map by 22yrs, s22-map-22yrs-0b7e";
+
     public enum Type { BLOOD, NORMAL, WITHER }
 
     private final MapVec2i pos;
@@ -43,6 +45,13 @@ public final class Door {
         return false;
     }
 
+    boolean shown() {
+        for (Room.Tile t : rooms) {
+            if (t.getOwner() != null && t.getOwner().shownOpened()) return true;
+        }
+        return false;
+    }
+
     public boolean getPrevisited() {
         if (rooms.isEmpty()) return false;
         for (Room.Tile t : rooms) {
@@ -53,6 +62,8 @@ public final class Door {
     }
 
     boolean getSighted() { return sighted && DataStore.settings.mapSeenRooms; }
+
+    public boolean legitShown() { return getSeen() || getPrevisited() || shown() || getSighted(); }
     void sight() { sighted = true; }
 
     boolean canBeSighted() {
@@ -63,23 +74,22 @@ public final class Door {
         return false;
     }
 
-    private float geomThickness = Float.NaN;
-    private float placeX, placeZ;
+    private int geomThickness = -1;
+    private int placeX, placeZ;
     private int sizeX, sizeZ;
 
     private void ensureGeometry() {
-        float thickness = DataStore.settings.mapDoorThickness;
-        if (thickness == geomThickness) return;
-        geomThickness = thickness;
+        int it = (int) DataStore.settings.mapDoorThickness;
+        if (it == geomThickness) return;
+        geomThickness = it;
 
         int x = (pos.getX() + 185) >> 4;
         int z = (pos.getZ() + 185) >> 4;
         int xEven = x % 2, zEven = z % 2;
-        float t = (16f - thickness) / 2f;
-        placeX = (x >> 1) * 20f + xEven * 16f + (xEven ^ 1) * t;
-        placeZ = (z >> 1) * 20f + zEven * 16f + (zEven ^ 1) * t;
+        int t = (16 - it) / 2;
+        placeX = (x >> 1) * 20 + xEven * 16 + (xEven ^ 1) * t;
+        placeZ = (z >> 1) * 20 + zEven * 16 + (zEven ^ 1) * t;
 
-        int it = (int) thickness;
         sizeX = (xEven ^ 1) * it + xEven * 4;
         sizeZ = (zEven ^ 1) * it + zEven * 4;
     }
@@ -106,7 +116,7 @@ public final class Door {
         boolean noInfo = false;
         for (Room.Tile t : rooms) {
             Room r = t.getOwner();
-            if (r != null && (r.getState() == Room.State.UNDISCOVERED || r.getState() == Room.State.UNOPENED)) {
+            if (r != null && !r.shownOpened()) {
                 noInfo = true;
                 break;
             }
@@ -116,6 +126,7 @@ public final class Door {
         var s = DataStore.settings;
 
         if (legit && noInfo) {
+            if (fairyEntrance()) return MapColors.darker(s.mapFairyDoorColor, dm);
             return switch (type) {
                 case BLOOD  -> locked ? MapColors.darker(s.mapBloodDoorColor, dm) : s.mapBloodDoorColor;
                 case WITHER -> locked ? MapColors.darker(s.mapWitherDoorColor, dm) : s.mapWitherDoorColor;
@@ -126,13 +137,24 @@ public final class Door {
         return noInfo ? MapColors.darker(color, dm) : color;
     }
 
+    private boolean fairyEntrance() {
+        if (type != Type.WITHER || rooms.size() != 2) return false;
+        for (int i = 0; i < 2; i++) {
+            Room.Tile fairy = rooms.get(i);
+            Room other = rooms.get(1 - i).getOwner();
+            if (other == null || !other.shownOpened()) continue;
+            Room owner = fairy.getOwner();
+            if (owner != null && owner.getType() == Room.Type.FAIRY && (!MapColors.legit() || owner.known() || owner.shownOpened()) || GuessColors.knownFairy(fairy.getPlacement())) return true;
+        }
+        return false;
+    }
     private int cheatingColor() {
         var s = DataStore.settings;
         switch (type) {
             case BLOOD:
                 return s.mapBloodDoorColor;
             case WITHER: {
-                if (locked) return s.mapWitherDoorColor;
+                if (locked && !fairyEntrance()) return s.mapWitherDoorColor;
                 Room.Type found = firstOwnerType(t -> t != Room.Type.NORMAL);
                 return found == Room.Type.FAIRY ? s.mapFairyDoorColor : s.mapNormalDoorColor;
             }

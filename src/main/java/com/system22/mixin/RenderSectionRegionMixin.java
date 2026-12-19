@@ -3,6 +3,7 @@ package com.system22.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.system22.auth.CoreLoader;
 import com.system22.feature.dungeon.M7BlockOverlay;
+import com.system22.feature.dungeon.map.SeeThroughDoors;
 import com.system22.util.ErrorReport;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,11 @@ public class RenderSectionRegionMixin {
     @ModifyReturnValue(method = "getBlockState", at = @At("RETURN"))
     private BlockState system22$replace(BlockState original, BlockPos pos) {
         if (!CoreLoader.isLoaded()) return original;
+        try {
+            if (SeeThroughDoors.hides(pos, original)) return SeeThroughDoors.AIR;
+        } catch (Throwable t) {
+            ErrorReport.send("E1244", "See-Through Doors", t);
+        }
         try {
             if (!M7BlockOverlay.isActive()) return original;
             if (pos.getY() != M7BlockOverlay.OVERRIDE_Y) return original;

@@ -124,6 +124,10 @@ public final class InventorySearch {
         return on() && applies(s) ? s : null;
     }
 
+    public static boolean typing() {
+        return focused && current() != null;
+    }
+
     public static boolean takeKey(int action, KeyEvent e) {
         if (action == InputConstants.RELEASE || !focused || current() == null) return false;
         int k = e.key();
